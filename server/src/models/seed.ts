@@ -193,7 +193,12 @@ function validateVocabulary(): void {
   }
 }
 
-/** Removes the demo users and everything they own, then inserts fresh demo data. */
+/**
+ * Resets the demo accounts in place and replaces their projects and
+ * contributions with fresh demo data. Accounts keep their ids, so anything
+ * else a demo user owns (such as recordings uploaded on the live site) stays
+ * attached to them; data belonging to other users is never touched.
+ */
 export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
   validateVocabulary()
 
@@ -206,12 +211,17 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
       $or: [{ contributor: { $in: previousIds } }, { project: { $in: ownedProjects.map((p) => p._id) } }],
     })
     await Project.deleteMany({ owner: { $in: previousIds } })
-    await User.deleteMany({ _id: { $in: previousIds } })
   }
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12)
-  const users = await User.create(
-    SEED_USERS.map(({ name, email, skills }) => ({ email, displayName: name, skills, passwordHash })),
+  const users = await Promise.all(
+    SEED_USERS.map(({ name, email, skills }) =>
+      User.findOneAndUpdate(
+        { email },
+        { displayName: name, skills, passwordHash },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+      ).orFail(),
+    ),
   )
   const idByEmail = new Map(users.map((user) => [user.email, user._id]))
 

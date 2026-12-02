@@ -2,6 +2,7 @@
 // schemas, user skills, and the demo seed data. Everything runs against the
 // in-memory MongoDB from test/setup.ts; seeding is exercised directly through
 // seedDatabase() the way the routes will use it.
+import type { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Skill } from '@exquisite-chorus/shared'
@@ -19,6 +20,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution, ORIGINAL_TRACK_NOTE } from '../src/models/contribution.model.js'
 import { Project, toProjectDto } from '../src/models/project.model.js'
 import { DEMO_PASSWORD, seedDatabase } from '../src/models/seed.js'
+import { Recording } from '../src/recordings/recording.model.js'
 
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' })
 
@@ -310,5 +312,79 @@ describe('demo seed data', () => {
     const maya = await User.findOne({ email: 'maya@example.com' })
     const { default: bcrypt } = await import('bcryptjs')
     expect(await bcrypt.compare(DEMO_PASSWORD, maya!.passwordHash)).toBe(true)
+  })
+
+  // Recordings uploaded on the live site by demo users (the demo stems) must
+  // survive a re-seed, so the seed resets demo accounts in place.
+  async function demoIds() {
+    const users = await User.find({ email: /@example\.com$/ }).lean()
+    return new Map(users.map((user) => [user.email, String(user._id)]))
+  }
+
+  function readyRecording(owner: Types.ObjectId, name: string) {
+    return Recording.create({
+      owner,
+      status: 'ready',
+      pendingKey: `pending/${String(owner)}/${name}`,
+      key: `audio/${String(owner)}/${name}`,
+      contentType: 'audio/flac',
+      size: 1000,
+    })
+  }
+
+  it('keeps every demo account id when it runs again', async () => {
+    await seedDatabase()
+    const before = await demoIds()
+    await seedDatabase()
+    expect(await demoIds()).toEqual(before)
+  })
+
+  it("keeps a demo user's uploaded recording owned by that user", async () => {
+    await seedDatabase()
+    const sam = await User.findOne({ email: 'sam@example.com' })
+    const drums = await readyRecording(sam!._id, 'drums')
+
+    await seedDatabase()
+
+    const kept = await Recording.findById(drums._id).populate<{ owner: { displayName: string } }>('owner')
+    expect(kept?.owner.displayName).toBe('Sam Adeyemi')
+  })
+
+  it("leaves a real user's account, project and recording alone", async () => {
+    const real = await User.create({ email: 'real@uiuc.test', displayName: 'Real Person', passwordHash: 'x' })
+    const project = await Project.create({ owner: real._id, title: 'Real Song', needs: ['Bass'] })
+    const recording = await readyRecording(real._id, 'take1')
+
+    await seedDatabase()
+    await seedDatabase()
+
+    expect(await User.findById(real._id).lean()).toMatchObject({ displayName: 'Real Person', passwordHash: 'x' })
+    expect(await Project.findById(project._id).lean()).toMatchObject({ title: 'Real Song' })
+    expect(await Recording.findById(recording._id).lean()).toMatchObject({ key: 'audio/' + String(real._id) + '/take1' })
+  })
+
+  it('restores an edited demo account to its seed name, skills and password', async () => {
+    await seedDatabase()
+    await User.updateOne(
+      { email: 'riley@example.com' },
+      { displayName: 'Changed', skills: ['Drums'], passwordHash: 'changed' },
+    )
+
+    await seedDatabase()
+
+    const riley = await User.findOne({ email: 'riley@example.com' }).lean()
+    expect(riley).toMatchObject({ displayName: 'Riley Chen', skills: ['Bass', 'Vocals'] })
+    const { default: bcrypt } = await import('bcryptjs')
+    expect(await bcrypt.compare(DEMO_PASSWORD, riley!.passwordHash)).toBe(true)
+  })
+
+  it('creates missing demo accounts and keeps the ids of the ones already there', async () => {
+    const kai = await User.create({ email: 'kai@example.com', displayName: 'Kai', passwordHash: 'x' })
+
+    const summary = await seedDatabase()
+
+    expect(summary.users).toBe(12)
+    expect(await User.countDocuments()).toBe(12)
+    expect(String((await User.findOne({ email: 'kai@example.com' }))!._id)).toBe(String(kai._id))
   })
 })
