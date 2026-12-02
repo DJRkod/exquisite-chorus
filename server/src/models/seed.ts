@@ -197,7 +197,8 @@ function validateVocabulary(): void {
  * Resets the demo accounts in place and replaces their projects and
  * contributions with fresh demo data. Accounts keep their ids, so anything
  * else a demo user owns (such as recordings uploaded on the live site) stays
- * attached to them; data belonging to other users is never touched.
+ * attached to them. Other users' accounts, projects and recordings are never
+ * touched; a demo user's contributions are removed wherever they were made.
  */
 export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
   validateVocabulary()
