@@ -528,7 +528,7 @@ function RecordingClock({ startedAt }: { startedAt: number }) {
 }
 
 /** Signs back in without leaving the page, so a pending take is not lost. */
-function ReauthForm({ onSignedIn }: { onSignedIn: () => void }) {
+export function ReauthForm({ onSignedIn }: { onSignedIn: () => void }) {
   const { user, signIn } = useAuth()
   const [email, setEmail] = useState(user?.email ?? '')
   const [password, setPassword] = useState('')

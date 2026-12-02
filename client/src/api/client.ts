@@ -5,8 +5,10 @@ import type {
   ApiEnvelope,
   ConfirmUploadRequest,
   CreateUploadRequest,
+  CreateProjectRequest,
   CreateUploadResponse,
   PlaybackUrlResponse,
+  ProjectDto,
   PublicUser,
   RecordingDto,
   SignInRequest,
@@ -100,3 +102,9 @@ export const createUpload = (input: CreateUploadRequest) =>
 export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
   request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
 export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
+
+// Projects (contract: docs/api.md, added with the projects API). The server attaches a
+// confirmed recording as version 1 when `recordingId` is sent.
+export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
+
+export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)

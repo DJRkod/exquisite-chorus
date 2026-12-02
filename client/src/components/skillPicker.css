@@ -1,0 +1,43 @@
+/* Minimal, functional styling for the skill picker. Visual design belongs to
+   the design lead; everything here is scoped under .skill-picker. */
+.skill-picker {
+  border: 0;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+
+.skill-picker legend {
+  padding: 0;
+  font-weight: bold;
+}
+
+.skill-group-name {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.skill-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.skill-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.skill-choice:has(input:checked) {
+  border-color: currentColor;
+  font-weight: bold;
+}
+
+.skill-choice:has(input:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
