@@ -9,6 +9,15 @@ const SIGNED_IN_AS_ADA = { 'GET /api/auth/me': envelope(200, 'OK', ADA) }
 
 const address = () => screen.getByTestId('address')
 
+/** Fills sign-up step 1 and continues to "What do you play?". */
+async function fillAccountStep(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(await screen.findByLabelText('Display name'), name)
+  await user.type(screen.getByLabelText('Email'), 'ada@example.com')
+  await user.type(screen.getByLabelText('Password'), 'hunter22!')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('heading', { name: 'What do you play?' })
+}
+
 describe('auth flows', () => {
   it('signs up with valid input and lands on the app home with the name shown', async () => {
     const { fetch } = renderApp('/signup', {
@@ -16,9 +25,8 @@ describe('auth flows', () => {
     })
     const user = userEvent.setup()
 
-    await user.type(await screen.findByLabelText('Display name'), 'Ada Lovelace')
-    await user.type(screen.getByLabelText('Email'), 'ada@example.com')
-    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
@@ -28,6 +36,7 @@ describe('auth flows', () => {
       displayName: 'Ada Lovelace',
       email: 'ada@example.com',
       password: 'hunter22!',
+      skills: ['Bass'],
     })
   })
 
@@ -37,12 +46,50 @@ describe('auth flows', () => {
     })
     const user = userEvent.setup()
 
-    await user.type(await screen.findByLabelText('Display name'), 'Ada')
-    await user.type(screen.getByLabelText('Email'), 'ada@example.com')
-    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await fillAccountStep(user, 'Ada')
+    await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('An account with that email already exists')
+  })
+
+  it('asks what you play before creating the account, and needs at least one skill', async () => {
+    const { fetch } = renderApp('/signup', {
+      'POST /api/auth/signup': envelope(201, 'Account created', { ...ADA, skills: ['Guitar', 'Mixing'] }),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada Lovelace')
+    expect(fetch.mock.calls.some(([url]) => url === '/api/auth/signup')).toBe(false)
+    expect(screen.getByText('Pick at least one')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    expect(screen.getByRole('group', { name: 'Instruments' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Studio' })).toBeInTheDocument()
+
+    // Picked out of order; sent in picker order.
+    await user.click(screen.getByRole('checkbox', { name: 'Mixing' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Guitar' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({ skills: ['Guitar', 'Mixing'] })
+  })
+
+  it('goes back from the skills step with the account details and picked skills kept', async () => {
+    renderApp('/signup')
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Drums' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(await screen.findByRole('heading', { name: 'Create an account' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Display name')).toHaveValue('Ada Lovelace')
+    expect(screen.getByLabelText('Email')).toHaveValue('ada@example.com')
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('checkbox', { name: 'Drums' })).toBeChecked()
   })
 
   it('shows the server message on wrong credentials and keeps the entered email', async () => {
@@ -89,9 +136,8 @@ describe('auth flows', () => {
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('link', { name: /create an account/i }))
-    await user.type(await screen.findByLabelText('Display name'), 'Ada Lovelace')
-    await user.type(screen.getByLabelText('Email'), 'ada@example.com')
-    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
