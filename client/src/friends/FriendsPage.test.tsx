@@ -215,3 +215,16 @@ describe('expired session', () => {
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
   })
 })
+
+it('clears the added message when a new search starts', async () => {
+  page({ 'GET /api/users?search=Cy': envelope(200, 'OK', [cy]) })
+  const user = userEvent.setup()
+  const input = await screen.findByLabelText('Search by display name')
+  await user.type(input, 'Bob{Enter}')
+  await user.click(await screen.findByRole('button', { name: 'Add Bob' }))
+  expect(await screen.findByText('Added Bob')).toBeInTheDocument()
+  await user.clear(input)
+  await user.type(input, 'Cy{Enter}')
+  await screen.findByRole('button', { name: 'Add Cy' })
+  expect(screen.queryByText('Added Bob')).not.toBeInTheDocument()
+})

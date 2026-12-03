@@ -91,6 +91,7 @@ export default function FriendsPage() {
   async function runSearch(text: string) {
     setSearching(true)
     setSearchError(null)
+    setNotice('')
     setResults(null)
     try {
       setResults(await searchMusicians(text))

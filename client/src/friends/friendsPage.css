@@ -9,14 +9,17 @@
 .friend-list { list-style: none; padding: 0; }
 .friend-list li {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
 }
-.friend-details { display: grid; min-width: 0; overflow-wrap: anywhere; }
+/* On narrow screens a long name wraps in its column; the action keeps its row. */
+.friend-details { display: grid; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.friend-list li > button { flex: none; }
+.friend-note { flex: 0 1 8rem; text-align: end; font-size: 0.875rem; }
 .friends-page button { min-height: 2.75rem; }
 /* Busy and "Added" buttons stay focusable, so they need their own inactive look. */
 .friends-page button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
