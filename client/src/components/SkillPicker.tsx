@@ -1,0 +1,63 @@
+// Checkboxes for the shared skill vocabulary, grouped as the prototype's
+// skill picker (Instruments, Studio). Used for "What do you play?" at sign-up
+// and "What does it need?" when starting a project.
+import type { Skill } from '@exquisite-chorus/shared'
+import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import type { ReactNode } from 'react'
+import './skillPicker.css'
+
+interface Props {
+  /** Prefix for element ids; must be unique on the page. */
+  id: string
+  legend: ReactNode
+  hint?: ReactNode
+  value: readonly Skill[]
+  onChange: (skills: Skill[]) => void
+  /** Shown under the choices and announced to screen readers. */
+  error?: string | null
+}
+
+export default function SkillPicker({ id, legend, hint, value, onChange, error }: Props) {
+  const chosen = new Set<Skill>(value)
+
+  function toggle(skill: Skill) {
+    const next = new Set(chosen)
+    if (next.has(skill)) next.delete(skill)
+    else next.add(skill)
+    // Keep picker order so the request body is stable.
+    onChange(SKILLS.filter((s) => next.has(s)))
+  }
+
+  const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
+
+  return (
+    <fieldset className="skill-picker" aria-describedby={describedBy || undefined} aria-invalid={error ? true : undefined}>
+      <legend>{legend}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className="hint">
+          {hint}
+        </p>
+      )}
+      {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category) => (
+        <div key={category} className="skill-group" role="group" aria-labelledby={`${id}-${category}`}>
+          <p id={`${id}-${category}`} className="skill-group-name">
+            {category}
+          </p>
+          <div className="skill-choices">
+            {SKILL_CATEGORIES[category].map((skill) => (
+              <label key={skill} className="skill-choice">
+                <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
+                {skill}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      {error && (
+        <p id={`${id}-error`} className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}

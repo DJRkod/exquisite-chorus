@@ -1,0 +1,82 @@
+/* Minimal, functional styling for "Start a project". Visual design belongs to
+   the design lead; everything here is scoped under .new-project. */
+.new-project {
+  max-width: 36rem;
+  margin: 2rem auto;
+}
+
+.new-project h1 {
+  margin: 0 0 0.5rem;
+}
+
+.new-project form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.new-project textarea {
+  font: inherit;
+}
+
+.np-tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.np-tags > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.np-key {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.np-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.np-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.np-summary {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.np-summary > div {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  gap: 0.75rem;
+}
+
+.np-summary dt {
+  font-weight: bold;
+}
+
+.np-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .np-summary > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
 
-/** The signed-in shell: header with the user's name and Sign out. */
+/** The signed-in shell: header with the main navigation, the user's name, and Sign out. */
 export default function Layout() {
   const { user, signOut } = useAuth()
   const [error, setError] = useState<string | null>(null)
@@ -21,6 +21,13 @@ export default function Layout() {
     <>
       <header className="app-header">
         <span className="app-name">Exquisite Chorus</span>
+        <nav className="app-nav" aria-label="Main">
+          <NavLink to="/" end>
+            Recordings
+          </NavLink>
+          <NavLink to="/projects/new">Start a project</NavLink>
+          <NavLink to="/friends">Friends</NavLink>
+        </nav>
         <span className="user-name">{user?.displayName}</span>
         <button type="button" onClick={handleSignOut}>
           Sign out

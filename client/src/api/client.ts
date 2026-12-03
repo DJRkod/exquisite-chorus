@@ -6,7 +6,9 @@ import type {
   ApiEnvelope,
   ConfirmUploadRequest,
   CreateUploadRequest,
+  CreateProjectRequest,
   CreateUploadResponse,
+  MusicianDto,
   PlaybackUrlResponse,
   ProjectDto,
   PublicUser,
@@ -112,3 +114,16 @@ export const getProject = (id: string) => request<ProjectDto>('GET', projectPath
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
 export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
+
+// Projects (contract: docs/api.md, added with the projects API). The server attaches a
+// confirmed recording as version 1 when `recordingId` is sent.
+export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
+
+export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+
+// Friends and musician discovery (contract: docs/friends-api.md).
+export const searchMusicians = (search: string) =>
+  request<MusicianDto[]>('GET', `/api/users?search=${encodeURIComponent(search)}`)
+export const listFriends = () => request<MusicianDto[]>('GET', '/api/friends')
+export const addFriend = (id: string) => request<MusicianDto>('POST', `/api/friends/${encodeURIComponent(id)}`)
+export const removeFriend = (id: string) => request<void>('DELETE', `/api/friends/${encodeURIComponent(id)}`)

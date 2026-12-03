@@ -1,0 +1,90 @@
+import session from 'express-session'
+import { Types } from 'mongoose'
+import request from 'supertest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+
+const config = loadConfig({ NODE_ENV: 'test' })
+let app: ReturnType<typeof createApp>
+const password = 'correct horse'
+
+beforeAll(async () => { await User.init() })
+beforeEach(() => {
+  app = createApp(config, { clientDist: null, bcryptRounds: 4, sessionStore: new session.MemoryStore() })
+})
+
+async function signup(name: string, email: string, skills: string[] = []) {
+  const agent = request.agent(app)
+  const res = await agent.post('/api/auth/signup').send({ displayName: name, email, password, skills }).expect(201)
+  return { agent, id: res.body.data.id as string }
+}
+
+describe('Friends API', () => {
+  it('requires authentication for discovery, listing, adding and removing', async () => {
+    const id = new Types.ObjectId().toString()
+    await request(app).get('/api/users?search=A').expect(401)
+    await request(app).get('/api/friends').expect(401)
+    await request(app).post(`/api/friends/${id}`).expect(401)
+    await request(app).delete(`/api/friends/${id}`).expect(401)
+  })
+
+  it('searches display names case-insensitively, excludes self and omits private fields', async () => {
+    const { agent } = await signup('Alice', 'a@example.com')
+    const { id } = await signup('Alicia', 'b@example.com', ['Bass'])
+    await signup('Bob', 'c@example.com')
+    const result = await agent.get('/api/users?search=ALI').expect(200)
+    expect(result.body.data).toEqual([{ id, displayName: 'Alicia', skills: ['Bass'] }])
+    expect(JSON.stringify(result.body)).not.toMatch(/passwordHash|email|friendIds/)
+  })
+
+  it('treats regex characters literally and validates search input', async () => {
+    const { agent } = await signup('Alice', 'a@example.com')
+    const { id } = await signup('Dot.*', 'b@example.com')
+    await signup('Bob', 'c@example.com')
+    const result = await agent.get('/api/users').query({ search: '.*' }).expect(200)
+    expect(result.body.data).toEqual([{ id, displayName: 'Dot.*', skills: [] }])
+    await agent.get('/api/users').expect(400)
+    await agent.get('/api/users').query({ search: '   ' }).expect(400)
+    await agent.get('/api/users').query({ search: 'x'.repeat(51) }).expect(400)
+    await agent.get('/api/users?search=A&search=B').expect(400)
+  })
+
+  it('adds friends idempotently, persists them across sessions, and removes them', async () => {
+    const alice = await signup('Alice', 'a@example.com')
+    const bob = await signup('Bob', 'b@example.com', ['Drums'])
+    expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+    const saved = { id: bob.id, displayName: 'Bob', skills: ['Drums'] }
+    expect((await alice.agent.post(`/api/friends/${bob.id}`).expect(200)).body.data).toEqual(saved)
+    await alice.agent.post(`/api/friends/${bob.id}`).expect(200)
+    const stored = await User.findById(alice.id)
+    expect(stored?.friendIds.map(String)).toEqual([bob.id])
+    expect((await bob.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+    const secondSession = request.agent(app)
+    await secondSession.post('/api/auth/login').send({ email: 'a@example.com', password }).expect(200)
+    expect((await secondSession.get('/api/friends').expect(200)).body.data).toEqual([saved])
+    await bob.agent.delete(`/api/friends/${bob.id}`).expect(204)
+    expect((await secondSession.get('/api/friends').expect(200)).body.data).toEqual([saved])
+    await secondSession.delete(`/api/friends/${bob.id}`).expect(204)
+    await secondSession.delete(`/api/friends/${bob.id}`).expect(204)
+    expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+    expect((await alice.agent.get('/api/auth/me').expect(200)).body.data).not.toHaveProperty('friendIds')
+  })
+
+  it('rejects self, invalid and unknown musician ids', async () => {
+    const { agent, id } = await signup('Alice', 'a@example.com')
+    await agent.post(`/api/friends/${id}`).expect(400)
+    await agent.post('/api/friends/invalid').expect(400)
+    await agent.delete('/api/friends/invalid').expect(400)
+    await agent.post(`/api/friends/${new Types.ObjectId()}`).expect(404)
+  })
+
+  it('omits stale references to deleted musicians', async () => {
+    const alice = await signup('Alice', 'a@example.com')
+    const bob = await signup('Bob', 'b@example.com')
+    await alice.agent.post(`/api/friends/${bob.id}`).expect(200)
+    await User.deleteOne({ _id: bob.id })
+    expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+  })
+})
