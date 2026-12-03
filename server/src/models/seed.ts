@@ -220,7 +220,7 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
       User.findOneAndUpdate(
         { email },
         { displayName: name, skills, passwordHash },
-        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+        { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
       ).orFail(),
     ),
   )
