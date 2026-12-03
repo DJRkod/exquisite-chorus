@@ -7,6 +7,7 @@ import type {
   CreateUploadRequest,
   CreateProjectRequest,
   CreateUploadResponse,
+  MusicianDto,
   PlaybackUrlResponse,
   ProjectDto,
   PublicUser,
@@ -108,3 +109,10 @@ export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET'
 export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+
+// Friends and musician discovery (contract: docs/friends-api.md).
+export const searchMusicians = (search: string) =>
+  request<MusicianDto[]>('GET', `/api/users?search=${encodeURIComponent(search)}`)
+export const listFriends = () => request<MusicianDto[]>('GET', '/api/friends')
+export const addFriend = (id: string) => request<MusicianDto>('POST', `/api/friends/${encodeURIComponent(id)}`)
+export const removeFriend = (id: string) => request<void>('DELETE', `/api/friends/${encodeURIComponent(id)}`)

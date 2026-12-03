@@ -5,6 +5,7 @@ import SignInPage from './auth/SignInPage.tsx'
 import SignUpPage from './auth/SignUpPage.tsx'
 import Layout from './components/Layout.tsx'
 import WakeBanner from './components/WakeBanner.tsx'
+import FriendsPage from './friends/FriendsPage.tsx'
 import NewProjectPage from './projects/NewProjectPage.tsx'
 import RecordingsPage from './recordings/RecordingsPage.tsx'
 
@@ -26,6 +27,7 @@ export default function App() {
           >
             <Route index element={<RecordingsPage />} />
             <Route path="/projects/new" element={<NewProjectPage />} />
+            <Route path="/friends" element={<FriendsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
