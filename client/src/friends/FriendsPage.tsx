@@ -1,8 +1,9 @@
 import type { MusicianDto } from '@exquisite-chorus/shared'
 import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { addFriend, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
+import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../recordings/RecordingsPage.tsx'
 import './friendsPage.css'
 
 function Musician({ musician }: { musician: MusicianDto }) {
@@ -13,6 +14,10 @@ function Musician({ musician }: { musician: MusicianDto }) {
     </div>
   )
 }
+
+const SESSION_EXPIRED = 'Your session expired. Sign in again to continue.'
+
+const isExpired = (err: unknown) => err instanceof ApiError && err.status === 401
 
 export default function FriendsPage() {
   const [friends, setFriends] = useState<MusicianDto[]>([])
@@ -26,6 +31,8 @@ export default function FriendsPage() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  // Set when a request answers 401: the action to run again after signing in.
+  const [expired, setExpired] = useState<{ retry: () => void } | null>(null)
   // Controls stay focusable while a request runs (aria-disabled, not disabled),
   // so keyboard focus never falls back to the top of the page. This ref blocks
   // a second press before the busy state has re-rendered.
@@ -33,16 +40,23 @@ export default function FriendsPage() {
   const searchInput = useRef<HTMLInputElement>(null)
   const friendsHeading = useRef<HTMLHeadingElement>(null)
   const removeButtons = useRef(new Map<string, HTMLButtonElement>())
-  // After a remove, the friend id whose Remove button should get focus, or
-  // 'heading' when the list is now empty.
-  const focusAfterRemove = useRef<string | null>(null)
+  const resultButtons = useRef(new Map<string, HTMLButtonElement>())
+  const expiredBlock = useRef<HTMLDivElement>(null)
+  // Where focus goes once the friends list re-renders after an add or remove.
+  const focusAfterChange = useRef<{ to: 'remove' | 'result'; id: string } | 'heading' | null>(null)
 
   useEffect(() => {
     let active = true
     listFriends().then((data) => {
       if (active) setFriends(data)
     }).catch((err: unknown) => {
-      if (active) setLoadError(errorMessage(err))
+      if (!active) return
+      if (isExpired(err)) {
+        setLoadError('Sign in again to see your friends.')
+        setExpired({ retry: reload })
+      } else {
+        setLoadError(errorMessage(err))
+      }
     }).finally(() => {
       if (active) setLoading(false)
     })
@@ -50,23 +64,39 @@ export default function FriendsPage() {
   }, [retry])
 
   useEffect(() => {
-    const target = focusAfterRemove.current
+    const target = focusAfterChange.current
     if (target === null) return
-    focusAfterRemove.current = null
+    focusAfterChange.current = null
     if (target === 'heading') friendsHeading.current?.focus()
-    else removeButtons.current.get(target)?.focus()
+    else (target.to === 'remove' ? removeButtons : resultButtons).current.get(target.id)?.focus()
   }, [friends])
 
-  async function search(event: FormEvent<HTMLFormElement>) {
+  // Put keyboard users straight into the sign-in form when it appears.
+  useEffect(() => {
+    if (expired) expiredBlock.current?.querySelector('input')?.focus()
+  }, [expired])
+
+  function reload() {
+    setLoading(true)
+    setLoadError(null)
+    setRetry((n) => n + 1)
+  }
+
+  function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (searching || !query.trim()) return
+    void runSearch(query.trim())
+  }
+
+  async function runSearch(text: string) {
     setSearching(true)
     setSearchError(null)
     setResults(null)
     try {
-      setResults(await searchMusicians(query.trim()))
+      setResults(await searchMusicians(text))
     } catch (err) {
-      setSearchError(errorMessage(err))
+      if (isExpired(err)) setExpired({ retry: () => void runSearch(text) })
+      else setSearchError(errorMessage(err))
     } finally {
       setSearching(false)
       searchInput.current?.focus()
@@ -82,18 +112,20 @@ export default function FriendsPage() {
     try {
       if (adding) {
         const saved = await addFriend(person.id)
+        focusAfterChange.current = { to: 'result', id: saved.id }
         setFriends((old) => [...old.filter((friend) => friend.id !== saved.id), saved]
           .sort((a, b) => a.displayName.localeCompare(b.displayName)))
       } else {
         await removeFriend(person.id)
         const index = friends.findIndex((friend) => friend.id === person.id)
         const neighbor = friends[index + 1] ?? friends[index - 1]
-        focusAfterRemove.current = neighbor ? neighbor.id : 'heading'
+        focusAfterChange.current = neighbor ? { to: 'remove', id: neighbor.id } : 'heading'
         setFriends((old) => old.filter((friend) => friend.id !== person.id))
       }
       setNotice(adding ? `Added ${person.displayName}` : `Removed ${person.displayName}`)
     } catch (err) {
-      setActionError(errorMessage(err))
+      if (isExpired(err)) setExpired({ retry: () => void changeFriend(person, adding) })
+      else setActionError(errorMessage(err))
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -106,12 +138,23 @@ export default function FriendsPage() {
       <h1>Friends</h1>
       <p>Save musicians you enjoy collaborating with. No friend request is needed.</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
+      {expired && (
+        <div ref={expiredBlock}>
+          <p className="form-error" role="alert">{SESSION_EXPIRED}</p>
+          <ReauthForm onSignedIn={() => {
+            setExpired(null)
+            // The form is about to disappear; park focus nearby before the retry moves it.
+            friendsHeading.current?.focus()
+            expired.retry()
+          }} />
+        </div>
+      )}
       <p role="status">{notice}</p>
       <section aria-labelledby="saved-friends">
         <h2 id="saved-friends" ref={friendsHeading} tabIndex={-1}>Your friends</h2>
         {loading && <p role="status">Loading friends…</p>}
         {loadError && <div><p className="form-error" role="alert">{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); setLoadError(null); setRetry((n) => n + 1) }}>Try again</button></div>}
+          {!expired && <button type="button" onClick={reload}>Try again</button>}</div>}
         {!loading && !loadError && friends.length === 0 && <p>No friends yet. Find a musician below to get started.</p>}
         {!loading && !loadError && friends.length > 0 && (
           <ul className="friend-list">{friends.map((person) => (
@@ -154,6 +197,10 @@ export default function FriendsPage() {
                 {/* Until the list loads, the page can't know who is already a friend. */}
                 {loading || loadError ? <span className="friend-note">Load your friends first</span> : <button
                   type="button"
+                  ref={(node) => {
+                    if (node) resultButtons.current.set(person.id, node)
+                    else resultButtons.current.delete(person.id)
+                  }}
                   aria-disabled={added || changesDisabled}
                   onClick={() => { if (!added && !changesDisabled) void changeFriend(person, true) }}
                   aria-label={`${added ? 'Added' : 'Add'} ${person.displayName}`}

@@ -161,3 +161,57 @@ describe('search results', () => {
     expect(await within(results).findByRole('button', { name: 'Added Bob' })).toBeInTheDocument()
   })
 })
+
+describe('expired session', () => {
+  const expired = envelope(401, 'Not signed in')
+  /** Answers 401 the first time, then the given reply. */
+  function expiresOnce(reply: Reply) {
+    let calls = 0
+    return () => (calls++ === 0 ? expired : reply)
+  }
+
+  async function signInAgain(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Password'), 'secret-pass')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+  }
+
+  it('offers sign-in and retries the add', async () => {
+    const { fetch } = page({
+      'POST /api/friends/u2': expiresOnce(envelope(200, 'Friend saved', bob)),
+      'POST /api/auth/login': envelope(200, 'Signed in', ada),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Bob{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Add Bob' }))
+    expect(await screen.findByText('Your session expired. Sign in again to continue.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveFocus()
+    await signInAgain(user)
+    const saved = screen.getByRole('region', { name: 'Your friends' })
+    expect(await within(saved).findByText('Bob')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Added Bob' })).toHaveFocus()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST' && init.body === undefined)).toHaveLength(2)
+  })
+
+  it('offers sign-in and reruns the same search', async () => {
+    page({
+      'GET /api/users?search=Bob': expiresOnce(envelope(200, 'OK', [bob])),
+      'POST /api/auth/login': envelope(200, 'Signed in', ada),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Bob{Enter}')
+    expect(await screen.findByText('Your session expired. Sign in again to continue.')).toBeInTheDocument()
+    await signInAgain(user)
+    expect(await screen.findByRole('button', { name: 'Add Bob' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Search by display name')).toHaveFocus()
+  })
+
+  it('shows other failures without the sign-in form', async () => {
+    page({ 'POST /api/friends/u2': envelope(500, 'Could not save friend') })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Bob{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Add Bob' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save friend')
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+  })
+})
