@@ -1,3 +1,4 @@
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import session from 'express-session'
 import { Types } from 'mongoose'
 import request from 'supertest'
@@ -86,5 +87,19 @@ describe('Friends API', () => {
     await alice.agent.post(`/api/friends/${bob.id}`).expect(200)
     await User.deleteOne({ _id: bob.id })
     expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+  })
+})
+
+describe('musician search limit', () => {
+  it('returns at most the shared limit when more musicians match', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await User.insertMany(Array.from({ length: 30 }, (_, i) => ({
+      email: `player${i}@example.com`,
+      displayName: `Player ${String(i).padStart(2, '0')}`,
+      passwordHash: 'not-a-real-hash',
+    })))
+    const result = await agent.get('/api/users').query({ search: 'Player' }).expect(200)
+    expect(result.body.data).toHaveLength(MUSICIAN_SEARCH_LIMIT)
+    expect(MUSICIAN_SEARCH_LIMIT).toBe(25)
   })
 })

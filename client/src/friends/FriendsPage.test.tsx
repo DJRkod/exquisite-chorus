@@ -128,3 +128,36 @@ describe('keyboard focus', () => {
     expect(posts).toHaveLength(1)
   })
 })
+
+describe('search results', () => {
+  const players = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, displayName: `Player ${i}`, skills: [] }))
+
+  it('says there may be more when a search fills the result limit', async () => {
+    page({ 'GET /api/users?search=Player': envelope(200, 'OK', players) })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Player{Enter}')
+    expect(await screen.findByText('Showing 25 results. There may be more, so try a longer name.'))
+      .toHaveAttribute('role', 'status')
+  })
+
+  it('shows no hint when a search returns fewer results than the limit', async () => {
+    page({ 'GET /api/users?search=Player': envelope(200, 'OK', players.slice(0, 3)) })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Player{Enter}')
+    await screen.findByText('Player 2')
+    expect(screen.queryByText(/There may be more/)).not.toBeInTheDocument()
+  })
+
+  it('does not guess who is a friend until the friends list loads', async () => {
+    const { routes } = page({ 'GET /api/friends': envelope(500, 'Could not load friends') })
+    const user = userEvent.setup()
+    await screen.findByRole('button', { name: 'Try again' })
+    await user.type(screen.getByLabelText('Search by display name'), 'Bob{Enter}')
+    const results = screen.getByRole('region', { name: 'Find musicians' })
+    expect(await within(results).findByText('Load your friends first')).toBeInTheDocument()
+    expect(within(results).queryByRole('button', { name: /Add/ })).not.toBeInTheDocument()
+    routes['GET /api/friends'] = envelope(200, 'OK', [bob])
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await within(results).findByRole('button', { name: 'Added Bob' })).toBeInTheDocument()
+  })
+})

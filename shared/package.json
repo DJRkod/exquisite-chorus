@@ -11,6 +11,10 @@
     "./vocabulary": {
       "types": "./src/vocabulary.ts",
       "default": "./src/vocabulary.ts"
+    },
+    "./friends": {
+      "types": "./src/friends.ts",
+      "default": "./src/friends.ts"
     }
   },
   "scripts": {

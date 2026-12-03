@@ -1,4 +1,5 @@
 import type { MusicianDto } from '@exquisite-chorus/shared'
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { addFriend, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
@@ -140,6 +141,9 @@ export default function FriendsPage() {
         {searching && <p role="status">Searching…</p>}
         {searchError && <p className="form-error" role="alert">{searchError}</p>}
         {results?.length === 0 && <p>No matching musicians.</p>}
+        {results?.length === MUSICIAN_SEARCH_LIMIT && (
+          <p role="status">Showing {MUSICIAN_SEARCH_LIMIT} results. There may be more, so try a longer name.</p>
+        )}
         {results && results.length > 0 && (
           <ul className="friend-list">{results.map((person) => {
             const added = friends.some((friend) => friend.id === person.id)
@@ -147,12 +151,13 @@ export default function FriendsPage() {
             return (
               <li key={person.id}>
                 <Musician musician={person} />
-                <button
+                {/* Until the list loads, the page can't know who is already a friend. */}
+                {loading || loadError ? <span className="friend-note">Load your friends first</span> : <button
                   type="button"
                   aria-disabled={added || changesDisabled}
                   onClick={() => { if (!added && !changesDisabled) void changeFriend(person, true) }}
                   aria-label={`${added ? 'Added' : 'Add'} ${person.displayName}`}
-                >{added ? 'Added' : 'Add friend'}</button>
+                >{added ? 'Added' : 'Add friend'}</button>}
               </li>
             )
           })}</ul>

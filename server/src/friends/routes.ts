@@ -1,12 +1,11 @@
 // Friends are one-way bookmarks, not mutual requests. All routes need a session.
 import type { MusicianDto, Skill } from '@exquisite-chorus/shared'
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import { Router } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { DISPLAY_NAME_MAX, User } from '../auth/user.model.js'
 import { HttpError, respond } from '../http.js'
-
-const SEARCH_LIMIT = 25
 
 function musician(user: { _id: unknown; displayName: string; skills?: Skill[] }): MusicianDto {
   return { id: String(user._id), displayName: user.displayName, skills: user.skills ?? [] }
@@ -32,7 +31,7 @@ export function friendsRouter(): Router {
     const users = await User.find({
       _id: { $ne: req.user!._id },
       displayName: { $regex: escaped, $options: 'i' },
-    }).select('displayName skills').sort({ displayName: 1, _id: 1 }).limit(SEARCH_LIMIT).lean()
+    }).select('displayName skills').sort({ displayName: 1, _id: 1 }).limit(MUSICIAN_SEARCH_LIMIT).lean()
     respond<MusicianDto[]>(res, 200, 'OK', users.map(musician))
   })
 
