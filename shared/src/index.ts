@@ -9,6 +9,7 @@ export interface ApiEnvelope<T> {
 }
 
 export type { PublicUser, SignInRequest, SignUpRequest } from './auth.js'
+export type { MusicianDto } from './friends.js'
 export type {
   ConfirmUploadRequest,
   CreateUploadRequest,

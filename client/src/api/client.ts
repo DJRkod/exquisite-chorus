@@ -1,12 +1,16 @@
 // Typed fetch wrapper for the same-origin API (KTD2). Every response body is
 // the server's { message, data } envelope; success resolves to data, failure
 // rejects with an ApiError.
+import type { VersionNode } from '../projects/types.ts'
 import type {
   ApiEnvelope,
   ConfirmUploadRequest,
   CreateUploadRequest,
+  CreateProjectRequest,
   CreateUploadResponse,
+  MusicianDto,
   PlaybackUrlResponse,
+  ProjectDto,
   PublicUser,
   RecordingDto,
   SignInRequest,
@@ -100,3 +104,26 @@ export const createUpload = (input: CreateUploadRequest) =>
 export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
   request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
 export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
+
+// Projects. The server routes are not built yet; these follow the paths
+// shared/src/projects.ts anticipates, plus a proposed approval route.
+const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`
+const approvalPath = (id: string, version: number) => `${projectPath(id)}/contributions/${version}/approval`
+
+export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
+export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
+export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
+export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
+
+// Projects (contract: docs/api.md, added with the projects API). The server attaches a
+// confirmed recording as version 1 when `recordingId` is sent.
+export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
+
+export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+
+// Friends and musician discovery (contract: docs/friends-api.md).
+export const searchMusicians = (search: string) =>
+  request<MusicianDto[]>('GET', `/api/users?search=${encodeURIComponent(search)}`)
+export const listFriends = () => request<MusicianDto[]>('GET', '/api/friends')
+export const addFriend = (id: string) => request<MusicianDto>('POST', `/api/friends/${encodeURIComponent(id)}`)
+export const removeFriend = (id: string) => request<void>('DELETE', `/api/friends/${encodeURIComponent(id)}`)
