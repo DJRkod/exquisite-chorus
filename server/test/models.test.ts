@@ -17,7 +17,7 @@ import {
 import { createApp } from '../src/app.js'
 import { User, toPublicUser } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
-import { Contribution, ORIGINAL_TRACK_NOTE } from '../src/models/contribution.model.js'
+import { Contribution, ORIGINAL_TRACK_NOTE, toContributionDto } from '../src/models/contribution.model.js'
 import { Project, toProjectDto } from '../src/models/project.model.js'
 import { DEMO_PASSWORD, seedDatabase } from '../src/models/seed.js'
 import { Recording } from '../src/recordings/recording.model.js'
@@ -151,6 +151,30 @@ describe('Contribution model', () => {
 
     const again = Contribution.create({ project: project._id, contributor: owner._id, version: 2, note: 'Duplicate' })
     await expect(again).rejects.toMatchObject({ code: 11000 })
+  })
+
+  it('persists branching metadata and defaults legacy versions in the DTO', async () => {
+    const { owner, project } = await projectWithContributor()
+    const original = await Contribution.create({ project: project._id, contributor: owner._id, version: 1 })
+    const legacy = await Contribution.create({ project: project._id, contributor: owner._id, version: 2 })
+    const branch = await Contribution.create({ project: project._id, contributor: owner._id, version: 3, parentVersion: 1, approved: true, skillsAdded: ['Bass'] })
+    const stored = await Contribution.findById(branch._id).lean().orFail()
+    expect(stored).toMatchObject({ parentVersion: 1, approved: true, skillsAdded: ['Bass'] })
+    expect(toContributionDto(stored)).toMatchObject({ version: 3, parentVersion: 1, approved: true, skillsAdded: ['Bass'] })
+    // Test absent fields on old lean documents, not just Mongoose defaults.
+    const { parentVersion: _parent, approved: _approved, skillsAdded: _skills, ...old } = legacy.toObject()
+    expect(toContributionDto(old)).toMatchObject({ version: 2, parentVersion: 1, approved: false, skillsAdded: [] })
+    expect(toContributionDto(original)).toMatchObject({ version: 1, parentVersion: null, approved: false, skillsAdded: [] })
+  })
+
+  it('rejects invalid parent numbers and unknown added skills', async () => {
+    const { owner, project } = await projectWithContributor()
+    const base = { project: project._id, contributor: owner._id, version: 3 }
+    for (const parentVersion of [0, 1.5, 3, 4, null]) {
+      await expect(Contribution.create({ ...base, parentVersion })).rejects.toThrow()
+    }
+    await expect(Contribution.create({ ...base, version: 1, parentVersion: 1 })).rejects.toThrow()
+    await expect(Contribution.create({ ...base, parentVersion: 1, skillsAdded: ['Triangle'] } as never)).rejects.toThrow()
   })
 
   it('rejects version 0 and an over-long note', async () => {
