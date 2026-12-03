@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
-import { envelope, type Routes } from '../test/fakeApi.ts'
+import { describe, expect, it } from 'vitest'
+import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 const ada = { id: 'u1', email: 'ada@example.com', displayName: 'Ada', skills: ['Guitar'] }
@@ -61,4 +61,70 @@ it('redirects signed-out visitors to sign in', async () => {
   // Navigation happens after the initial health and session requests.
   await screen.findByRole('button', { name: /sign in/i })
   expect(screen.getByTestId('address')).toHaveTextContent('/signin')
+})
+
+const cy = { id: 'u3', displayName: 'Cy', skills: [] }
+
+describe('keyboard focus', () => {
+  it('keeps focus on the search input after a search', async () => {
+    page()
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText('Search by display name')
+    await user.type(input, 'Bob{Enter}')
+    await screen.findByRole('button', { name: 'Add Bob' })
+    expect(input).toHaveFocus()
+  })
+
+  it('keeps focus on the search input when a search fails', async () => {
+    page({ 'GET /api/users?search=Bob': envelope(500, 'Search failed') })
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText('Search by display name')
+    await user.type(input, 'Bob')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Search failed')
+    expect(input).toHaveFocus()
+  })
+
+  it("keeps focus on the result's action after adding", async () => {
+    page()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Bob{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Add Bob' }))
+    const added = await screen.findByRole('button', { name: 'Added Bob' })
+    expect(added).toHaveTextContent('Added')
+    expect(added).toHaveFocus()
+  })
+
+  it("moves focus to the next friend's Remove button after a remove", async () => {
+    page({ 'GET /api/friends': envelope(200, 'OK', [bob, cy]) })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Remove Bob' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove Bob' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Remove Cy' })).toHaveFocus()
+  })
+
+  it('moves focus to the friends heading after removing the last friend', async () => {
+    page({ 'GET /api/friends': envelope(200, 'OK', [bob]) })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Remove Bob' }))
+    await screen.findByText(/No friends yet/)
+    expect(screen.getByRole('heading', { name: 'Your friends' })).toHaveFocus()
+  })
+
+  it('sends one request when Add is pressed twice while the first is pending', async () => {
+    let finish: (reply: Reply) => void = () => {}
+    const { fetch } = page({
+      'POST /api/friends/u2': () => new Promise<Reply>((resolve) => { finish = resolve }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search by display name'), 'Bob{Enter}')
+    const add = await screen.findByRole('button', { name: 'Add Bob' })
+    await user.click(add)
+    await user.click(add)
+    expect(add).toHaveFocus()
+    finish(envelope(200, 'Friend saved', bob))
+    await screen.findByRole('button', { name: 'Added Bob' })
+    const posts = fetch.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts).toHaveLength(1)
+  })
 })
