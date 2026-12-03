@@ -23,22 +23,34 @@ function fold(text: string): string {
     .join('')
 }
 
-/** Each plain letter mapped to itself plus its accented forms (Latin-1 and Latin Extended-A). */
+/**
+ * Each plain letter mapped to itself plus its accented forms, from Latin-1
+ * through Latin Extended-B and the Latin Extended Additional block (which
+ * holds Vietnamese letters such as ễ).
+ */
 const ACCENTED_FORMS = new Map<string, string>()
-for (let code = 0xc0; code <= 0x17f; code++) {
-  const ch = String.fromCharCode(code)
-  const plain = fold(ch)
-  if (/^[a-z]$/.test(plain) && plain !== ch.toLowerCase()) {
-    ACCENTED_FORMS.set(plain, (ACCENTED_FORMS.get(plain) ?? plain) + ch)
+for (const [first, last] of [[0xc0, 0x24f], [0x1e00, 0x1eff]]) {
+  for (let code = first; code <= last; code++) {
+    const ch = String.fromCharCode(code)
+    const plain = fold(ch)
+    if (/^[a-z]$/.test(plain) && plain !== ch.toLowerCase()) {
+      ACCENTED_FORMS.set(plain, (ACCENTED_FORMS.get(plain) ?? plain) + ch)
+    }
   }
 }
 
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Treat search as literal text, not a user-provided regular expression. Each
+// letter's class also keeps the typed character, so a name always matches
+// itself even when its letter is missing from the table.
 function searchPattern(text: string): string {
-  return [...fold(text)]
+  return [...text]
     .map((ch) => {
-      const forms = ACCENTED_FORMS.get(ch)
-      // Treat search as literal text, not a user-provided regular expression.
-      return forms ? `[${forms}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const plain = fold(ch)
+      const forms = ACCENTED_FORMS.get(plain)
+      if (!forms) return escapeRegex(ch)
+      return `[${forms.includes(ch) ? forms : forms + ch}]`
     })
     .join('')
 }

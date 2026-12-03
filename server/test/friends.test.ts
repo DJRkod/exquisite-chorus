@@ -128,6 +128,14 @@ describe('accent-insensitive musician search', () => {
     expect(await namesFor(agent, '.*')).toEqual(['Dot.*'])
   })
 
+  it('still finds names whose letters are outside the common accent range', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await seedNames('Nguyễn', 'Ǎna')
+    expect(await namesFor(agent, 'Nguyễn')).toEqual(['Nguyễn'])
+    expect(await namesFor(agent, 'nguyen')).toEqual(['Nguyễn'])
+    expect(await namesFor(agent, 'Ǎna')).toEqual(['Ǎna'])
+  })
+
   it('still accepts 50 characters and rejects 51', async () => {
     const { agent } = await signup('Searcher', 'searcher@example.com')
     await agent.get('/api/users').query({ search: 'é'.repeat(50) }).expect(200)
