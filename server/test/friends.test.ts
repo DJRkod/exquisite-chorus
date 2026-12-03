@@ -1,3 +1,4 @@
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import session from 'express-session'
 import { Types } from 'mongoose'
 import request from 'supertest'
@@ -86,5 +87,58 @@ describe('Friends API', () => {
     await alice.agent.post(`/api/friends/${bob.id}`).expect(200)
     await User.deleteOne({ _id: bob.id })
     expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
+  })
+})
+
+describe('musician search limit', () => {
+  it('returns at most the shared limit when more musicians match', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await User.insertMany(Array.from({ length: 30 }, (_, i) => ({
+      email: `player${i}@example.com`,
+      displayName: `Player ${String(i).padStart(2, '0')}`,
+      passwordHash: 'not-a-real-hash',
+    })))
+    const result = await agent.get('/api/users').query({ search: 'Player' }).expect(200)
+    expect(result.body.data).toHaveLength(MUSICIAN_SEARCH_LIMIT)
+    expect(MUSICIAN_SEARCH_LIMIT).toBe(25)
+  })
+})
+
+describe('accent-insensitive musician search', () => {
+  async function seedNames(...names: string[]) {
+    await User.insertMany(names.map((displayName, i) => ({
+      email: `accent${i}@example.com`,
+      displayName,
+      passwordHash: 'not-a-real-hash',
+    })))
+  }
+  async function namesFor(agent: request.Agent, search: string) {
+    const res = await agent.get('/api/users').query({ search }).expect(200)
+    return (res.body.data as { displayName: string }[]).map((m) => m.displayName)
+  }
+
+  it('matches accented names from plain letters and plain names from accented letters', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await seedNames('Zoë Ünicode', 'Zoe Plain', 'Bjørn', 'Bjorn', 'Dot.*', 'Bob')
+    expect(await namesFor(agent, 'zoe')).toEqual(['Zoe Plain', 'Zoë Ünicode'])
+    expect(await namesFor(agent, 'ZOË')).toEqual(['Zoe Plain', 'Zoë Ünicode'])
+    expect(await namesFor(agent, 'unicode')).toEqual(['Zoë Ünicode'])
+    expect(await namesFor(agent, 'bjorn')).toEqual(['Bjorn', 'Bjørn'])
+    expect(await namesFor(agent, 'bjørn')).toEqual(['Bjorn', 'Bjørn'])
+    expect(await namesFor(agent, '.*')).toEqual(['Dot.*'])
+  })
+
+  it('still finds names whose letters are outside the common accent range', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await seedNames('Nguyễn', 'Ǎna')
+    expect(await namesFor(agent, 'Nguyễn')).toEqual(['Nguyễn'])
+    expect(await namesFor(agent, 'nguyen')).toEqual(['Nguyễn'])
+    expect(await namesFor(agent, 'Ǎna')).toEqual(['Ǎna'])
+  })
+
+  it('still accepts 50 characters and rejects 51', async () => {
+    const { agent } = await signup('Searcher', 'searcher@example.com')
+    await agent.get('/api/users').query({ search: 'é'.repeat(50) }).expect(200)
+    await agent.get('/api/users').query({ search: 'é'.repeat(51) }).expect(400)
   })
 })

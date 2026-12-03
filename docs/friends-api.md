@@ -14,7 +14,7 @@ DTO is `{ id: string, displayName: string, skills: Skill[] }` (shared type
 
 | Method | Path | Success | Behavior |
 | --- | --- | --- | --- |
-| GET | `/api/users?search=Bob` | 200, `MusicianDto[]` | Case-insensitive literal display-name substring, excludes self; first 25 results sorted by name/id. Search must be 1–50 trimmed characters. |
+| GET | `/api/users?search=Bob` | 200, `MusicianDto[]` | Case- and accent-insensitive literal display-name substring ("zoe" finds "Zoë" and the reverse), excludes self; first 25 results sorted by name/id. Search must be 1–50 trimmed characters. |
 | GET | `/api/friends` | 200, `MusicianDto[]` | Current user's saved musicians, sorted by name/id. |
 | POST | `/api/friends/:userId` | 200, `MusicianDto` | Save an existing musician. No body. Repeated adds are idempotent. |
 | DELETE | `/api/friends/:userId` | 204, no body | Remove the saved musician; repeat removal is harmless. |
