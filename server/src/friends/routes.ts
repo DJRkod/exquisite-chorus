@@ -33,7 +33,6 @@ for (let code = 0xc0; code <= 0x17f; code++) {
   }
 }
 
-/** A case- and accent-insensitive pattern that matches the search text literally. */
 function searchPattern(text: string): string {
   return [...fold(text)]
     .map((ch) => {

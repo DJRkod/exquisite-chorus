@@ -1,6 +1,6 @@
 import type { MusicianDto } from '@exquisite-chorus/shared'
 import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../recordings/RecordingsPage.tsx'
@@ -18,6 +18,12 @@ function Musician({ musician }: { musician: MusicianDto }) {
 const SESSION_EXPIRED = 'Your session expired. Sign in again to continue.'
 
 const isExpired = (err: unknown) => err instanceof ApiError && err.status === 401
+
+/** A ref callback that keeps `buttons` in step with the button rendered for `id`. */
+const track = (buttons: RefObject<Map<string, HTMLButtonElement>>, id: string) => (node: HTMLButtonElement | null) => {
+  if (node) buttons.current.set(id, node)
+  else buttons.current.delete(id)
+}
 
 export default function FriendsPage() {
   const [friends, setFriends] = useState<MusicianDto[]>([])
@@ -133,7 +139,9 @@ export default function FriendsPage() {
     }
   }
 
-  const changesDisabled = busy || loading || loadError !== null
+  // Until the list loads, the page can't know who is already a friend.
+  const friendsKnown = !loading && loadError === null
+  const changesDisabled = busy || !friendsKnown
   return (
     <main className="friends-page">
       <h1>Friends</h1>
@@ -163,10 +171,7 @@ export default function FriendsPage() {
               <Musician musician={person} />
               <button
                 type="button"
-                ref={(node) => {
-                  if (node) removeButtons.current.set(person.id, node)
-                  else removeButtons.current.delete(person.id)
-                }}
+                ref={track(removeButtons, person.id)}
                 aria-disabled={changesDisabled}
                 onClick={() => { if (!changesDisabled) void changeFriend(person, false) }}
                 aria-label={`Remove ${person.displayName}`}
@@ -195,13 +200,9 @@ export default function FriendsPage() {
             return (
               <li key={person.id}>
                 <Musician musician={person} />
-                {/* Until the list loads, the page can't know who is already a friend. */}
-                {loading || loadError ? <span className="friend-note">Load your friends first</span> : <button
+                {!friendsKnown ? <span className="friend-note">Load your friends first</span> : <button
                   type="button"
-                  ref={(node) => {
-                    if (node) resultButtons.current.set(person.id, node)
-                    else resultButtons.current.delete(person.id)
-                  }}
+                  ref={track(resultButtons, person.id)}
                   aria-disabled={added || changesDisabled}
                   onClick={() => { if (!added && !changesDisabled) void changeFriend(person, true) }}
                   aria-label={`${added ? 'Added' : 'Add'} ${person.displayName}`}
