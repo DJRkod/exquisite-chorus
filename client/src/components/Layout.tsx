@@ -26,6 +26,7 @@ export default function Layout() {
             Recordings
           </NavLink>
           <NavLink to="/projects/new">Start a project</NavLink>
+          <NavLink to="/friends">Friends</NavLink>
         </nav>
         <span className="user-name">{user?.displayName}</span>
         <button type="button" onClick={handleSignOut}>

@@ -4,7 +4,7 @@
 // project needs.
 import type { PublicUser, Skill } from '@exquisite-chorus/shared'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
-import { model, Schema, type HydratedDocument } from 'mongoose'
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
 export const DISPLAY_NAME_MAX = 50
 
@@ -13,6 +13,8 @@ export interface UserFields {
   displayName: string
   passwordHash: string
   skills: Skill[]
+  /** One-way saved collaborators; never exposed by the account DTO. */
+  friendIds: Types.ObjectId[]
 }
 
 const userSchema = new Schema<UserFields>(
@@ -21,6 +23,7 @@ const userSchema = new Schema<UserFields>(
     displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: DISPLAY_NAME_MAX },
     passwordHash: { type: String, required: true },
     skills: { type: [String], enum: [...SKILLS], default: [] },
+    friendIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
   },
   {
     timestamps: true,
