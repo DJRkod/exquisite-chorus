@@ -53,6 +53,13 @@ function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/** A copy of the set without the id. */
+function without(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set)
+  next.delete(id)
+  return next
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function formatDate(iso: string): string {
@@ -368,18 +375,13 @@ export default function RecordingsPage() {
     setDeleteNotice(null)
     setDeleteError(null)
     setDeleting((current) => new Set(current).add(rec.id))
-    const done = () =>
-      setDeleting((current) => {
-        const next = new Set(current)
-        next.delete(rec.id)
-        return next
-      })
+    const done = () => setDeleting((current) => without(current, rec.id))
 
     try {
       await deleteRecording(rec.id)
     } catch (err) {
-      // 404: it is already gone, which is what was asked for.
-      if (!(err instanceof ApiError && err.status === 404)) {
+      const alreadyGone = err instanceof ApiError && err.status === 404
+      if (!alreadyGone) {
         if (!mounted.current) return
         done()
         if (err instanceof ApiError && err.status === 409) {
@@ -401,11 +403,7 @@ export default function RecordingsPage() {
 
     if (single?.id === rec.id) stopSingle()
     if (together !== 'idle' && selected.has(rec.id)) stopTogether()
-    setSelected((current) => {
-      const next = new Set(current)
-      next.delete(rec.id)
-      return next
-    })
+    setSelected((current) => without(current, rec.id))
     setList((current) => {
       if (current.status !== 'ready') return current
       const index = current.items.findIndex((item) => item.id === rec.id)
