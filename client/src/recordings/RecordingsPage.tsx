@@ -114,6 +114,12 @@ export default function RecordingsPage() {
   const libraryHeading = useRef<HTMLHeadingElement>(null)
   const playButtons = useRef(new Map<string, HTMLButtonElement>())
   const focusAfterDelete = useRef<{ id: string } | 'heading' | null>(null)
+  // Playback as of the latest render, for a delete that finishes after the
+  // user started or stopped something while it was in flight.
+  const playbackNow = useRef({ single, together, selected })
+  useEffect(() => {
+    playbackNow.current = { single, together, selected }
+  })
 
   // Release the mic, the preview URL, and any playing audio on the way out.
   useEffect(() => {
@@ -385,13 +391,12 @@ export default function RecordingsPage() {
         if (!mounted.current) return
         done()
         if (err instanceof ApiError && err.status === 409) {
-          // Its Delete button is about to disappear; keep focus in the row.
-          focusAfterDelete.current = { id: rec.id }
-          setList((current) =>
-            current.status === 'ready'
-              ? { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
-              : current,
-          )
+          setList((current) => {
+            if (current.status !== 'ready') return current
+            // Its Delete button is about to disappear; keep focus in the row.
+            focusAfterDelete.current = { id: rec.id }
+            return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
+          })
           setDeleteError(`Your recording from ${when} is used in a project, so it can't be deleted.`)
         } else {
           setDeleteError(`Couldn't delete your recording from ${when}. Try again.`)
@@ -401,8 +406,9 @@ export default function RecordingsPage() {
     }
     if (!mounted.current) return
 
-    if (single?.id === rec.id) stopSingle()
-    if (together !== 'idle' && selected.has(rec.id)) stopTogether()
+    const now = playbackNow.current
+    if (now.single?.id === rec.id) stopSingle()
+    if (now.together !== 'idle' && now.selected.has(rec.id)) stopTogether()
     setSelected((current) => without(current, rec.id))
     setList((current) => {
       if (current.status !== 'ready') return current

@@ -584,6 +584,48 @@ describe('RecordingsPage delete', () => {
     expect(screen.getByText('Select two or more recordings to play them together.')).toBeInTheDocument()
   })
 
+  it('stops playback started on the row while its delete was in flight', async () => {
+    confirmWith(true)
+    const pending = held({ status: 204 })
+    page({
+      'DELETE /api/recordings/m1': pending.route,
+      'GET /api/recordings/m1/playback-url': envelope(200, 'OK', { url: 'https://s3/m1', expiresAt: 'x' }),
+    }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await user.click(within(adaRows()[0]).getByRole('button', { name: /^Play/ }))
+    await within(adaRows()[0]).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+    pending.release()
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('stops Play together when one of its recordings is deleted', async () => {
+    confirmWith(true)
+    page({
+      'DELETE /api/recordings/m1': { status: 204 },
+      'GET /api/recordings/m1/playback-url': envelope(200, 'OK', { url: 'https://s3/m1', expiresAt: 'x' }),
+      'GET https://s3/m1': { status: 200, body: 'bytes' },
+    }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+    await user.click(within(rowFor('Ada Lovelace')).getByRole('checkbox'))
+    await user.click(within(rowFor('Grace Hopper')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Play together' }))
+    await screen.findByRole('button', { name: 'Stop playing together' })
+    const ctx = FakeAudioContext.instances.at(-1)!
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await screen.findByText(/^Deleted your recording/)
+
+    for (const source of ctx.sources) expect(source.stop).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Play together' })).toBeDisabled()
+  })
+
   it('stops playback of the recording being deleted', async () => {
     confirmWith(true)
     page({

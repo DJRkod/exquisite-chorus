@@ -521,6 +521,72 @@ describe('DELETE /api/recordings/:id', () => {
     expect(await Recording.findById(id)).toBeNull()
   })
 
+  it('refuses to attach a recording that is partway through being deleted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const app = makeApp()
+    const { agent } = await signedIn(app)
+    const { id } = await readyRecording(agent)
+    s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 is down'))
+    await agent.delete(`/api/recordings/${id}`).expect(500)
+
+    const attach = await agent.post('/api/projects').send({ ...project, recordingId: id })
+
+    expect(attach.status).toBe(409)
+    expect((await Recording.findById(id).lean())?.project).toBeUndefined()
+  })
+
+  /**
+   * Runs `between` after the delete route has read the recording and just
+   * before its conditional update, the window a concurrent request can hit.
+   */
+  function interleaveBeforeMark(between: () => Promise<unknown>) {
+    const original = Recording.updateOne.bind(Recording)
+    vi.spyOn(Recording, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      between().then(() => original(...args))) as unknown as typeof Recording.updateOne)
+  }
+
+  it('answers 409 and deletes nothing when a project claims the recording mid-delete', async () => {
+    const app = makeApp()
+    const { agent } = await signedIn(app)
+    const { id } = await readyRecording(agent)
+    interleaveBeforeMark(() =>
+      Recording.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(id) },
+        { $set: { project: new mongoose.Types.ObjectId() } },
+      ),
+    )
+
+    const res = await agent.delete(`/api/recordings/${id}`)
+
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('Used in a project')
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    expect(await Recording.findById(id)).toMatchObject({ status: 'ready' })
+  })
+
+  it('answers 404 when the recording disappears mid-delete', async () => {
+    const app = makeApp()
+    const { agent } = await signedIn(app)
+    const { id } = await readyRecording(agent)
+    interleaveBeforeMark(() => Recording.collection.deleteOne({ _id: new mongoose.Types.ObjectId(id) }))
+
+    await agent.delete(`/api/recordings/${id}`).expect(404)
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+  })
+
+  it('finishes the delete when a concurrent delete marked it first', async () => {
+    const app = makeApp()
+    const { agent } = await signedIn(app)
+    const { id } = await readyRecording(agent)
+    interleaveBeforeMark(() =>
+      Recording.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $set: { status: 'deleting' } }),
+    )
+
+    await agent.delete(`/api/recordings/${id}`).expect(204)
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(1)
+    expect(await Recording.findById(id)).toBeNull()
+  })
+
   it('answers 404 when the same delete is repeated after it succeeded', async () => {
     const app = makeApp()
     const { agent } = await signedIn(app)

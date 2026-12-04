@@ -213,15 +213,16 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
     const ownedProjects = await Project.find({ owner: { $in: previousIds } }).select({ _id: 1 }).lean()
     const ownedProjectIds = ownedProjects.map((p) => p._id)
     const doomed = { $or: [{ contributor: { $in: previousIds } }, { project: { $in: ownedProjectIds } }] }
-    // Release the audio those versions used, or it would stay marked as used
-    // in a project and its owner could never delete it.
     const usedRecordings = await Contribution.distinct('recording', doomed)
+    await Contribution.deleteMany(doomed)
+    await Project.deleteMany({ owner: { $in: previousIds } })
+    // Release the audio those versions used, or it would stay marked as used
+    // in a project and its owner could never delete it. This runs last, so a
+    // failure part way leaves recordings attached rather than deletable.
     await Recording.updateMany(
       { $or: [{ _id: { $in: usedRecordings } }, { project: { $in: ownedProjectIds } }] },
       { $unset: { project: 1 } },
     )
-    await Contribution.deleteMany(doomed)
-    await Project.deleteMany({ owner: { $in: previousIds } })
   }
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12)
