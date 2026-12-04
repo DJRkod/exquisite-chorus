@@ -1,4 +1,4 @@
-// Project and contribution request/response shapes for the future
+// Project and contribution request/response shapes for the
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
 import type { Skill } from './vocabulary.js'
@@ -9,7 +9,7 @@ export type ProjectStatus = 'open' | 'closed'
 export interface ProjectDto {
   id: string
   ownerId: string
-  /** Present in feed and list responses. */
+  /** Present when the owner is available in detail and list responses. */
   ownerDisplayName?: string
   title: string
   description: string | null
@@ -22,7 +22,7 @@ export interface ProjectDto {
   /** What kinds of contribution the project is asking for. */
   needs: Skill[]
   status: ProjectStatus
-  /** Version of the current mix; 1 is the owner's original track. */
+  /** Highest published version number, not a canonical mix; 1 is the original. */
   currentVersion: number
   /** ISO 8601. */
   createdAt: string
@@ -39,6 +39,12 @@ export interface ContributionDto {
   contributorDisplayName?: string
   /** 1 is the owner's original track. */
   version: number
+  /** Null for the original; otherwise the version this mix builds on. */
+  parentVersion?: number | null
+  /** Whether the project owner approved this version. */
+  approved?: boolean
+  /** Musical skills added by this version. */
+  skillsAdded?: Skill[]
   /** What changed, e.g. 'Added brushed drums'. */
   note: string | null
   /** The recording behind this version, once the upload is confirmed. */
@@ -50,6 +56,8 @@ export interface ContributionDto {
 /** POST /api/projects body. Every tag is optional (README: "all optional"). */
 export interface CreateProjectRequest {
   title: string
+  /** ID returned by the recording upload and confirmation flow. */
+  recordingId?: string
   description?: string
   bpm?: number
   musicalKey?: string
@@ -63,4 +71,31 @@ export interface CreateProjectRequest {
 export interface CreateContributionRequest {
   note?: string
   recordingId?: string
+  /** Existing version to branch from; omit to use the highest published version. */
+  baseVersion?: number
+  skillsAdded?: Skill[]
+  /** Skills requested for the next version; omit to keep the existing needs. */
+  needs?: Skill[]
+}
+
+/** PATCH /api/projects/:id: omit unchanged fields; null clears optional tags. */
+export interface UpdateProjectRequest {
+  title?: string
+  description?: string | null
+  bpm?: number | null
+  musicalKey?: string | null
+  genre?: string | null
+  mood?: string | null
+  needs?: Skill[]
+  status?: ProjectStatus
+}
+
+/** GET /api/tags: choices from the same vocabulary used by the models. */
+export interface TagOptionsDto {
+  skills: Skill[]
+  genres: string[]
+  moods: string[]
+  musicalKeys: string[]
+  bpmMin: number
+  bpmMax: number
 }

@@ -6,7 +6,8 @@
 // `recording` stays optional: the recording endpoints (upload/confirm) already
 // exist, and a contribution links to one once that wiring is built; a lyrics
 // contribution may carry only a note.
-import type { ContributionDto } from '@exquisite-chorus/shared'
+import type { ContributionDto, Skill } from '@exquisite-chorus/shared'
+import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
 export const NOTE_MAX = 500
@@ -17,6 +18,10 @@ export interface ContributionFields {
   contributor: Types.ObjectId
   /** 1 = the owner's original track; one document per version. */
   version: number
+  /** Absent on legacy entries; null for the original, otherwise an older version. */
+  parentVersion?: number | null
+  approved?: boolean
+  skillsAdded?: Skill[]
   /** What changed in this version, e.g. 'Added brushed drums'. */
   note?: string
   /** The Recording behind this version, once an upload is attached. */
@@ -29,7 +34,20 @@ const contributionSchema = new Schema<ContributionFields>(
   {
     project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
     contributor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    version: { type: Number, required: true, min: 1 },
+    version: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    parentVersion: {
+      type: Number,
+      validate: {
+        validator(this: ContributionFields, parent: number | null) {
+          return this.version === 1
+            ? parent === null
+            : parent !== null && Number.isSafeInteger(parent) && parent >= 1 && parent < this.version
+        },
+        message: 'Parent must be null for the original or an earlier version',
+      },
+    },
+    approved: { type: Boolean, default: false },
+    skillsAdded: { type: [String], enum: [...SKILLS], default: [] },
     note: { type: String, trim: true, maxlength: NOTE_MAX },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
   },
@@ -53,7 +71,7 @@ export type ContributionDocument = HydratedDocument<ContributionFields>
 
 /** The client-facing shape, from a document or a lean object. */
 export function toContributionDto(
-  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt'> & {
+  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded'> & {
     _id: unknown
   },
   contributorDisplayName?: string,
@@ -64,6 +82,10 @@ export function toContributionDto(
     contributorId: String(contribution.contributor),
     ...(contributorDisplayName === undefined ? {} : { contributorDisplayName }),
     version: contribution.version,
+    // Legacy seed data had only consecutive version numbers. Do not require a migration.
+    parentVersion: contribution.version === 1 ? null : (contribution.parentVersion ?? contribution.version - 1),
+    approved: contribution.approved ?? false,
+    skillsAdded: contribution.skillsAdded ?? [],
     note: contribution.note ?? null,
     recordingId: contribution.recording ? String(contribution.recording) : null,
     createdAt: new Date(contribution.createdAt).toISOString(),

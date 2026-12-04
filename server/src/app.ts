@@ -15,6 +15,7 @@ import type { Config } from './config.js'
 import { dbState } from './db.js'
 import { friendsRouter } from './friends/routes.js'
 import { apiNotFound, errorHandler, respond } from './http.js'
+import { projectsRouter } from './projects/routes.js'
 import { recordingsRouter } from './recordings/routes.js'
 import { createS3Client, s3Storage } from './storage/s3.js'
 
@@ -75,6 +76,7 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   app.use('/api', authRouter(config, { bcryptRounds: deps.bcryptRounds }))
   app.use('/api', friendsRouter())
   app.use('/api', recordingsRouter(storage))
+  app.use('/api', projectsRouter())
   for (const router of deps.apiRouters ?? []) app.use('/api', router)
   app.use('/api', apiNotFound)
 
