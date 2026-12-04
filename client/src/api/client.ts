@@ -104,6 +104,7 @@ export const createUpload = (input: CreateUploadRequest) =>
 export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
   request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
 export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
+export const deleteRecording = (id: string) => request<void>('DELETE', recordingPath(id))
 
 // Projects. The server routes are not built yet; these follow the paths
 // shared/src/projects.ts anticipates, plus a proposed approval route.
