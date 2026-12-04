@@ -1,5 +1,6 @@
 // /api/recordings: presign an upload, confirm it against S3, list ready
-// recordings, and issue playback URLs (KTD7–KTD9). Every route needs a session.
+// recordings, issue playback URLs (KTD7–KTD9), and let owners delete their
+// own. Every route needs a session.
 import { randomUUID } from 'node:crypto'
 import type {
   CreateUploadRequest,
@@ -19,6 +20,7 @@ export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
 export const CONTENT_TYPE_MAX = 100
 export const DURATION_MAX_MS = 30 * 60 * 1000
 export const LIST_LIMIT = 100
+export const USED_IN_PROJECT = 'Used in a project'
 
 function isAudioType(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
@@ -166,6 +168,42 @@ export function recordingsRouter(storage: Storage | null): Router {
     const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
     const data = recs.map((rec) => toRecordingDto(rec, names.get(String(rec.owner)) ?? ''))
     respond<RecordingDto[]>(res, 200, 'OK', data)
+  })
+
+  // Only the owner, and only while no project version uses it. Marking it
+  // `deleting` first hides it and stops the projects API claiming it (that
+  // claim needs `ready`). A failure after that leaves it `deleting`, and
+  // repeating the request finishes the job.
+  router.delete('/recordings/:id', async (req, res) => {
+    const id = parseId(req.params.id)
+    const owner = req.user!._id
+    const rec = await Recording.findOne({ _id: id, owner, status: { $in: ['ready', 'deleting'] } })
+    if (!rec) throw new HttpError(404, 'Recording not found')
+    if (rec.project) throw new HttpError(409, USED_IN_PROJECT)
+
+    if (rec.status === 'ready') {
+      const marked = await Recording.updateOne(
+        { _id: id, owner, status: 'ready', project: { $exists: false } },
+        { status: 'deleting' },
+      )
+      if (marked.modifiedCount === 0) {
+        // A project claimed it, or a concurrent delete marked it, in between.
+        const current = await Recording.findOne({ _id: id, owner }).lean()
+        if (current?.project) throw new HttpError(409, USED_IN_PROJECT)
+        if (current?.status !== 'deleting') throw new HttpError(404, 'Recording not found')
+      }
+    }
+
+    if (rec.key) {
+      try {
+        await storage.deleteObject(rec.key)
+      } catch (err) {
+        console.error(`Could not delete ${rec.key}; recording ${String(id)} stays "deleting" until a retry.`, err)
+        throw err
+      }
+    }
+    await Recording.deleteOne({ _id: id, owner, status: 'deleting' })
+    res.status(204).end()
   })
 
   router.get('/recordings/:id/playback-url', async (req, res) => {

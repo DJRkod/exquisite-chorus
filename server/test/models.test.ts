@@ -374,6 +374,36 @@ describe('demo seed data', () => {
     expect(kept?.owner.displayName).toBe('Sam Adeyemi')
   })
 
+  it('releases recordings used by the demo versions it deletes, so their owners can delete them', async () => {
+    await seedDatabase()
+    const sam = await User.findOne({ email: 'sam@example.com' })
+    const real = await User.create({ email: 'guest@uiuc.test', displayName: 'Guest', passwordHash: 'x' })
+    const demoProject = await Project.findOne({ owner: sam!._id })
+    const realProject = await Project.create({ owner: real._id, title: 'Guest Song', needs: ['Bass'] })
+    // Sam's original on his own project, a guest's mix on Sam's project, and
+    // Sam's mix on the guest's project: every link the seed's reset removes.
+    const samOriginal = await readyRecording(sam!._id, 'original')
+    const guestMix = await readyRecording(real._id, 'mix')
+    const samMix = await readyRecording(sam!._id, 'guest-mix')
+    const keptRealOriginal = await readyRecording(real._id, 'real-original')
+    await Recording.updateOne({ _id: samOriginal._id }, { project: demoProject!._id })
+    await Recording.updateOne({ _id: guestMix._id }, { project: demoProject!._id })
+    await Recording.updateOne({ _id: samMix._id }, { project: realProject._id })
+    await Recording.updateOne({ _id: keptRealOriginal._id }, { project: realProject._id })
+    await Contribution.create([
+      { project: demoProject!._id, contributor: real._id, version: 90, parentVersion: 1, recording: guestMix._id },
+      { project: realProject._id, contributor: real._id, version: 1, parentVersion: null, recording: keptRealOriginal._id },
+      { project: realProject._id, contributor: sam!._id, version: 2, parentVersion: 1, recording: samMix._id },
+    ])
+
+    await seedDatabase()
+
+    for (const released of [samOriginal, guestMix, samMix]) {
+      expect((await Recording.findById(released._id).lean())?.project).toBeUndefined()
+    }
+    expect((await Recording.findById(keptRealOriginal._id).lean())?.project).toEqual(realProject._id)
+  })
+
   it("leaves a real user's account, project and recording alone", async () => {
     const real = await User.create({ email: 'real@uiuc.test', displayName: 'Real Person', passwordHash: 'x' })
     const project = await Project.create({ owner: real._id, title: 'Real Song', needs: ['Bass'] })

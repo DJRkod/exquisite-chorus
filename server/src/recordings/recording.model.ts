@@ -4,7 +4,7 @@
 import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
-export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected']
+export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected', 'deleting']
 
 export interface RecordingFields {
   owner: Types.ObjectId
@@ -16,7 +16,7 @@ export interface RecordingFields {
   contentType: string
   size?: number
   durationMs?: number
-  /** Unused until projects exist. */
+  /** The project whose version uses this recording; set by the projects API's claim. */
   project?: Types.ObjectId
   createdAt: Date
   updatedAt: Date
@@ -50,7 +50,7 @@ export type RecordingDocument = HydratedDocument<RecordingFields>
 
 /** The client-facing shape, from a document or a lean object. */
 export function toRecordingDto(
-  rec: Pick<RecordingFields, 'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'createdAt'> & {
+  rec: Pick<RecordingFields, 'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'project' | 'createdAt'> & {
     _id: unknown
   },
   ownerDisplayName?: string,
@@ -63,6 +63,7 @@ export function toRecordingDto(
     contentType: rec.contentType,
     size: rec.size ?? null,
     durationMs: rec.durationMs ?? null,
+    inProject: rec.project != null,
     createdAt: new Date(rec.createdAt).toISOString(),
   }
 }

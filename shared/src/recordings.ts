@@ -1,6 +1,7 @@
 // Recording request and response shapes for /api/recordings/*.
 
-export type RecordingStatus = 'pending' | 'ready' | 'rejected'
+/** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
+export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
 
 /** A recording as the API returns it. Never carries S3 object keys. */
 export interface RecordingDto {
@@ -14,6 +15,8 @@ export interface RecordingDto {
   /** Bytes; known once the upload is confirmed. */
   size: number | null
   durationMs: number | null
+  /** True while a project version uses it; such a recording can't be deleted. */
+  inProject: boolean
   /** ISO 8601. */
   createdAt: string
 }
