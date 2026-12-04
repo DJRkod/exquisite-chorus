@@ -20,6 +20,7 @@ import { User } from '../auth/user.model.js'
 import { connectDb, disconnectDb } from '../db.js'
 import { Contribution, ORIGINAL_TRACK_NOTE } from './contribution.model.js'
 import { Project } from './project.model.js'
+import { Recording } from '../recordings/recording.model.js'
 
 /** Every demo account signs in with this password. */
 export const DEMO_PASSWORD = 'chorus-demo-2026'
@@ -199,6 +200,8 @@ function validateVocabulary(): void {
  * else a demo user owns (such as recordings uploaded on the live site) stays
  * attached to them. Other users' accounts, projects and recordings are never
  * touched; a demo user's contributions are removed wherever they were made.
+ * Any recording a removed version used, whoever owns it, is released from
+ * its project so its owner can delete it again.
  */
 export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
   validateVocabulary()
@@ -208,10 +211,18 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
   const previousIds = previous.map((user) => user._id)
   if (previousIds.length > 0) {
     const ownedProjects = await Project.find({ owner: { $in: previousIds } }).select({ _id: 1 }).lean()
-    await Contribution.deleteMany({
-      $or: [{ contributor: { $in: previousIds } }, { project: { $in: ownedProjects.map((p) => p._id) } }],
-    })
+    const ownedProjectIds = ownedProjects.map((p) => p._id)
+    const doomed = { $or: [{ contributor: { $in: previousIds } }, { project: { $in: ownedProjectIds } }] }
+    const usedRecordings = await Contribution.distinct('recording', doomed)
+    await Contribution.deleteMany(doomed)
     await Project.deleteMany({ owner: { $in: previousIds } })
+    // Release the audio those versions used, or it would stay marked as used
+    // in a project and its owner could never delete it. This runs last, so a
+    // failure part way leaves recordings attached rather than deletable.
+    await Recording.updateMany(
+      { $or: [{ _id: { $in: usedRecordings } }, { project: { $in: ownedProjectIds } }] },
+      { $unset: { project: 1 } },
+    )
   }
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12)

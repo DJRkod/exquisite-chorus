@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
 import { domError, FakeAudioContext, FakeMediaRecorder, FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
@@ -20,11 +20,18 @@ function rec(id: string, owner: string, durationMs: number | null, createdAt: st
     contentType: 'audio/webm',
     size: 100,
     durationMs,
+    inProject: false,
     createdAt,
   }
 }
 const GRACE = rec('g1', 'Grace Hopper', 65_000, '2026-11-13T12:00:00.000Z')
 const ALAN = rec('a1', 'Alan Turing', null, '2026-11-12T12:00:00.000Z')
+/** Recordings Ada (the signed-in user) owns. */
+const mine = (id: string, createdAt: string, inProject = false) => ({
+  ...rec(id, 'Ada Lovelace', 1000, createdAt),
+  ownerId: 'u1',
+  inProject,
+})
 
 function page(routes: Routes = {}, list: unknown[] = [GRACE, ALAN]) {
   return renderApp('/', {
@@ -440,5 +447,200 @@ describe('RecordingsPage playback', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Alan Turing/)
     expect(FakeAudioContext.instances[0].sources).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Play together' })).toBeEnabled()
+  })
+})
+
+describe('RecordingsPage delete', () => {
+  const NEW = mine('m1', '2026-11-14T12:00:00.000Z')
+  const USED = mine('m2', '2026-11-11T12:00:00.000Z', true)
+  const deleteButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^Delete/ })
+  const adaRows = () => rows().filter((row) => within(row).queryByText('Ada Lovelace'))
+  const confirmWith = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
+
+  it('offers Delete only on your own unattached recordings, and says which are used in a project', async () => {
+    page({}, [NEW, GRACE, ALAN, USED])
+    await screen.findByText('Grace Hopper')
+
+    const [newRow, usedRow] = adaRows()
+    expect(deleteButton(newRow)).toHaveAccessibleName(/^Delete Ada Lovelace’s recording from /)
+    expect(within(usedRow).getByText('Used in a project')).toBeInTheDocument()
+    expect(within(usedRow).queryByRole('button', { name: /^Delete/ })).toBeNull()
+    for (const name of ['Grace Hopper', 'Alan Turing']) {
+      expect(within(rowFor(name)).queryByRole('button', { name: /^Delete/ })).toBeNull()
+      expect(within(rowFor(name)).queryByText('Used in a project')).toBeNull()
+    }
+  })
+
+  it('deletes after confirmation, announces it, and moves focus to the next row’s Play', async () => {
+    const confirm = confirmWith(true)
+    const { fetch } = page({ 'DELETE /api/recordings/m1': { status: 204 } }, [NEW, GRACE, ALAN])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(adaRows()[0]))
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete your recording from .+\? This can't be undone\.$/))
+    expect(await screen.findByText(/^Deleted your recording from /)).toBeInTheDocument()
+    expect(adaRows()).toHaveLength(0)
+    expect(calls(fetch, 'DELETE /api/recordings/m1')).toHaveLength(1)
+    expect(within(rowFor('Grace Hopper')).getByRole('button', { name: /^Play/ })).toHaveFocus()
+  })
+
+  it('moves focus to the previous row’s Play after deleting the last row', async () => {
+    confirmWith(true)
+    const OLD = mine('m3', '2026-11-01T12:00:00.000Z')
+    page({ 'DELETE /api/recordings/m3': { status: 204 } }, [GRACE, OLD])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await screen.findByText(/^Deleted your recording/)
+    expect(within(rowFor('Grace Hopper')).getByRole('button', { name: /^Play/ })).toHaveFocus()
+  })
+
+  it('moves focus to the All recordings heading when the only row is deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': { status: 204 } }, [NEW])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Recordings' })
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(screen.getByRole('heading', { name: 'All recordings' })).toHaveFocus()
+  })
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    confirmWith(false)
+    const { fetch } = page({}, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await settle()
+
+    expect(calls(fetch, 'DELETE /api/recordings/m1')).toHaveLength(0)
+    expect(adaRows()).toHaveLength(1)
+  })
+
+  it('treats a 404 as already deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': envelope(404, 'Recording not found') }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+
+    expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
+    expect(adaRows()).toHaveLength(0)
+  })
+
+  it('on a 409 shows the row as used in a project, explains, and keeps focus in the row', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': envelope(409, 'Used in a project') }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/is used in a project, so it can't be deleted/)
+    const row = rowFor('Ada Lovelace')
+    expect(within(row).getByText('Used in a project')).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: /^Delete/ })).toBeNull()
+    expect(within(row).getByRole('button', { name: /^Play/ })).toHaveFocus()
+  })
+
+  it('keeps the row after a server error and lets you try again', async () => {
+    confirmWith(true)
+    const { routes } = page({ 'DELETE /api/recordings/m1': envelope(500, 'Something went wrong') }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't delete your recording from .+\. Try again\./)
+    const retry = deleteButton(rowFor('Ada Lovelace'))
+    expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+
+    routes['DELETE /api/recordings/m1'] = { status: 204 }
+    await user.click(retry)
+    expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
+    expect(adaRows()).toHaveLength(0)
+  })
+
+  it('drops a deleted recording from the Play together selection', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': { status: 204 } }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+    await user.click(within(rowFor('Ada Lovelace')).getByRole('checkbox'))
+    await user.click(within(rowFor('Grace Hopper')).getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: 'Play together' })).toBeEnabled()
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await screen.findByText(/^Deleted your recording/)
+
+    expect(screen.getByRole('button', { name: 'Play together' })).toBeDisabled()
+    expect(screen.getByText('Select two or more recordings to play them together.')).toBeInTheDocument()
+  })
+
+  it('stops playback started on the row while its delete was in flight', async () => {
+    confirmWith(true)
+    const pending = held({ status: 204 })
+    page({
+      'DELETE /api/recordings/m1': pending.route,
+      'GET /api/recordings/m1/playback-url': envelope(200, 'OK', { url: 'https://s3/m1', expiresAt: 'x' }),
+    }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await user.click(within(adaRows()[0]).getByRole('button', { name: /^Play/ }))
+    await within(adaRows()[0]).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+    pending.release()
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('stops Play together when one of its recordings is deleted', async () => {
+    confirmWith(true)
+    page({
+      'DELETE /api/recordings/m1': { status: 204 },
+      'GET /api/recordings/m1/playback-url': envelope(200, 'OK', { url: 'https://s3/m1', expiresAt: 'x' }),
+      'GET https://s3/m1': { status: 200, body: 'bytes' },
+    }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+    await user.click(within(rowFor('Ada Lovelace')).getByRole('checkbox'))
+    await user.click(within(rowFor('Grace Hopper')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Play together' }))
+    await screen.findByRole('button', { name: 'Stop playing together' })
+    const ctx = FakeAudioContext.instances.at(-1)!
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await screen.findByText(/^Deleted your recording/)
+
+    for (const source of ctx.sources) expect(source.stop).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Play together' })).toBeDisabled()
+  })
+
+  it('stops playback of the recording being deleted', async () => {
+    confirmWith(true)
+    page({
+      'DELETE /api/recordings/m1': { status: 204 },
+      'GET /api/recordings/m1/playback-url': envelope(200, 'OK', { url: 'https://s3/m1', expiresAt: 'x' }),
+    }, [NEW, GRACE])
+    const user = userEvent.setup()
+    await screen.findByText('Grace Hopper')
+    await user.click(within(rowFor('Ada Lovelace')).getByRole('button', { name: /^Play/ }))
+    await within(rowFor('Ada Lovelace')).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+
+    await user.click(deleteButton(rowFor('Ada Lovelace')))
+    await screen.findByText(/^Deleted your recording/)
+
+    expect(media.pause).toHaveBeenCalled()
   })
 })

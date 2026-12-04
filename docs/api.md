@@ -23,6 +23,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
 | GET `/api/recordings` | None | 200, `RecordingDto[]` (up to 100 ready recordings) |
 | GET `/api/recordings/:id/playback-url` | None | 200, `PlaybackUrlResponse` |
+| DELETE `/api/recordings/:id` | No body, owner only | 204, empty |
 | POST `/api/projects` | `CreateProjectRequest` | 201, `ProjectDto` |
 | GET `/api/projects` | Optional filters below | 200, `ProjectDto[]` |
 | GET `/api/projects/:id` | Project ID | 200, `ProjectDto` |
@@ -45,6 +46,7 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ "durationMs": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: "ready"`.
 4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user.
 5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys.
+6. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 "Used in a project". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
 
 ### Create a project
 

@@ -4,7 +4,7 @@
 // resumes from the step that failed.
 import type { RecordingDto } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { getPlaybackUrl, listRecordings } from '../api/client.ts'
+import { ApiError, deleteRecording, getPlaybackUrl, listRecordings } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import {
@@ -53,6 +53,13 @@ function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/** A copy of the set without the id. */
+function without(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set)
+  next.delete(id)
+  return next
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function formatDate(iso: string): string {
@@ -89,6 +96,9 @@ export default function RecordingsPage() {
   const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)
   const [together, setTogether] = useState<'idle' | 'loading' | 'playing'>('idle')
   const [playError, setPlayError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const activeRef = useRef<ActiveRecording | null>(null)
   const previewRef = useRef<string | null>(null)
@@ -99,6 +109,17 @@ export default function RecordingsPage() {
   // so a superseded request changes nothing.
   const pendingPlay = useRef<AbortController | null>(null)
   const mounted = useRef(true)
+  // Where focus goes once the list re-renders after a delete: a row's Play
+  // button, or the list heading when no rows are left.
+  const libraryHeading = useRef<HTMLHeadingElement>(null)
+  const playButtons = useRef(new Map<string, HTMLButtonElement>())
+  const focusAfterDelete = useRef<{ id: string } | 'heading' | null>(null)
+  // Playback as of the latest render, for a delete that finishes after the
+  // user started or stopped something while it was in flight.
+  const playbackNow = useRef({ single, together, selected })
+  useEffect(() => {
+    playbackNow.current = { single, together, selected }
+  })
 
   // Release the mic, the preview URL, and any playing audio on the way out.
   useEffect(() => {
@@ -121,6 +142,14 @@ export default function RecordingsPage() {
   }, [])
 
   useEffect(fetchList, [fetchList])
+
+  useEffect(() => {
+    const target = focusAfterDelete.current
+    if (!target) return
+    focusAfterDelete.current = null
+    if (target === 'heading') libraryHeading.current?.focus()
+    else playButtons.current.get(target.id)?.focus()
+  }, [list])
 
   function reloadList() {
     setList({ status: 'loading' })
@@ -343,6 +372,55 @@ export default function RecordingsPage() {
     }
   }
 
+  // ---- delete ----
+
+  async function handleDelete(rec: RecordingDto) {
+    if (deleting.has(rec.id)) return
+    const when = formatDate(rec.createdAt)
+    if (!window.confirm(`Delete your recording from ${when}? This can't be undone.`)) return
+    setDeleteNotice(null)
+    setDeleteError(null)
+    setDeleting((current) => new Set(current).add(rec.id))
+    const done = () => setDeleting((current) => without(current, rec.id))
+
+    try {
+      await deleteRecording(rec.id)
+    } catch (err) {
+      const alreadyGone = err instanceof ApiError && err.status === 404
+      if (!alreadyGone) {
+        if (!mounted.current) return
+        done()
+        if (err instanceof ApiError && err.status === 409) {
+          setList((current) => {
+            if (current.status !== 'ready') return current
+            // Its Delete button is about to disappear; keep focus in the row.
+            focusAfterDelete.current = { id: rec.id }
+            return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
+          })
+          setDeleteError(`Your recording from ${when} is used in a project, so it can't be deleted.`)
+        } else {
+          setDeleteError(`Couldn't delete your recording from ${when}. Try again.`)
+        }
+        return
+      }
+    }
+    if (!mounted.current) return
+
+    const now = playbackNow.current
+    if (now.single?.id === rec.id) stopSingle()
+    if (now.together !== 'idle' && now.selected.has(rec.id)) stopTogether()
+    setSelected((current) => without(current, rec.id))
+    setList((current) => {
+      if (current.status !== 'ready') return current
+      const index = current.items.findIndex((item) => item.id === rec.id)
+      const neighbor = current.items[index + 1] ?? current.items[index - 1]
+      focusAfterDelete.current = neighbor ? { id: neighbor.id } : 'heading'
+      return { status: 'ready', items: current.items.filter((item) => item.id !== rec.id) }
+    })
+    done()
+    setDeleteNotice(`Deleted your recording from ${when}.`)
+  }
+
   function toggleSelected(id: string) {
     setSelected((current) => {
       const next = new Set(current)
@@ -432,7 +510,9 @@ export default function RecordingsPage() {
       </section>
 
       <section className="library" aria-labelledby="library-heading">
-        <h2 id="library-heading">All recordings</h2>
+        <h2 id="library-heading" ref={libraryHeading} tabIndex={-1}>
+          All recordings
+        </h2>
         <div className="together">
           <button
             type="button"
@@ -453,6 +533,12 @@ export default function RecordingsPage() {
             {playError}
           </p>
         )}
+        {deleteError && (
+          <p className="form-error" role="alert">
+            {deleteError}
+          </p>
+        )}
+        <p role="status">{deleteNotice}</p>
         {/* One shared element for single-track playback. */}
         <audio
           ref={audioRef}
@@ -481,6 +567,8 @@ export default function RecordingsPage() {
               const label = describe(rec)
               const state = single?.id === rec.id ? single.phase : 'idle'
               const button = PLAY_BUTTON[state]
+              const own = rec.ownerId === user?.id
+              const removing = deleting.has(rec.id)
               return (
                 <li key={rec.id}>
                   <span className="owner">{rec.ownerDisplayName || 'Unknown'}</span>
@@ -488,6 +576,10 @@ export default function RecordingsPage() {
                   <time dateTime={rec.createdAt}>{formatDate(rec.createdAt)}</time>
                   <button
                     type="button"
+                    ref={(element) => {
+                      if (element) playButtons.current.set(rec.id, element)
+                      else playButtons.current.delete(rec.id)
+                    }}
                     onClick={() => handlePlay(rec)}
                     disabled={state === 'loading'}
                     aria-label={`${button.aria} ${label}`}
@@ -503,6 +595,20 @@ export default function RecordingsPage() {
                     />
                     Select
                   </label>
+                  {own &&
+                    (rec.inProject ? (
+                      <span className="in-project">Used in a project</span>
+                    ) : (
+                      // Stays focusable while the request runs (aria-disabled, not disabled).
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(rec)}
+                        aria-disabled={removing}
+                        aria-label={`${removing ? 'Deleting' : 'Delete'} ${label}`}
+                      >
+                        {removing ? 'Deleting…' : 'Delete'}
+                      </button>
+                    ))}
                 </li>
               )
             })}
