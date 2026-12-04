@@ -6,6 +6,12 @@ dev resources, and check a deploy. Do the steps in order; the budget alert comes
 Placeholders: `<bucket>` is the production bucket name, `<service>` the Render service name,
 `<region>` the AWS region (default `us-east-2`).
 
+**Live production (set up Dec 4, 2026):** service `exquisite-chorus` at
+https://exquisite-chorus.onrender.com (Render, Ohio, free plan, auto-deploys `main`); bucket
+`exquisite-chorus-audio` in `us-east-2` with app user `exquisite-chorus-app`; Atlas M0 cluster
+in AWS Ohio, database `exquisite-chorus`. Dev bucket: `exquisite-chorus-audio-dev` with user
+`exquisite-chorus-dev`.
+
 ## 1. Prerequisites
 
 1. Node 24 (`.node-version`) and Python 3 (for the scripts in `scripts/`).
@@ -185,12 +191,26 @@ The app is one Web Service: Express serves the built client and the API from the
    `S3_BUCKET` or `AWS_REGION` is missing, or the secret is under 32 characters.
 4. **Advanced → Health Check Path**: `/api/health`. Auto-Deploy: on. **Create Web Service**.
 5. Scripted alternative (same settings): put the table's values in `.env.production` (KEY=VALUE,
-   gitignored) and the API key from **Account settings → API keys** in `.render_api_key`, then
+   gitignored) and a Render API key in `.render_api_key`, then
    ```sh
    python scripts/protect_secrets.py
-   python scripts/deploy_render.py --dry-run          # check names and settings
+   python scripts/deploy_render.py --dry-run          # check names and settings; no network calls
    python scripts/deploy_render.py --name <service> --branch main
    ```
+   Create the key under **Account Settings → API Keys → Create API key**. Keys are scoped to one
+   workspace; click **Clear all**, then grant only what the script uses:
+
+   | Category → subcategory | Level |
+   | --- | --- |
+   | Services → Web and private services, static sites, background workers, and cron jobs | Read & write |
+   | Services → Environment variables and secret files | Write |
+   | Deploys → Deployment information | Read |
+   | Deploys → Run deployments | Run |
+   | Workspaces → Members, notifications, webhooks, and log and metric streams | Read |
+
+   This set created and deployed the production service on Dec 4, 2026. Keys have no expiry:
+   revoke the key (trash icon) and delete `.render_api_key` once the deploy is live. The running
+   service does not need it.
 6. If the service URL differs from what you put in `APP_ORIGIN` or the production CORS rule,
    fix both and redeploy.
 7. The free instance sleeps after 15 minutes idle; the first request takes about a minute and
@@ -223,6 +243,14 @@ Run on the Render URL after each deploy that changes infrastructure; record resu
       (Type values into the command locally; never paste them into an LLM chat.)
 - [ ] Cross-browser matrix: record one clip each in Chrome, Firefox and Safari; play each clip in
       all three browsers; put the 3×3 results table in the PR description.
+
+Test with a throwaway account (an `@example.com` email) and human-made audio; Windows' own
+`C:\Windows\Media\*.wav` files work. The app cannot delete users or recordings, so clean up by
+hand afterwards, database first so the site never lists recordings whose audio is gone:
+
+1. Atlas → **Browse Collections** → `exquisite-chorus`: delete the account's documents in
+   `recordings` (match `owner` to the user's `_id`), then its document in `users`.
+2. S3 → `<bucket>` → `audio/`: delete the folder named after that `_id`.
 
 ## 9. Troubleshooting
 
