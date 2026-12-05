@@ -6,7 +6,7 @@ import path from 'node:path'
 import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { mockClient } from 'aws-sdk-client-mock'
 import bcrypt from 'bcryptjs'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
@@ -152,16 +152,42 @@ describe('runDemoAudio', () => {
       passwordHash: await bcrypt.hash(DEMO_PASSWORD, 4),
       skills: ['Bass'],
     })
-    const { log, lines } = collect()
-    await runDemoAudio(baseUrl, folder, log)
+    s3Posts = 0
+    await runDemoAudio(baseUrl, folder, () => {})
 
     expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
     const project = (await Project.findOne({ title: 'Dm87' }))!
     expect(project.currentVersion).toBe(2)
     expect((await Contribution.findOne({ project: project._id, version: 2 }))!.parentVersion).toBe(1)
-    // Sam's three files were not uploaded again.
+    // Only Kai's two files went up on the last run; Sam's were not uploaded again.
+    expect(s3Posts).toBe(2)
     expect(await Recording.countDocuments({ name: FILES.drums })).toBe(1)
-    expect(lines.join('\n')).not.toContain('sign in as Sam: ')
+    await cleanup()
+  })
+
+  it('reuses uploads from a run that stopped before creating Dm87', async () => {
+    const realFetch = globalThis.fetch
+    const failCreate = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (init?.method === 'POST' && url.endsWith('/api/projects')) return Promise.resolve(new Response('{}', { status: 500 }))
+      return realFetch(input, init)
+    })
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toMatchObject({ status: 500 })
+    failCreate.mockRestore()
+    expect(await Project.countDocuments()).toBe(0)
+    expect(s3Posts).toBe(3)
+
+    s3Posts = 0
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
+    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) {
+      expect(await Recording.countDocuments({ name })).toBe(1)
+      expect(lines).toContain(`upload ${name}: already uploaded`)
+    }
+    // Only Kai's two files went up on the second run.
+    expect(s3Posts).toBe(2)
     await cleanup()
   })
 
