@@ -17,21 +17,59 @@
 //   through the './vocabulary' subpath, which keeps the two contracts distinct.
 //
 // Keep every declaration erasable (no enums, no parameter properties).
+//
+// It also holds the one rule for when two skills match (skillsMatch,
+// matchingSkills), so the feed, its "You play this" marking and the contribute
+// page all agree. Plain functions are erasable too.
 
-/** The two groups the sign-up skill picker shows. */
+/**
+ * The groups the skill picker shows, in order. They are only for display: a
+ * group like "Folk" is not a family, and matching follows SKILL_FAMILIES.
+ */
 export const SKILL_CATEGORIES = {
-  Instruments: ['Vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Synth', 'Strings', 'Brass'],
+  Voice: ['Vocals', 'Choir'],
+  'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass'],
+  Folk: ['Banjo', 'Mandolin', 'Harmonica'],
+  'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone'],
+  Keys: ['Keys', 'Organ', 'Accordion'],
+  Electronic: ['Synth', 'Turntables'],
+  Strings: ['Strings', 'Violin', 'Harp'],
+  Brass: ['Brass', 'Trumpet', 'French horn'],
+  Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes'],
   Studio: ['Production', 'Mixing', 'Lyrics'],
 } as const
 
-/** Every skill, instruments first, in picker order. */
-export const SKILLS = [
-  ...SKILL_CATEGORIES.Instruments,
-  ...SKILL_CATEGORIES.Studio,
-] as const
+/** Every skill, in picker order. */
+export const SKILLS = Object.values(SKILL_CATEGORIES).flat() as readonly Skill[]
 
 /** What a user can play or do, and what a project can ask for. */
-export type Skill = (typeof SKILLS)[number]
+export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][number]
+
+/**
+ * Families and their members. A family and each of its members match each
+ * other both ways; two members of one family do not match each other.
+ */
+export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
+  Strings: ['Violin', 'Harp'],
+  Brass: ['Trumpet', 'French horn'],
+  Woodwinds: ['Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes'],
+  Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone'],
+  Keys: ['Organ', 'Accordion'],
+  Guitar: ['Electric guitar'],
+}
+
+const familyOf = (skill: Skill): Skill | undefined =>
+  (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
+
+/** Whether someone who plays `a` fits a request for `b` (or the reverse). */
+export function skillsMatch(a: Skill, b: Skill): boolean {
+  return a === b || familyOf(a) === b || familyOf(b) === a
+}
+
+/** Every skill that matches at least one of `skills`, each once. */
+export function matchingSkills(skills: readonly Skill[]): Skill[] {
+  return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
+}
 
 /** Project genres. */
 export const GENRES = ['Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock'] as const

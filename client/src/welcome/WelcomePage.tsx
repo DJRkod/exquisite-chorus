@@ -1,6 +1,6 @@
 // The signed-out home page, as in the prototype: what the app is for, the
 // two ways in, and how a track gets finished.
-import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import type { Skill } from '@exquisite-chorus/shared'
 import { Link } from 'react-router-dom'
 import { SkillIcon } from '../components/Icon.tsx'
 import './welcomePage.css'
@@ -10,6 +10,13 @@ const STEPS = [
   ['Get matched', 'Musicians who play those parts see it in their feed.'],
   ['Pass it on', 'Each contributor adds a part in their own DAW and uploads the new mix.'],
 ] as const
+
+// A fixed mix of instruments for the decorative strip, kept to about the length
+// it had before the list grew.
+const SHOWCASE: readonly Skill[] = [
+  'Vocals', 'Guitar', 'Saxophone', 'Bass', 'Drums', 'Violin',
+  'Keys', 'Trumpet', 'Banjo', 'Synth', 'Turntables', 'Lyrics',
+]
 
 export default function WelcomePage() {
   return (
@@ -24,7 +31,7 @@ export default function WelcomePage() {
         part.
       </p>
       <div className="welcome-instruments" aria-hidden="true">
-        {SKILLS.map((skill) => (
+        {SHOWCASE.map((skill) => (
           <SkillIcon key={skill} skill={skill} />
         ))}
       </div>

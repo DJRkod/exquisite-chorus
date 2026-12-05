@@ -1,35 +1,95 @@
-// The prototype's Noun Project icons (credited in CreditsFooter), drawn in the
-// surrounding text color through a CSS mask. Icons always sit beside visible
-// text, so they are hidden from assistive technology.
+// Noun Project icons (credited in CreditsFooter), drawn in the surrounding text
+// color through a CSS mask. Icons always sit beside visible text, so they are
+// hidden from assistive technology.
+import type { Skill } from '@exquisite-chorus/shared'
 import type { CSSProperties } from 'react'
+import accordion from '../assets/icons/accordion.png'
+import bagpipes from '../assets/icons/bagpipes.png'
+import banjo from '../assets/icons/banjo.png'
 import bass from '../assets/icons/bass.png'
 import brass from '../assets/icons/brass.png'
 import check from '../assets/icons/check.png'
+import choir from '../assets/icons/choir.png'
+import clarinet from '../assets/icons/clarinet.png'
 import drums from '../assets/icons/drums.png'
+import electricGuitar from '../assets/icons/electric-guitar.png'
+import flute from '../assets/icons/flute.png'
+import frenchHorn from '../assets/icons/french-horn.png'
 import guitar from '../assets/icons/guitar.png'
+import harmonica from '../assets/icons/harmonica.png'
+import harp from '../assets/icons/harp.png'
 import keys from '../assets/icons/keys.png'
 import lyrics from '../assets/icons/lyrics.png'
+import mandolin from '../assets/icons/mandolin.png'
+import maracas from '../assets/icons/maracas.png'
 import mixing from '../assets/icons/mixing.png'
+import organ from '../assets/icons/organ.png'
 import pause from '../assets/icons/pause.png'
+import percussion from '../assets/icons/percussion.png'
 import play from '../assets/icons/play.png'
 import production from '../assets/icons/production.png'
+import recorder from '../assets/icons/recorder.png'
+import saxophone from '../assets/icons/saxophone.png'
 import strings from '../assets/icons/strings.png'
 import synth from '../assets/icons/synth.png'
+import tambourine from '../assets/icons/tambourine.png'
+import turntables from '../assets/icons/turntables.png'
 import vocals from '../assets/icons/vocals.png'
+import woodwinds from '../assets/icons/woodwinds.png'
+import xylophone from '../assets/icons/xylophone.png'
 
-const ICONS = { vocals, guitar, bass, drums, keys, synth, strings, brass, production, mixing, lyrics, play, pause, check }
+const ICONS = { play, pause, check }
 
 export type IconName = keyof typeof ICONS
 
-export function Icon({ name, className }: { name: IconName; className?: string }) {
-  const style = { '--icon': `url("${ICONS[name]}")` } as CSSProperties
+/** Each skill's image. Violin and Trumpet share their family's drawing. */
+const SKILL_ICONS: Record<Skill, string> = {
+  Vocals: vocals,
+  Choir: choir,
+  Guitar: guitar,
+  'Electric guitar': electricGuitar,
+  Bass: bass,
+  Banjo: banjo,
+  Mandolin: mandolin,
+  Harmonica: harmonica,
+  Percussion: percussion,
+  Drums: drums,
+  Tambourine: tambourine,
+  Maracas: maracas,
+  Xylophone: xylophone,
+  Keys: keys,
+  Organ: organ,
+  Accordion: accordion,
+  Synth: synth,
+  Turntables: turntables,
+  Strings: strings,
+  Violin: strings,
+  Harp: harp,
+  Brass: brass,
+  Trumpet: brass,
+  'French horn': frenchHorn,
+  Woodwinds: woodwinds,
+  Saxophone: saxophone,
+  Clarinet: clarinet,
+  Flute: flute,
+  Recorder: recorder,
+  Bagpipes: bagpipes,
+  Production: production,
+  Mixing: mixing,
+  Lyrics: lyrics,
+}
+
+function MaskIcon({ src, className }: { src: string; className?: string }) {
+  const style = { '--icon': `url("${src}")` } as CSSProperties
   return <span className={className ? `icon ${className}` : 'icon'} style={style} aria-hidden="true" />
 }
 
-const isIconName = (name: string): name is IconName => Object.hasOwn(ICONS, name)
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return <MaskIcon src={ICONS[name]} className={className} />
+}
 
-/** A skill's icon: the skill names match the icon names, lowercased. */
+/** A skill's icon, or nothing for a name the app doesn't know. */
 export function SkillIcon({ skill, className }: { skill: string; className?: string }) {
-  const name = skill.toLowerCase()
-  return isIconName(name) ? <Icon name={name} className={className} /> : null
+  const src = Object.hasOwn(SKILL_ICONS, skill) ? SKILL_ICONS[skill as Skill] : undefined
+  return src ? <MaskIcon src={src} className={className} /> : null
 }

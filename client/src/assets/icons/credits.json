@@ -1,6 +1,8 @@
 [
   {
-    "skill": "vocals",
+    "used_for": [
+      "Vocals"
+    ],
     "icon_title": "Microphone",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/microphone-2610161/",
@@ -8,7 +10,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "guitar",
+    "used_for": [
+      "Guitar"
+    ],
     "icon_title": "Acoustic",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/acoustic-3089124/",
@@ -16,7 +20,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "bass",
+    "used_for": [
+      "Bass"
+    ],
     "icon_title": "Bass Guitar",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/bass-guitar-2266767/",
@@ -24,7 +30,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "drums",
+    "used_for": [
+      "Drums"
+    ],
     "icon_title": "drum kit",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/drum-kit-2266769/",
@@ -32,7 +40,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "keys",
+    "used_for": [
+      "Keys"
+    ],
     "icon_title": "Keyboard",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/keyboard-3089130/",
@@ -40,7 +50,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "synth",
+    "used_for": [
+      "Synth"
+    ],
     "icon_title": "Synthesizer",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/synthesizer-4521879/",
@@ -48,7 +60,10 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "strings",
+    "used_for": [
+      "Strings",
+      "Violin"
+    ],
     "icon_title": "Violin",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/violin-3089144/",
@@ -56,7 +71,10 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "brass",
+    "used_for": [
+      "Brass",
+      "Trumpet"
+    ],
     "icon_title": "Trumpet",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/trumpet-3089143/",
@@ -64,7 +82,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "production",
+    "used_for": [
+      "Production"
+    ],
     "icon_title": "Headphone",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/headphone-2610166/",
@@ -72,7 +92,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "mixing",
+    "used_for": [
+      "Mixing"
+    ],
     "icon_title": "mixer control",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/mixer-control-3158979/",
@@ -80,7 +102,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "lyrics",
+    "used_for": [
+      "Lyrics"
+    ],
     "icon_title": "compose song",
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/compose-song-5167795/",
@@ -88,7 +112,209 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "play",
+    "used_for": [
+      "Accordion"
+    ],
+    "icon_title": "accordion",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/accordion-3089118/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Bagpipes"
+    ],
+    "icon_title": "Bagpipe",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/bagpipe-3089119/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Woodwinds"
+    ],
+    "icon_title": "woodwind",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/woodwind-3089123/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Flute"
+    ],
+    "icon_title": "flute blow",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/flute-blow-3089126/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Banjo"
+    ],
+    "icon_title": "Banjo",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/banjo-3089127/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Clarinet"
+    ],
+    "icon_title": "Clarinet",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/clarinet-3089128/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Harmonica"
+    ],
+    "icon_title": "Harmonica",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/harmonica-3089129/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Electric guitar"
+    ],
+    "icon_title": "electric",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/electric-3089131/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Harp"
+    ],
+    "icon_title": "Harp",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/harp-3089132/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Maracas"
+    ],
+    "icon_title": "Maracas",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/maracas-3089133/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "French horn"
+    ],
+    "icon_title": "Horn",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/horn-3089134/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Mandolin"
+    ],
+    "icon_title": "Mandolin",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/mandolin-3089135/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Percussion"
+    ],
+    "icon_title": "percussion",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/percussion-3089137/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Recorder"
+    ],
+    "icon_title": "soprano",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/soprano-3089140/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Saxophone"
+    ],
+    "icon_title": "Saxophone",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/saxophone-3089141/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Tambourine"
+    ],
+    "icon_title": "Tambourine",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/tambourine-3089142/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Xylophone"
+    ],
+    "icon_title": "Xylophone",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/xylophone-3089146/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Turntables"
+    ],
+    "icon_title": "turntable",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/turntable-2610176/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-and-multimedia-glyph-77183/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Choir"
+    ],
+    "icon_title": "choir",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/choir-3158986/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Organ"
+    ],
+    "icon_title": "organ",
+    "creator": "Side Project",
+    "icon_url": "https://thenounproject.com/icon/organ-8495923/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/musical-instruments-299119/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "play"
+    ],
     "icon_title": "play button",
     "creator": "Meko",
     "icon_url": "https://thenounproject.com/icon/play-button-8110169/",
@@ -96,7 +322,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "pause",
+    "used_for": [
+      "pause"
+    ],
     "icon_title": "pause",
     "creator": "Meko",
     "icon_url": "https://thenounproject.com/icon/pause-8110151/",
@@ -104,7 +332,9 @@
     "license": "CC BY 3.0"
   },
   {
-    "skill": "check",
+    "used_for": [
+      "check"
+    ],
     "icon_title": "Check Mark",
     "creator": "Meko",
     "icon_url": "https://thenounproject.com/icon/check-mark-8139582/",
