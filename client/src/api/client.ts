@@ -15,6 +15,7 @@ import type {
   RecordingDto,
   SignInRequest,
   SignUpRequest,
+  UpdateSkillsRequest,
 } from '@exquisite-chorus/shared'
 
 export const DEFAULT_TIMEOUT_MS = 15_000
@@ -93,6 +94,8 @@ export interface Health {
 export const getHealth = () => request<Health>('GET', '/api/health', undefined, { timeoutMs: HEALTH_TIMEOUT_MS })
 export const getMe = () => request<PublicUser>('GET', '/api/auth/me')
 export const signUp = (input: SignUpRequest) => request<PublicUser>('POST', '/api/auth/signup', input)
+export const updateSkills = (skills: UpdateSkillsRequest['skills']) =>
+  request<PublicUser>('PATCH', '/api/auth/me', { skills })
 export const signIn = (input: SignInRequest) => request<PublicUser>('POST', '/api/auth/login', input)
 export const signOut = () => request<void>('POST', '/api/auth/logout')
 

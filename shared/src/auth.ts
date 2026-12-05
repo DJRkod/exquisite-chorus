@@ -23,3 +23,8 @@ export interface SignInRequest {
   email: string
   password: string
 }
+
+/** PATCH /api/auth/me body. Replaces the signed-in user's skills; at least one. */
+export interface UpdateSkillsRequest {
+  skills: Skill[]
+}

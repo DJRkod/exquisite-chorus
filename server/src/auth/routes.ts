@@ -155,5 +155,16 @@ export function authRouter(config: Config, options: AuthRouterOptions = {}): Rou
     respond<PublicUser>(res, 200, 'OK', toPublicUser(req.user!))
   })
 
+  router.patch('/auth/me', requireAuth, async (req, res) => {
+    const skills = parseSkills(field(req.body, 'skills'))
+    if (skills === undefined || skills.length === 0) {
+      throw new HttpError(400, 'Choose at least one instrument or studio skill')
+    }
+    const user = req.user!
+    user.skills = skills
+    await user.save()
+    respond<PublicUser>(res, 200, 'Skills updated', toPublicUser(user))
+  })
+
   return router
 }
