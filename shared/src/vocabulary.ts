@@ -19,8 +19,7 @@
 // Keep every declaration erasable (no enums, no parameter properties).
 //
 // It also holds the one rule for when two skills match (skillsMatch,
-// matchingSkills), so the feed, its "You play this" marking and the contribute
-// page all agree. Plain functions are erasable too.
+// matchingSkills). Plain functions are erasable too.
 
 /**
  * The groups the skill picker shows, in order. They are only for display: a

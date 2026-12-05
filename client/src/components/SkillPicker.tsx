@@ -1,5 +1,5 @@
 // Checkboxes for the shared skill vocabulary, in the vocabulary's display
-// groups (Voice, Guitar & bass, ... Studio). Used for "What do you play?" at sign-up
+// groups. Used for "What do you play?" at sign-up
 // and "What does it need?" when starting a project.
 import type { Skill } from '@exquisite-chorus/shared'
 import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'

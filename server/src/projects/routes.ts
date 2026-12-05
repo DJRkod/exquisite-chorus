@@ -249,8 +249,7 @@ export function projectsRouter(): Router {
     if (musicalKey !== undefined) filter.musicalKey = musicalKey
     if (rawNeed !== undefined) {
       // Keep the matched filter as well: the requested skill must be present
-      // AND at least one of the signed-in user's skills must be present. Both
-      // sides match through instrument families.
+      // AND at least one of the signed-in user's skills must be present.
       filter.$and = [{ needs: { $in: matchingSkills(parseNeeds([rawNeed])) } }]
     }
     const rawBpm = req.query.bpm

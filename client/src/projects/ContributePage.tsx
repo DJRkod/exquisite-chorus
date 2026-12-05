@@ -187,7 +187,6 @@ export default function ContributePage() {
   }
 
   const options = [...project.needs, ...mySkills.filter((s) => !project.needs.includes(s))]
-  // By default, tick the skills you play that fit a need, through families too.
   const chosen = parts ?? options.filter((s) => mySkills.includes(s) && project.needs.some((need) => skillsMatch(s, need)))
   const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
   const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null

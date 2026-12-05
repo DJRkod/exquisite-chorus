@@ -11,8 +11,7 @@ const STEPS = [
   ['Pass it on', 'Each contributor adds a part in their own DAW and uploads the new mix.'],
 ] as const
 
-// A fixed mix of instruments for the decorative strip, kept to about the length
-// it had before the list grew.
+// A fixed few instruments, so the decorative strip stays one or two rows.
 const SHOWCASE: readonly Skill[] = [
   'Vocals', 'Guitar', 'Saxophone', 'Bass', 'Drums', 'Violin',
   'Keys', 'Trumpet', 'Banjo', 'Synth', 'Turntables', 'Lyrics',
