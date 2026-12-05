@@ -1,0 +1,156 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { envelope, type Routes } from '../test/fakeApi.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Vocals', 'Bass'] }
+
+const project = (id: string, title: string, owner: string, extra: object = {}) => ({
+  id,
+  ownerId: `owner-${id}`,
+  ownerDisplayName: owner,
+  title,
+  description: null,
+  bpm: null,
+  musicalKey: null,
+  genre: null,
+  mood: null,
+  needs: ['Bass'],
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  updatedAt: '2026-12-01T12:00:00.000Z',
+  ...extra,
+})
+
+const PORCH = project('p1', 'Porch Chords', 'Maya Okafor', {
+  bpm: 92,
+  musicalKey: 'G major',
+  genre: 'Folk',
+  mood: 'Mellow',
+  needs: ['Bass', 'Drums'],
+  currentVersion: 2,
+})
+const LOW_TIDE = project('p2', 'Low Tide', 'Sam Adeyemi', { genre: 'R&B', needs: ['Vocals'] })
+
+const MATCHED = 'GET /api/projects?matched=true'
+const RNB = 'GET /api/projects?matched=true&genre=R%26B'
+
+function feed(routes: Routes = {}) {
+  return renderApp('/', {
+    'GET /api/auth/me': envelope(200, 'OK', ADA),
+    [MATCHED]: envelope(200, 'OK', [PORCH, LOW_TIDE]),
+    ...routes,
+  })
+}
+
+const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key).length
+
+const card = (title: string) => screen.getByRole('article', { name: title })
+
+describe('Feed', () => {
+  it('lists matched projects in server order, each linking to its project page', async () => {
+    feed()
+
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    const titles = screen.getAllByRole('article').map((article) => within(article).getByRole('heading').textContent)
+    expect(titles).toEqual(['Porch Chords', 'Low Tide'])
+    expect(within(card('Porch Chords')).getByRole('link', { name: 'Porch Chords' })).toHaveAttribute('href', '/projects/p1')
+    expect(within(card('Low Tide')).getByRole('link', { name: 'Low Tide' })).toHaveAttribute('href', '/projects/p2')
+  })
+
+  it('shows each project’s owner, tags and needs, and what you play', async () => {
+    feed()
+
+    const porch = await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(within(porch).getByText(/Maya Okafor/)).toBeInTheDocument()
+    expect(within(porch).getByText('92 BPM · G major · Folk · Mellow')).toBeInTheDocument()
+    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Vocals, Bass')
+    expect(screen.getByRole('link', { name: 'Change skills' })).toHaveAttribute('href', '/skills')
+  })
+
+  it('marks a need you play with "You play this" in text, and leaves the others plain', async () => {
+    feed()
+
+    const needs = within(await screen.findByRole('article', { name: 'Porch Chords' })).getByRole('list', { name: 'Needs' })
+    const [bass, drums] = within(needs).getAllByRole('listitem')
+    expect(bass).toHaveTextContent('Bass')
+    expect(bass).toHaveTextContent('You play this')
+    expect(drums).toHaveTextContent('Drums')
+    expect(drums).not.toHaveTextContent('You play this')
+    expect(within(card('Low Tide')).getByRole('listitem')).toHaveTextContent('You play this')
+  })
+
+  it('filters by a genre chip, encoding the genre, and clears it when the chip is pressed again', async () => {
+    const { fetch } = feed({ [RNB]: envelope(200, 'OK', [LOW_TIDE]) })
+    const user = userEvent.setup()
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    const genres = screen.getByRole('group', { name: 'Genre' })
+
+    await user.click(within(genres).getByRole('button', { name: 'R&B' }))
+    expect(within(genres).getByRole('button', { name: 'R&B' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(genres).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    await screen.findByRole('article', { name: 'Low Tide' })
+    expect(screen.queryByRole('article', { name: 'Porch Chords' })).not.toBeInTheDocument()
+    expect(calls(fetch, RNB)).toBe(1)
+
+    await user.click(within(genres).getByRole('button', { name: 'R&B' }))
+    expect(within(genres).getByRole('button', { name: 'R&B' })).toHaveAttribute('aria-pressed', 'false')
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+    expect(calls(fetch, MATCHED)).toBe(2)
+  })
+
+  it('offers to change skills or start a project when nothing matches', async () => {
+    feed({ [MATCHED]: envelope(200, 'OK', []) })
+
+    expect(await screen.findByRole('heading', { name: 'No projects need Vocals or Bass right now.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change your skills' })).toHaveAttribute('href', '/skills')
+    expect(screen.getByRole('link', { name: 'Start your own project' })).toHaveAttribute('href', '/projects/new')
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
+
+  it('says when a genre has no matches, and "Show all genres" refetches without the filter', async () => {
+    const jazz = 'GET /api/projects?matched=true&genre=Jazz'
+    const { fetch } = feed({ [jazz]: envelope(200, 'OK', []) })
+    const user = userEvent.setup()
+    await screen.findByRole('article', { name: 'Porch Chords' })
+
+    await user.click(screen.getByRole('button', { name: 'Jazz' }))
+    expect(await screen.findByRole('heading', { name: 'No open Jazz projects need your skills right now.' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start your own project' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Show all genres' }))
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jazz' })).toHaveAttribute('aria-pressed', 'false')
+    expect(calls(fetch, MATCHED)).toBe(2)
+  })
+
+  it('shows a retryable message when the server fails', async () => {
+    const { routes } = feed({ [MATCHED]: envelope(500, 'Something broke') })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something broke')
+    routes[MATCHED] = envelope(200, 'OK', [PORCH])
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('asks to sign in again when the session expired, then shows the matches', async () => {
+    const { routes } = feed({
+      [MATCHED]: envelope(401, 'Not signed in'),
+      'POST /api/auth/login': envelope(200, 'Signed in', ADA),
+    })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Your session expired. Sign in again to continue.')).toBeInTheDocument()
+    routes[MATCHED] = envelope(200, 'OK', [PORCH])
+    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await user.click(screen.getByRole('button', { name: 'Sign in and show projects' }))
+
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+  })
+})

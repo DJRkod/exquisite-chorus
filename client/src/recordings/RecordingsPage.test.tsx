@@ -34,7 +34,7 @@ const mine = (id: string, createdAt: string, inProject = false) => ({
 })
 
 function page(routes: Routes = {}, list: unknown[] = [GRACE, ALAN]) {
-  return renderApp('/', {
+  return renderApp('/recordings', {
     'GET /api/auth/me': envelope(200, 'OK', ADA),
     'GET /api/recordings': envelope(200, 'OK', list),
     'GET /api/recordings/g1/playback-url': envelope(200, 'OK', { url: 'https://s3/g1', expiresAt: 'x' }),
@@ -282,7 +282,7 @@ describe('RecordingsPage capture and upload', () => {
     expect(presigns).toBe(2)
     expect(FakeXHR.instances).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/new1/confirm')).toHaveLength(1)
-    expect(screen.getByTestId('address')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/recordings$/)
   })
 
   it('keeps the upload pending on a confirm 401 and re-confirms after signing in again', async () => {
@@ -307,7 +307,7 @@ describe('RecordingsPage capture and upload', () => {
     expect(confirms).toBe(2)
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(FakeXHR.instances).toHaveLength(1)
-    expect(screen.getByTestId('address')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/recordings$/)
   })
 })
 

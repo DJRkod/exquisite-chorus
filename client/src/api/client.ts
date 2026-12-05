@@ -114,6 +114,13 @@ export const deleteRecording = (id: string) => request<void>('DELETE', recording
 const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`
 const approvalPath = (id: string, version: number) => `${projectPath(id)}/contributions/${version}/approval`
 
+/** Open projects; `matched` keeps those needing the caller's skills, excluding their own. */
+export function listProjects({ matched, genre }: { matched?: boolean; genre?: string } = {}) {
+  const query = [matched ? 'matched=true' : null, genre ? `genre=${encodeURIComponent(genre)}` : null]
+    .filter(Boolean)
+    .join('&')
+  return request<ProjectDto[]>('GET', query ? `/api/projects?${query}` : '/api/projects')
+}
 export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
