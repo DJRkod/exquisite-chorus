@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import CreditsFooter from './CreditsFooter.tsx'
 
 /** The signed-in shell: header with the main navigation, the user's name, and Sign out. */
 export default function Layout() {
@@ -20,25 +21,33 @@ export default function Layout() {
   return (
     <>
       <header className="app-header">
-        <span className="app-name">Exquisite Chorus</span>
-        <nav className="app-nav" aria-label="Main">
-          <NavLink to="/" end>
-            Recordings
-          </NavLink>
-          <NavLink to="/projects/new">Start a project</NavLink>
-          <NavLink to="/friends">Friends</NavLink>
-        </nav>
-        <span className="user-name">{user?.displayName}</span>
-        <button type="button" onClick={handleSignOut}>
-          Sign out
-        </button>
+        <div className="app-header-inner">
+          <span className="app-name">
+            <span className="logo-dot" aria-hidden="true" />
+            Exquisite Chorus
+          </span>
+          <nav className="app-nav" aria-label="Main">
+            <NavLink to="/" end>
+              Recordings
+            </NavLink>
+            <NavLink to="/projects/new">Start a project</NavLink>
+            <NavLink to="/friends">Friends</NavLink>
+          </nav>
+          <div className="app-user">
+            <span className="user-name">{user?.displayName}</span>
+            <button type="button" onClick={handleSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
         {error && (
-          <p className="form-error" role="alert">
+          <p className="form-error app-header-error" role="alert">
             {error}
           </p>
         )}
       </header>
       <Outlet />
+      <CreditsFooter />
     </>
   )
 }
