@@ -3,7 +3,7 @@ import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
-import { ReauthForm } from '../recordings/RecordingsPage.tsx'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
 import './friendsPage.css'
 
 function Musician({ musician }: { musician: MusicianDto }) {
@@ -150,7 +150,7 @@ export default function FriendsPage() {
       {expired && (
         <div ref={expiredBlock}>
           <p className="form-error" role="alert">{SESSION_EXPIRED}</p>
-          <ReauthForm onSignedIn={() => {
+          <ReauthForm label="Sign in and save" onSignedIn={() => {
             setExpired(null)
             // The form is about to disappear; park focus nearby before the retry moves it.
             friendsHeading.current?.focus()
@@ -163,7 +163,7 @@ export default function FriendsPage() {
         <h2 id="saved-friends" ref={friendsHeading} tabIndex={-1}>Your friends</h2>
         {loading && <p role="status">Loading friends…</p>}
         {loadError && <div><p className="form-error" role="alert">{loadError}</p>
-          {!expired && <button type="button" onClick={reload}>Try again</button>}</div>}
+          {!expired && <button type="button" className="btn" onClick={reload}>Try again</button>}</div>}
         {!loading && !loadError && friends.length === 0 && <p>No friends yet. Find a musician below to get started.</p>}
         {!loading && !loadError && friends.length > 0 && (
           <ul className="friend-list">{friends.map((person) => (
@@ -171,6 +171,7 @@ export default function FriendsPage() {
               <Musician musician={person} />
               <button
                 type="button"
+                className="btn"
                 ref={track(removeButtons, person.id)}
                 aria-disabled={changesDisabled}
                 onClick={() => { if (!changesDisabled) void changeFriend(person, false) }}
@@ -185,7 +186,7 @@ export default function FriendsPage() {
         <form onSubmit={search} className="friend-search">
           <label htmlFor="friend-query">Search by display name</label>
           <div><input id="friend-query" ref={searchInput} value={query} maxLength={50} onChange={(event) => setQuery(event.target.value)} />
-            <button type="submit" disabled={!query.trim()} aria-disabled={searching}>Search</button></div>
+            <button type="submit" className="btn primary" disabled={!query.trim()} aria-disabled={searching}>Search</button></div>
         </form>
         {searching && <p role="status">Searching…</p>}
         {searchError && <p className="form-error" role="alert">{searchError}</p>}
@@ -202,6 +203,7 @@ export default function FriendsPage() {
                 <Musician musician={person} />
                 {!friendsKnown ? <span className="friend-note">Load your friends first</span> : <button
                   type="button"
+                  className="btn"
                   ref={track(resultButtons, person.id)}
                   aria-disabled={added || changesDisabled}
                   onClick={() => { if (!added && !changesDisabled) void changeFriend(person, true) }}

@@ -62,11 +62,11 @@ export default function SignUpPage() {
   if (step === 'skills') {
     return (
       <main className="auth-page">
-        <p className="hint">Step 2 of 2</p>
+        <p className="label">Step 2 of 2</p>
         <h1 ref={heading} tabIndex={-1}>
           What do you play?
         </h1>
-        <form onSubmit={handleCreate}>
+        <form className="panel" onSubmit={handleCreate}>
           <SkillPicker
             id="signup-skills"
             legend="Your skills"
@@ -82,10 +82,10 @@ export default function SignUpPage() {
               {error}
             </p>
           )}
-          <button type="submit" disabled={submitting || skills.length === 0}>
+          <button type="submit" className="btn primary" disabled={submitting || skills.length === 0}>
             Create account
           </button>
-          <button type="button" className="secondary" disabled={submitting} onClick={() => setStep('account')}>
+          <button type="button" className="btn" disabled={submitting} onClick={() => setStep('account')}>
             Back
           </button>
         </form>
@@ -95,11 +95,11 @@ export default function SignUpPage() {
 
   return (
     <main className="auth-page">
-      <p className="hint">Step 1 of 2</p>
+      <p className="label">Step 1 of 2</p>
       <h1 ref={heading} tabIndex={-1}>
         Create an account
       </h1>
-      <form onSubmit={handleContinue}>
+      <form className="panel" onSubmit={handleContinue}>
         <label htmlFor="signup-name">Display name</label>
         <input
           id="signup-name"
@@ -132,9 +132,11 @@ export default function SignUpPage() {
         <p id="signup-password-hint" className="hint">
           At least {PASSWORD_MIN} characters.
         </p>
-        <button type="submit">Continue</button>
+        <button type="submit" className="btn primary">
+          Continue
+        </button>
       </form>
-      <p>
+      <p className="muted">
         Already have an account?{' '}
         <Link to="/signin" state={location.state}>
           Sign in

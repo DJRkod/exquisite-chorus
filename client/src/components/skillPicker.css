@@ -1,43 +1,67 @@
-/* Minimal, functional styling for the skill picker. Visual design belongs to
-   the design lead; everything here is scoped under .skill-picker. */
+/* The skill picker: each skill is a chip holding its checkbox, icon and name,
+   as in the prototype. A checked chip is filled, and its checkbox shows the
+   tick, so the choice is not shown by color alone. */
 .skill-picker {
   border: 0;
-  margin: 0.75rem 0;
+  margin: 12px 0;
   padding: 0;
+  min-width: 0;
 }
 
 .skill-picker legend {
   padding: 0;
-  font-weight: bold;
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .skill-group-name {
-  margin: 0.75rem 0 0.25rem;
-  font-size: 0.875rem;
+  margin: 12px 0 8px;
 }
 
 .skill-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
-.skill-choice {
+.skill-picker .skill-choice {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.6rem;
-  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
   border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.88rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.skill-choice:has(input:checked) {
-  border-color: currentColor;
-  font-weight: bold;
+.skill-choice input {
+  margin: 0;
+}
+
+.skill-choice .icon {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.skill-choice:hover {
+  border-color: var(--ink);
+}
+
+.skill-picker .skill-choice:has(input:checked) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
 }
 
 .skill-choice:has(input:focus-visible) {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.skill-picker .form-error {
+  margin: 8px 0 0;
 }

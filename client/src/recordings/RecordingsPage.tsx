@@ -3,9 +3,10 @@
 // uploading → finalizing → done (back to idle), or to error with a Retry that
 // resumes from the step that failed.
 import type { RecordingDto } from '@exquisite-chorus/shared'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { ApiError, deleteRecording, getPlaybackUrl, listRecordings } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import {
   audioContextClass,
@@ -496,7 +497,9 @@ export default function RecordingsPage() {
                 <p className="form-error" role="alert">
                   {capture.message}
                 </p>
-                {capture.sessionExpired && <ReauthForm onSignedIn={() => upload(capture.take, capture.from)} />}
+                {capture.sessionExpired && (
+                  <ReauthForm label="Sign in and save" onSignedIn={() => upload(capture.take, capture.from)} />
+                )}
                 <button type="button" onClick={() => upload(capture.take, capture.from)}>
                   Retry
                 </button>
@@ -631,59 +634,4 @@ function RecordingClock({ startedAt }: { startedAt: number }) {
     return () => clearInterval(timer)
   }, [startedAt])
   return `Recording ${formatDuration(seconds * 1000)}`
-}
-
-/** Signs back in without leaving the page, so a pending take is not lost. */
-export function ReauthForm({ onSignedIn }: { onSignedIn: () => void }) {
-  const { user, signIn } = useAuth()
-  const [email, setEmail] = useState(user?.email ?? '')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-    setSubmitting(true)
-    try {
-      await signIn({ email, password })
-    } catch (err) {
-      setError(errorMessage(err))
-      setPassword('')
-      setSubmitting(false)
-      return
-    }
-    onSignedIn()
-  }
-
-  return (
-    <form className="reauth" onSubmit={handleSubmit}>
-      <label htmlFor="reauth-email">Email</label>
-      <input
-        id="reauth-email"
-        type="email"
-        autoComplete="email"
-        required
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
-      <label htmlFor="reauth-password">Password</label>
-      <input
-        id="reauth-password"
-        type="password"
-        autoComplete="current-password"
-        required
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={submitting}>
-        Sign in and save
-      </button>
-    </form>
-  )
 }

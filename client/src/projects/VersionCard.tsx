@@ -1,4 +1,5 @@
 import { forwardRef } from 'react'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { approvedLabel, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
 
@@ -57,7 +58,9 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
       {node.skillsAdded?.length ? (
         <ul className="chips" aria-label="Added">
           {node.skillsAdded.map((s) => (
-            <li key={s}>+ {s}</li>
+            <li key={s} className="chip static">
+              <SkillIcon skill={s} />+ {s}
+            </li>
           ))}
         </ul>
       ) : null}
@@ -76,6 +79,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
             aria-busy={playState === 'loading' || undefined}
             aria-describedby={noRecording ? `norec-${node.version}` : undefined}
           >
+            {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
             {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
           </button>
           <button

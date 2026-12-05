@@ -1,8 +1,9 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider.tsx'
 import RequireAuth from './auth/RequireAuth.tsx'
 import SignInPage from './auth/SignInPage.tsx'
 import SignUpPage from './auth/SignUpPage.tsx'
+import CreditsFooter from './components/CreditsFooter.tsx'
 import Layout from './components/Layout.tsx'
 import WakeBanner from './components/WakeBanner.tsx'
 import FriendsPage from './friends/FriendsPage.tsx'
@@ -23,8 +24,18 @@ export default function App() {
           <WakeBanner>
             <AuthProvider>
               <Routes>
-                <Route path="/signin" element={<SignInPage />} />
-                <Route path="/signup" element={<SignUpPage />} />
+                {/* Signed-out pages credit the icons too; Layout does it for the rest. */}
+                <Route
+                  element={
+                    <>
+                      <Outlet />
+                      <CreditsFooter />
+                    </>
+                  }
+                >
+                  <Route path="/signin" element={<SignInPage />} />
+                  <Route path="/signup" element={<SignUpPage />} />
+                </Route>
                 <Route
                   element={
                     <RequireAuth>

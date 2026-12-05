@@ -4,6 +4,7 @@
 import type { Skill } from '@exquisite-chorus/shared'
 import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
+import { SkillIcon } from './Icon.tsx'
 import './skillPicker.css'
 
 interface Props {
@@ -40,13 +41,14 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error }
       )}
       {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category) => (
         <div key={category} className="skill-group" role="group" aria-labelledby={`${id}-${category}`}>
-          <p id={`${id}-${category}`} className="skill-group-name">
+          <p id={`${id}-${category}`} className="label skill-group-name">
             {category}
           </p>
           <div className="skill-choices">
             {SKILL_CATEGORIES[category].map((skill) => (
               <label key={skill} className="skill-choice">
                 <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
+                <SkillIcon skill={skill} />
                 {skill}
               </label>
             ))}
