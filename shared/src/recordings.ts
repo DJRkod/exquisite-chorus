@@ -9,6 +9,8 @@ export interface RecordingDto {
   ownerId: string
   /** Present in list responses. */
   ownerDisplayName?: string
+  /** The uploaded file's name; present only on the caller's own recordings. */
+  name?: string
   status: RecordingStatus
   /** MIME type as recorded, e.g. `audio/webm;codecs=opus`. */
   contentType: string
@@ -25,6 +27,8 @@ export interface RecordingDto {
 export interface CreateUploadRequest {
   contentType: string
   size: number
+  /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
+  name?: string
 }
 
 /** POST /api/recordings response: a presigned POST valid for 5 minutes. */

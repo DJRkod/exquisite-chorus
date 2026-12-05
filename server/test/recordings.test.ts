@@ -14,6 +14,7 @@ import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { NAME_MAX } from '../src/recordings/routes.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
@@ -428,6 +429,74 @@ describe('GET /api/recordings', () => {
   it('rejects a mine value that is not true or false', async () => {
     const { agent } = await signedIn(makeApp())
     expect((await agent.get('/api/recordings?mine=maybe').expect(400)).body.message).toMatch(/mine/)
+  })
+})
+
+describe('recording names', () => {
+  async function upload(agent: request.Agent, body: Record<string, unknown>) {
+    const res = await agent.post('/api/recordings').send({ contentType: 'audio/flac', size: 1000, ...body }).expect(201)
+    const id = res.body.data.recordingId as string
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    return id
+  }
+
+  it('stores a sent name and returns it in my list', async () => {
+    const { agent } = await signedIn(makeApp())
+    mockStoredObject(1000, 'audio/flac')
+    const id = await upload(agent, { name: '  Dm87 1 Drums.flac ' })
+
+    expect((await Recording.findById(id))?.name).toBe('Dm87 1 Drums.flac')
+    const mine = await agent.get('/api/recordings?mine=true').expect(200)
+    expect(mine.body.data).toEqual([expect.objectContaining({ id, name: 'Dm87 1 Drums.flac' })])
+  })
+
+  it('works without a name, and the DTO then has none', async () => {
+    const { agent } = await signedIn(makeApp())
+    mockStoredObject(1000, 'audio/flac')
+    const id = await upload(agent, {})
+
+    expect((await Recording.findById(id))?.name).toBeUndefined()
+    const mine = await agent.get('/api/recordings?mine=true').expect(200)
+    expect(mine.body.data[0]).not.toHaveProperty('name')
+  })
+
+  it('cuts an overlong name to the cap and drops a whitespace-only one', async () => {
+    const { agent } = await signedIn(makeApp())
+    mockStoredObject(1000, 'audio/flac')
+    const long = await upload(agent, { name: `${'a'.repeat(NAME_MAX)}bcd.flac` })
+    const blank = await upload(agent, { name: '   ' })
+
+    expect((await Recording.findById(long))?.name).toBe('a'.repeat(NAME_MAX))
+    expect((await Recording.findById(blank))?.name).toBeUndefined()
+  })
+
+  it.each([
+    ['a number', 42],
+    ['an object', { text: 'x' }],
+    ['null', null],
+  ])('rejects %s as a name with 400 and creates nothing', async (_label, name) => {
+    const { agent } = await signedIn(makeApp())
+    const res = await agent.post('/api/recordings').send({ contentType: 'audio/flac', size: 1000, name })
+    expect(res.status).toBe(400)
+    expect(res.body.message).toMatch(/name/)
+    expect(await Recording.countDocuments()).toBe(0)
+  })
+
+  it("hides another user's name in the all-users list but shows it to its owner", async () => {
+    const app = makeApp()
+    const { agent: kai } = await signedIn(app, alice)
+    const { agent: sam } = await signedIn(app, bob)
+    mockStoredObject(1000, 'audio/flac')
+    const id = await upload(sam, { name: 'Dm87 2 Bass.flac' })
+
+    const all = await kai.get('/api/recordings').expect(200)
+    expect(all.body.data).toHaveLength(1)
+    expect(all.body.data[0].id).toBe(id)
+    expect(all.body.data[0]).not.toHaveProperty('name')
+    expect(JSON.stringify(all.body)).not.toMatch(/Dm87/)
+
+    const samMine = await sam.get('/api/recordings?mine=true').expect(200)
+    expect(samMine.body.data[0]).toMatchObject({ id, name: 'Dm87 2 Bass.flac' })
   })
 })
 

@@ -16,6 +16,8 @@ export interface RecordingFields {
   contentType: string
   size?: number
   durationMs?: number
+  /** The uploaded file's name, shown only to the owner. */
+  name?: string
   /** The project whose version uses this recording; set by the projects API's claim. */
   project?: Types.ObjectId
   createdAt: Date
@@ -31,6 +33,7 @@ const recordingSchema = new Schema<RecordingFields>(
     contentType: { type: String, required: true },
     size: { type: Number },
     durationMs: { type: Number },
+    name: { type: String },
     project: { type: Schema.Types.ObjectId },
   },
   {
@@ -48,17 +51,25 @@ export const Recording = model<RecordingFields>('Recording', recordingSchema)
 
 export type RecordingDocument = HydratedDocument<RecordingFields>
 
-/** The client-facing shape, from a document or a lean object. */
+/**
+ * The client-facing shape, from a document or a lean object. The name is
+ * included only when `viewerId` is the owner, so other users never see it.
+ */
 export function toRecordingDto(
-  rec: Pick<RecordingFields, 'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'project' | 'createdAt'> & {
+  rec: Pick<
+    RecordingFields,
+    'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+  > & {
     _id: unknown
   },
-  ownerDisplayName?: string,
+  { ownerDisplayName, viewerId }: { ownerDisplayName?: string; viewerId?: string } = {},
 ): RecordingDto {
+  const showName = rec.name !== undefined && viewerId !== undefined && viewerId === String(rec.owner)
   return {
     id: String(rec._id),
     ownerId: String(rec.owner),
     ...(ownerDisplayName === undefined ? {} : { ownerDisplayName }),
+    ...(showName ? { name: rec.name } : {}),
     status: rec.status,
     contentType: rec.contentType,
     size: rec.size ?? null,
