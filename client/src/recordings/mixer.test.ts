@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FakeAudioContext } from '../test/fakeMedia.ts'
-import { loadTracks, openAudioContext, START_DELAY_S, startTracks, TrackLoadError, type MixTrack } from './mixer.ts'
+import { FakeAudioContext, fakeBuffer } from '../test/fakeMedia.ts'
+import {
+  headroomGain,
+  loadTracks,
+  mixPeak,
+  openAudioContext,
+  START_DELAY_S,
+  startTracks,
+  TrackLoadError,
+  type MixTrack,
+} from './mixer.ts'
 
 const asCtx = (ctx: FakeAudioContext) => ctx as unknown as AudioContext
 const bytes = async () => new ArrayBuffer(8)
@@ -165,6 +174,60 @@ describe('mixer', () => {
 
       expect(ctx.sources[1].stop).not.toHaveBeenCalled()
       expect(onEnded).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('clipping check', () => {
+    it('finds the peak of the tracks summed sample by sample, per channel', () => {
+      const a = fakeBuffer([
+        [0.5, -0.2, 0.1],
+        [0.1, 0.1, 0.1],
+      ])
+      const b = fakeBuffer([
+        [0.4, -0.7, 0],
+        [0.2, 0.2, 0.2],
+      ])
+      expect(mixPeak([a, b])).toBeCloseTo(0.9)
+    })
+
+    it('adds a mono track to every channel of a stereo one', () => {
+      const stereo = fakeBuffer([
+        [0.1, 0.1],
+        [0.6, 0.1],
+      ])
+      const mono = fakeBuffer([[0.5, 0]])
+      expect(mixPeak([stereo, mono])).toBeCloseTo(1.1)
+    })
+
+    it('pads a shorter track with silence', () => {
+      const long = fakeBuffer([[0, 0, -0.9]])
+      const short = fakeBuffer([[0.3]])
+      expect(mixPeak([long, short])).toBeCloseTo(0.9)
+    })
+
+    it('counts negative peaks too', () => {
+      expect(mixPeak([fakeBuffer([[-0.8]]), fakeBuffer([[-0.7]])])).toBeCloseTo(1.5)
+    })
+
+    it('is 0 for no tracks', () => {
+      expect(mixPeak([])).toBe(0)
+    })
+
+    it('turns the mix down to just under full scale only when it clips', () => {
+      expect(headroomGain(0.9)).toBe(1)
+      expect(headroomGain(1)).toBe(1)
+      expect(headroomGain(2)).toBeCloseTo(0.475)
+    })
+
+    it('applies the master gain to every track, on top of each volume and mute', () => {
+      const ctx = new FakeAudioContext()
+      const mix = startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], undefined, { masterGain: 0.5 })
+      expect(ctx.gains.map((g) => g.gain.value)).toEqual([0.5, 0.5])
+      mix.setVolume(1, 0.4)
+      expect(ctx.gains.map((g) => g.gain.value)).toEqual([0.5, 0.2])
+      mix.mute(0)
+      mix.unmute(0)
+      expect(ctx.gains[0].gain.value).toBe(0.5)
     })
   })
 })

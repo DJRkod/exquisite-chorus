@@ -110,3 +110,15 @@
   width: 28px;
   height: 28px;
 }
+
+/* The mixer's own part picker, separate from "Your mix". */
+.ct-try-row {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.ct-try:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

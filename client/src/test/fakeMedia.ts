@@ -57,9 +57,22 @@ export interface FakeGain {
   connect: ReturnType<typeof vi.fn>
 }
 
+/** A decoded buffer holding the given samples, one array per channel. */
+export function fakeBuffer(channels: number[][], duration = 2.5): AudioBuffer {
+  const data = channels.map((samples) => Float32Array.from(samples))
+  return {
+    duration,
+    numberOfChannels: data.length,
+    length: Math.max(0, ...data.map((d) => d.length)),
+    getChannelData: (channel: number) => data[channel],
+  } as unknown as AudioBuffer
+}
+
 /** A Web Audio context whose decode and sources are spies. */
 export class FakeAudioContext {
   static instances: FakeAudioContext[] = []
+  /** Every decoded buffer is one mono sample of this value, unless a test says otherwise. */
+  static sample = 0.25
   currentTime = 5
   state = 'suspended'
   destination = {}
@@ -69,7 +82,7 @@ export class FakeAudioContext {
     this.state = 'running'
   })
   close = vi.fn(async () => {})
-  decodeAudioData = vi.fn(async (_data: ArrayBuffer) => ({ duration: 2.5 }) as unknown as AudioBuffer)
+  decodeAudioData = vi.fn(async (_data: ArrayBuffer) => fakeBuffer([[FakeAudioContext.sample]]))
 
   constructor() {
     FakeAudioContext.instances.push(this)
@@ -96,6 +109,7 @@ export function installMedia({ durationSeconds = 3.2 }: { durationSeconds?: numb
   FakeXHR.instances = []
   FakeXHR.statuses = []
   FakeAudioContext.instances = []
+  FakeAudioContext.sample = 0.25
 
   vi.stubGlobal('XMLHttpRequest', FakeXHR)
   vi.stubGlobal('AudioContext', FakeAudioContext)

@@ -15,6 +15,15 @@ export interface MixTrack {
   load: () => Promise<ArrayBuffer>
 }
 
+/** A loader that asks for a playback URL and fetches the audio bytes from it. */
+export function bytesFromUrl(getUrl: () => Promise<string>): () => Promise<ArrayBuffer> {
+  return async () => {
+    const response = await fetch(await getUrl())
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return response.arrayBuffer()
+  }
+}
+
 export class TrackLoadError extends Error {
   readonly track: Pick<MixTrack, 'id' | 'label'>
 
@@ -91,6 +100,37 @@ export async function loadTracks(ctx: AudioContext, tracks: MixTrack[], signal?:
   }
 }
 
+type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData'>
+
+/**
+ * The loudest absolute sample of the tracks summed at full volume, channel by
+ * channel. A mono track counts on every channel, and a shorter track is
+ * silence after its end. Above 1 the mix clips.
+ */
+export function mixPeak(buffers: Samples[]): number {
+  const channels = Math.max(0, ...buffers.map((b) => b.numberOfChannels))
+  const length = Math.max(0, ...buffers.map((b) => b.length))
+  let peak = 0
+  for (let channel = 0; channel < channels; channel++) {
+    const sum = new Float32Array(length)
+    for (const buffer of buffers) {
+      if (buffer.numberOfChannels !== 1 && channel >= buffer.numberOfChannels) continue
+      const data = buffer.getChannelData(buffer.numberOfChannels === 1 ? 0 : channel)
+      for (let i = 0; i < data.length; i++) sum[i] += data[i]
+    }
+    for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(sum[i]))
+  }
+  return peak
+}
+
+/** Leaves this much room under full scale when a mix is turned down. */
+const HEADROOM = 0.95
+
+/** One gain for every track that keeps a mix with this peak from clipping; 1 if it doesn't clip. */
+export function headroomGain(peak: number): number {
+  return peak > 1 ? HEADROOM / peak : 1
+}
+
 export interface PlayingMix {
   /** The shared AudioContext time every source starts at. */
   when: number
@@ -106,8 +146,14 @@ export interface PlayingMix {
 /**
  * Starts every buffer at the same `ctx.currentTime + START_DELAY_S`. Each track
  * ends on its own; `onEnded` fires once, after the last one has ended.
+ * `masterGain` scales every track on top of its own volume (see headroomGain).
  */
-export function startTracks(ctx: AudioContext, buffers: AudioBuffer[], onEnded?: () => void): PlayingMix {
+export function startTracks(
+  ctx: AudioContext,
+  buffers: AudioBuffer[],
+  onEnded?: () => void,
+  { masterGain = 1 }: { masterGain?: number } = {},
+): PlayingMix {
   const when = ctx.currentTime + START_DELAY_S
   let remaining = buffers.length
   let stopped = false
@@ -116,8 +162,9 @@ export function startTracks(ctx: AudioContext, buffers: AudioBuffer[], onEnded?:
   const gains = buffers.map(() => ctx.createGain())
   const apply = (index: number) => {
     const gain = gains[index]
-    if (gain) gain.gain.value = muted[index] ? 0 : volumes[index]
+    if (gain) gain.gain.value = muted[index] ? 0 : volumes[index] * masterGain
   }
+  buffers.forEach((_buffer, index) => apply(index))
   const sources = buffers.map((buffer, index) => {
     const source = ctx.createBufferSource()
     source.buffer = buffer
