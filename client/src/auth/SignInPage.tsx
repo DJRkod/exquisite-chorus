@@ -31,7 +31,7 @@ export default function SignInPage() {
   return (
     <main className="auth-page">
       <h1>Sign in</h1>
-      <form onSubmit={handleSubmit}>
+      <form className="panel" onSubmit={handleSubmit}>
         <label htmlFor="signin-email">Email</label>
         <input
           id="signin-email"
@@ -55,11 +55,11 @@ export default function SignInPage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={submitting}>
+        <button type="submit" className="btn primary" disabled={submitting}>
           Sign in
         </button>
       </form>
-      <p>
+      <p className="muted">
         New here?{' '}
         <Link to="/signup" state={location.state}>
           Create an account

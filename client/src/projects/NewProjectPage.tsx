@@ -10,8 +10,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { Link } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
-import { ReauthForm } from '../recordings/RecordingsPage.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
 import './newProjectPage.css'
@@ -255,8 +255,10 @@ export default function NewProjectPage() {
           <strong>{published.title}</strong> is open to musicians who play {orList(published.needs)}.
         </p>
         <div className="np-actions">
-          <Link to={`/projects/${encodeURIComponent(published.id)}`}>Open the project</Link>
-          <button type="button" className="secondary" onClick={startOver}>
+          <Link className="btn primary" to={`/projects/${encodeURIComponent(published.id)}`}>
+            Open the project
+          </Link>
+          <button type="button" className="btn" onClick={startOver}>
             Start another project
           </button>
         </div>
@@ -278,7 +280,7 @@ export default function NewProjectPage() {
     ]
     return (
       <main className="new-project">
-        <p className="hint">Step 3 of 3</p>
+        <p className="label">Step 3 of 3</p>
         <h1 ref={heading} tabIndex={-1}>
           Check and publish
         </h1>
@@ -303,15 +305,15 @@ export default function NewProjectPage() {
             <p className="form-error" role="alert">
               {publish.message}
             </p>
-            {publish.sessionExpired && <ReauthForm onSignedIn={handlePublish} />}
+            {publish.sessionExpired && <ReauthForm label="Sign in and save" onSignedIn={handlePublish} />}
           </div>
         )}
         <div className="np-actions">
-          <button type="button" className="secondary" disabled={busy} onClick={() => setStep('details')}>
+          <button type="button" className="btn" disabled={busy} onClick={() => setStep('details')}>
             Edit
           </button>
           {!(publish.phase === 'error' && publish.sessionExpired) && (
-            <button type="button" disabled={busy} onClick={handlePublish}>
+            <button type="button" className="btn primary" disabled={busy} onClick={handlePublish}>
               {publish.phase === 'error' ? 'Retry' : 'Publish project'}
             </button>
           )}
@@ -323,7 +325,7 @@ export default function NewProjectPage() {
   if (step !== 'track' && track) {
     return (
       <main className="new-project">
-        <p className="hint">Step 2 of 3</p>
+        <p className="label">Step 2 of 3</p>
         <h1 ref={heading} tabIndex={-1}>
           Describe it
         </h1>
@@ -428,10 +430,12 @@ export default function NewProjectPage() {
           />
 
           <div className="np-actions">
-            <button type="button" className="secondary" onClick={() => setStep('track')}>
+            <button type="button" className="btn" onClick={() => setStep('track')}>
               Back
             </button>
-            <button type="submit">Review</button>
+            <button type="submit" className="btn primary">
+              Review
+            </button>
           </div>
         </form>
       </main>
@@ -440,7 +444,7 @@ export default function NewProjectPage() {
 
   return (
     <main className="new-project">
-      <p className="hint">Step 1 of 3</p>
+      <p className="label">Step 1 of 3</p>
       <h1 ref={heading} tabIndex={-1}>
         Start a project
       </h1>
@@ -451,14 +455,14 @@ export default function NewProjectPage() {
             {track.name}
             {formatDuration(track.durationMs) && ` · ${formatDuration(track.durationMs)}`}
           </span>
-          <button type="button" className="secondary" onClick={clearTrack}>
+          <button type="button" className="btn" onClick={clearTrack}>
             Remove
           </button>
         </div>
       ) : (
         <label className="file-pick">
           Choose an audio file
-          <input type="file" accept="audio/*" disabled={preparing} onChange={handlePick} />
+          <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
         </label>
       )}
       <p className="hint">Audio files up to 20 MB.</p>
@@ -469,7 +473,7 @@ export default function NewProjectPage() {
         </p>
       )}
       <div className="np-actions">
-        <button type="button" disabled={!track} onClick={() => setStep('details')}>
+        <button type="button" className="btn primary" disabled={!track} onClick={() => setStep('details')}>
           Continue
         </button>
       </div>
