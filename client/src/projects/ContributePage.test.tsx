@@ -160,6 +160,7 @@ describe('Contribute', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
     expect(heading).toHaveFocus()
     expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
     expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9 })
     expect(FakeXHR.instances).toHaveLength(1)
     expect(FakeXHR.instances[0].url).toBe(S3)

@@ -15,8 +15,9 @@ Zachary McKinney · Zed Suarez · Nalin Tiwary · Raymond Burt · Srinath Venkat
 - Accounts, with each user's musical skills listed
 - Start a project: upload a recording, tag it (BPM, key, genre, mood; all optional),
   and say what kind of contribution it needs
-- A feed of projects matched to your skills: listen, then submit a contribution
-- Track your projects; pass an amended track on to new contributors
+- A feed of projects matched to your skills: listen, then contribute by uploading your mix
+- My projects: track your projects and contributions, pass an amended track on to new
+  contributors, and delete your own recordings
 
 Stretch: self-reported AI-content flags; "horizontal" Exquisite Corpse–style chaining.
 

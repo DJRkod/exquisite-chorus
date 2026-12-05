@@ -22,22 +22,28 @@ it('renders the shell: a header landmark holding the main navigation', async () 
   expect(within(nav).getByRole('link', { name: 'Start a project' })).not.toHaveAttribute('aria-current')
 })
 
-it('lists Feed, Start a project, My projects, Recordings and Friends in the header, with Recordings at its own address', async () => {
-  renderApp('/recordings', {
+it('lists exactly Feed, Start a project, My projects and Friends in the header', async () => {
+  renderApp('/my', {
     'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
-    'GET /api/recordings': envelope(200, 'OK', []),
   })
-  expect(await screen.findByRole('heading', { level: 1, name: 'Recordings' })).toBeInTheDocument()
-  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const nav = await screen.findByRole('navigation', { name: 'Main' })
   expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['Feed', '/'],
     ['Start a project', '/projects/new'],
     ['My projects', '/my'],
-    ['Recordings', '/recordings'],
     ['Friends', '/friends'],
   ])
-  expect(within(nav).getByRole('link', { name: 'Recordings' })).toHaveAttribute('aria-current', 'page')
-  expect(within(nav).getByRole('link', { name: 'Feed' })).not.toHaveAttribute('aria-current')
+  expect(within(nav).getByRole('link', { name: 'My projects' })).toHaveAttribute('aria-current', 'page')
+})
+
+it('sends the old /recordings address to the Feed', async () => {
+  renderApp('/recordings', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
+    'GET /api/projects?matched=true': envelope(200, 'OK', []),
+  })
+  expect(await screen.findByRole('heading', { level: 1, name: 'Projects that need you' })).toBeInTheDocument()
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(nav).getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page')
 })
 
 it.each([

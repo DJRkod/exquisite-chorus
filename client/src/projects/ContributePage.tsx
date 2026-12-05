@@ -158,7 +158,8 @@ export default function ContributePage() {
           Your mix is on its way to {owner ?? 'the owner'}
         </h1>
         <p className="muted">
-          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}.
+          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
+          <Link to="/my">My projects</Link>, along with what {owner ?? 'the owner'} decides.
         </p>
         <div className="ct-actions">
           <Link className="btn primary" to="/">

@@ -1,63 +1,5 @@
-// Stand-ins for the browser media APIs jsdom lacks: MediaRecorder,
-// getUserMedia, XMLHttpRequest uploads to S3, Web Audio, and blob URLs.
+// Stand-ins for the browser media APIs jsdom lacks: XMLHttpRequest uploads to S3, Web Audio, and blob URLs.
 import { vi } from 'vitest'
-
-/** A MediaRecorder that records one chunk and stops on demand. */
-export class FakeMediaRecorder extends EventTarget {
-  static supported: string[] = ['audio/webm;codecs=opus']
-  static instances: FakeMediaRecorder[] = []
-  /** What the browser reports after start; defaults to the requested type. */
-  static actualMimeType: string | null = null
-  /** Bytes in the recorded chunk; null records a short placeholder. */
-  static takeSize: number | null = null
-
-  static isTypeSupported(type: string): boolean {
-    return FakeMediaRecorder.supported.includes(type)
-  }
-
-  readonly stream: MediaStream
-  readonly requestedType: string
-  mimeType: string
-  state: 'inactive' | 'recording' = 'inactive'
-
-  constructor(stream: MediaStream, options?: MediaRecorderOptions) {
-    super()
-    this.stream = stream
-    this.requestedType = options?.mimeType ?? ''
-    this.mimeType = this.requestedType
-    FakeMediaRecorder.instances.push(this)
-  }
-
-  start() {
-    this.state = 'recording'
-    this.mimeType = FakeMediaRecorder.actualMimeType ?? this.requestedType
-    this.dispatchEvent(new Event('start'))
-  }
-
-  /** Like a browser, stopping an inactive recorder does nothing. */
-  stop() {
-    if (this.state === 'inactive') return
-    this.state = 'inactive'
-    const data = Object.assign(new Event('dataavailable'), {
-      data: new Blob([FakeMediaRecorder.takeSize === null ? 'take-bytes' : new Uint8Array(FakeMediaRecorder.takeSize)], {
-        type: this.mimeType,
-      }),
-    })
-    this.dispatchEvent(data)
-    this.dispatchEvent(new Event('stop'))
-  }
-
-  /** A recording error: the recorder goes inactive and fires 'error'. */
-  fail() {
-    this.state = 'inactive'
-    this.dispatchEvent(new Event('error'))
-  }
-}
-
-export function fakeStream() {
-  const track = { stop: vi.fn() }
-  return { stream: { getTracks: () => [track] } as unknown as MediaStream, track }
-}
 
 /** An XHR that answers each send with the next queued status (default 204). */
 export class FakeXHR extends EventTarget {
@@ -139,29 +81,20 @@ export class FakeAudioContext {
  * Media elements report `durationSeconds` once metadata "loads".
  */
 export function installMedia({ durationSeconds = 3.2 }: { durationSeconds?: number } = {}) {
-  FakeMediaRecorder.instances = []
-  FakeMediaRecorder.supported = ['audio/webm;codecs=opus']
-  FakeMediaRecorder.actualMimeType = null
-  FakeMediaRecorder.takeSize = null
   FakeXHR.instances = []
   FakeXHR.statuses = []
   FakeAudioContext.instances = []
 
-  vi.stubGlobal('MediaRecorder', FakeMediaRecorder)
   vi.stubGlobal('XMLHttpRequest', FakeXHR)
   vi.stubGlobal('AudioContext', FakeAudioContext)
 
   const saved = {
-    mediaDevices: Object.getOwnPropertyDescriptor(navigator, 'mediaDevices'),
     createObjectURL: Object.getOwnPropertyDescriptor(URL, 'createObjectURL'),
     revokeObjectURL: Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL'),
   }
   let urls = 0
   const createObjectURL = vi.fn(() => `blob:take-${++urls}`)
   const revokeObjectURL = vi.fn()
-  const { stream, track } = fakeStream()
-  const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => stream)
-  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
   Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true })
   Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true })
 
@@ -178,14 +111,8 @@ export function installMedia({ durationSeconds = 3.2 }: { durationSeconds?: numb
       if (desc) Object.defineProperty(target, name, desc)
       else Reflect.deleteProperty(target, name)
     }
-    put(navigator, 'mediaDevices', saved.mediaDevices)
     put(URL, 'createObjectURL', saved.createObjectURL)
     put(URL, 'revokeObjectURL', saved.revokeObjectURL)
   }
-  return { getUserMedia, stream, track, play, pause, createObjectURL, revokeObjectURL, restore }
-}
-
-/** A DOMException-like error with the given name, as getUserMedia rejects. */
-export function domError(name: string): Error {
-  return new DOMException('denied', name)
+  return { play, pause, createObjectURL, revokeObjectURL, restore }
 }
