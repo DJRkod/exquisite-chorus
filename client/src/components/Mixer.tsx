@@ -51,7 +51,7 @@ function applySetting(mix: PlayingMix, index: number, s: Setting) {
 export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
   const headingId = useId()
   const [status, setStatus] = useState<Status>({ phase: 'idle' })
-  // Volume and mute by track label, kept for the visit.
+  // Volume and mute by track id, kept for the visit.
   const [settings, setSettings] = useState<Record<string, Setting>>({})
   const settingsRef = useRef(settings)
   // How far the last loaded set of tracks was turned down, in dB, or null.
@@ -92,10 +92,10 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
     [halt],
   )
 
-  const setting = (label: string) => settings[label] ?? DEFAULT
+  const setting = (id: string) => settings[id] ?? DEFAULT
 
-  function update(index: number, label: string, next: Setting) {
-    const all = { ...settingsRef.current, [label]: next }
+  function update(index: number, id: string, next: Setting) {
+    const all = { ...settingsRef.current, [id]: next }
     settingsRef.current = all
     setSettings(all)
     if (mixRef.current) applySetting(mixRef.current, index, next)
@@ -134,7 +134,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
           },
           { masterGain: gain },
         )
-        list.forEach((track, index) => applySetting(mix, index, settingsRef.current[track.label] ?? DEFAULT))
+        list.forEach((track, index) => applySetting(mix, index, settingsRef.current[track.id] ?? DEFAULT))
         mixRef.current = mix
         setStatus({ phase: 'playing' })
       },
@@ -173,7 +173,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
       {tracks.length > 0 && (
         <ul className="mx-tracks">
           {tracks.map((track, index) => {
-            const s = setting(track.label)
+            const s = setting(track.id)
             return (
               <li key={track.id} className="mx-track">
                 <span className="mx-label">{track.label}</span>
@@ -183,14 +183,14 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
                   max={100}
                   value={Math.round(s.volume * 100)}
                   aria-label={`Volume for ${track.label}`}
-                  onChange={(e) => update(index, track.label, { ...s, volume: Number(e.target.value) / 100 })}
+                  onChange={(e) => update(index, track.id, { ...s, volume: Number(e.target.value) / 100 })}
                 />
                 <button
                   type="button"
                   className="btn mx-mute"
                   aria-pressed={s.muted}
                   aria-label={`Mute ${track.label}`}
-                  onClick={() => update(index, track.label, { ...s, muted: !s.muted })}
+                  onClick={() => update(index, track.id, { ...s, muted: !s.muted })}
                 >
                   Mute
                 </button>

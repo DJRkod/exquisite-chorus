@@ -71,6 +71,20 @@ describe('Mixer', () => {
     expect(muteBass).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('gives two tracks with the same name their own volume and mute', async () => {
+    const user = userEvent.setup()
+    const first: MixTrack = { id: 'rec:a', label: 'Recording from Dec 5, 2026, 7:10 AM', load: bytes }
+    const second: MixTrack = { id: 'rec:b', label: first.label, load: bytes }
+    render(<Mixer tracks={[first, second]} />)
+    await startPlaying(user)
+    const [firstSlider, secondSlider] = screen.getAllByRole('slider', { name: `Volume for ${first.label}` })
+    fireEvent.change(firstSlider!, { target: { value: '30' } })
+    expect(gains()).toEqual([0.3, 1])
+    expect(secondSlider).toHaveValue('100')
+    await user.click(screen.getAllByRole('button', { name: `Mute ${first.label}` })[1]!)
+    expect(gains()).toEqual([0.3, 0])
+  })
+
   it('mutes a playing track and brings it back at its volume', async () => {
     const user = userEvent.setup()
     render(<Mixer tracks={[V1, BASS]} />)
