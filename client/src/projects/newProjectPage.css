@@ -39,6 +39,12 @@
   border-color: var(--ink);
 }
 
+/* The input itself is hidden, so the drop zone shows its focus ring. */
+.new-project .file-pick:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .np-tags {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));

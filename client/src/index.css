@@ -20,7 +20,8 @@
   --match: #13294b;
   --match-bg: #dfe7f4;
   --error: #c42b2b;
-  --focus: #ff5f05;
+  /* Darker orange: the bright accent is under 3:1 on the light page. */
+  --focus: #b83d00;
   /* The version tree: unselected dots, and approved versions' tint. */
   --rail: #8794ad;
   --approved-bg: #fff1e8;
@@ -183,6 +184,8 @@ html {
 }
 
 .app-header {
+  /* The bright accent reads on the blue bar; the darker one does not. */
+  --focus: #ff5f05;
   position: sticky;
   top: 0;
   z-index: 5;
