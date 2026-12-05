@@ -399,6 +399,36 @@ describe('GET /api/recordings', () => {
   it('returns 401 without a session', async () => {
     expect((await request(makeApp()).get('/api/recordings')).status).toBe(401)
   })
+
+  it('lists only my ready recordings with mine=true, including inProject', async () => {
+    const app = makeApp()
+    const { agent: a } = await signedIn(app, alice)
+    const { agent: b } = await signedIn(app, bob)
+    mockStoredObject(1000, 'audio/mp4')
+    const attached = await presign(a)
+    await a.post(`/api/recordings/${attached.id}/confirm`).send({}).expect(200)
+    const loose = await presign(a)
+    await a.post(`/api/recordings/${loose.id}/confirm`).send({}).expect(200)
+    await presign(a) // stays pending
+    const theirs = await presign(b)
+    await b.post(`/api/recordings/${theirs.id}/confirm`).send({}).expect(200)
+    await Recording.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(attached.id) },
+      { $set: { project: new mongoose.Types.ObjectId() } },
+    )
+
+    const mine = await a.get('/api/recordings?mine=true').expect(200)
+    expect(mine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+    expect(mine.body.data.map((r: { inProject: boolean }) => r.inProject)).toEqual([false, true])
+    const all = await a.get('/api/recordings').expect(200)
+    expect(all.body.data).toHaveLength(3)
+    await a.get('/api/recordings?mine=false').expect(200)
+  })
+
+  it('rejects a mine value that is not true or false', async () => {
+    const { agent } = await signedIn(makeApp())
+    expect((await agent.get('/api/recordings?mine=maybe').expect(400)).body.message).toMatch(/mine/)
+  })
 })
 
 describe('GET /api/recordings/:id/playback-url', () => {

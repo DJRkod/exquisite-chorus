@@ -12,7 +12,7 @@ import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
-import { field, HttpError, respond } from '../http.js'
+import { field, flag, HttpError, respond } from '../http.js'
 import { isMissingObject, MAX_UPLOAD_BYTES, type ObjectInfo, type Storage } from '../storage/s3.js'
 import { Recording, toRecordingDto, type RecordingDocument } from './recording.model.js'
 
@@ -158,8 +158,9 @@ export function recordingsRouter(storage: Storage | null): Router {
     sendRecording(res, ready)
   })
 
-  router.get('/recordings', async (_req, res) => {
-    const recs = await Recording.find({ status: 'ready' })
+  router.get('/recordings', async (req, res) => {
+    const mine = flag(req.query.mine, 'mine')
+    const recs = await Recording.find({ status: 'ready', ...(mine ? { owner: req.user!._id } : {}) })
       .sort({ createdAt: -1, _id: -1 })
       .limit(LIST_LIMIT)
       .lean()

@@ -22,6 +22,7 @@ export type {
   ContributionDto,
   CreateContributionRequest,
   CreateProjectRequest,
+  MyContributionDto,
   ProjectDto,
   ProjectStatus,
   TagOptionsDto,

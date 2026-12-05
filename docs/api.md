@@ -21,7 +21,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | GET `/api/tags` | None | 200, `TagOptionsDto` |
 | POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
 | POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
-| GET `/api/recordings` | None | 200, `RecordingDto[]` (up to 100 ready recordings) |
+| GET `/api/recordings` | Optional `mine=true` | 200, `RecordingDto[]` (up to 100 ready recordings; with `mine=true`, only the caller's) |
 | GET `/api/recordings/:id/playback-url` | None | 200, `PlaybackUrlResponse` |
 | DELETE `/api/recordings/:id` | No body, owner only | 204, empty |
 | POST `/api/projects` | `CreateProjectRequest` | 201, `ProjectDto` |
@@ -29,6 +29,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | GET `/api/projects/:id` | Project ID | 200, `ProjectDto` |
 | PATCH `/api/projects/:id` | `UpdateProjectRequest` (owner only) | 200, `ProjectDto` |
 | GET `/api/projects/:id/contributions` | Project ID | 200, `ContributionDto[]`, newest first |
+| GET `/api/contributions?mine=true` | `mine=true` is required | 200, `MyContributionDto[]`, newest first |
 | POST `/api/projects/:id/contributions` | `CreateContributionRequest` | 201, `ContributionDto` |
 | PUT `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 | DELETE `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
@@ -86,6 +87,8 @@ Required: title (1–140 characters) and at least one valid skill in `needs`. Op
 `mine` and `matched` cannot both be true. Boolean values must be `true` or `false`. For example, `/api/projects?matched=true&genre=Rock&need=Drums`.
 
 ### Open a project and show version history
+
+`GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else.
 
 Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
 

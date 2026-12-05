@@ -65,6 +65,9 @@ const contributionSchema = new Schema<ContributionFields>(
 // so concurrent submissions cannot create two v2s.
 contributionSchema.index({ project: 1, version: 1 }, { unique: true })
 
+// Backs the My projects list of a user's versions on other projects.
+contributionSchema.index({ contributor: 1, createdAt: -1 })
+
 export const Contribution = model<ContributionFields>('Contribution', contributionSchema)
 
 export type ContributionDocument = HydratedDocument<ContributionFields>
