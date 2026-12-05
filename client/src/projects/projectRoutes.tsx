@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { approveVersion, getPlaybackUrl, getProject, listVersions, unapproveVersion } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import CreditsFooter from '../components/CreditsFooter.tsx'
 import { DEMO_OWNER_ID, DEMO_PROJECT } from './demoProject.ts'
 import ProjectPage from './ProjectPage.tsx'
 import type { ProjectSource } from './types.ts'
@@ -43,10 +44,18 @@ export function DemoProjectRoute() {
   return (
     <>
       <header className="app-header">
-        <span className="app-name">Exquisite Chorus</span>
-        <Link to="/">Sign in</Link>
+        <div className="app-header-inner">
+          <span className="app-name">
+            <span className="logo-dot" aria-hidden="true" />
+            Exquisite Chorus
+          </span>
+          <nav className="app-nav" aria-label="Account">
+            <Link to="/">Sign in</Link>
+          </nav>
+        </div>
       </header>
       <ProjectPage source={source} />
+      <CreditsFooter />
     </>
   )
 }

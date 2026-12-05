@@ -1,12 +1,19 @@
 .friends-page {
   max-width: 42rem;
-  margin: 2rem auto;
+  margin: 28px auto 0;
 }
-.friends-page section { margin: 2rem 0; }
+.friends-page section {
+  margin: 2rem 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.friends-page h2 { margin: 0 0 12px; }
 .friend-search { display: grid; gap: 0.5rem; }
 .friend-search > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.friend-search input { flex: 1 1 12rem; min-width: 0; }
-.friend-list { list-style: none; padding: 0; }
+.friend-search input { flex: 1 1 12rem; min-width: 0; width: auto; }
+.friend-list { list-style: none; margin: 0; padding: 0; }
 .friend-list li {
   display: flex;
   flex-wrap: nowrap;
@@ -14,12 +21,13 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top: 1px solid var(--line);
 }
+.friend-list li:first-child { border-top: 0; }
 /* On narrow screens a long name wraps in its column; the action keeps its row. */
 .friend-details { display: grid; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.friend-list li > button { flex: none; }
-.friend-note { flex: 0 1 8rem; text-align: end; font-size: 0.875rem; }
-.friends-page button { min-height: 2.75rem; }
-/* Busy and "Added" buttons stay focusable, so they need their own inactive look. */
-.friends-page button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.friend-list li > .btn { flex: none; }
+.friend-note { flex: 0 1 8rem; text-align: end; font-size: 0.875rem; color: var(--muted); }
+.friends-page .btn { min-height: 2.75rem; }
+/* Busy and "Added" buttons stay focusable, so "Added" stays readable. */
+.friends-page .btn[aria-disabled="true"] { opacity: 0.6; }

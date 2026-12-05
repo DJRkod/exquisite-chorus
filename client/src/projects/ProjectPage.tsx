@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
+import { SkillIcon } from '../components/Icon.tsx'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
@@ -237,17 +238,20 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.description && <p className="pp-desc">{project.description}</p>}
         {tags.length > 0 && (
-          <ul className="pp-tags" aria-label="Tags">
+          <ul className="pp-tags data" aria-label="Tags">
             {tags.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
         )}
         <div className="pp-needs">
-          <span>Needs</span>
-          <ul aria-label="Needs">
+          <span className="label">Needs</span>
+          <ul className="chips" aria-label="Needs">
             {project.needs.map((n) => (
-              <li key={n}>{n}</li>
+              <li key={n} className="chip static need">
+                <SkillIcon skill={n} />
+                {n}
+              </li>
             ))}
           </ul>
         </div>

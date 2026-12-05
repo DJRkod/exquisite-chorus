@@ -1,21 +1,6 @@
-/* The project page and its "growing tree". Scoped under .project-page so the
-   app-wide look (index.css) stays with the visual design lead. */
+/* The project page and its "growing tree", built on the app-wide tokens and
+   shared classes in index.css, so it follows the light and dark themes. */
 .project-page {
-  --blue: #13294b;
-  --orange: #ff5f05;
-  --ink: #13294b;
-  --muted: #4a5873;
-  --line: #d5dbe7;
-  --rail: #8794ad;
-  --accent-text: #b83d00;
-  --approved-bg: #fff1e8;
-  --surface: #ffffff;
-  --sunken: #e9edf4;
-  --bg: #f6f7fa;
-
-  color-scheme: light;
-  color: var(--ink);
-  background: var(--bg);
   max-width: 1280px;
   margin: 0 auto;
   padding: 16px 0 48px;
@@ -30,16 +15,6 @@
 .project-page h2 {
   margin: 0;
   font-size: 1.15rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .pp-demo {
@@ -63,23 +38,19 @@
   color: var(--muted);
 }
 
-.pp-tags,
-.pp-needs ul,
-.chips {
+/* Tags read as one line of data, "84 BPM · G major · Mellow", as in the prototype. */
+.pp-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
+  color: var(--muted);
 }
 
-.pp-tags li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 0.85rem;
+.pp-tags li + li::before {
+  content: '·';
+  padding: 0 0.5em;
 }
 
 .pp-needs {
@@ -87,19 +58,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
-}
-
-.pp-needs > span {
-  font-weight: 600;
-}
-
-.pp-needs li,
-.chips li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--sunken);
-  font-size: 0.85rem;
 }
 
 .pp-empty {
@@ -109,34 +67,7 @@
   color: var(--muted);
 }
 
-/* buttons */
-.project-page .btn {
-  font: inherit;
-  font-size: 0.92rem;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1.5px solid #7a879f;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.project-page .btn:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-
-.project-page .btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.project-page .btn.primary {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--blue);
-  font-weight: 600;
-}
-
+/* buttons (the shared .btn, plus the page's own states) */
 .project-page .btn.approve[aria-pressed='true'] {
   background: var(--approved-bg);
   border-color: var(--accent-text);
@@ -150,28 +81,18 @@
 
 .project-page .btn.small[aria-pressed='true'] {
   background: var(--ink);
-  color: #fff;
+  border-color: var(--ink);
+  color: var(--surface);
 }
 
-.project-page :focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 2px;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid #f3c2a3;
+/* An approved version's badge takes the orange tint; the original's stays plain. */
+.project-page .badge {
+  border: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
   background: var(--approved-bg);
   color: var(--accent-text);
-  font-size: 0.74rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
-.badge.start {
+.project-page .badge.start {
   background: var(--sunken);
   border-color: var(--line);
   color: var(--ink);
@@ -204,11 +125,11 @@
   border-radius: 50%;
   vertical-align: -1px;
   border: 3px solid var(--ink);
-  background: #fff;
+  background: var(--surface);
 }
 
 .vt-legend .key.approved {
-  background: var(--orange);
+  background: var(--accent);
   border-color: var(--accent-text);
 }
 
@@ -255,7 +176,7 @@
 }
 
 .vt-branch.approved {
-  stroke: var(--orange);
+  stroke: var(--accent);
 }
 
 .vt-leader {
@@ -285,7 +206,7 @@
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   border: 2.5px solid var(--rail);
   transition: box-shadow 0.2s, border-color 0.2s;
 }
@@ -300,17 +221,19 @@
 }
 
 .vt-dot.approved i {
-  background: var(--orange);
+  background: var(--accent);
   border-color: var(--accent-text);
 }
 
 .vt-dot.orig i {
-  background: var(--blue);
-  border-color: var(--blue);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .vt-dot.sel i {
-  box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--ink);
+  box-shadow:
+    0 0 0 4px var(--surface),
+    0 0 0 7px var(--ink);
 }
 
 .vt-pop {
@@ -324,7 +247,7 @@
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(19, 41, 75, 0.18);
+  box-shadow: 0 8px 24px var(--shadow);
   font-size: 0.85rem;
   pointer-events: none;
 }
@@ -383,11 +306,11 @@
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 10px 30px rgba(19, 41, 75, 0.16);
+  box-shadow: 0 10px 30px var(--shadow);
 }
 
 .version-card.approved {
-  border-color: var(--orange);
+  border-color: var(--accent);
 }
 
 .version-card h3 {
@@ -403,8 +326,8 @@
 }
 
 .vc-num {
-  font-family: ui-monospace, 'DM Mono', monospace;
-  font-weight: 600;
+  font-family: var(--font-data);
+  font-weight: 500;
 }
 
 .vc-meta,

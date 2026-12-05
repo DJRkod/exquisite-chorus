@@ -1,22 +1,42 @@
-/* Minimal, functional styling for "Start a project". Visual design belongs to
-   the design lead; everything here is scoped under .new-project. */
+/* "Start a project", in the prototype's look: narrow column, the form and the
+   summary on panels, one orange action per step. Scoped under .new-project. */
 .new-project {
   max-width: 36rem;
-  margin: 2rem auto;
+  margin: 28px auto 0;
 }
 
-.new-project h1 {
-  margin: 0 0 0.5rem;
+.new-project form,
+.np-summary {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .new-project form {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 6px;
 }
 
-.new-project textarea {
-  font: inherit;
+.new-project .file-pick {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 16px 0 8px;
+  padding: 28px 16px;
+  border: 2px dashed var(--control-line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.new-project .file-pick:hover,
+.new-project .file-pick:focus-within {
+  border-color: var(--ink);
 }
 
 .np-tags {
@@ -29,7 +49,7 @@
 .np-tags > div {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 6px;
 }
 
 .np-key {
@@ -41,7 +61,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
+  margin: 16px 0 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
 }
 
 .np-actions {
@@ -66,7 +93,7 @@
 }
 
 .np-summary dt {
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .np-summary dd {
