@@ -234,6 +234,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       <header className="pp-head">
         <h1>{project.title}</h1>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
+        {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
         {project.description && <p className="pp-desc">{project.description}</p>}
         {tags.length > 0 && (
           <ul className="pp-tags data" aria-label="Tags">

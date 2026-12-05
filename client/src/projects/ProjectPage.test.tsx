@@ -160,6 +160,13 @@ describe('ProjectPage', () => {
     page('/projects/p1?v=3', { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, status: 'closed' }) })
     await card()
     expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Closed to new parts.')).toBeInTheDocument()
+  })
+
+  it('says nothing about closing on an open project', async () => {
+    page('/projects/p1?v=3')
+    await card()
+    expect(screen.queryByText('Closed to new parts.')).not.toBeInTheDocument()
   })
 
 })
