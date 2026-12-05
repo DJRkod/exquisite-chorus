@@ -8,8 +8,8 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
-import { isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { who } from './format.ts'
+import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { versionTrack } from './format.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -39,7 +39,6 @@ function useWide(): boolean {
   return wide
 }
 
-const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
 
 /** The viewer's own ready recordings, for the mixer. */
 type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
@@ -265,14 +264,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   // viewer's recordings they ticked. Their own copy of this version isn't offered.
   const offered = mine?.status === 'ready' ? mine.list.filter((r) => r.id !== openNode?.recordingId) : []
   const mixTracks: MixTrack[] = []
-  if (openNode?.recordingId) {
-    const recordingId = openNode.recordingId
-    mixTracks.push({
-      id: `version:${openNode.version}`,
-      label: `v${openNode.version} · ${who(openNode)}`,
-      load: bytesFromUrl(() => source.recordingUrl(recordingId)),
-    })
-  }
+  const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
+  if (openTrack) mixTracks.push(openTrack)
   for (const rec of offered) {
     if (!ticked.has(rec.id)) continue
     mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })

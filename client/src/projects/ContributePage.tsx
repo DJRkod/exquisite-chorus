@@ -12,10 +12,10 @@ import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import Mixer from '../components/Mixer.tsx'
-import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { firstName, formatDuration, who } from './format.ts'
+import { firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
@@ -232,14 +232,8 @@ export default function ContributePage() {
   // The mixer: the base version (when it has a recording), then the tried part,
   // read straight from memory (the CSP allows no fetch of a blob: URL).
   const mixTracks: MixTrack[] = []
-  if (baseNode.recordingId) {
-    const baseRecording = baseNode.recordingId
-    mixTracks.push({
-      id: `version:${base}`,
-      label: `v${base} · ${who(baseNode)}`,
-      load: bytesFromUrl(async () => (await getPlaybackUrl(baseRecording)).url),
-    })
-  }
+  const baseTrack = versionTrack(baseNode, async (id) => (await getPlaybackUrl(id)).url)
+  if (baseTrack) mixTracks.push(baseTrack)
   if (tryPart) {
     const file = tryPart.file
     mixTracks.push({ id: tryPart.id, label: file.name, load: () => file.arrayBuffer() })

@@ -72,7 +72,6 @@ async function signIn(base: string, email: string, step: string): Promise<Sessio
   }
 }
 
-/** Uploads one file, or reuses an unused recording of that name left by an earlier run. */
 /**
  * The length of a FLAC file in milliseconds, read from its STREAMINFO header
  * (sample rate and total sample count), or undefined when the bytes aren't FLAC
@@ -91,6 +90,7 @@ export function flacDurationMs(bytes: Uint8Array): number | undefined {
   return Math.max(1, Math.round((totalSamples * 1000) / sampleRate))
 }
 
+/** Uploads one file, or reuses an unused recording of that name left by an earlier run. */
 async function upload(session: Session, folder: string, name: string, log: Log): Promise<string> {
   const step = `upload ${name}`
   const mine = await session.call<RecordingDto[]>(step, 'GET', '/recordings?mine=true')

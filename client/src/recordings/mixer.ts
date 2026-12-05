@@ -2,7 +2,7 @@
 // the same context time, because separate <audio> elements drift. Tracks come
 // from loaders that return the audio bytes, so callers choose how to get them
 // (a presigned-URL fetch, or File.arrayBuffer() for a local file).
-import { audioContextClass } from './playback.ts'
+import { abortError, audioContextClass, isAbort, unlessAborted } from './playback.ts'
 
 /** Seconds between scheduling and the shared start, so every source makes it. */
 export const START_DELAY_S = 0.1
@@ -32,22 +32,6 @@ export class TrackLoadError extends Error {
     this.track = { id: track.id, label: track.label }
     this.name = 'TrackLoadError'
   }
-}
-
-function abortError(): DOMException {
-  return new DOMException('Playback was cancelled', 'AbortError')
-}
-
-const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
-
-/** Rejects with an AbortError as soon as `signal` aborts, instead of waiting for `promise`. */
-function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(abortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(abortError())
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
-  })
 }
 
 /**
@@ -100,6 +84,8 @@ export async function loadTracks(ctx: AudioContext, tracks: MixTrack[], signal?:
   }
 }
 
+const PEAK_BLOCK = 16384
+
 type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData'>
 
 /**
@@ -110,15 +96,22 @@ type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData
 export function mixPeak(buffers: Samples[]): number {
   const channels = Math.max(0, ...buffers.map((b) => b.numberOfChannels))
   const length = Math.max(0, ...buffers.map((b) => b.length))
+  // Summed a block at a time, so a long track doesn't need a second full-length copy.
+  const sum = new Float32Array(Math.min(length, PEAK_BLOCK))
   let peak = 0
   for (let channel = 0; channel < channels; channel++) {
-    const sum = new Float32Array(length)
-    for (const buffer of buffers) {
-      if (buffer.numberOfChannels !== 1 && channel >= buffer.numberOfChannels) continue
-      const data = buffer.getChannelData(buffer.numberOfChannels === 1 ? 0 : channel)
-      for (let i = 0; i < data.length; i++) sum[i] += data[i]
+    const sources = buffers
+      .filter((b) => b.numberOfChannels === 1 || channel < b.numberOfChannels)
+      .map((b) => b.getChannelData(b.numberOfChannels === 1 ? 0 : channel))
+    for (let start = 0; start < length; start += PEAK_BLOCK) {
+      const end = Math.min(length, start + PEAK_BLOCK)
+      sum.fill(0)
+      for (const data of sources) {
+        const stop = Math.min(end, data.length)
+        for (let i = start; i < stop; i++) sum[i - start] += data[i]!
+      }
+      for (let i = 0; i < end - start; i++) peak = Math.max(peak, Math.abs(sum[i]!))
     }
-    for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(sum[i]))
   }
   return peak
 }

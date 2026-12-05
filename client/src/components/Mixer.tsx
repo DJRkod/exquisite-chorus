@@ -13,6 +13,7 @@ import {
   type MixTrack,
   type PlayingMix,
 } from '../recordings/mixer.ts'
+import { isAbort } from '../recordings/playback.ts'
 import { Icon } from './Icon.tsx'
 import './mixer.css'
 
@@ -41,7 +42,11 @@ interface Setting {
 
 const DEFAULT: Setting = { volume: 1, muted: false }
 
-const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
+function applySetting(mix: PlayingMix, index: number, s: Setting) {
+  mix.setVolume(index, s.volume)
+  if (s.muted) mix.mute(index)
+  else mix.unmute(index)
+}
 
 export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
   const headingId = useId()
@@ -93,11 +98,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
     const all = { ...settingsRef.current, [label]: next }
     settingsRef.current = all
     setSettings(all)
-    const mix = mixRef.current
-    if (!mix) return
-    mix.setVolume(index, next.volume)
-    if (next.muted) mix.mute(index)
-    else mix.unmute(index)
+    if (mixRef.current) applySetting(mixRef.current, index, next)
   }
 
   function play() {
@@ -133,11 +134,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
           },
           { masterGain: gain },
         )
-        list.forEach((track, index) => {
-          const s = settingsRef.current[track.label] ?? DEFAULT
-          mix.setVolume(index, s.volume)
-          if (s.muted) mix.mute(index)
-        })
+        list.forEach((track, index) => applySetting(mix, index, settingsRef.current[track.label] ?? DEFAULT))
         mixRef.current = mix
         setStatus({ phase: 'playing' })
       },
