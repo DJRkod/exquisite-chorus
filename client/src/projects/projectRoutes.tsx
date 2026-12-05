@@ -22,6 +22,7 @@ export function ApiProjectRoute() {
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
+      contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,
     }),
     [id, viewerId],
   )

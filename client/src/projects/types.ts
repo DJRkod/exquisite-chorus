@@ -28,4 +28,6 @@ export interface ProjectSource {
   setApproved: (version: number, approved: boolean) => Promise<void>
   /** A playable/downloadable URL for a recording. */
   recordingUrl: (recordingId: string) => Promise<string>
+  /** Where to send a new part built on this version; absent when the source cannot take one (the demo). */
+  contributeUrl?: (version: number) => string
 }

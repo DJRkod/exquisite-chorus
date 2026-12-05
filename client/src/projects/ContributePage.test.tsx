@@ -1,0 +1,273 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
+import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
+import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+// Jordan plays Bass and Keys; the project needs Bass and Drums.
+const JORDAN = { id: 'u-jordan', email: 'jordan@example.com', displayName: 'Jordan Hale', skills: ['Bass', 'Keys'] }
+const S3 = 'https://bucket.s3.example.com/'
+
+const PROJECT = {
+  id: 'p1',
+  ownerId: 'u-maya',
+  ownerDisplayName: 'Maya Okafor',
+  title: 'Porch Song',
+  description: null,
+  bpm: 84,
+  musicalKey: 'G major',
+  genre: null,
+  mood: null,
+  needs: ['Bass', 'Drums'],
+  status: 'open',
+  currentVersion: 4,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-20T00:00:00.000Z',
+}
+
+function ver(version: number, parentVersion: number | null) {
+  return {
+    id: `c${version}`,
+    projectId: 'p1',
+    contributorId: `u${version}`,
+    contributorDisplayName: `Player ${version}`,
+    version,
+    note: null,
+    recordingId: `r${version}`,
+    createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
+    parentVersion,
+  }
+}
+
+const VERSIONS = [ver(1, null), ver(2, 1), ver(3, 2), ver(4, 2)]
+
+const presigned = envelope(201, 'Upload URL created', {
+  recordingId: 'rec1',
+  url: S3,
+  fields: { key: 'pending/u-jordan/abc', 'Content-Type': 'audio/mpeg', Policy: 'p', 'X-Amz-Signature': 's' },
+})
+const confirmed = envelope(200, 'OK', {
+  id: 'rec1',
+  ownerId: 'u-jordan',
+  status: 'ready',
+  contentType: 'audio/mpeg',
+  size: 9,
+  durationMs: 3200,
+  createdAt: '2026-12-01T12:00:00.000Z',
+})
+const CREATED = envelope(201, 'Contribution created', {
+  ...ver(5, 3),
+  contributorId: 'u-jordan',
+  contributorDisplayName: 'Jordan Hale',
+  recordingId: 'rec1',
+})
+
+function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
+  return renderApp(at, {
+    'GET /api/auth/me': envelope(200, 'OK', JORDAN),
+    'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
+    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+    'POST /api/recordings': presigned,
+    'POST /api/recordings/rec1/confirm': confirmed,
+    'POST /api/projects/p1/contributions': CREATED,
+    ...routes,
+  })
+}
+
+const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+
+type User = ReturnType<typeof userEvent.setup>
+
+async function pickMix(user: User, file: File = mp3()) {
+  await user.upload(await screen.findByLabelText(/Choose an audio file/), file)
+}
+
+const send = () => screen.getByRole('button', { name: 'Send mix to Maya' })
+const chip = (name: string) => screen.getByRole('button', { name })
+
+const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+
+describe('Contribute', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it('asks for the whole mix, built on the chosen version', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+    expect(screen.getByText(/Upload the whole song with your part added, not just your part on its own\./)).toHaveTextContent(
+      'Maya hears it next to v3.',
+    )
+    expect(screen.getByRole('link', { name: '← Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
+  })
+
+  it('offers the project’s needs and the user’s other skills, preselecting the needs they play', async () => {
+    page()
+    const group = await screen.findByRole('group', { name: 'What did you add?' })
+    const options = within(group).getAllByRole('button')
+    expect(options.map((b) => b.textContent)).toEqual(['Bass', 'Drums', 'Keys'])
+    expect(chip('Bass')).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('Drums')).toHaveAttribute('aria-pressed', 'false')
+    expect(chip('Keys')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps Send unavailable until a file and at least one skill are chosen, and says what is missing', async () => {
+    page()
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: 'Upload your mix' })
+
+    // Bass is preselected, so only the file is missing.
+    expect(send()).toBeDisabled()
+    expect(send()).toHaveAccessibleDescription('Choose your mix file to send it.')
+
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(chip('Bass'))
+    expect(send()).toBeDisabled()
+    expect(send()).toHaveAccessibleDescription('Pick what you added.')
+
+    await user.click(chip('Drums'))
+    expect(send()).toBeEnabled()
+    expect(screen.queryByText('Pick what you added.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+    ['a file over 20 MB', new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'huge.wav', { type: 'audio/wav' }), TOO_LARGE],
+  ])('refuses %s before uploading', async (_label, file, message) => {
+    const { fetch } = page()
+    const user = userEvent.setup({ applyAccept: false })
+    await pickMix(user, file)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(send()).toBeDisabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('uploads the mix, then sends the contribution on the chosen version', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText('my-mix.mp3 · 0:03')
+    await user.click(chip('Keys'))
+    await user.type(screen.getByLabelText(/Note to Maya/), '  Walking bass in the verses ')
+    await user.click(send())
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
+    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9 })
+    expect(FakeXHR.instances).toHaveLength(1)
+    expect(FakeXHR.instances[0].url).toBe(S3)
+    expect(sentBody(fetch, 'POST /api/recordings/rec1/confirm')).toEqual({ durationMs: 3200 })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({
+      recordingId: 'rec1',
+      baseVersion: 3,
+      skillsAdded: ['Bass', 'Keys'],
+      note: 'Walking bass in the verses',
+    })
+    expect(screen.getByRole('link', { name: 'Find another project' })).toHaveAttribute('href', '/')
+  })
+
+  it('leaves the note out when it is blank, and opens the new version from the confirmation', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    await user.click(await screen.findByRole('link', { name: 'Back to Porch Song' }))
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({
+      recordingId: 'rec1',
+      baseVersion: 3,
+      skillsAdded: ['Bass'],
+    })
+    expect(screen.getByTestId('address')).toHaveTextContent('/projects/p1?v=5')
+  })
+
+  it('retries only the contribution when it fails after the upload', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed; refresh before contributing')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it.each([
+    ['the project is closed', envelope(409, 'This project is closed')],
+    ['the base version is gone', envelope(404, 'Base version not found')],
+  ])('says so without offering Retry when %s', async (_label, reply) => {
+    page({ 'POST /api/projects/p1/contributions': reply })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent((reply.body as { message: string }).message)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('signs back in on the page when the session expired, then finishes sending', async () => {
+    const { fetch, routes } = page({ 'POST /api/projects/p1/contributions': envelope(401, 'Not signed in') })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SESSION_EXPIRED)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+
+    routes['POST /api/auth/login'] = envelope(200, 'Signed in', JORDAN)
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await user.click(screen.getByRole('button', { name: 'Sign in and send' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it.each([
+    ['a version the project does not have', '/projects/p1/contribute?base=7', {}, 'Version not found'],
+    [
+      'a project that does not exist',
+      '/projects/p1/contribute?base=3',
+      { 'GET /api/projects/p1': envelope(404, 'Project not found') },
+      'Project not found',
+    ],
+  ])('shows not found for %s', async (_label, at, routes, heading) => {
+    page(routes, at)
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
+  })
+
+  it('names the missing version only when the link gives a real version number', async () => {
+    page({}, '/projects/p1/contribute?base=7')
+    expect(await screen.findByText('Porch Song has no v7.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['no version', '/projects/p1/contribute'],
+    ['a version that is not a number', '/projects/p1/contribute?base=abc'],
+  ])('asks you to pick a version when the link has %s', async (_label, at) => {
+    page({}, at)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Version not found' })).toBeInTheDocument()
+    expect(screen.getByText('Pick a version on Porch Song to add your part to.')).toBeInTheDocument()
+    expect(screen.queryByText(/has no v/)).not.toBeInTheDocument()
+  })
+})

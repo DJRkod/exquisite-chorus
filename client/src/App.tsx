@@ -9,6 +9,7 @@ import Layout from './components/Layout.tsx'
 import WakeBanner from './components/WakeBanner.tsx'
 import FeedPage from './feed/FeedPage.tsx'
 import FriendsPage from './friends/FriendsPage.tsx'
+import ContributePage from './projects/ContributePage.tsx'
 import NewProjectPage from './projects/NewProjectPage.tsx'
 import { ApiProjectRoute, DemoProjectRoute } from './projects/projectRoutes.tsx'
 import RecordingsPage from './recordings/RecordingsPage.tsx'
@@ -68,6 +69,7 @@ export default function App() {
                   <Route path="/skills" element={<SkillsPage />} />
                   <Route path="/projects/new" element={<NewProjectPage />} />
                   <Route path="/projects/:id" element={<ApiProjectRoute />} />
+                  <Route path="/projects/:id/contribute" element={<ContributePage />} />
                   <Route path="/friends" element={<FriendsPage />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />

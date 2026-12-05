@@ -1,0 +1,380 @@
+// "Upload your mix": a musician sends the whole song with their part added,
+// built on the version they chose on the project page. The upload follows
+// Start a project (presign → S3 → confirm, resumable), then the contribution
+// is created with that recording. A failed send retries without re-uploading.
+// On success the page turns into the "sent" confirmation.
+import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ApiError, createContribution, getProject, listVersions } from '../api/client.ts'
+import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import type { Take } from '../recordings/recorder.ts'
+import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import { firstName } from './format.ts'
+import './contributePage.css'
+
+/** Mirrors the server's contribution note limit; the server still decides. */
+export const NOTE_MAX = 500
+export const NEED_FILE = 'Choose your mix file to send it.'
+export const NEED_SKILL = 'Pick what you added.'
+/** The server's reply when another version landed first; sending again is safe. */
+const PROJECT_CHANGED = 'Project changed; refresh before contributing'
+
+interface Mix extends Take {
+  name: string
+}
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'ready'; project: ProjectDto }
+  | { status: 'projectNotFound' }
+  | { status: 'versionNotFound'; project: ProjectDto }
+  | { status: 'error'; message: string }
+
+type Send =
+  | { phase: 'idle' }
+  | { phase: 'uploading'; percent: number }
+  | { phase: 'finalizing' }
+  | { phase: 'sending' }
+  | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
+
+/** m:ss, or null when unknown. */
+function formatDuration(ms: number | undefined): string | null {
+  if (ms === undefined) return null
+  const total = Math.round(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** Whether sending again could succeed: not for a closed project or a missing base version. */
+function canRetry(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.kind !== 'http') return true
+  if (err.status === 404) return false
+  if (err.status === 409) return err.message === PROJECT_CHANGED
+  return true
+}
+
+export default function ContributePage() {
+  const { id = '' } = useParams()
+  const [params] = useSearchParams()
+  const base = Number(params.get('base'))
+  const { user } = useAuth()
+  const mySkills = user?.skills ?? []
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [mix, setMix] = useState<Mix | null>(null)
+  const [fileNotice, setFileNotice] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  // null until the project loads; then the needs the user plays.
+  const [parts, setParts] = useState<Skill[] | null>(null)
+  const [note, setNote] = useState('')
+  const [send, setSend] = useState<Send>({ phase: 'idle' })
+  const [sentVersion, setSentVersion] = useState<number | null>(null)
+
+  // The confirmed recording for the current mix, so a retry skips the upload.
+  const recordingId = useRef<string | null>(null)
+  // Where the upload resumes after a failure (see saveTake).
+  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
+  const sentHeading = useRef<HTMLHeadingElement>(null)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    Promise.all([getProject(id), listVersions(id)]).then(
+      ([project, versions]) => {
+        if (!live) return
+        const exists = Number.isInteger(base) && versions.some((v) => v.version === base)
+        setLoad(exists ? { status: 'ready', project } : { status: 'versionNotFound', project })
+      },
+      (err: unknown) => {
+        if (!live) return
+        if (err instanceof ApiError && err.status === 404) setLoad({ status: 'projectNotFound' })
+        else setLoad({ status: 'error', message: errorMessage(err) })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [id, base, attempt])
+
+  // Screen readers announce the confirmation through its focused heading.
+  useEffect(() => {
+    if (sentVersion !== null) sentHeading.current?.focus()
+  }, [sentVersion])
+
+  if (load.status === 'loading') return <main className="contribute"><p role="status">Loading project…</p></main>
+  if (load.status === 'projectNotFound' || load.status === 'versionNotFound') {
+    const project = load.status === 'versionNotFound' ? load.project : null
+    return (
+      <main className="contribute">
+        <h1>{project ? 'Version not found' : 'Project not found'}</h1>
+        <p>
+          {!project
+            ? "This project doesn't exist, or it was removed."
+            : Number.isInteger(base) && base > 0
+              ? `${project.title} has no v${base}.`
+              : `Pick a version on ${project.title} to add your part to.`}
+        </p>
+        {project && (
+          <Link className="btn" to={`/projects/${encodeURIComponent(id)}`}>
+            Back to {project.title}
+          </Link>
+        )}
+      </main>
+    )
+  }
+  if (load.status === 'error')
+    return (
+      <main className="contribute">
+        <p role="alert">Couldn't load this project. {load.message}</p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setLoad({ status: 'loading' })
+            setAttempt((n) => n + 1)
+          }}
+        >
+          Retry
+        </button>
+      </main>
+    )
+
+  const { project } = load
+  const owner = project.ownerDisplayName ? firstName(project.ownerDisplayName) : null
+  const projectUrl = (v: number) => `/projects/${encodeURIComponent(project.id)}?v=${v}`
+
+  if (sentVersion !== null) {
+    return (
+      <main className="contribute sent">
+        <span className="done-mark">
+          <Icon name="check" />
+        </span>
+        <h1 ref={sentHeading} tabIndex={-1}>
+          Your mix is on its way to {owner ?? 'the owner'}
+        </h1>
+        <p className="muted">
+          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}.
+        </p>
+        <div className="ct-actions">
+          <Link className="btn primary" to="/">
+            Find another project
+          </Link>
+          <Link className="btn" to={projectUrl(sentVersion)}>
+            Back to {project.title}
+          </Link>
+        </div>
+      </main>
+    )
+  }
+
+  const options = [...project.needs, ...mySkills.filter((s) => !project.needs.includes(s))]
+  const chosen = parts ?? project.needs.filter((s) => mySkills.includes(s))
+  const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
+  const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null
+
+  function toggle(skill: Skill) {
+    setParts(chosen.includes(skill) ? chosen.filter((s) => s !== skill) : options.filter((s) => s === skill || chosen.includes(s)))
+  }
+
+  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const problem = checkAudioFile(file)
+    if (problem) {
+      setFileNotice(problem)
+      return
+    }
+    setFileNotice(null)
+    setPreparing(true)
+    const durationMs = await measureDuration(file)
+    if (!mounted.current) return
+    setPreparing(false)
+    // A new file needs a new upload.
+    recordingId.current = null
+    resumeFrom.current = { step: 'upload' }
+    setSend({ phase: 'idle' })
+    setMix({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+  }
+
+  function clearMix() {
+    recordingId.current = null
+    resumeFrom.current = { step: 'upload' }
+    setSend({ phase: 'idle' })
+    setMix(null)
+  }
+
+  async function handleSend() {
+    if (!mix || chosen.length === 0 || busy) return
+
+    let recording = recordingId.current
+    if (!recording) {
+      const from = resumeFrom.current
+      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
+      try {
+        const saved = await saveTake(mix, from, {
+          onProgress: (percent) => mounted.current && setSend({ phase: 'uploading', percent }),
+          onFinalizing: () => mounted.current && setSend({ phase: 'finalizing' }),
+        })
+        recording = saved.id
+        recordingId.current = recording
+      } catch (err) {
+        if (!mounted.current) return
+        const failure = err instanceof SaveError ? err : null
+        resumeFrom.current = failure?.resume ?? { step: 'upload' }
+        setSend({
+          phase: 'error',
+          message: failure?.message ?? GENERIC_ERROR,
+          sessionExpired: failure?.sessionExpired ?? false,
+          retry: true,
+        })
+        return
+      }
+      if (!mounted.current) return
+    }
+
+    setSend({ phase: 'sending' })
+    const trimmed = note.trim()
+    try {
+      const created = await createContribution(project.id, {
+        recordingId: recording,
+        baseVersion: base,
+        skillsAdded: chosen,
+        ...(trimmed ? { note: trimmed } : {}),
+      })
+      if (!mounted.current) return
+      setSend({ phase: 'idle' })
+      setSentVersion(created.version)
+    } catch (err) {
+      if (!mounted.current) return
+      const expired = err instanceof ApiError && err.status === 401
+      setSend({
+        phase: 'error',
+        message: expired ? SESSION_EXPIRED : errorMessage(err, 'Sending failed. Retry to finish.'),
+        sessionExpired: expired,
+        retry: canRetry(err),
+      })
+    }
+  }
+
+  return (
+    <main className="contribute">
+      <Link className="btn link" to={projectUrl(base)}>
+        ← {project.title}
+      </Link>
+      <h1>Upload your mix</h1>
+      <p className="muted">
+        Upload the whole song with your part added, not just your part on its own. {owner ?? 'The owner'} hears it next to v
+        {base}.
+      </p>
+
+      <div className="panel ct-form">
+        <div className="ct-field">
+          <span className="ct-label">Your mix</span>
+          {mix ? (
+            <div className="ct-file">
+              <span>{[mix.name, formatDuration(mix.durationMs)].filter(Boolean).join(' · ')}</span>
+              <button type="button" className="btn" disabled={busy} onClick={clearMix}>
+                Remove
+              </button>
+            </div>
+          ) : (
+            <label className="ct-drop">
+              <strong>Choose an audio file</strong>
+              <span className="hint">Audio files up to 20 MB</span>
+              <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
+            </label>
+          )}
+          {preparing && <p role="status">Reading the file…</p>}
+          {fileNotice && (
+            <p className="form-error" role="alert">
+              {fileNotice}
+            </p>
+          )}
+        </div>
+
+        <fieldset className="ct-field">
+          <legend className="ct-label">What did you add?</legend>
+          <div className="chips">
+            {options.map((skill) => (
+              <button
+                key={skill}
+                type="button"
+                className="chip"
+                aria-pressed={chosen.includes(skill)}
+                disabled={busy}
+                onClick={() => toggle(skill)}
+              >
+                <SkillIcon skill={skill} />
+                {skill}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="ct-field">
+          <label className="ct-label" htmlFor="ct-note">
+            Note to {owner ?? 'the owner'} <span className="muted">(optional)</span>
+          </label>
+          <textarea
+            id="ct-note"
+            rows={3}
+            maxLength={NOTE_MAX}
+            placeholder="What you played, anything you changed in the mix"
+            value={note}
+            disabled={busy}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+
+        <p role="status">
+          {send.phase === 'uploading' && `Uploading your mix… ${send.percent}%`}
+          {send.phase === 'finalizing' && 'Finishing the upload…'}
+          {send.phase === 'sending' && `Sending your mix to ${owner ?? 'the owner'}…`}
+        </p>
+        {send.phase === 'error' && (
+          <div>
+            <p className="form-error" role="alert">
+              {send.message}
+            </p>
+            {send.sessionExpired && <ReauthForm label="Sign in and send" onSignedIn={handleSend} />}
+          </div>
+        )}
+
+        {send.phase === 'error' && !send.sessionExpired && send.retry ? (
+          <button type="button" className="btn primary" onClick={handleSend}>
+            Retry
+          </button>
+        ) : (
+          !(send.phase === 'error' && send.sessionExpired) && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={missing !== null || busy || send.phase === 'error'}
+              aria-describedby={missing ? 'ct-send-hint' : undefined}
+              onClick={handleSend}
+            >
+              Send mix to {owner ?? 'the owner'}
+            </button>
+          )
+        )}
+        {missing && (
+          <p className="hint" id="ct-send-hint">
+            {missing}
+          </p>
+        )}
+      </div>
+    </main>
+  )
+}

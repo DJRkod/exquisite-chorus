@@ -19,7 +19,8 @@ export interface VersionCardProps {
   message: string | null
   onTogglePlay: () => void
   onDownload: () => void
-  onAddPart: () => void
+  /** Absent when this project cannot take a new part (the demo). */
+  onAddPart?: () => void
   onToggleApprove: () => void
   className?: string
   style?: React.CSSProperties
@@ -67,9 +68,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
       {node.note && <p className="vc-note">{node.note}</p>}
 
       <div className="vc-actions">
-        <button type="button" className="btn primary" onClick={props.onAddPart}>
-          Add your part on top of {v}
-        </button>
+        {props.onAddPart && (
+          <button type="button" className="btn primary" onClick={props.onAddPart}>
+            Add your part on top of {v}
+          </button>
+        )}
         <div className="vc-row">
           <button
             type="button"

@@ -1,7 +1,7 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
@@ -41,6 +41,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
@@ -225,12 +226,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     }
   }
 
-  function addPart(node: VersionNode) {
-    const text = `You'd be building on v${node.version}. Uploading a new part is coming soon.`
-    setMessage({ version: node.version, text })
-    setAnnounce(text)
-  }
 
+  const { contributeUrl } = source
   const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood].filter(
     (t): t is string => !!t,
   )
@@ -287,7 +284,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
-              onAddPart={() => addPart(openNode)}
+              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
               onToggleApprove={() => void toggleApprove(openNode)}
             />
           }
