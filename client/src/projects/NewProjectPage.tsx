@@ -14,6 +14,7 @@ import { ReauthForm } from '../auth/ReauthForm.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import { formatDuration } from './format.ts'
 import './newProjectPage.css'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -94,13 +95,6 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     ...(d.genre ? { genre: d.genre } : {}),
     ...(d.mood ? { mood: d.mood } : {}),
   }
-}
-
-/** m:ss, or null when unknown. */
-function formatDuration(ms: number | undefined): string | null {
-  if (ms === undefined) return null
-  const total = Math.round(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
 const orList = (skills: readonly string[]) => skills.join(' or ')

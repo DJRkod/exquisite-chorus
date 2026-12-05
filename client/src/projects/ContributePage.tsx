@@ -13,7 +13,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { firstName } from './format.ts'
+import { firstName, formatDuration } from './format.ts'
 import './contributePage.css'
 
 /** Mirrors the server's contribution note limit; the server still decides. */
@@ -40,13 +40,6 @@ type Send =
   | { phase: 'finalizing' }
   | { phase: 'sending' }
   | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
-
-/** m:ss, or null when unknown. */
-function formatDuration(ms: number | undefined): string | null {
-  if (ms === undefined) return null
-  const total = Math.round(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-}
 
 /** Whether sending again could succeed: not for a closed project or a missing base version. */
 function canRetry(err: unknown): boolean {
@@ -154,6 +147,19 @@ export default function ContributePage() {
   const owner = project.ownerDisplayName ? firstName(project.ownerDisplayName) : null
   const projectUrl = (v: number) => `/projects/${encodeURIComponent(project.id)}?v=${v}`
 
+  // The server still refuses a send if the project closes while this page is open.
+  if (project.status !== 'open') {
+    return (
+      <main className="contribute">
+        <h1>This project is closed</h1>
+        <p>{project.title} isn’t taking new versions anymore.</p>
+        <Link className="btn" to={projectUrl(base)}>
+          Back to {project.title}
+        </Link>
+      </main>
+    )
+  }
+
   if (sentVersion !== null) {
     return (
       <main className="contribute sent">
@@ -164,7 +170,8 @@ export default function ContributePage() {
           Your mix is on its way to {owner ?? 'the owner'}
         </h1>
         <p className="muted">
-          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}.
+          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
+          <Link to="/my">My projects</Link>, along with what {owner ?? 'the owner'} decides.
         </p>
         <div className="ct-actions">
           <Link className="btn primary" to="/">

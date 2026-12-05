@@ -11,6 +11,7 @@ import type {
   CreateProjectRequest,
   CreateUploadResponse,
   MusicianDto,
+  MyContributionDto,
   PlaybackUrlResponse,
   ProjectDto,
   PublicUser,
@@ -103,7 +104,8 @@ export const signOut = () => request<void>('POST', '/api/auth/logout')
 
 const recordingPath = (id: string) => `/api/recordings/${encodeURIComponent(id)}`
 
-export const listRecordings = () => request<RecordingDto[]>('GET', '/api/recordings')
+export const listRecordings = (options: { mine?: boolean } = {}) =>
+  request<RecordingDto[]>('GET', options.mine ? '/api/recordings?mine=true' : '/api/recordings')
 export const createUpload = (input: CreateUploadRequest) =>
   request<CreateUploadResponse>('POST', '/api/recordings', input)
 export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
@@ -125,6 +127,7 @@ export function listProjects({ matched, genre }: { matched?: boolean; genre?: st
 }
 export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
+export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
 export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
 
@@ -133,6 +136,8 @@ export const unapproveVersion = (id: string, version: number) => request<void>('
 export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+/** The signed-in user's own projects, closed ones included. */
+export const listMyProjects = () => request<ProjectDto[]>('GET', '/api/projects?mine=true')
 
 /** Adds a version built on `baseVersion`; the reply carries its new version number. */
 export const createContribution = (projectId: string, input: CreateContributionRequest) =>

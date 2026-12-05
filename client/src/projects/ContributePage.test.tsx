@@ -160,6 +160,7 @@ describe('Contribute', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
     expect(heading).toHaveFocus()
     expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
     expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9 })
     expect(FakeXHR.instances).toHaveLength(1)
     expect(FakeXHR.instances[0].url).toBe(S3)
@@ -240,6 +241,70 @@ describe('Contribute', () => {
     expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it('starts over with a new upload when the file is replaced after a failed send', async () => {
+    let presigns = 0
+    const { fetch } = page({
+      'POST /api/recordings': () => {
+        presigns += 1
+        return presigns === 1
+          ? presigned
+          : envelope(201, 'Upload URL created', { recordingId: 'rec2', url: S3, fields: { key: 'pending/u-jordan/def' } })
+      },
+      'POST /api/recordings/rec2/confirm': envelope(200, 'OK', { ...(confirmed.body as { data: object }).data, id: 'rec2' }),
+      'POST /api/projects/p1/contributions': (init) =>
+        JSON.parse(String(init.body)).recordingId === 'rec2' ? CREATED : envelope(500, 'Server error'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await pickMix(user, new File(['other-bytes'], 'second-take.mp3', { type: 'audio/mpeg' }))
+    await screen.findByText(/second-take\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
+    const contributions = calls(fetch, 'POST /api/projects/p1/contributions')
+    expect(contributions).toHaveLength(2)
+    expect(JSON.parse(String(contributions[1][1]?.body))).toMatchObject({ recordingId: 'rec2' })
+  })
+
+  it('resumes a failed upload from the step that failed when Retry is pressed', async () => {
+    let confirms = 0
+    const { fetch } = page({
+      'POST /api/recordings/rec1/confirm': () => {
+        confirms += 1
+        return confirms === 1 ? envelope(500, 'Server error') : confirmed
+      },
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(FakeXHR.instances).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(2)
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1' })
+  })
+
+  it('says the project is closed instead of offering the upload', async () => {
+    const { fetch } = page({ 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, status: 'closed' }) })
+    expect(await screen.findByRole('heading', { level: 1, name: 'This project is closed' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
+    expect(screen.queryByLabelText(/Choose an audio file/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
   it.each([

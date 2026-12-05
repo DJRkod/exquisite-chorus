@@ -1,13 +1,13 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
-import { field, HttpError, isRecord, respond } from '../http.js'
+import { field, flag, HttpError, isRecord, respond } from '../http.js'
 import { Contribution, NOTE_MAX, ORIGINAL_TRACK_NOTE, toContributionDto } from '../models/contribution.model.js'
 import {
   BPM_MAX,
@@ -129,12 +129,6 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
 
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 } })
-}
-
-function flag(value: unknown, name: string): boolean {
-  if (value === undefined || value === 'false') return false
-  if (value === 'true') return true
-  throw new HttpError(400, `${name} must be true or false`)
 }
 
 // PATCH accepts only editable fields. Null clears optional metadata, while
@@ -301,6 +295,34 @@ export function projectsRouter(): Router {
     )
     if (!project) throw new HttpError(404, 'Project not found')
     respond<ProjectDto>(res, 200, 'Project updated', toProjectDto(project, req.user!.displayName))
+  })
+
+  // The caller's published versions on other people's projects (version 1 is
+  // always the owner's, so it never appears here).
+  router.get('/contributions', requireAuth, async (req, res) => {
+    if (!flag(req.query.mine, 'mine')) throw new HttpError(400, 'mine must be true')
+    const me = req.user!._id
+    const versions = await Contribution.find({ contributor: me, version: { $gt: 1 } })
+      .sort({ createdAt: -1, _id: -1 })
+      .lean()
+    const projects = await Project.find({ _id: { $in: [...new Set(versions.map((v) => String(v.project)))] } }).lean()
+    const byId = new Map(projects.map((project) => [String(project._id), project]))
+    const shown = versions
+      .filter((v) => {
+        const project = byId.get(String(v.project))
+        return project !== undefined && !project.owner.equals(me) && v.version <= project.currentVersion
+      })
+      .slice(0, LIST_LIMIT)
+    const owners = await User.find({ _id: { $in: [...new Set(shown.map((v) => String(byId.get(String(v.project))!.owner)))] } }, { displayName: 1 }).lean()
+    const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
+    respond<MyContributionDto[]>(res, 200, 'OK', shown.map((v) => {
+      const project = byId.get(String(v.project))!
+      return {
+        ...toContributionDto(v, req.user!.displayName),
+        projectTitle: project.title,
+        projectOwnerDisplayName: names.get(String(project.owner)) ?? '',
+      }
+    }))
   })
 
   router.get('/projects/:id/contributions', async (req, res) => {

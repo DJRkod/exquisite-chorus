@@ -1,3 +1,4 @@
+import type { ProjectDto } from '@exquisite-chorus/shared'
 import type { VersionNode } from './types.ts'
 
 const HOUR = 3_600_000
@@ -16,6 +17,19 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (d === 1) return 'yesterday'
   if (d < 31) return `${d} days ago`
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+/** m:ss, or null when the length is unknown. */
+export function formatDuration(ms: number | null | undefined): string | null {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return null
+  const total = Math.round(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** e.g. "92 BPM · G major · Rock", or null when the project has no tags. */
+export function projectTags(project: ProjectDto): string | null {
+  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood]
+  return tags.filter((tag): tag is string => !!tag).join(' · ') || null
 }
 
 export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'

@@ -64,3 +64,10 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
   console.error(err)
   respond(res, 500, 'Something went wrong on the server')
 }
+
+/** Reads an optional true/false query value; anything else is a 400. */
+export function flag(value: unknown, name: string): boolean {
+  if (value === undefined || value === 'false') return false
+  if (value === 'true') return true
+  throw new HttpError(400, `${name} must be true or false`)
+}

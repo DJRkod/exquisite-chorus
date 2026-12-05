@@ -31,7 +31,7 @@ export default function Layout() {
               Feed
             </NavLink>
             <NavLink to="/projects/new">Start a project</NavLink>
-            <NavLink to="/recordings">Recordings</NavLink>
+            <NavLink to="/my">My projects</NavLink>
             <NavLink to="/friends">Friends</NavLink>
           </nav>
           <div className="app-user">

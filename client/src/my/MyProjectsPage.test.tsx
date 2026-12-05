@@ -1,0 +1,362 @@
+import { act, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
+import { installMedia } from '../test/fakeMedia.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace' }
+
+function project(id: string, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    ownerId: 'u1',
+    ownerDisplayName: 'Ada Lovelace',
+    title,
+    description: null,
+    bpm: null,
+    musicalKey: null,
+    genre: null,
+    mood: null,
+    needs: ['Drums'],
+    status: 'open',
+    currentVersion: 1,
+    createdAt: '2026-11-10T12:00:00.000Z',
+    updatedAt: '2026-11-10T12:00:00.000Z',
+    ...extra,
+  }
+}
+const NIGHT = project('p1', 'Night Drive', { bpm: 92, musicalKey: 'G major', genre: 'Rock' })
+const OLD = project('p2', 'Old Song', { status: 'closed' })
+
+const CONTRIBUTION = {
+  id: 'c1',
+  projectId: 'p9',
+  contributorId: 'u1',
+  contributorDisplayName: 'Ada Lovelace',
+  version: 3,
+  parentVersion: 2,
+  approved: false,
+  skillsAdded: ['Drums', 'Bass'],
+  note: null,
+  recordingId: 'r9',
+  createdAt: '2026-11-12T12:00:00.000Z',
+  projectTitle: 'Harbor Lights',
+  projectOwnerDisplayName: 'Grace Hopper',
+}
+
+/** Recordings Ada (the signed-in user) owns. */
+const mine = (id: string, createdAt: string, inProject = false) => ({
+  id,
+  ownerId: 'u1',
+  ownerDisplayName: 'Ada Lovelace',
+  status: 'ready',
+  contentType: 'audio/mpeg',
+  size: 100,
+  durationMs: 65_000,
+  inProject,
+  createdAt,
+})
+const NEW = mine('m1', '2026-11-14T12:00:00.000Z')
+const MID = mine('m3', '2026-11-13T12:00:00.000Z')
+const USED = mine('m2', '2026-11-11T12:00:00.000Z', true)
+
+const playbackUrl = (id: string) => envelope(200, 'OK', { url: `https://s3/${id}`, expiresAt: 'x' })
+
+function page(routes: Routes = {}, recordings: unknown[] = [NEW, MID]) {
+  return renderApp('/my', {
+    'GET /api/auth/me': envelope(200, 'OK', ADA),
+    'GET /api/projects?mine=true': envelope(200, 'OK', [NIGHT, OLD]),
+    'GET /api/contributions?mine=true': envelope(200, 'OK', [CONTRIBUTION]),
+    'GET /api/recordings?mine=true': envelope(200, 'OK', recordings),
+    'GET /api/recordings/m1/playback-url': playbackUrl('m1'),
+    'GET /api/recordings/m3/playback-url': playbackUrl('m3'),
+    ...routes,
+  })
+}
+
+const section = (name: string) => screen.getByRole('region', { name })
+const recordingRows = () => within(screen.getByRole('list', { name: 'Your recordings' })).queryAllByRole('listitem')
+/** The row for a recording, found by the date in its Play button's name. */
+const rowFor = (id: string) => {
+  const date = { m1: /Nov 14, 2026/, m2: /Nov 11, 2026/, m3: /Nov 13, 2026/ }[id]!
+  return recordingRows().find((row) => within(row).queryAllByRole('button', { name: date }).length > 0)!
+}
+const deleteButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^Delete/ })
+const playButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^(Play|Loading|Stop)/ })
+const confirmWith = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+
+/** A route that answers only when released. */
+function held(reply: Reply) {
+  let release: () => void = () => {}
+  const route = () => new Promise<Reply>((resolve) => (release = () => resolve(reply)))
+  return { route, release: () => release() }
+}
+
+let media: ReturnType<typeof installMedia>
+beforeEach(() => {
+  media = installMedia()
+})
+afterEach(() => media.restore())
+
+describe('My projects', () => {
+  it('is in the main navigation and marked as the current page', async () => {
+    page()
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'My projects' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('lists your projects with their tags and status, each linking to its project page', async () => {
+    page()
+    await screen.findByRole('list', { name: 'Your projects' })
+    const night = within(section('Your projects')).getByRole('link', { name: /Night Drive/ })
+    expect(night).toHaveAttribute('href', '/projects/p1')
+    expect(night).toHaveTextContent('92 BPM · G major · Rock')
+    expect(night).toHaveTextContent('Open')
+
+    const old = within(section('Your projects')).getByRole('link', { name: /Old Song/ })
+    expect(old).toHaveAttribute('href', '/projects/p2')
+    expect(within(old).getByText('Closed')).toBeInTheDocument()
+  })
+
+  it('lists the versions you added, naming version, project and owner, opening that version', async () => {
+    page()
+    await screen.findByRole('list', { name: 'Versions you added' })
+    const link = within(section('Versions you added')).getByRole('link', {
+      name: 'v3 on Harbor Lights by Grace Hopper',
+    })
+    expect(link).toHaveAttribute('href', '/projects/p9?v=3')
+    const added = within(section('Versions you added')).getByRole('list', { name: 'Added' })
+    expect(within(added).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual(['Drums', 'Bass'])
+  })
+
+  it('says so when a section is empty', async () => {
+    page(
+      {
+        'GET /api/projects?mine=true': envelope(200, 'OK', []),
+        'GET /api/contributions?mine=true': envelope(200, 'OK', []),
+      },
+      [],
+    )
+    expect(await screen.findByText("You haven't started a project yet.")).toBeInTheDocument()
+    expect(await screen.findByText("You haven't added a version to anyone's project yet.")).toBeInTheDocument()
+    expect(await screen.findByText('You have no recordings yet.')).toBeInTheDocument()
+  })
+
+  it('shows an error with Try again in only the section that failed', async () => {
+    const { routes } = page({ 'GET /api/contributions?mine=true': envelope(500, 'Something went wrong') })
+    const user = userEvent.setup()
+    const versions = await screen.findByRole('region', { name: 'Versions you added' })
+    expect(await within(versions).findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(await within(section('Your projects')).findByRole('link', { name: /Night Drive/ })).toBeInTheDocument()
+
+    routes['GET /api/contributions?mine=true'] = envelope(200, 'OK', [CONTRIBUTION])
+    await user.click(within(versions).getByRole('button', { name: 'Try again' }))
+    expect(await within(versions).findByRole('link', { name: /^v3 on Harbor Lights/ })).toBeInTheDocument()
+  })
+})
+
+describe('My projects recordings', () => {
+  it('shows a recording a version uses as used in a project, with no Delete', async () => {
+    page({}, [NEW, USED])
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    expect(deleteButton(rowFor('m1'))).toHaveAccessibleName(/^Delete your recording from /)
+    const used = rowFor('m2')
+    expect(within(used).getByText('Used in a project')).toBeInTheDocument()
+    expect(within(used).queryByRole('button', { name: /^Delete/ })).toBeNull()
+  })
+
+  it('ignores the silent unlock clip ending while the URL is pending, then shows Stop', async () => {
+    const url = held(playbackUrl('m1'))
+    page({ 'GET /api/recordings/m1/playback-url': url.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const audio = document.querySelector('audio[hidden]') as HTMLAudioElement
+
+    await user.click(playButton(rowFor('m1')))
+    expect(audio.src).toMatch(/^blob:/)
+    act(() => {
+      audio.dispatchEvent(new Event('ended'))
+    })
+    expect(within(rowFor('m1')).getByRole('button', { name: /^Loading/ })).toBeDisabled()
+
+    url.release()
+    expect(await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(media.play).toHaveBeenCalled()
+    expect(audio.src).toBe('https://s3/m1')
+  })
+
+  it('deletes after confirmation, announces it, and moves focus to the next row’s Play', async () => {
+    const confirm = confirmWith(true)
+    const { fetch } = page({ 'DELETE /api/recordings/m1': { status: 204 } })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete your recording from .+\? This can't be undone\.$/))
+    expect(await screen.findByText(/^Deleted your recording from /)).toBeInTheDocument()
+    expect(recordingRows()).toHaveLength(1)
+    expect(calls(fetch, 'DELETE /api/recordings/m1')).toHaveLength(1)
+    expect(playButton(rowFor('m3'))).toHaveFocus()
+  })
+
+  it('moves focus to the previous row’s Play after deleting the last row', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m3': { status: 204 } })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m3')))
+    await screen.findByText(/^Deleted your recording/)
+    expect(playButton(rowFor('m1'))).toHaveFocus()
+  })
+
+  it('moves focus to the Your recordings heading when the only row is deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': { status: 204 } }, [NEW])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(screen.getByRole('heading', { name: 'Your recordings' })).toHaveFocus()
+    expect(screen.getByText('You have no recordings yet.')).toBeInTheDocument()
+  })
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    confirmWith(false)
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+    await settle()
+
+    expect(calls(fetch, 'DELETE /api/recordings/m1')).toHaveLength(0)
+    expect(recordingRows()).toHaveLength(2)
+  })
+
+  it('treats a 404 as already deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': envelope(404, 'Recording not found') })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+
+    expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
+    expect(recordingRows()).toHaveLength(1)
+  })
+
+  it('on a 409 shows the row as used in a project, explains, and keeps focus in the row', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': envelope(409, 'Used in a project') })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/is used in a project, so it can't be deleted/)
+    const row = rowFor('m1')
+    expect(within(row).getByText('Used in a project')).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: /^Delete/ })).toBeNull()
+    expect(playButton(row)).toHaveFocus()
+  })
+
+  it('keeps the row after a server error and lets you try again', async () => {
+    confirmWith(true)
+    const { routes } = page({ 'DELETE /api/recordings/m1': envelope(500, 'Something went wrong') })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't delete your recording from .+\. Try again\./)
+    const retry = deleteButton(rowFor('m1'))
+    expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+
+    routes['DELETE /api/recordings/m1'] = { status: 204 }
+    await user.click(retry)
+    expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
+    expect(recordingRows()).toHaveLength(1)
+  })
+
+  it('marks the row as deleting while the request runs', async () => {
+    confirmWith(true)
+    const pending = held({ status: 204 })
+    page({ 'DELETE /api/recordings/m1': pending.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+    const busy = within(rowFor('m1')).getByRole('button', { name: /^Deleting/ })
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
+
+    pending.release()
+    expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
+  })
+
+  it('stops playback of the recording being deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m1': { status: 204 } })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    await user.click(playButton(rowFor('m1')))
+    await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+
+    await user.click(deleteButton(rowFor('m1')))
+    await screen.findByText(/^Deleted your recording/)
+
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('stops playback started on the row while its delete was in flight', async () => {
+    confirmWith(true)
+    const pending = held({ status: 204 })
+    page({ 'DELETE /api/recordings/m1': pending.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+    await user.click(playButton(rowFor('m1')))
+    await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+    pending.release()
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('plays only the latest row when Play on row B supersedes row A’s pending URL', async () => {
+    const played: string[] = []
+    media.play.mockImplementation(function (this: HTMLMediaElement) {
+      played.push(this.src)
+      return Promise.resolve()
+    })
+    const first = held(playbackUrl('m1'))
+    page({ 'GET /api/recordings/m1/playback-url': first.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const audio = document.querySelector('audio[hidden]') as HTMLAudioElement
+
+    await user.click(playButton(rowFor('m1')))
+    await user.click(playButton(rowFor('m3')))
+    expect(await within(rowFor('m3')).findByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+
+    first.release()
+    await settle()
+
+    expect(audio.src).toBe('https://s3/m3')
+    expect(played).not.toContain('https://s3/m1')
+    expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
+    expect(within(rowFor('m3')).getByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

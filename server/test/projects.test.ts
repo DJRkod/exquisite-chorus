@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import session from 'express-session'
+import { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -464,5 +465,50 @@ describe('branching history and version approvals', () => {
     await owner.patch(`/api/projects/${id}`).send({ status: 'closed' }).expect(200)
     await owner.put(approval).expect(204)
     expect((await contributor.get(path).expect(200)).body.data).toMatchObject([{ version: 1, approved: true }])
+  })
+})
+
+describe('GET /api/contributions?mine=true', () => {
+  it('lists my published versions on other people\'s projects, newest first, with project title and owner', async () => {
+    const owner = await signedIn()
+    const me = await signedIn(bob)
+    const other = await signedIn({ ...bob, email: 'carol@example.com', displayName: 'Carol' })
+    const first = (await owner.post('/api/projects').send({ ...validProject, title: 'First song' }).expect(201)).body.data.id as string
+    const second = (await owner.post('/api/projects').send({ ...validProject, title: 'Second song' }).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${first}/contributions`).send({ note: 'Drums' }).expect(201)
+    await other.post(`/api/projects/${first}/contributions`).send({ note: 'Not mine' }).expect(201)
+    await me.post(`/api/projects/${second}/contributions`).send({ note: 'Bass' }).expect(201)
+    await Contribution.collection.updateOne(
+      { project: new Types.ObjectId(first), contributor: (await User.findOne({ email: bob.email }))!._id },
+      { $set: { createdAt: new Date(Date.now() - 60_000) } },
+    )
+
+    const res = await me.get('/api/contributions?mine=true').expect(200)
+    expect(res.body.data).toHaveLength(2)
+    expect(res.body.data[0]).toMatchObject({
+      projectId: second, version: 2, note: 'Bass', projectTitle: 'Second song', projectOwnerDisplayName: 'Alice',
+    })
+    expect(res.body.data[1]).toMatchObject({ projectId: first, version: 2, note: 'Drums', projectTitle: 'First song' })
+  })
+
+  it('leaves out my own projects, version 1, and versions not yet published', async () => {
+    const owner = await signedIn()
+    const me = await signedIn(bob)
+    const own = (await me.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${own}/contributions`).send({ note: 'My own follow-up' }).expect(201)
+    const theirs = (await owner.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${theirs}/contributions`).send({ note: 'Hidden for now' }).expect(201)
+    await Project.updateOne({ _id: theirs }, { $set: { currentVersion: 1 } })
+
+    const res = await me.get('/api/contributions?mine=true').expect(200)
+    expect(res.body.data).toEqual([])
+  })
+
+  it('needs mine=true and a session', async () => {
+    const me = await signedIn(bob)
+    expect((await me.get('/api/contributions').expect(400)).body.message).toMatch(/mine/)
+    expect((await me.get('/api/contributions?mine=false').expect(400)).body.message).toMatch(/mine/)
+    expect((await me.get('/api/contributions?mine=maybe').expect(400)).body.message).toMatch(/mine/)
+    await request(app).get('/api/contributions?mine=true').expect(401)
   })
 })

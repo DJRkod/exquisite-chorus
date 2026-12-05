@@ -234,19 +234,20 @@ Run on the Render URL after each deploy that changes infrastructure; record resu
 - [ ] After 15+ minutes idle, the first load shows the wake-up banner, then the app.
 - [ ] `https://<service>.onrender.com/api/health` returns 200 with the database connected.
 - [ ] Sign up, reload (still signed in), sign out, sign in again.
-- [ ] Upload a recording; it appears in the list; it plays; "play together" plays all tracks in sync.
+- [ ] Start a project by uploading a recording (a file); open the project page and play it.
 - [ ] S3 console: the object is under `audio/<userId>/`; nothing lingers under `pending/` after
       confirm.
 - [ ] AWS Budgets shows the $5 budget with its alerts.
 - [ ] Secret scan: for each secret value, `git grep -F "<value>"` and
       `git log -p -S "<value>"` find nothing, and `llm_logs_raburt3.csv` does not contain it.
       (Type values into the command locally; never paste them into an LLM chat.)
-- [ ] Cross-browser matrix: record one clip each in Chrome, Firefox and Safari; play each clip in
-      all three browsers; put the 3×3 results table in the PR description.
+- [ ] Cross-browser playback: play the uploaded recording on its project page in Chrome, Firefox
+      and Safari; note the results in the PR description.
 
 Test with a throwaway account (an `@example.com` email) and human-made audio; Windows' own
-`C:\Windows\Media\*.wav` files work. The app cannot delete users or recordings, so clean up by
-hand afterwards, database first so the site never lists recordings whose audio is gone:
+`C:\Windows\Media\*.wav` files work. Test recordings can be deleted from My projects (unless a
+project uses them). The app cannot delete users, so remove test accounts by hand afterwards,
+database first so the site never lists recordings whose audio is gone:
 
 1. Atlas → **Browse Collections** → `exquisite-chorus`: delete the account's documents in
    `recordings` (match `owner` to the user's `_id`), then its document in `users`.

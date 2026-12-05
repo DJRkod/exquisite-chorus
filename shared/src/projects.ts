@@ -53,6 +53,12 @@ export interface ContributionDto {
   createdAt: string
 }
 
+/** A version the signed-in user added to someone else's project (GET /api/contributions?mine=true). */
+export interface MyContributionDto extends ContributionDto {
+  projectTitle: string
+  projectOwnerDisplayName: string
+}
+
 /** POST /api/projects body. Every tag is optional (README: "all optional"). */
 export interface CreateProjectRequest {
   title: string

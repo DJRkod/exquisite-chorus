@@ -227,7 +227,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   }
 
 
-  const { contributeUrl } = source
+  // A closed project takes no more contributions.
+  const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
   const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood].filter(
     (t): t is string => !!t,
   )
@@ -240,6 +241,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
           {!source.demoLabel && <ShareProjectLink key={shareUrl.href} url={shareUrl.href} />}
         </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
+        {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
         {project.description && <p className="pp-desc">{project.description}</p>}
         {tags.length > 0 && (
           <ul className="pp-tags data" aria-label="Tags">

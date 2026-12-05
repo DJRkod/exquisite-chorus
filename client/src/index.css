@@ -583,66 +583,9 @@ input[type='file'] {
   margin: 1rem 0;
 }
 
-/* The Recordings page: kept working under the new look until it is removed. */
-.recordings-page {
-  max-width: var(--page);
-  margin: 0 auto;
-}
-
-.recordings-page section {
-  margin: 1.5rem 0;
-}
-
-.recordings-page button {
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--control-line);
-  background: var(--surface);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.recordings-page button:disabled,
-.recordings-page button[aria-disabled='true'] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.capture-controls,
-.take,
-.together {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .file-pick {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-.take audio {
-  max-width: 100%;
-}
-
-.recording-list {
-  list-style: none;
-  padding: 0;
-}
-
-.recording-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.recording-list .owner {
-  font-weight: bold;
-  min-width: 10rem;
 }
