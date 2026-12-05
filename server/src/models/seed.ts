@@ -5,10 +5,14 @@
 // Run from the repo root:
 //   npm run seed                     # against MONGODB_URI (.env), e.g. Atlas or local MongoDB
 //   npm run seed -- --in-memory      # no MongoDB needed: a throwaway in-memory database
+//   npm run seed -- --env-file .env.production   # read MONGODB_URI from another env file
 //
-// Seeding is idempotent: it first removes the demo users and everything they
-// own, then re-creates it, so the script can run twice. It never touches
-// accounts that are not part of the demo.
+// Seeding is idempotent: it first removes the projects it defines (matched by
+// owner and title) and their contributions, then re-creates them, so the script
+// can run twice. It never touches accounts or content that are not part of the
+// demo, including projects a demo user made through the app.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Skill } from '@exquisite-chorus/shared'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
@@ -195,27 +199,31 @@ function validateVocabulary(): void {
 }
 
 /**
- * Resets the demo accounts in place and replaces their projects and
- * contributions with fresh demo data. Accounts keep their ids, so anything
- * else a demo user owns (such as recordings uploaded on the live site) stays
- * attached to them. Other users' accounts, projects and recordings are never
- * touched; a demo user's contributions are removed wherever they were made.
- * Any recording a removed version used, whoever owns it, is released from
- * its project so its owner can delete it again.
+ * Resets the demo accounts in place and replaces the projects the seed defines
+ * (matched by owner and title) and the contributions on them with fresh demo
+ * data. Accounts keep their ids, so anything else a demo user owns, such as
+ * projects and recordings made on the live site, stays attached to them. Other
+ * users' accounts, projects and recordings are never touched. Any recording a
+ * removed version used, whoever owns it, is released from its project so its
+ * owner can delete it again.
  */
 export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
   validateVocabulary()
 
   const emails = SEED_USERS.map((user) => user.email)
-  const previous = await User.find({ email: { $in: emails } }).select({ _id: 1 }).lean()
-  const previousIds = previous.map((user) => user._id)
-  if (previousIds.length > 0) {
-    const ownedProjects = await Project.find({ owner: { $in: previousIds } }).select({ _id: 1 }).lean()
+  const previous = await User.find({ email: { $in: emails } }).select({ _id: 1, email: 1 }).lean()
+  const previousIdByEmail = new Map(previous.map((user) => [user.email, user._id]))
+  const seedProjectKeys = SEED_PROJECTS.flatMap((project) => {
+    const owner = previousIdByEmail.get(project.owner)
+    return owner ? [{ owner, title: project.title }] : []
+  })
+  if (seedProjectKeys.length > 0) {
+    const ownedProjects = await Project.find({ $or: seedProjectKeys }).select({ _id: 1 }).lean()
     const ownedProjectIds = ownedProjects.map((p) => p._id)
-    const doomed = { $or: [{ contributor: { $in: previousIds } }, { project: { $in: ownedProjectIds } }] }
+    const doomed = { project: { $in: ownedProjectIds } }
     const usedRecordings = await Contribution.distinct('recording', doomed)
     await Contribution.deleteMany(doomed)
-    await Project.deleteMany({ owner: { $in: previousIds } })
+    await Project.deleteMany({ _id: { $in: ownedProjectIds } })
     // Release the audio those versions used, or it would stay marked as used
     // in a project and its owner could never delete it. This runs last, so a
     // failure part way leaves recordings attached rather than deletable.
@@ -299,6 +307,31 @@ function printSummary(summary: SeedSummary): void {
   console.log(`Password for every demo account: ${DEMO_PASSWORD}`)
 }
 
+/**
+ * Loads the env file named by `--env-file <path>` into `target`, or the repo-root
+ * .env when the flag is absent. A relative path resolves from the directory npm
+ * was started in (INIT_CWD), because the root `seed` script runs inside server/.
+ * Throws when the file is missing so no database is touched.
+ */
+export function loadSeedEnvFile(
+  argv: string[],
+  env: NodeJS.ProcessEnv = process.env,
+  target: NodeJS.ProcessEnv = process.env,
+): void {
+  const flag = argv.indexOf('--env-file')
+  let file: string
+  if (flag === -1) {
+    // The repo-root .env, resolved like server/src/index.ts does it.
+    file = fileURLToPath(new URL('../../../.env', import.meta.url))
+  } else {
+    const given = argv[flag + 1]
+    if (!given || given.startsWith('--')) throw new Error('--env-file needs a path, e.g. --env-file .env.production')
+    file = path.resolve(env.INIT_CWD ?? process.cwd(), given)
+    if (!existsSync(file)) throw new Error(`Env file not found: ${file}`)
+  }
+  dotenv.config({ path: file, processEnv: target, quiet: true })
+}
+
 async function main(): Promise<void> {
   const inMemory = process.argv.includes('--in-memory')
   let mongod: MongoMemoryServer | undefined
@@ -309,8 +342,7 @@ async function main(): Promise<void> {
       uri = mongod.getUri('exquisite-chorus')
       console.log('Using a throwaway in-memory MongoDB (nothing is saved after the script exits).')
     } else {
-      // The repo-root .env, resolved like server/src/index.ts does it.
-      dotenv.config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true })
+      loadSeedEnvFile(process.argv)
       uri = loadConfig(process.env).mongodbUri
     }
     await connectDb(uri)
