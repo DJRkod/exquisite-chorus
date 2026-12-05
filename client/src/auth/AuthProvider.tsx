@@ -1,6 +1,6 @@
 // Holds the signed-in user. The server session cookie (KTD3) is the source of
 // truth: on mount this asks /api/auth/me, and a 401 there just means signed out.
-import type { PublicUser, SignInRequest, SignUpRequest } from '@exquisite-chorus/shared'
+import type { PublicUser, SignInRequest, SignUpRequest, Skill } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as api from '../api/client.ts'
 import { AuthContext, type AuthState } from './useAuth.ts'
@@ -39,9 +39,14 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signedOut', user: null })
   }, [])
 
+  const updateSkills = useCallback(async (skills: Skill[]) => {
+    const user = await api.updateSkills(skills)
+    setState({ status: 'signedIn', user })
+  }, [])
+
   const value = useMemo<AuthState>(
-    () => ({ ...state, signIn, signUp, signOut }),
-    [state, signIn, signUp, signOut],
+    () => ({ ...state, signIn, signUp, signOut, updateSkills }),
+    [state, signIn, signUp, signOut, updateSkills],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

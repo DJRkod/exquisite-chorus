@@ -18,6 +18,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | POST `/api/auth/login` | `SignInRequest` | 200, `PublicUser` |
 | POST `/api/auth/logout` | No body | 204, empty |
 | GET `/api/auth/me` | None | 200, `PublicUser` |
+| PATCH `/api/auth/me` | `UpdateSkillsRequest` (signed in) | 200, updated `PublicUser` |
 | GET `/api/tags` | None | 200, `TagOptionsDto` |
 | POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
 | POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
@@ -36,6 +37,8 @@ This is the server contract for the project, feed and contribution screens. All 
 ### Authentication and picker options
 
 Signup accepts `email`, `password` (8–128 characters), `displayName` and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+
+`PATCH /api/auth/me` replaces the signed-in user's skills with `{ "skills": [...] }`: a nonempty array of vocabulary skills, duplicates removed. An empty list, a non-array or an unknown skill returns 400; signed out returns 401. Other profile fields cannot be changed here.
 
 `GET /api/tags` returns `skills`, `genres`, `moods`, `musicalKeys`, `bpmMin` and `bpmMax`. Use these values in pickers instead of guessing spelling. Alternatively import the runtime vocabulary from `@exquisite-chorus/shared/vocabulary`.
 

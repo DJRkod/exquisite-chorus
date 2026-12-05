@@ -1,0 +1,83 @@
+/* Welcome, as in the prototype: a narrow column with the instrument icons,
+   the two ways in, and the three steps. */
+.welcome-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.welcome-page h1,
+.welcome-page p {
+  margin: 0;
+}
+
+.welcome-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* The dot's ring is cut from the page background here, not the top bar. */
+.welcome-logo .logo-dot {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 4px var(--accent);
+}
+
+.welcome-lede {
+  font-size: 1.05rem;
+}
+
+.welcome-instruments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  color: var(--ink);
+}
+
+.welcome-instruments .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.welcome-instruments .icon:nth-child(3n + 2) {
+  color: var(--accent);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-steps .panel {
+  gap: 6px;
+  align-content: start;
+}
+
+.welcome-steps h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.welcome-step-num {
+  color: var(--accent-text);
+  font-weight: 500;
+}

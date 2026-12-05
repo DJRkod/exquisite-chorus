@@ -11,6 +11,7 @@ function renderForm(label: string, onSignedIn = () => {}) {
     signIn: vi.fn(async () => {}),
     signUp: vi.fn(),
     signOut: vi.fn(),
+    updateSkills: vi.fn(),
   }
   render(
     <AuthContext.Provider value={auth}>
