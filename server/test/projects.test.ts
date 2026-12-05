@@ -381,6 +381,18 @@ describe('project tag filters', () => {
     expect(res.body.data.map((p: {title: string}) => p.title).sort()).toEqual(['Clarinet', 'Sax'])
   })
 
+  it('combines a family filter with the matched feed', async () => {
+    const agent = await signedIn({ ...alice, email: 'sax@example.com', skills: ['Saxophone'] })
+    const other = await User.create({ email: 'band@example.com', displayName: 'Other', passwordHash: 'unused' })
+    await Project.create(
+      { owner: other._id, title: 'Sax and bass', needs: ['Saxophone', 'Bass'] },
+      { owner: other._id, title: 'Clarinet only', needs: ['Clarinet'] },
+      { owner: other._id, title: 'Bass only', needs: ['Bass'] },
+    )
+    const res = await agent.get('/api/projects?matched=true&need=Woodwinds').expect(200)
+    expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Sax and bass'])
+  })
+
   it('rejects invalid or repeated filters', async () => {
     const agent = await signedIn()
     for (const query of ['genre=Polka', 'mood=unknown', 'musicalKey=H', 'need=Triangle', 'bpm=120.5', 'bpm=401', 'genre=Rock&genre=Indie', 'need=Bass&need=Drums']) {
