@@ -118,7 +118,13 @@ export default function ContributePage() {
     return (
       <main className="contribute">
         <h1>{project ? 'Version not found' : 'Project not found'}</h1>
-        <p>{project ? `${project.title} has no v${params.get('base') ?? ''}.` : "This project doesn't exist, or it was removed."}</p>
+        <p>
+          {!project
+            ? "This project doesn't exist, or it was removed."
+            : Number.isInteger(base) && base > 0
+              ? `${project.title} has no v${base}.`
+              : `Pick a version on ${project.title} to add your part to.`}
+        </p>
         {project && (
           <Link className="btn" to={`/projects/${encodeURIComponent(id)}`}>
             Back to {project.title}

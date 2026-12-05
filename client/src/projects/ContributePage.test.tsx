@@ -255,4 +255,19 @@ describe('Contribute', () => {
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
   })
+
+  it('names the missing version only when the link gives a real version number', async () => {
+    page({}, '/projects/p1/contribute?base=7')
+    expect(await screen.findByText('Porch Song has no v7.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['no version', '/projects/p1/contribute'],
+    ['a version that is not a number', '/projects/p1/contribute?base=abc'],
+  ])('asks you to pick a version when the link has %s', async (_label, at) => {
+    page({}, at)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Version not found' })).toBeInTheDocument()
+    expect(screen.getByText('Pick a version on Porch Song to add your part to.')).toBeInTheDocument()
+    expect(screen.queryByText(/has no v/)).not.toBeInTheDocument()
+  })
 })
