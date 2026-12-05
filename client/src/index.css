@@ -176,6 +176,12 @@ h2[tabindex='-1']:focus {
 
 /* ---- top bar ---- */
 
+/* Keep focused and scrolled-to elements clear of the sticky bar (one row
+   tall on wide screens; it stops sticking once it wraps on phones). */
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 .app-header {
   position: sticky;
   top: 0;
@@ -270,6 +276,15 @@ h2[tabindex='-1']:focus {
 }
 
 @media (max-width: 560px) {
+  /* The bar wraps to two or more rows here; sticking would hide too much. */
+  html {
+    scroll-padding-top: 0;
+  }
+
+  .app-header {
+    position: static;
+  }
+
   .app-nav {
     order: 3;
     width: 100%;
