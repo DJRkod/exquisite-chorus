@@ -52,6 +52,11 @@ export interface FakeSource {
   onended: (() => void) | null
 }
 
+export interface FakeGain {
+  gain: { value: number }
+  connect: ReturnType<typeof vi.fn>
+}
+
 /** A Web Audio context whose decode and sources are spies. */
 export class FakeAudioContext {
   static instances: FakeAudioContext[] = []
@@ -59,6 +64,7 @@ export class FakeAudioContext {
   state = 'suspended'
   destination = {}
   sources: FakeSource[] = []
+  gains: FakeGain[] = []
   resume = vi.fn(async () => {
     this.state = 'running'
   })
@@ -73,6 +79,12 @@ export class FakeAudioContext {
     const source: FakeSource = { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null }
     this.sources.push(source)
     return source
+  }
+
+  createGain() {
+    const gain: FakeGain = { gain: { value: 1 }, connect: vi.fn() }
+    this.gains.push(gain)
+    return gain
   }
 }
 

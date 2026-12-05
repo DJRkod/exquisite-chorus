@@ -1,0 +1,170 @@
+import { describe, expect, it, vi } from 'vitest'
+import { FakeAudioContext } from '../test/fakeMedia.ts'
+import { loadTracks, openAudioContext, START_DELAY_S, startTracks, TrackLoadError, type MixTrack } from './mixer.ts'
+
+const asCtx = (ctx: FakeAudioContext) => ctx as unknown as AudioContext
+const bytes = async () => new ArrayBuffer(8)
+
+describe('mixer', () => {
+  const tracks: MixTrack[] = [
+    { id: 'a', label: 'Ada', load: bytes },
+    { id: 'b', label: 'Grace', load: bytes },
+  ]
+
+  it('decodes both tracks and starts every source at the same time', async () => {
+    const ctx = new FakeAudioContext()
+    const buffers = await loadTracks(asCtx(ctx), tracks)
+    expect(ctx.decodeAudioData).toHaveBeenCalledTimes(2)
+
+    const mix = startTracks(asCtx(ctx), buffers)
+    expect(ctx.sources).toHaveLength(2)
+    const whens = ctx.sources.map((s) => s.start.mock.calls[0][0])
+    expect(whens).toEqual([5 + START_DELAY_S, 5 + START_DELAY_S])
+    expect(mix.when).toBe(5 + START_DELAY_S)
+
+    mix.stop()
+    for (const source of ctx.sources) expect(source.stop).toHaveBeenCalled()
+  })
+
+  it('calls onEnded once, after the last source ends', () => {
+    const ctx = new FakeAudioContext()
+    const onEnded = vi.fn()
+    startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], onEnded)
+
+    ctx.sources[0].onended?.()
+    expect(onEnded).not.toHaveBeenCalled()
+    ctx.sources[1].onended?.()
+    expect(onEnded).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not call onEnded when the mix was stopped', () => {
+    const ctx = new FakeAudioContext()
+    const onEnded = vi.fn()
+    const mix = startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], onEnded)
+
+    mix.stop()
+    for (const source of ctx.sources) source.onended?.()
+
+    expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it('fails the whole load after one more try, naming the failed track, and starts nothing', async () => {
+    const ctx = new FakeAudioContext()
+    const failing = vi.fn(async () => {
+      throw new Error('HTTP 403')
+    })
+    const set: MixTrack[] = [tracks[0], { id: 'b', label: 'Grace', load: failing }]
+
+    const err = await loadTracks(asCtx(ctx), set).catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(TrackLoadError)
+    expect((err as TrackLoadError).track).toEqual({ id: 'b', label: 'Grace' })
+    expect(failing).toHaveBeenCalledTimes(2)
+    expect(ctx.sources).toHaveLength(0)
+  })
+
+  it('names the track whose bytes cannot be decoded', async () => {
+    const ctx = new FakeAudioContext()
+    ctx.decodeAudioData.mockRejectedValueOnce(new Error('bad')).mockRejectedValueOnce(new Error('bad'))
+
+    const err = await loadTracks(asCtx(ctx), [tracks[0]]).catch((e: unknown) => e)
+
+    expect((err as TrackLoadError).track.label).toBe('Ada')
+  })
+
+  it('stops loading and decoding when the caller aborts, rejecting with an AbortError', async () => {
+    const ctx = new FakeAudioContext()
+    const controller = new AbortController()
+    let release: (data: ArrayBuffer) => void = () => {}
+    const load = vi.fn(() => new Promise<ArrayBuffer>((resolve) => (release = resolve)))
+
+    const loading = loadTracks(asCtx(ctx), [{ id: 'a', label: 'Ada', load }], controller.signal)
+    controller.abort()
+    release(new ArrayBuffer(1))
+
+    await expect(loading).rejects.toMatchObject({ name: 'AbortError' })
+    expect(ctx.decodeAudioData).not.toHaveBeenCalled()
+  })
+
+  it('creates a context and resumes it, or resumes the one it is given', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    try {
+      FakeAudioContext.instances = []
+      const ctx = openAudioContext()
+      expect(FakeAudioContext.instances).toHaveLength(1)
+      expect((ctx as unknown as FakeAudioContext).resume).toHaveBeenCalledTimes(1)
+
+      const existing = new FakeAudioContext()
+      expect(openAudioContext(asCtx(existing))).toBe(asCtx(existing))
+      expect(existing.resume).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  describe('volume and mute', () => {
+    const start = (n = 2) => {
+      const ctx = new FakeAudioContext()
+      const mix = startTracks(asCtx(ctx), Array.from({ length: n }, () => ({}) as AudioBuffer))
+      return { ctx, mix }
+    }
+
+    it('routes each source through its own gain node to the destination', () => {
+      const { ctx } = start()
+      expect(ctx.gains).toHaveLength(2)
+      ctx.sources.forEach((source, i) => expect(source.connect).toHaveBeenCalledWith(ctx.gains[i]))
+      for (const gain of ctx.gains) expect(gain.connect).toHaveBeenCalledWith(ctx.destination)
+    })
+
+    it('changes only the chosen track when its volume is set', () => {
+      const { ctx, mix } = start()
+      mix.setVolume(1, 0.3)
+      expect(ctx.gains.map((g) => g.gain.value)).toEqual([1, 0.3])
+    })
+
+    it('mutes to zero and restores the last volume on unmute', () => {
+      const { ctx, mix } = start()
+      mix.setVolume(0, 0.4)
+      mix.mute(0)
+      expect(ctx.gains[0].gain.value).toBe(0)
+      expect(ctx.gains[1].gain.value).toBe(1)
+      mix.unmute(0)
+      expect(ctx.gains[0].gain.value).toBe(0.4)
+    })
+
+    it('keeps a muted track silent when its volume changes, and applies it on unmute', () => {
+      const { ctx, mix } = start()
+      mix.mute(0)
+      mix.setVolume(0, 0.7)
+      expect(ctx.gains[0].gain.value).toBe(0)
+      mix.unmute(0)
+      expect(ctx.gains[0].gain.value).toBe(0.7)
+    })
+  })
+
+  describe('stop and restart, and tracks of different lengths', () => {
+    it('stops every source, and a fresh start works afterwards', () => {
+      const ctx = new FakeAudioContext()
+      const buffers = [{}, {}] as unknown as AudioBuffer[]
+      startTracks(asCtx(ctx), buffers).stop()
+      ctx.currentTime = 9
+      const again = startTracks(asCtx(ctx), buffers)
+
+      expect(ctx.sources).toHaveLength(4)
+      expect(ctx.sources.slice(0, 2).every((s) => s.stop.mock.calls.length === 1)).toBe(true)
+      expect(ctx.sources.slice(2).every((s) => s.start.mock.calls[0][0] === 9 + START_DELAY_S)).toBe(true)
+      expect(again.when).toBe(9 + START_DELAY_S)
+    })
+
+    it('lets the longer track keep playing when the shorter one ends', () => {
+      const ctx = new FakeAudioContext()
+      const onEnded = vi.fn()
+      startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], onEnded)
+
+      ctx.sources[0].onended?.()
+
+      expect(ctx.sources[1].stop).not.toHaveBeenCalled()
+      expect(onEnded).not.toHaveBeenCalled()
+    })
+  })
+})
