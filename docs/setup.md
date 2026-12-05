@@ -226,6 +226,28 @@ The app is one Web Service: Express serves the built client and the API from the
 4. `npm run dev`, open http://localhost:5173. Without a database the API still starts and
    `/api/health` reports the database state.
 
+## 7a. Seeding production and the Dm87 demo
+
+Do these after the first deploy, and again only if the demo data needs resetting.
+
+1. **Seed the demo users and prototype projects.** From your own terminal (never inside an
+   LLM session, so the connection string can't reach a chat log), in the repo root:
+   `npm run seed -- --env-file .env.production`. The seed prints counts only. Re-running it
+   replaces only the projects it defines; anything made through the app, Dm87 included, stays.
+2. **Make the two Dm87 mixes** from the stems in `Dm87.zip`, in a folder outside the repo. Each
+   is a plain sum of its stems, turned down by one uniform amount just big enough not to clip
+   (measure the sum's peak with `astats`, then apply `0.95 / peak` with `volume`):
+   `Dm87 v1 Drums + 303.flac` (drums + 303, about -1.8 dB) and
+   `Dm87 v2 Drums + 303 + Bass.flac` (all three, about -3.5 dB), for example
+   `ffmpeg -i "Dm87 1 Drums.flac" -i "Dm87 2 303.flac" -i "Dm87 5 Bass.flac" -filter_complex "amix=inputs=3:normalize=0,volume=0.668" -c:a flac -sample_fmt s16 "Dm87 v2 Drums + 303 + Bass.flac"`.
+3. **Put Dm87 on the site** through its public API as the demo users:
+   `npm run demo:audio -- https://<service>.onrender.com "<folder with the three stems and two mixes>"`.
+   It uploads Sam's drums, 303 and v1 mix and creates Dm87, then uploads Kai's bass and v2
+   mix and adds v2 with what the song still needs (guitar, keys, vocals, lyrics). Each step
+   checks how far Dm87 already got, so running it again finishes a run that stopped partway
+   and changes nothing once v2 exists. It needs no secrets; it uses the public demo password.
+4. Check: sign in as Riley, find Dm87 in the feed, play v1 and v2.
+
 ## 8. Post-deploy smoke checklist
 
 Run on the Render URL after each deploy that changes infrastructure; record results in the PR.
@@ -253,13 +275,19 @@ database first so the site never lists recordings whose audio is gone:
    `recordings` (match `owner` to the user's `_id`), then its document in `users`.
 2. S3 → `<bucket>` → `audio/`: delete the folder named after that `_id`.
 
+### Results
+
+Record each launch check here with its date: the $5 budget alert, the wake-up banner, the
+Chrome/Firefox/Safari pass, and the demo check (Riley sees Dm87 in the feed, v1 and v2 play,
+and the contribute-page mixer plays v2 with a part).
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause / fix |
 | --- | --- |
 | Upload fails with CORS error, `AccessDenied` or `SignatureDoesNotMatch` | Bucket CORS missing the exact origin (scheme, host, no trailing slash); IAM policy missing `s3:PutObject` on `<bucket>/*`; wrong `AWS_REGION`/bucket pair; file type not `audio/*` or over 20 MB. |
 | Confirm returns 403 / "access denied" instead of 404 | IAM policy missing `s3:ListBucket` on `arn:aws:s3:::<bucket>` (no `/*`). |
-| Playback or "play together" fails but upload works | CORS lacks `GET`/`HEAD` for that origin; presigned URL expired (reload). |
+| Playback or the mixer fails but upload works | CORS lacks `GET`/`HEAD` for that origin; presigned URL expired (reload). |
 | Signed in, but reload signs you out / cookie not kept | `APP_ORIGIN` not exactly `https://<service>.onrender.com`; `TRUST_PROXY` not `1` so the secure cookie is never set. |
 | Build fails with `tsc`/`vite: not found` | Build command lacks `--include=dev`. |
 | Deploy fails at start: "Missing required environment variables" or short `SESSION_SECRET` | Add the named variables in Render → Environment; regenerate the secret. |
