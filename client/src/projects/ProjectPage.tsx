@@ -10,6 +10,7 @@ import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
+import ShareProjectLink from './ShareProjectLink.tsx'
 import { buildTree, defaultVersion, lineage } from './versionTree.ts'
 import './projectPage.css'
 
@@ -114,6 +115,9 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   const { project } = load.data
   const isOwner = source.viewerId !== null && source.viewerId === project.ownerId
   const ownerName = project.ownerDisplayName ?? null
+  // Include the resolved version, even when the address has no v or an invalid v.
+  const shareUrl = new URL(`/projects/${encodeURIComponent(project.id)}`, window.location.origin)
+  if (open !== null) shareUrl.searchParams.set('v', String(open))
 
   function select(version: number) {
     const node = tree.get(version)!
@@ -232,7 +236,10 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   return (
     <Shell source={source}>
       <header className="pp-head">
-        <h1>{project.title}</h1>
+        <div className="pp-title-row">
+          <h1>{project.title}</h1>
+          {!source.demoLabel && <ShareProjectLink key={shareUrl.href} url={shareUrl.href} />}
+        </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
         {project.description && <p className="pp-desc">{project.description}</p>}
