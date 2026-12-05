@@ -22,6 +22,7 @@ export function ApiProjectRoute() {
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
+      contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,
     }),
     [id, viewerId],
   )
@@ -50,7 +51,7 @@ export function DemoProjectRoute() {
             Exquisite Chorus
           </span>
           <nav className="app-nav" aria-label="Account">
-            <Link to="/">Sign in</Link>
+            <Link to="/signin">Sign in</Link>
           </nav>
         </div>
       </header>

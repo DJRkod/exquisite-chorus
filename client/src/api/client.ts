@@ -5,6 +5,8 @@ import type { VersionNode } from '../projects/types.ts'
 import type {
   ApiEnvelope,
   ConfirmUploadRequest,
+  ContributionDto,
+  CreateContributionRequest,
   CreateUploadRequest,
   CreateProjectRequest,
   CreateUploadResponse,
@@ -16,6 +18,7 @@ import type {
   RecordingDto,
   SignInRequest,
   SignUpRequest,
+  UpdateSkillsRequest,
 } from '@exquisite-chorus/shared'
 
 export const DEFAULT_TIMEOUT_MS = 15_000
@@ -94,6 +97,8 @@ export interface Health {
 export const getHealth = () => request<Health>('GET', '/api/health', undefined, { timeoutMs: HEALTH_TIMEOUT_MS })
 export const getMe = () => request<PublicUser>('GET', '/api/auth/me')
 export const signUp = (input: SignUpRequest) => request<PublicUser>('POST', '/api/auth/signup', input)
+export const updateSkills = (skills: UpdateSkillsRequest['skills']) =>
+  request<PublicUser>('PATCH', '/api/auth/me', { skills })
 export const signIn = (input: SignInRequest) => request<PublicUser>('POST', '/api/auth/login', input)
 export const signOut = () => request<void>('POST', '/api/auth/logout')
 
@@ -113,6 +118,13 @@ export const deleteRecording = (id: string) => request<void>('DELETE', recording
 const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`
 const approvalPath = (id: string, version: number) => `${projectPath(id)}/contributions/${version}/approval`
 
+/** Open projects; `matched` keeps those needing the caller's skills, excluding their own. */
+export function listProjects({ matched, genre }: { matched?: boolean; genre?: string } = {}) {
+  const query = [matched ? 'matched=true' : null, genre ? `genre=${encodeURIComponent(genre)}` : null]
+    .filter(Boolean)
+    .join('&')
+  return request<ProjectDto[]>('GET', query ? `/api/projects?${query}` : '/api/projects')
+}
 export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
@@ -126,6 +138,10 @@ export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
 /** The signed-in user's own projects, closed ones included. */
 export const listMyProjects = () => request<ProjectDto[]>('GET', '/api/projects?mine=true')
+
+/** Adds a version built on `baseVersion`; the reply carries its new version number. */
+export const createContribution = (projectId: string, input: CreateContributionRequest) =>
+  request<ContributionDto>('POST', `${projectPath(projectId)}/contributions`, input)
 
 // Friends and musician discovery (contract: docs/friends-api.md).
 export const searchMusicians = (search: string) =>

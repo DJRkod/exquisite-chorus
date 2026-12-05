@@ -96,7 +96,7 @@ describe('Start a project', () => {
     const user = userEvent.setup()
 
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'Recordings' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(nav).getByRole('link', { name: 'Start a project' }))
 
     expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()

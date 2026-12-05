@@ -147,12 +147,13 @@ describe('ProjectPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
   })
 
-  it('names the base version for Add your part', async () => {
+  it('starts a contribution on the open version from Add your part', async () => {
     const user = userEvent.setup()
-    page()
+    page('/projects/p1?v=3')
     await card()
-    await user.click(screen.getByRole('button', { name: 'Add your part on top of v9' }))
-    expect(within(await card()).getByText(/You'd be building on v9/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add your part on top of v3' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+    expect(address()).toBe('/projects/p1/contribute?base=3')
   })
 
 })
@@ -267,6 +268,8 @@ describe('demo project', () => {
     expect(await screen.findByText(/Demo project with made-up data/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
     expect(await card()).toHaveAccessibleName('Open version: v6')
+    // The demo cannot take a new part.
+    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
   })

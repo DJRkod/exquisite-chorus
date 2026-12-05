@@ -6,6 +6,8 @@ import { renderApp } from '../test/renderApp.tsx'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace' }
 const SIGNED_IN_AS_ADA = { 'GET /api/auth/me': envelope(200, 'OK', ADA) }
+const FEED = 'Projects that need you'
+const WELCOME = 'Finish your unfinished tracks with musicians who play what they need.'
 
 const address = () => screen.getByTestId('address')
 
@@ -29,7 +31,7 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
     expect(sentBody(fetch, 'POST /api/auth/signup')).toEqual({
@@ -72,7 +74,7 @@ describe('auth flows', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
     expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({ skills: ['Guitar', 'Mixing'] })
   })
 
@@ -107,16 +109,17 @@ describe('auth flows', () => {
     expect(address()).toHaveTextContent('/signin')
   })
 
-  it('sends unknown routes to home, which is protected', async () => {
+  it('sends unknown routes to home', async () => {
     renderApp('/somewhere', SIGNED_IN_AS_ADA)
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
   })
 
   it('redirects a signed-out visit to sign-in, then returns to the original route', async () => {
-    renderApp('/?tab=mine', {
+    renderApp('/friends?tab=mine', {
       'POST /api/auth/login': envelope(200, 'Signed in', ADA),
+      'GET /api/friends': envelope(200, 'OK', []),
     })
     const user = userEvent.setup()
 
@@ -125,13 +128,14 @@ describe('auth flows', () => {
     await user.type(screen.getByLabelText('Password'), 'hunter22!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/\?tab=mine$/)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/friends\?tab=mine$/)
   })
 
   it('keeps the original route across a detour to sign-up', async () => {
-    renderApp('/?tab=mine', {
+    renderApp('/friends?tab=mine', {
       'POST /api/auth/signup': envelope(201, 'Account created', ADA),
+      'GET /api/friends': envelope(200, 'OK', []),
     })
     const user = userEvent.setup()
 
@@ -140,25 +144,25 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/\?tab=mine$/)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/friends\?tab=mine$/)
   })
 
   it('shows the home page directly when the session is already signed in', async () => {
     renderApp('/', SIGNED_IN_AS_ADA)
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
   })
 
   it('sends a signed-in visit to /signin on to home', async () => {
     renderApp('/signin', SIGNED_IN_AS_ADA)
 
-    expect(await screen.findByRole('heading', { name: 'Recordings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
   })
 
-  it('signs out, clearing the user and returning to sign-in', async () => {
+  it('signs out from home, clearing the user and showing Welcome', async () => {
     const { fetch } = renderApp('/', {
       ...SIGNED_IN_AS_ADA,
       'POST /api/auth/logout': { status: 204 },
@@ -167,16 +171,16 @@ describe('auth flows', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
 
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: WELCOME })).toBeInTheDocument()
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
-    expect(address()).toHaveTextContent('/signin')
+    expect(address()).toHaveTextContent(/^\/$/)
     expect(fetch.mock.calls.some(([url, init]) => url === '/api/auth/logout' && init?.method === 'POST')).toBe(true)
   })
 
   it('waits for health before asking who is signed in', async () => {
     const { fetch } = renderApp('/')
 
-    await screen.findByRole('heading', { name: 'Sign in' })
+    await screen.findByRole('heading', { name: WELCOME })
     const urls = fetch.mock.calls.map(([url]) => String(url))
     expect(urls.indexOf('/api/health')).toBe(0)
     expect(urls.indexOf('/api/auth/me')).toBeGreaterThan(0)

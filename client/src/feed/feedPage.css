@@ -1,0 +1,96 @@
+/* The Feed, as in the prototype: genre chips over a column of project cards.
+   A whole card opens its project; the title link stretches over it. */
+.feed-page {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding-top: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.feed-page h1 {
+  margin: 0 0 12px;
+}
+
+.feed-page p {
+  margin: 0;
+}
+
+.feed-page .panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.feed-genres {
+  display: grid;
+  gap: 8px;
+}
+
+.feed-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-card {
+  position: relative;
+}
+
+.feed-card:hover {
+  border-color: var(--ink);
+}
+
+.feed-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.feed-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.feed-card h2 a {
+  text-decoration: none;
+}
+
+.feed-card h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.feed-card h2 a:focus-visible {
+  outline: none;
+}
+
+.feed-card:has(h2 a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.feed-card:hover h2 a {
+  text-decoration: underline;
+}
+
+.feed-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.feed-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
