@@ -31,6 +31,7 @@ export default function Layout() {
               Recordings
             </NavLink>
             <NavLink to="/projects/new">Start a project</NavLink>
+            <NavLink to="/my">My projects</NavLink>
             <NavLink to="/friends">Friends</NavLink>
           </nav>
           <div className="app-user">

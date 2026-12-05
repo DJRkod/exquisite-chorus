@@ -1,0 +1,59 @@
+.my-page {
+  display: grid;
+  gap: 24px;
+  max-width: 42rem;
+  margin: 28px auto 0;
+  padding: 0 16px;
+}
+.my-page h1,
+.my-page h2 {
+  margin: 0;
+}
+.my-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.my-row {
+  overflow-wrap: anywhere;
+}
+.my-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* Closed is said in words; the neutral look only backs it up. */
+.badge.my-closed {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.my-recording {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.my-recording-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.my-recording-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.my-page .btn[aria-disabled='true'],
+.my-page .btn:disabled {
+  opacity: 0.6;
+}
+.my-in-project {
+  font-size: 0.88rem;
+  color: var(--muted);
+}

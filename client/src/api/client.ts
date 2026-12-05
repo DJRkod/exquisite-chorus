@@ -124,6 +124,8 @@ export const unapproveVersion = (id: string, version: number) => request<void>('
 export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+/** The signed-in user's own projects, closed ones included. */
+export const listMyProjects = () => request<ProjectDto[]>('GET', '/api/projects?mine=true')
 
 // Friends and musician discovery (contract: docs/friends-api.md).
 export const searchMusicians = (search: string) =>
