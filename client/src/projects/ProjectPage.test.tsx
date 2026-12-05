@@ -158,6 +158,68 @@ describe('ProjectPage', () => {
 
 })
 
+describe('ProjectPage sharing', () => {
+  const link = (version: number) => new URL(`/projects/p1?v=${version}`, window.location.origin).href
+
+  it('copies the resolved default version even if the address has no valid version', async () => {
+    const user = userEvent.setup()
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    page('/projects/p1?v=42')
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(write).toHaveBeenCalledWith(link(9))
+    expect(await screen.findByText('Link copied!')).toBeInTheDocument()
+  })
+
+  it('copies the newly selected version and clears the previous confirmation', async () => {
+    const user = userEvent.setup()
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    page('/projects/p1?v=3')
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(await screen.findByText('Link copied!')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^v5 by Player 5/ }))
+    expect(screen.queryByText('Link copied!')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(write).toHaveBeenLastCalledWith(link(5))
+  })
+
+  it('offers a read-only link if clipboard access fails', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Clipboard denied'))
+    page('/projects/p1?v=3', {}, RILEY)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    const input = await screen.findByRole('textbox', { name: 'Project share link' })
+    expect(input).toHaveValue(link(3))
+    expect(input).toHaveAttribute('readonly')
+    expect(screen.queryByText('Link copied!')).not.toBeInTheDocument()
+  })
+
+  it('copies the project link without a version when the history is empty', async () => {
+    const user = userEvent.setup()
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', []) })
+    await screen.findByText('No versions yet.')
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(write).toHaveBeenCalledWith(new URL('/projects/p1', window.location.origin).href)
+  })
+
+  it('returns a signed-out recipient to the shared version after sign-in', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3', {
+      'GET /api/auth/me': envelope(401, 'Not signed in'),
+      'POST /api/auth/login': envelope(200, 'Signed in', RILEY),
+    })
+    await user.type(await screen.findByLabelText('Email'), RILEY.email)
+    expect(address()).toBe('/signin')
+    await user.type(screen.getByLabelText('Password'), 'test-password!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(address()).toBe('/projects/p1?v=3')
+  })
+})
+
 describe('ProjectPage recordings', () => {
   // v9 and v5 have recordings; the rest don't.
   const WITH_RECORDINGS = VERSIONS.map((v) =>
@@ -270,6 +332,7 @@ describe('demo project', () => {
     expect(await card()).toHaveAccessibleName('Open version: v6')
     // The demo cannot take a new part.
     expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share link' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
   })
