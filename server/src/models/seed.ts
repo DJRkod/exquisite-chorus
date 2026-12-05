@@ -329,7 +329,9 @@ export function loadSeedEnvFile(
     file = path.resolve(env.INIT_CWD ?? process.cwd(), given)
     if (!existsSync(file)) throw new Error(`Env file not found: ${file}`)
   }
-  dotenv.config({ path: file, processEnv: target, quiet: true })
+  // A file named on the command line wins over anything already in the shell, so the
+  // database seeded is the one that file names.
+  dotenv.config({ path: file, processEnv: target, quiet: true, override: flag !== -1 })
 }
 
 async function main(): Promise<void> {

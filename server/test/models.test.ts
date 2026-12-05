@@ -502,6 +502,13 @@ describe('seed env file', () => {
     expect(env.MONGODB_URI).toBe('mongodb://example.invalid/abs')
   })
 
+  it('lets the named file win over a database URI already set in the shell', () => {
+    const dir = tempEnvFile('MONGODB_URI=mongodb://example.invalid/from-file\n')
+    const env: NodeJS.ProcessEnv = { MONGODB_URI: 'mongodb://example.invalid/from-shell' }
+    loadSeedEnvFile(['--env-file', join(dir, 'custom.env')], {}, env)
+    expect(env.MONGODB_URI).toBe('mongodb://example.invalid/from-file')
+  })
+
   it('rejects the flag with no path after it', () => {
     expect(() => loadSeedEnvFile(['--env-file'], {}, {})).toThrow(/--env-file needs a path/)
   })
