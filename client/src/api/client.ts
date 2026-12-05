@@ -17,6 +17,7 @@ import type {
   RecordingDto,
   SignInRequest,
   SignUpRequest,
+  UpdateSkillsRequest,
 } from '@exquisite-chorus/shared'
 
 export const DEFAULT_TIMEOUT_MS = 15_000
@@ -95,6 +96,8 @@ export interface Health {
 export const getHealth = () => request<Health>('GET', '/api/health', undefined, { timeoutMs: HEALTH_TIMEOUT_MS })
 export const getMe = () => request<PublicUser>('GET', '/api/auth/me')
 export const signUp = (input: SignUpRequest) => request<PublicUser>('POST', '/api/auth/signup', input)
+export const updateSkills = (skills: UpdateSkillsRequest['skills']) =>
+  request<PublicUser>('PATCH', '/api/auth/me', { skills })
 export const signIn = (input: SignInRequest) => request<PublicUser>('POST', '/api/auth/login', input)
 export const signOut = () => request<void>('POST', '/api/auth/logout')
 
@@ -113,6 +116,13 @@ export const deleteRecording = (id: string) => request<void>('DELETE', recording
 const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`
 const approvalPath = (id: string, version: number) => `${projectPath(id)}/contributions/${version}/approval`
 
+/** Open projects; `matched` keeps those needing the caller's skills, excluding their own. */
+export function listProjects({ matched, genre }: { matched?: boolean; genre?: string } = {}) {
+  const query = [matched ? 'matched=true' : null, genre ? `genre=${encodeURIComponent(genre)}` : null]
+    .filter(Boolean)
+    .join('&')
+  return request<ProjectDto[]>('GET', query ? `/api/projects?${query}` : '/api/projects')
+}
 export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))

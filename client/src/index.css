@@ -176,6 +176,12 @@ h2[tabindex='-1']:focus {
 
 /* ---- top bar ---- */
 
+/* Keep focused and scrolled-to elements clear of the sticky bar (one row
+   tall on wide screens; it stops sticking once it wraps on phones). */
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 .app-header {
   position: sticky;
   top: 0;
@@ -261,6 +267,26 @@ h2[tabindex='-1']:focus {
   font-size: 0.9rem;
 }
 
+/* The name opens the skills page; marked like the current nav link when there. */
+a.user-name {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+a.user-name:hover {
+  color: var(--bar-ink);
+  text-decoration: underline;
+}
+
+a.user-name[aria-current='page'] {
+  color: var(--bar-ink);
+  font-weight: 700;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .app-header-error {
   max-width: var(--shell);
   margin: 8px auto 0;
@@ -270,6 +296,15 @@ h2[tabindex='-1']:focus {
 }
 
 @media (max-width: 560px) {
+  /* The bar wraps to two or more rows here; sticking would hide too much. */
+  html {
+    scroll-padding-top: 0;
+  }
+
+  .app-header {
+    position: static;
+  }
+
   .app-nav {
     order: 3;
     width: 100%;

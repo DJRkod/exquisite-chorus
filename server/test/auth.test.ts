@@ -186,6 +186,37 @@ describe('login, logout and /me', () => {
     expect(sessionCookie(unknown)).toBeUndefined()
   })
 
+  it('updates the signed-in user skills, deduplicated, and persists them', async () => {
+    const agent = request.agent(makeApp())
+    await agent.post('/api/auth/signup').send({ ...alice, skills: ['Drums'] })
+    const res = await agent.patch('/api/auth/me').send({ skills: ['Guitar', 'Bass', 'Guitar'] })
+    expect(res.status).toBe(200)
+    expect(res.body.data.skills).toEqual(['Guitar', 'Bass'])
+    expect(res.body.data.email).toBe(alice.email)
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash/)
+    const me = await agent.get('/api/auth/me')
+    expect(me.body.data.skills).toEqual(['Guitar', 'Bass'])
+  })
+
+  it.each([
+    ['an unknown skill', { skills: ['Kazoo-ish'] }],
+    ['an empty list', { skills: [] }],
+    ['a non-array', { skills: 'Guitar' }],
+    ['a missing field', {}],
+  ])('rejects a skills update with %s and keeps the old skills', async (_label, body) => {
+    const agent = request.agent(makeApp())
+    await agent.post('/api/auth/signup').send({ ...alice, skills: ['Drums'] })
+    const res = await agent.patch('/api/auth/me').send(body)
+    expect(res.status).toBe(400)
+    expect((await agent.get('/api/auth/me')).body.data.skills).toEqual(['Drums'])
+  })
+
+  it('returns 401 from PATCH /me when signed out', async () => {
+    const res = await request(makeApp()).patch('/api/auth/me').send({ skills: ['Guitar'] })
+    expect(res.status).toBe(401)
+    expect(res.body.data).toBeNull()
+  })
+
   it('returns 401 from /me without a cookie', async () => {
     const res = await request(makeApp()).get('/api/auth/me')
     expect(res.status).toBe(401)

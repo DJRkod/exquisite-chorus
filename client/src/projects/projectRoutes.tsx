@@ -51,7 +51,7 @@ export function DemoProjectRoute() {
             Exquisite Chorus
           </span>
           <nav className="app-nav" aria-label="Account">
-            <Link to="/">Sign in</Link>
+            <Link to="/signin">Sign in</Link>
           </nav>
         </div>
       </header>
