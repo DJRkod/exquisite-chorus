@@ -456,7 +456,7 @@ export default function NewProjectPage() {
       ) : (
         <label className="file-pick">
           Choose an audio file
-          <input type="file" accept="audio/*" disabled={preparing} onChange={handlePick} />
+          <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
         </label>
       )}
       <p className="hint">Audio files up to 20 MB.</p>
