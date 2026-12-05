@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "tsx src/models/seed.ts"
+    "seed": "tsx src/models/seed.ts --",
+    "demo:audio": "tsx src/scripts/demoAudio.ts --"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",

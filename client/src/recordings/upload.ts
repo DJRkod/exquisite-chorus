@@ -170,14 +170,21 @@ export interface SaveDeps extends PostDeps {
   onFinalizing?: (recordingId: string) => void
 }
 
-/** Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume. */
-export async function saveTake(take: Take, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+/**
+ * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
+ * A picked file's name goes with the presign request; a recorded take has none.
+ */
+export async function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
   let recordingId: string
   if (from.step === 'confirm') {
     recordingId = from.recordingId
   } else {
     try {
-      const target = await createUpload({ contentType: take.contentType, size: take.blob.size })
+      const target = await createUpload({
+        contentType: take.contentType,
+        size: take.blob.size,
+        ...(take.name ? { name: take.name } : {}),
+      })
       recordingId = target.recordingId
       deps.onProgress?.(0)
       await postToS3(target, take.blob, deps)

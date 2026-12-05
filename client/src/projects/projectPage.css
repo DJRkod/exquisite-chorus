@@ -414,3 +414,9 @@
     transition: none;
   }
 }
+
+/* The mixer panel sits under the tree and the open version's card. */
+.pp-mixer {
+  max-width: 640px;
+  margin-top: 16px;
+}
