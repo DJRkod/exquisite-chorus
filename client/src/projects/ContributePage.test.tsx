@@ -116,6 +116,37 @@ describe('Contribute', () => {
     expect(chip('Keys')).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('preselects your instrument when it belongs to a family the project needs', async () => {
+    page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Saxophone'] }),
+      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Woodwinds', 'Bass'] }),
+    })
+    const group = await screen.findByRole('group', { name: 'What did you add?' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Woodwinds', 'Bass', 'Saxophone'])
+    expect(chip('Saxophone')).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('Woodwinds')).toHaveAttribute('aria-pressed', 'false')
+    expect(chip('Bass')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('preselects the family you play when the project asks for one of its instruments', async () => {
+    page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Woodwinds'] }),
+      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Saxophone'] }),
+    })
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(chip('Woodwinds')).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('Saxophone')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('preselects nothing when none of your skills fits, and still lets you pick a part', async () => {
+    page({ 'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Banjo'] }) })
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'What did you add?' })
+    for (const name of ['Bass', 'Drums', 'Banjo']) expect(chip(name)).toHaveAttribute('aria-pressed', 'false')
+    await user.click(chip('Banjo'))
+    expect(chip('Banjo')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('keeps Send unavailable until a file and at least one skill are chosen, and says what is missing', async () => {
     page()
     const user = userEvent.setup()

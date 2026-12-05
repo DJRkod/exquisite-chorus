@@ -1,7 +1,7 @@
 // The signed-in home: open projects that need at least one of your skills,
 // most recently active first (the server's order), filtered by genre chips.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
-import { GENRES } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, listProjects } from '../api/client.ts'
@@ -40,7 +40,7 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
         </span>
         <ul className="chips" aria-labelledby={`${titleId}-needs`}>
           {project.needs.map((need) => {
-            const hit = skills.includes(need)
+            const hit = skills.some((skill) => skillsMatch(skill, need))
             return (
               <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
                 <SkillIcon skill={need} />

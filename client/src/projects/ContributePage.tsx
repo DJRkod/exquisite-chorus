@@ -4,6 +4,7 @@
 // is created with that recording. A failed send retries without re-uploading.
 // On success the page turns into the "sent" confirmation.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import { skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, createContribution, getProject, listVersions } from '../api/client.ts'
@@ -186,7 +187,8 @@ export default function ContributePage() {
   }
 
   const options = [...project.needs, ...mySkills.filter((s) => !project.needs.includes(s))]
-  const chosen = parts ?? project.needs.filter((s) => mySkills.includes(s))
+  // By default, tick the skills you play that fit a need, through families too.
+  const chosen = parts ?? options.filter((s) => mySkills.includes(s) && project.needs.some((need) => skillsMatch(s, need)))
   const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
   const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null
 
