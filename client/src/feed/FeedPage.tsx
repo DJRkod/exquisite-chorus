@@ -9,7 +9,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { SkillIcon } from '../components/Icon.tsx'
-import { timeAgo } from '../projects/format.ts'
+import { projectTags, timeAgo } from '../projects/format.ts'
 import './feedPage.css'
 
 type Load =
@@ -18,12 +18,9 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'expired' }
 
-const tagLine = (p: ProjectDto) =>
-  [p.bpm !== null ? `${p.bpm} BPM` : null, p.musicalKey, p.genre, p.mood].filter(Boolean).join(' · ')
-
 function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonly Skill[] }) {
   const titleId = `feed-${project.id}`
-  const tags = tagLine(project)
+  const tags = projectTags(project)
   const owner = project.ownerDisplayName ?? 'Someone'
   return (
     <article className="card feed-card" aria-labelledby={titleId}>

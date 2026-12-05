@@ -156,6 +156,12 @@ describe('ProjectPage', () => {
     expect(address()).toBe('/projects/p1/contribute?base=3')
   })
 
+  it('offers no Add your part on a closed project', async () => {
+    page('/projects/p1?v=3', { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, status: 'closed' }) })
+    await card()
+    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+  })
+
 })
 
 describe('ProjectPage recordings', () => {

@@ -14,6 +14,7 @@ import {
 } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
+import { formatDuration, projectTags } from '../projects/format.ts'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
 import './myProjectsPage.css'
 
@@ -49,13 +50,6 @@ function useList<T>(load: () => Promise<T[]>): [ListState<T>, Dispatch<SetStateA
 
 const loadRecordings = () => listRecordings({ mine: true })
 
-/** m:ss, or an em dash when unknown. */
-function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—'
-  const total = Math.round(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-}
-
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function formatDate(iso: string): string {
@@ -68,12 +62,6 @@ function without(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set)
   next.delete(id)
   return next
-}
-
-/** e.g. "92 BPM · G major · Rock", or null when the project has no tags. */
-function projectTags(project: ProjectDto): string | null {
-  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood]
-  return tags.filter((tag): tag is string => !!tag).join(' · ') || null
 }
 
 /** Per-row play button text and aria-label prefix, by that row's playback phase. */
@@ -375,7 +363,7 @@ function RecordingsSection({
                 <li key={rec.id} className="card my-recording">
                   <span className="my-recording-info">
                     <time dateTime={rec.createdAt}>{when}</time>
-                    <span className="data muted">{formatDuration(rec.durationMs)}</span>
+                    <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
                   </span>
                   <span className="my-recording-actions">
                     <button

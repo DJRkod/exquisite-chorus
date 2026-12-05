@@ -223,7 +223,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   }
 
 
-  const { contributeUrl } = source
+  // A closed project takes no more contributions.
+  const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
   const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood].filter(
     (t): t is string => !!t,
   )

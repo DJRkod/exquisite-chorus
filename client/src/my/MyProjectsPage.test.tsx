@@ -316,4 +316,47 @@ describe('My projects recordings', () => {
 
     expect(media.pause).toHaveBeenCalled()
   })
+
+  it('stops playback started on the row while its delete was in flight', async () => {
+    confirmWith(true)
+    const pending = held({ status: 204 })
+    page({ 'DELETE /api/recordings/m1': pending.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(deleteButton(rowFor('m1')))
+    await user.click(playButton(rowFor('m1')))
+    await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })
+    media.pause.mockClear()
+    pending.release()
+
+    await screen.findByText(/^Deleted your recording/)
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('plays only the latest row when Play on row B supersedes row A’s pending URL', async () => {
+    const played: string[] = []
+    media.play.mockImplementation(function (this: HTMLMediaElement) {
+      played.push(this.src)
+      return Promise.resolve()
+    })
+    const first = held(playbackUrl('m1'))
+    page({ 'GET /api/recordings/m1/playback-url': first.route })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const audio = document.querySelector('audio[hidden]') as HTMLAudioElement
+
+    await user.click(playButton(rowFor('m1')))
+    await user.click(playButton(rowFor('m3')))
+    expect(await within(rowFor('m3')).findByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+
+    first.release()
+    await settle()
+
+    expect(audio.src).toBe('https://s3/m3')
+    expect(played).not.toContain('https://s3/m1')
+    expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
+    expect(within(rowFor('m3')).getByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
