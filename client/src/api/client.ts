@@ -5,6 +5,8 @@ import type { VersionNode } from '../projects/types.ts'
 import type {
   ApiEnvelope,
   ConfirmUploadRequest,
+  ContributionDto,
+  CreateContributionRequest,
   CreateUploadRequest,
   CreateProjectRequest,
   CreateUploadResponse,
@@ -121,6 +123,10 @@ export const unapproveVersion = (id: string, version: number) => request<void>('
 export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+
+/** Adds a version built on `baseVersion`; the reply carries its new version number. */
+export const createContribution = (projectId: string, input: CreateContributionRequest) =>
+  request<ContributionDto>('POST', `${projectPath(projectId)}/contributions`, input)
 
 // Friends and musician discovery (contract: docs/friends-api.md).
 export const searchMusicians = (search: string) =>
