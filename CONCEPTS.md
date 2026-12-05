@@ -1,0 +1,26 @@
+# Concepts
+
+> Shared domain vocabulary for this project — entities, named processes, and status concepts with project-specific meaning. Seeded with core domain vocabulary, then accretes as ce-compound captures and refreshes learnings; direct edits are fine. Glossary only, not a spec or catch-all.
+
+## Recordings and projects
+
+### Recording
+One audio file a musician uploaded, owned by that musician and stored outside the database.
+
+A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable audio. Only a ready recording is listed, played, or usable in a project. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can be the audio of at most one version; while it is, it is *attached* and its owner cannot delete it, so no version tree loses its sound.
+
+### Project
+An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood) and the kinds of contribution it still needs.
+
+### Version
+One mix of a project, built on an earlier version of the same project, and usually carrying a recording.
+*Avoid:* using "contribution" for all versions (see Flagged ambiguities)
+
+Version 1 is the owner's original track and has no parent. Every later version names the version it was built on, so a project's versions form a branching tree rather than a line, and anyone can branch from any version. There is no canonical version: the owner may approve any number of versions and withdraw approval later.
+
+### Version tree
+The branching history of a project's versions, shown on the project page, where each version is a child of the version it was built on.
+
+## Flagged ambiguities
+
+- "Contribution" and "version" have been used for the same record. A version is any mix of a project, the original included. A contribution is any version after the original, built on an earlier one.
