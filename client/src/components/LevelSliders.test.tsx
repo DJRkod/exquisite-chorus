@@ -115,6 +115,26 @@ it('asks once per mouse drag, so a held drag that is declined does not ask again
   expect(confirm).toHaveBeenCalledTimes(2)
 })
 
+it('asks again after a cancelled drag', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  render(<Harness />)
+  fireEvent.pointerDown(slider('AI'))
+  move('AI', 4)
+  fireEvent.pointerCancel(window)
+  move('AI', 4)
+  expect(confirm).toHaveBeenCalledTimes(2)
+})
+
+it('asks on a key press even if the release of a declined drag never arrived', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  render(<Harness />)
+  fireEvent.pointerDown(slider('AI'))
+  move('AI', 4)
+  fireEvent.keyDown(slider('AI'), { key: 'End' })
+  move('AI', 4)
+  expect(confirm).toHaveBeenCalledTimes(2)
+})
+
 it('asks again on each key press after a decline', () => {
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   render(<Harness />)

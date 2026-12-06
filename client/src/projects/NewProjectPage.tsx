@@ -13,11 +13,12 @@ import { ApiError, createProject, type NewProjectRequest } from '../api/client.t
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
+import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import NoteInput from '../components/NoteInput.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { customTag, filledNotes, formatDuration, LEVEL_LABELS, NOT_STATED, withNote } from './format.ts'
+import { customTag, filledNotes, formatDuration, withNote } from './format.ts'
 import './newProjectPage.css'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);

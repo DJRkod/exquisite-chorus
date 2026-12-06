@@ -1,7 +1,8 @@
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
-import { approvedLabel, LEVEL_LABELS, levelText, timeAgo, who } from './format.ts'
+import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import { approvedLabel, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
 
 export type PlayState = 'idle' | 'loading' | 'playing'

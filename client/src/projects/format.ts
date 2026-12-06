@@ -1,4 +1,4 @@
-import type { LevelField, ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
 
@@ -91,16 +91,3 @@ export function versionLabel(node: VersionNode, isRoot: boolean): string {
   if (isRoot) parts.push('the original')
   return parts.join(', ')
 }
-
-/** What a sender said about each contribution level, by field. */
-export const LEVEL_LABELS: Record<LevelField, string> = {
-  postProcessing: 'Post-processing',
-  effects: 'Effects',
-  ai: 'AI',
-}
-
-/** What a contribution level the sender left unset shows as. */
-export const NOT_STATED = 'Not stated'
-
-/** A contribution level as shown: its step name, or NOT_STATED. */
-export const levelText = (level: string | null | undefined): string => level ?? NOT_STATED

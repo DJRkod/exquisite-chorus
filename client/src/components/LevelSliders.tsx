@@ -6,7 +6,7 @@
 import type { ContributionLevels, LevelField } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS, LEVEL_SCALES } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef } from 'react'
-import { LEVEL_LABELS, levelText } from '../projects/format.ts'
+import { LEVEL_LABELS, levelText } from './levels.ts'
 import './levelSliders.css'
 
 /** Asked, word for word, before AI is set to Full. */
@@ -29,19 +29,22 @@ interface Props {
 export default function LevelSliders({ id, value, onChange, disabled }: Props) {
   // A mouse drag that reaches Full can keep sending Full while the button is
   // held, even after the warning was declined. Ask once per drag: after a
-  // decline, ignore Full until the pointer is released.
+  // decline, ignore Full until the pointer is released. A key press also ends
+  // the drag, in case the release happened while the dialog was open and never
+  // reached the page.
   const pointerHeld = useRef(false)
   const declinedThisDrag = useRef(false)
+  function endDrag() {
+    pointerHeld.current = false
+    declinedThisDrag.current = false
+  }
+
   useEffect(() => {
-    const release = () => {
-      pointerHeld.current = false
-      declinedThisDrag.current = false
-    }
-    window.addEventListener('pointerup', release)
-    window.addEventListener('pointercancel', release)
+    window.addEventListener('pointerup', endDrag)
+    window.addEventListener('pointercancel', endDrag)
     return () => {
-      window.removeEventListener('pointerup', release)
-      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('pointerup', endDrag)
+      window.removeEventListener('pointercancel', endDrag)
     }
   }, [])
 
@@ -88,6 +91,7 @@ export default function LevelSliders({ id, value, onChange, disabled }: Props) {
                 pointerHeld.current = true
                 declinedThisDrag.current = false
               }}
+              onKeyDown={endDrag}
               onChange={(event) => choose(field, Number(event.target.value))}
             />
             {help && (
