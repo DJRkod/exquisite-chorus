@@ -105,7 +105,6 @@
   gap: 10px;
 }
 
-/* The Exquisite badge and the version number stay together on the right. */
 .feed-card-side {
   display: inline-flex;
   align-items: center;

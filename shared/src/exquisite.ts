@@ -1,15 +1,7 @@
-// The one rule for when a version earns the "Exquisite" badge: lossless audio,
-// all three how-it-was-made answers stated with AI "None", and a project with a
-// key, a BPM, a genre and a mood. The server runs it for the feed and the
-// project page runs it against live project state, so both use this file.
-//
-// The badge is never stored: callers work it out from current facts each time.
-//
 // Like vocabulary.ts this is a LEAF loaded through Node's type stripping, so it
 // imports types only and every declaration stays erasable.
 import type { AiLevel, EffectsLevel, PostProcessingLevel } from './vocabulary.js'
 
-/** Lossless by their base type alone: WAV, FLAC and AIFF. */
 const LOSSLESS_TYPES = new Set([
   'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave',
   'audio/flac', 'audio/x-flac',
@@ -46,7 +38,6 @@ export interface ExquisiteVersion {
   ai?: AiLevel | null
 }
 
-/** The project tags the rule needs, as the API returns them. */
 export interface ExquisiteProject {
   musicalKey: string | null
   bpm: number | null
@@ -54,12 +45,10 @@ export interface ExquisiteProject {
   moods: readonly string[]
 }
 
-/** Whether the project has the key, BPM, genre and mood every Exquisite version needs. */
 export function hasExquisiteTags(project: ExquisiteProject): boolean {
   return project.musicalKey != null && project.bpm != null && project.genres.length > 0 && project.moods.length > 0
 }
 
-/** Whether a version is Exquisite on its project right now. */
 export function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {
   return (
     version.losslessAudio &&

@@ -377,7 +377,6 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             <VersionCard
               node={openNode}
               isRoot={open === tree.root!.version}
-              // Judged against the page's current project, so a tag edit shows at once.
               exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
               parentVersion={tree.parentOf(open)}
               childCount={tree.children(open).length}

@@ -166,7 +166,6 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
   return claimed._id
 }
 
-/** Which of these recordings have a lossless declared type, by id. */
 async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
   const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()
   return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
@@ -350,9 +349,6 @@ export function projectsRouter(): Router {
           .sort((a, b) => a - b)
       })
     }
-    // Worked out from current facts on every read, never stored. A project
-    // whose tags fail the rule can have no Exquisite version, so only the
-    // fully tagged ones need their versions loaded.
     const tagged = dtos.filter(hasExquisiteTags)
     const candidates = tagged.length
       ? await Contribution.find(
@@ -361,10 +357,15 @@ export function projectsRouter(): Router {
       ).sort({ version: 1 }).lean()
       : []
     const lossless = await losslessRecordings(candidates.map((v) => v.recording))
+    const versionsOf = new Map<string, typeof candidates>()
+    for (const v of candidates) {
+      const key = String(v.project)
+      if (!versionsOf.has(key)) versionsOf.set(key, [])
+      versionsOf.get(key)!.push(v)
+    }
     for (const dto of dtos) {
-      dto.exquisiteVersions = candidates
-        .filter((v) => String(v.project) === dto.id && v.version <= dto.currentVersion)
-        .filter((v) => isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
+      dto.exquisiteVersions = (versionsOf.get(dto.id) ?? [])
+        .filter((v) => v.version <= dto.currentVersion && isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
         .map((v) => v.version)
     }
     respond<ProjectDto[]>(res, 200, 'OK', dtos)

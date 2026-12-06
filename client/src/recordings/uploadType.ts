@@ -1,6 +1,5 @@
 import { MP4_AUDIO_TYPES } from '@exquisite-chorus/shared/exquisite'
 
-/** The largest moov box read; real ones are far smaller. */
 const MAX_MOOV_BYTES = 32 * 1024 * 1024
 
 const decoder = new TextDecoder('latin1')
@@ -11,7 +10,6 @@ async function read(blob: Blob, start: number, end: number): Promise<DataView> {
 
 const fourcc = (view: DataView, at: number) => decoder.decode(new Uint8Array(view.buffer, view.byteOffset + at, 4))
 
-/** The body range of the first child box of this type inside [start, end), or null. */
 function child(view: DataView, start: number, end: number, type: string): [number, number] | null {
   let at = start
   while (at + 8 <= end) {
@@ -23,20 +21,16 @@ function child(view: DataView, start: number, end: number, type: string): [numbe
   return null
 }
 
-/** The first sample entry type in the moov box, found through trak/mdia/minf/stbl/stsd. */
 function firstSampleEntry(moov: DataView): string | null {
   let range: [number, number] | null = [8, moov.byteLength]
-  let from = 8
   for (const type of ['trak', 'mdia', 'minf', 'stbl', 'stsd']) {
-    range = child(moov, from, range[1], type)
+    range = child(moov, range[0], range[1], type)
     if (!range) return null
-    from = range[0]
   }
   // stsd body: version and flags, entry count, then the first entry's size and type.
   return range[0] + 16 <= range[1] ? fourcc(moov, range[0] + 12) : null
 }
 
-/** Reads the top-level boxes by header only, returning the moov box's bytes. */
 async function readMoov(blob: Blob): Promise<DataView | null> {
   let at = 0
   while (at + 8 <= blob.size) {

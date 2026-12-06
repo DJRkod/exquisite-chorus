@@ -14,7 +14,6 @@ export type PlayState = 'idle' | 'loading' | 'playing'
 export interface VersionCardProps {
   node: VersionNode
   isRoot: boolean
-  /** Whether the version earns the Exquisite badge on its project right now. */
   exquisite: boolean
   parentVersion: number | null
   childCount: number
