@@ -10,7 +10,7 @@ One audio file a musician uploaded, owned by that musician and stored outside th
 A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable audio. Only a ready recording is listed, played, or usable in a project. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can be the audio of at most one version; while it is, it is *attached* and its owner cannot delete it, so no version tree loses its sound.
 
 ### Project
-An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood) and the kinds of contribution it still needs.
+An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood). What a project needs is everything any of its versions still needs; each version's author controls its own needs.
 
 A project is either open or closed, and its owner can switch it either way. A closed project takes no new versions and drops out of other musicians' listings, but its owner still sees it among their own projects, and its existing versions stay viewable.
 
@@ -19,6 +19,12 @@ One mix of a project, built on an earlier version of the same project, and usual
 *Avoid:* using "contribution" for all versions (see Flagged ambiguities)
 
 Version 1 is the owner's original track and has no parent. Every later version names the version it was built on, so a project's versions form a branching tree rather than a line, and anyone can branch from any version. There is no canonical version: the owner may approve any number of versions and withdraw approval later.
+
+### Need
+An open slot on a version: a kind of part (a skill from the shared vocabulary) the version still wants, optionally with a short description on an Other entry. Only the version's author can change its needs; the owner holds version 1's. A new version starts from its parent's needs, minus the ones its added parts fill, and the parent keeps its own.
+
+### Element
+A part already in a version's mix: one of the skills added by the versions along its line. The original's own parts are not listed as elements.
 
 ### Mixer
 A preview that plays a project version together with the listener's own recordings, each at its own volume, so a contributor can hear a part against the version before uploading. It saves nothing; a contribution is still one uploaded mix.
