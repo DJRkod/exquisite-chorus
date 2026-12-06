@@ -43,7 +43,6 @@ export default function SignUpPage() {
     }
     if (step === 'account' && emailError) emailInput.current?.focus()
     else heading.current?.focus()
-    // Only a step change moves focus; typing that clears the error must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
@@ -67,7 +66,7 @@ export default function SignUpPage() {
     } catch (err) {
       setSubmitting(false)
       if (err instanceof ApiError && err.status === 409) {
-        setEmailError(err.message)
+        setEmailError(errorMessage(err))
         setStep('account')
       } else {
         setError(errorMessage(err))

@@ -96,6 +96,7 @@ describe('auth flows', () => {
     // A new address clears the message; the picked skill is still there.
     await user.clear(email)
     await user.type(email, 'ada2@example.com')
+    expect(email).toHaveFocus()
     expect(email).not.toHaveAttribute('aria-invalid')
     expect(email).not.toHaveAccessibleDescription()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
