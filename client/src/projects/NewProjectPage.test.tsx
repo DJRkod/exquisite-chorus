@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
@@ -80,6 +80,9 @@ async function fillDetails(user: User) {
   await user.click(screen.getByRole('button', { name: 'Review' }))
   await screen.findByRole('heading', { name: 'Check and publish' })
 }
+
+/** The value a review row shows, e.g. summaryRow('Effects') → 'Heavy'. */
+const summaryRow = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling!.textContent
 
 const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
   fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
@@ -297,6 +300,43 @@ describe('Start a project', () => {
 
     expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+  })
+
+  it('sends the contribution levels that were set, and shows them in the review', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    fireEvent.change(screen.getByRole('slider', { name: 'Effects' }), { target: { value: '3' } })
+    await fillDetails(user)
+
+    expect(summaryRow('Effects')).toBe('Heavy')
+    expect(summaryRow('Post-processing')).toBe('Not stated')
+    expect(summaryRow('AI')).toBe('Not stated')
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    const body = sentBody(fetch, 'POST /api/projects') as Record<string, unknown>
+    expect(body.effects).toBe('Heavy')
+    expect(body).not.toHaveProperty('postProcessing')
+    expect(body).not.toHaveProperty('ai')
+  })
+
+  it('keeps the contribution levels when going back from review, and clears them for the next project', async () => {
+    page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    fireEvent.change(screen.getByRole('slider', { name: 'Post-processing' }), { target: { value: '2' } })
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('slider', { name: 'Post-processing' })).toHaveAttribute('aria-valuetext', 'Minimal')
+
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Publish project' }))
+    await user.click(await screen.findByRole('button', { name: 'Start another project' }))
+    await toDetails(user)
+    expect(screen.getByRole('slider', { name: 'Post-processing' })).toHaveAttribute('aria-valuetext', 'Not stated')
   })
 
   it('starts over with an empty form after publishing', async () => {

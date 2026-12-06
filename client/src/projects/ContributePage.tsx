@@ -3,7 +3,7 @@
 // Start a project (presign → S3 → confirm, resumable), then the contribution
 // is created with that recording. A failed send retries without re-uploading.
 // On success the page turns into the "sent" confirmation.
-import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import type { ContributionLevels, ProjectDto, Skill } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -13,6 +13,7 @@ import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
+import LevelSliders from '../components/LevelSliders.tsx'
 import Mixer from '../components/Mixer.tsx'
 import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
@@ -69,6 +70,8 @@ export default function ContributePage() {
   // null until the project loads; then the needs the user plays.
   const [parts, setParts] = useState<Skill[] | null>(null)
   const [note, setNote] = useState('')
+  // How the mix was made; only the levels that were set.
+  const [levels, setLevels] = useState<ContributionLevels>({})
   const [send, setSend] = useState<Send>({ phase: 'idle' })
   const [sentVersion, setSentVersion] = useState<number | null>(null)
   // A part picked only to hear in the mixer over the base version; never uploaded.
@@ -285,6 +288,7 @@ export default function ContributePage() {
         baseVersion: base,
         skillsAdded: chosen,
         ...(trimmed ? { note: trimmed } : {}),
+        ...levels,
       })
       if (!mounted.current) return
       setSend({ phase: 'idle' })
@@ -365,6 +369,8 @@ export default function ContributePage() {
             ))}
           </div>
         </fieldset>
+
+        <LevelSliders id="ct-levels" value={levels} onChange={setLevels} disabled={busy} />
 
         <div className="ct-field">
           <label className="ct-label" htmlFor="ct-note">

@@ -41,6 +41,11 @@
   margin-bottom: 6px;
 }
 
+/* The form's gap already spaces the level sliders. */
+.ct-form > .level-sliders {
+  margin: 0;
+}
+
 .ct-drop {
   display: grid;
   justify-items: center;
