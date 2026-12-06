@@ -8,6 +8,7 @@ import type {
   PlaybackUrlResponse,
   RecordingDto,
 } from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
@@ -158,11 +159,22 @@ export function recordingsRouter(storage: Storage | null): Router {
       return onMissing(err)
     }
 
-    if (!isAcceptableObject(info)) {
+    const reject = async (): Promise<never> => {
       await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })
       await deleteQuietly(storage, pendingKey)
       throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)
     }
+    if (!isAcceptableObject(info)) return reject()
+
+    // The declared type can be anything audio/; the first bytes must be audio too.
+    let head: Uint8Array
+    try {
+      head = await storage.readHead(pendingKey, SNIFF_BYTES)
+    } catch (err) {
+      return onMissing(err)
+    }
+    const sniffed = sniffFile(head)
+    if (sniffed?.kind !== 'audio') return reject()
 
     try {
       await storage.promote(pendingKey, key)
@@ -178,6 +190,7 @@ export function recordingsRouter(storage: Storage | null): Router {
         key,
         size: info.size,
         contentType: info.contentType,
+        format: sniffed.format,
         ...(durationMs === undefined ? {} : { durationMs }),
       },
       { returnDocument: 'after' },

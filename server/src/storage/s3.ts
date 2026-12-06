@@ -1,5 +1,6 @@
-// The app's only S3 access: presigned POST for uploads (KTD7), HeadObject and
-// copy/delete for confirm (KTD8), and presigned GET for playback (KTD9).
+// The app's only S3 access: presigned POST for uploads (KTD7), HeadObject, a
+// ranged GetObject of the first bytes and copy/delete for confirm (KTD8), and
+// presigned GET for playback (KTD9).
 // Tests inject an S3Client with fake credentials and mock its commands.
 import {
   CopyObjectCommand,
@@ -40,6 +41,8 @@ export interface Storage {
   }>
   /** Throws the SDK's NotFound when the object is missing (see isMissingObject). */
   headObject(key: string): Promise<ObjectInfo>
+  /** The object's first `bytes` bytes; throws NoSuchKey when it is missing (see isMissingObject). */
+  readHead(key: string, bytes: number): Promise<Uint8Array>
   promote(fromKey: string, toKey: string): Promise<void>
   deleteObject(key: string): Promise<void>
   presignPlayback(key: string): Promise<{ url: string; expiresAt: string }>
@@ -68,6 +71,11 @@ export function s3Storage(client: S3Client, bucket: string): Storage {
     async headObject(key) {
       const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
       return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? '' }
+    },
+
+    async readHead(key, bytes) {
+      const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=0-${bytes - 1}` }))
+      return res.Body ? res.Body.transformToByteArray() : new Uint8Array()
     },
 
     async promote(fromKey, toKey) {

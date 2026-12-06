@@ -2,6 +2,7 @@
 // `pending` from presign until confirm promotes its object to `audio/` (KTD8).
 // JSON serialization never includes S3 keys.
 import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'
+import type { FileFormat } from '@exquisite-chorus/shared/fileSniff'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
 export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected', 'deleting']
@@ -20,6 +21,8 @@ export interface RecordingFields {
   name?: string
   /** The project whose version uses this recording; set by the projects API's claim. */
   project?: Types.ObjectId
+  /** The container its first bytes showed on confirm, e.g. `wav` or `webm`. Never sent to clients. */
+  format?: FileFormat
   createdAt: Date
   updatedAt: Date
 }
@@ -35,6 +38,7 @@ const recordingSchema = new Schema<RecordingFields>(
     durationMs: { type: Number },
     name: { type: String },
     project: { type: Schema.Types.ObjectId },
+    format: { type: String },
   },
   {
     timestamps: true,

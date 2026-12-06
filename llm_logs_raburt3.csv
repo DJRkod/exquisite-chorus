@@ -363392,3 +363392,1323 @@ MM llm_logs_raburt3.csv"
 "fdbf073e-7cdd-44d5-8e03-6175c9bec695:0","2026-12-06T22:12:47.060Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  6 passed (6)
       Tests  132 passed (132)
 ok"
+"26ef1f2d-53b8-41c1-bf0d-7333009474b6:0","2026-12-06T22:12:47.828Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Server unit committed (the hook staged the log as expected). Now the client."
+"07377049-b14a-40cd-bf94-e51884dca6ba:0","2026-12-06T22:12:49.575Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && sed -n 1,100p auth/SignUpPage.tsx; sed -n 110,160p auth/SignUpPage.tsx; sed -n 85,110p projects/NewProjectPage.tsx; sed -n 35,55p projects/format.ts""}"
+"825df0c3-96a9-45ff-89a7-4816f66ab0b3:0","2026-12-06T22:12:49.777Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Sign-up in two steps, as in the prototype: the account form, then ""What do
+// you play?"". The account is created only after the second step, so the skills
+// travel in the same POST /api/auth/signup request.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ApiError } from '../api/client.ts'
+import SkillPicker from '../components/SkillPicker.tsx'
+import { filledNotes } from '../projects/format.ts'
+import { errorMessage } from './errorMessage.ts'
+import { returnTo, useAuth } from './useAuth.ts'
+
+// Mirrors the server's limits (server/src/auth/routes.ts) so most mistakes are
+// caught before a round trip; the server still decides.
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
+
+type Step = 'account' | 'skills'
+
+export default function SignUpPage() {
+  const { status, signUp } = useAuth()
+  const location = useLocation()
+  const [step, setStep] = useState<Step>('account')
+  const [displayName, setDisplayName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [skills, setSkills] = useState<Skill[]>([])
+  const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
+  const [error, setError] = useState<string | null>(null)
+  // A taken email belongs to step 1, so it is shown (and fixed) there.
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const emailInput = useRef<HTMLInputElement>(null)
+  const firstRender = useRef(true)
+
+  // Move focus to the new step's heading so screen readers announce it, or to
+  // the email field when the step changed because that email is taken.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    if (step === 'account' && emailError) emailInput.current?.focus()
+    else heading.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
+
+  if (status === 'loading') return <p role=""status"">Loading…</p>
+  if (status === 'signedIn') return <Navigate to={returnTo(location.state)} replace />
+
+  function handleContinue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setStep('skills')
+  }
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (skills.length === 0) return
+    setError(null)
+    setSubmitting(true)
+    try {
+      const notes = filledNotes(skillNotes)
+      await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
+    } catch (err) {
+      setSubmitting(false)
+      if (err instanceof ApiError && err.status === 409) {
+        setEmailError(errorMessage(err))
+        setStep('account')
+      } else {
+        setError(errorMessage(err))
+      }
+    }
+  }
+
+  if (step === 'skills') {
+    return (
+      <main className=""auth-page"">
+        <p className=""label"">Step 2 of 2</p>
+        <h1 ref={heading} tabIndex={-1}>
+          What do you play?
+        </h1>
+        <form className=""panel"" onSubmit={handleCreate}>
+          <SkillPicker
+            id=""signup-skills""
+            legend=""Your skills""
+            hint=""Pick everything you could add to someone’s track. Your feed shows projects that need these.""
+            value={skills}
+            onChange={setSkills}
+            notes={skillNotes}
+            onNotesChange={setSkillNotes}
+          />
+          <p className=""hint"" role=""status"">
+            {skills.length ? `${skills.length} selected` : 'Pick at least one'}
+          </p>
+          {error && (
+            <p className=""form-error"" role=""alert"">
+              {error}
+            </p>
+    )
+  }
+
+  return (
+    <main className=""auth-page"">
+      <p className=""label"">Step 1 of 2</p>
+      <h1 ref={heading} tabIndex={-1}>
+        Create an account
+      </h1>
+      <form className=""panel"" onSubmit={handleContinue}>
+        <label htmlFor=""signup-name"">Display name</label>
+        <input
+          id=""signup-name""
+          autoComplete=""nickname""
+          required
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+        />
+        <label htmlFor=""signup-email"">Email</label>
+        <input
+          id=""signup-email""
+          type=""email""
+          autoComplete=""email""
+          required
+          ref={emailInput}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? 'signup-email-error' : undefined}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setEmailError(null)
+          }}
+        />
+        {emailError && (
+          <p className=""form-error"">
+            <span id=""signup-email-error"">{emailError}</span>{' '}
+            <Link to=""/signin"" state={location.state}>
+[... truncated, 7402 characters total]"
+"740ad754-5a86-4e6e-87c6-49c4314d8268:0","2026-12-06T22:12:51.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; M=../ec-badge-msg.txt; cat > $M <<'EOF'\nfeat(client): declare ALAC when a picked MP4 file holds it\n\nALAC and AAC share the MP4 audio types, so the type a browser reports\ncan't say whether a .m4a is lossless. When the picked file has an MP4\ntype, the Contribute and New project pages now read its sample\ndescription by box headers (never the audio data) and upload with\n`;codecs=alac` when the codec is ALAC. Other files keep their own type.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/recordings/uploadType.ts client/src/recordings/uploadType.test.ts client/src/projects/ContributePage.tsx client/src/projects/NewProjectPage.tsx client/src/projects/ContributePage.test.tsx\""; git add $F && git commit -F $M -- $F 2>&1 | tail -1""}"
+"cbcebb05-318c-46b2-a79c-9eb1a324dc5c:0","2026-12-06T22:12:54.587Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && cat components/NoteInput.test.tsx; sed -n 1,60p projects/projectDetails.test.ts; grep -n \""describe\\|it(\"" auth/auth.test.tsx | head -40""}"
+"464df55a-0d5f-4e5b-aa87-fc3fc184af51:0","2026-12-06T22:12:54.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, it } from 'vitest'
+import NoteInput from './NoteInput.tsx'
+
+function Harness() {
+  const [value, setValue] = useState('')
+  return <NoteInput id=""t"" entry=""Other Strings"" value={value} onChange={setValue} />
+}
+
+it('is labelled for its entry and marked optional', () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  expect(box).toHaveAccessibleDescription(/optional/i)
+})
+
+it('stops typing at 40 characters', async () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  await userEvent.setup().type(box, 'x'.repeat(45))
+  expect(box).toHaveValue('x'.repeat(40))
+})
+import type { ProjectDto } from '@exquisite-chorus/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  BPM_INVALID,
+  detailsFromProject,
+  EMPTY_PROJECT_DETAILS,
+  TITLE_REQUIRED,
+  updateFromDetails,
+  validateDetails,
+} from './projectDetails.ts'
+
+const PROJECT: ProjectDto = {
+  id: 'p1',
+  ownerId: 'u1',
+  title: 'Porch Song',
+  description: null,
+  bpm: null,
+  musicalKey: null,
+  genres: [],
+  genreNote: null,
+  moods: [],
+  moodNote: null,
+  needs: ['Bass'],
+  needNotes: {},
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+
+const details = (extra: Partial<typeof EMPTY_PROJECT_DETAILS>) => ({ ...EMPTY_PROJECT_DETAILS, title: 'Song', ...extra })
+
+describe('validateDetails', () => {
+  it.each(['', '   '])('asks for a title when it is %j', (title) => {
+    expect(validateDetails(details({ title })).title).toBe(TITLE_REQUIRED)
+  })
+
+  it.each(['19', '401', '92.5'])('refuses BPM %s', (bpm) => {
+    expect(validateDetails(details({ bpm })).bpm).toBe(BPM_INVALID)
+  })
+
+  it.each(['20', '400', ''])('accepts BPM %j', (bpm) => {
+    expect(validateDetails(details({ bpm }))).toEqual({})
+  })
+})
+
+describe('detailsFromProject', () => {
+  it('splits a key on its last space', () => {
+    const d = detailsFromProject({ ...PROJECT, musicalKey: 'C♯ minor' })
+    expect([d.keyNote, d.keyMode]).toEqual(['C♯', 'minor'])
+  })
+
+  it('turns a missing key into no note and major', () => {
+    const d = detailsFromProject(PROJECT)
+    expect([d.keyNote, d.keyMode]).toEqual(['', 'major'])
+  })
+
+  it('turns null fields into empty text', () => {
+    expect(detailsFromProject({ ...PROJECT, bpm: 84, description: null })).toMatchObject({ bpm: '84', description: '' })
+  })
+3:import { describe, expect, it } from 'vitest'
+23:describe('auth flows', () => {
+24:  it('signs up with valid input and lands on the app home with the name shown', async () => {
+45:  it('sends a typed description for an Other skill, and none when left blank', async () => {
+64:  it('shows the server message on a failed sign-up', async () => {
+77:  it('sends a taken email back to the email field, with a way to sign in', async () => {
+107:  it('asks what you play before creating the account, and needs at least one skill', async () => {
+131:  it('goes back from the skills step with the account details and picked skills kept', async () => {
+147:  it('shows the server message on wrong credentials and keeps the entered email', async () => {
+162:  it('sends unknown routes to home', async () => {
+169:  it('redirects a signed-out visit to sign-in, then returns to the original route', async () => {
+185:  it('keeps the original route across a detour to sign-up', async () => {
+201:  it('shows the home page directly when the session is already signed in', async () => {
+208:  it('sends a signed-in visit to /signin on to home', async () => {
+215:  it('signs out from home, clearing the user and showing Welcome', async () => {
+230:  it('waits for health before asking who is signed in', async () => {
+239:  it('links sign-in and sign-up pages to each other', async () => {"
+"431948b6-3d9c-48a2-86ce-45c8f500e596:0","2026-12-06T22:12:56.815Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && sed -n 1,76p auth/auth.test.tsx; sed -n 100,145p auth/SignUpPage.tsx""}"
+"08febfc7-ee52-4af3-821e-87abea6cfe2e:0","2026-12-06T22:12:56.949Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { envelope, sentBody } from '../test/fakeApi.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const ADA = { id: 'u1', email: '[redacted-email]', displayName: 'Ada Lovelace' }
+const SIGNED_IN_AS_ADA = { 'GET /api/auth/me': envelope(200, 'OK', ADA) }
+const FEED = 'Projects that need you'
+const WELCOME = 'Finish your unfinished tracks with musicians who play what they need.'
+
+const address = () => screen.getByTestId('address')
+
+/** Fills sign-up step 1 and continues to ""What do you play?"". */
+async function fillAccountStep(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(await screen.findByLabelText('Display name'), name)
+  await user.type(screen.getByLabelText('Email'), '[redacted-email]')
+  await user.type(screen.getByLabelText('Password'), 'hunter22!')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('heading', { name: 'What do you play?' })
+}
+
+describe('auth flows', () => {
+  it('signs up with valid input and lands on the app home with the name shown', async () => {
+    const { fetch } = renderApp('/signup', {
+      'POST /api/auth/signup': envelope(201, 'Account created', ADA),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/$/)
+    expect(sentBody(fetch, 'POST /api/auth/signup')).toEqual({
+      displayName: 'Ada Lovelace',
+      email: '[redacted-email]',
+      password: 'hunter22!',
+      skills: ['Bass'],
+    })
+  })
+
+  it('sends a typed description for an Other skill, and none when left blank', async () => {
+    const { fetch } = renderApp('/signup', {
+      'POST /api/auth/signup': envelope(201, 'Account created', { ...ADA, skills: ['Other Strings', 'Other Brass'] }),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Other Strings' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Other Brass' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other Strings' }), 'cello')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({
+      skills: ['Other Strings', 'Other Brass'],
+      skillNotes: { 'Other Strings': 'cello' },
+    })
+  })
+
+  it('shows the server message on a failed sign-up', async () => {
+    renderApp('/signup', {
+      'POST /api/auth/signup': envelope(500, 'Server error'),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada')
+    await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
+  })
+
+            </p>
+          )}
+          <button type=""submit"" className=""btn primary"" disabled={submitting || skills.length === 0}>
+            Create account
+          </button>
+          <button type=""button"" className=""btn"" disabled={submitting} onClick={() => setStep('account')}>
+            Back
+          </button>
+        </form>
+      </main>
+    )
+  }
+
+  return (
+    <main className=""auth-page"">
+      <p className=""label"">Step 1 of 2</p>
+      <h1 ref={heading} tabIndex={-1}>
+        Create an account
+      </h1>
+      <form className=""panel"" onSubmit={handleContinue}>
+        <label htmlFor=""signup-name"">Display name</label>
+        <input
+          id=""signup-name""
+          autoComplete=""nickname""
+          required
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+        />
+        <label htmlFor=""signup-email"">Email</label>
+        <input
+          id=""signup-email""
+          type=""email""
+          autoComplete=""email""
+          required
+          ref={emailInput}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? 'signup-email-error' : undefined}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setEmailError(null)
+          }}
+        />
+        {emailError && (
+          <p className=""form-error"">
+            <span id=""signup-email-error"">{emailError}</span>{' '}"
+"128b36cd-3801-493c-895d-526565ee8e80:0","2026-12-06T22:13:03.998Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && grep -n \""Project changed\\|retry\\|Retry\"" projects/ContributePage.test.tsx | head -20; sed -n 1,80p projects/ContributePage.test.tsx""}"
+"9fc26fa6-5366-4e2c-846d-f7870b83878e:0","2026-12-06T22:13:04.146Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","316:      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+323:    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed; refresh before contributing')
+325:    await user.click(screen.getByRole('button', { name: 'Retry' }))
+336:  ])('says so without offering Retry when %s', async (_label, reply) => {
+344:    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+347:  it('sends the same levels again on Retry after a failed send', async () => {
+349:      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+357:    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+359:    await user.click(screen.getByRole('button', { name: 'Retry' }))
+373:    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+416:  it('resumes a failed upload from the step that failed when Retry is pressed', async () => {
+431:    await user.click(screen.getByRole('button', { name: 'Retry' }))
+659:  it('sends the same needs again on Retry after a failed send', async () => {
+661:      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+668:    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+670:    await user.click(screen.getByRole('button', { name: 'Retry' }))
+import { fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
+import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
+import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
+import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+// Jordan plays Bass and Keys; every version needs Bass and Drums.
+const JORDAN = { id: 'u-jordan', email: '[redacted-email]', displayName: 'Jordan Hale', skills: ['Bass', 'Keys'] }
+const S3 = 'https://bucket.s3.example.com/'
+
+const PROJECT = {
+  id: 'p1',
+  ownerId: 'u-maya',
+  ownerDisplayName: 'Maya Okafor',
+  title: 'Porch Song',
+  description: null,
+  bpm: 84,
+  musicalKey: 'G major',
+  genres: [],
+  moods: [],
+  needs: ['Bass', 'Drums'],
+  status: 'open',
+  currentVersion: 4,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-20T00:00:00.000Z',
+}
+
+function ver(version: number, parentVersion: number | null, needs: string[] = ['Bass', 'Drums'], needNotes = {}) {
+  return {
+    id: `c${version}`,
+    projectId: 'p1',
+    contributorId: `u${version}`,
+    contributorDisplayName: `Player ${version}`,
+    version,
+    note: null,
+    recordingId: `r${version}`,
+    createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
+    parentVersion,
+    needs,
+    needNotes,
+  }
+}
+
+const VERSIONS = [ver(1, null), ver(2, 1), ver(3, 2), ver(4, 2)]
+
+/** The versions with v3, the base the tests build on, needing `needs`. */
+const baseNeeding = (needs: string[], needNotes = {}) => ({
+  'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(2, 1), ver(3, 2, needs, needNotes), ver(4, 2)]),
+})
+
+const presigned = envelope(201, 'Upload URL created', {
+  recordingId: 'rec1',
+  url: S3,
+  fields: { key: 'pending/u-jordan/abc', 'Content-Type': 'audio/mpeg', Policy: 'p', 'X-Amz-Signature': 's' },
+})
+const confirmed = envelope(200, 'OK', {
+  id: 'rec1',
+  ownerId: 'u-jordan',
+  status: 'ready',
+  contentType: 'audio/mpeg',
+  size: 9,
+  durationMs: 3200,
+  createdAt: '2026-12-01T12:00:00.000Z',
+})
+const CREATED = envelope(201, 'Contribution created', {
+  ...ver(5, 3),
+  contributorId: 'u-jordan',
+  contributorDisplayName: 'Jordan Hale',
+  recordingId: 'rec1',
+})
+
+function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
+  return renderApp(at, {
+    'GET /api/auth/me': envelope(200, 'OK', JORDAN),
+    'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
+    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+    'POST /api/recordings': presigned,"
+"fc6b0912-35e8-4965-b6b2-2391a417e71f:0","2026-12-06T22:13:06.625Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && sed -n 80,130p projects/ContributePage.test.tsx; sed -n 305,380p projects/ContributePage.test.tsx; sed -n 440,480p projects/ContributePage.test.tsx; sed -n 655,690p projects/ContributePage.test.tsx""}"
+"22ff02c2-3ce3-4447-ad05-389e0d1fceee:0","2026-12-06T22:13:06.818Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    'POST /api/recordings': presigned,
+    'POST /api/recordings/rec1/confirm': confirmed,
+    'POST /api/projects/p1/contributions': CREATED,
+    ...routes,
+  })
+}
+
+const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+
+/** A WAV that reports one byte over 100 MB without allocating it. */
+function oversized() {
+  const file = new File(['x'], 'huge.wav', { type: 'audio/wav' })
+  Object.defineProperty(file, 'size', { value: 100 * 1024 * 1024 + 1 })
+  return file
+}
+
+type User = ReturnType<typeof userEvent.setup>
+
+async function pickMix(user: User, file: File = mp3()) {
+  await user.upload(await screen.findByLabelText(/Choose an audio file/), file)
+}
+
+const send = () => screen.getByRole('button', { name: 'Send mix to Maya' })
+const chip = (name: string) => screen.getByRole('button', { name })
+
+const level = (name: string) => screen.getByRole('slider', { name })
+const setLevel = (name: string, position: number) => fireEvent.change(level(name), { target: { value: String(position) } })
+const bodies = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  calls(fetch, key).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+
+const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+
+describe('Contribute', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it('asks for the whole mix, built on the chosen version', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+    expect(screen.getByText(/Upload the whole song with your part added, not just your part on its own\./)).toHaveTextContent(
+      'Maya hears it next to v3.',
+    )
+    expect(screen.getByRole('link', { name: '← Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
+  })
+
+  it('offers the base version’s needs and the user’s other skills, preselecting the needs they play', async () => {
+    page()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
+    for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Your version will need' })).getByRole('checkbox', { name: 'Drums' })).toBeDisabled()
+  })
+
+  it('retries only the contribution when it fails after the upload', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed; refresh before contributing')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it.each([
+    ['the project is closed', envelope(409, 'This project is closed')],
+    ['the base version is gone', envelope(404, 'Base version not found')],
+  ])('says so without offering Retry when %s', async (_label, reply) => {
+    page({ 'POST /api/projects/p1/contributions': reply })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent((reply.body as { message: string }).message)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('sends the same levels again on Retry after a failed send', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    setLevel('Effects', 3)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.effects)).toEqual(['Heavy', 'Heavy'])
+  })
+
+  it('signs back in on the page when the session expired, then finis
+[... truncated, 8972 characters total]"
+"58ff0d9d-8e14-49d0-83a2-262958cf4c24:0","2026-12-06T22:13:07.244Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+
+llm_logs_raburt3.csv: 20427 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+
+ client/src/projects/ContributePage.test.tsx |   7 +-
+ client/src/projects/ContributePage.tsx      |   2 +-
+ client/src/projects/NewProjectPage.test.tsx |   2 +-
+ client/src/projects/NewProjectPage.tsx      |   2 +-
+ client/src/recordings/upload.test.ts        |  39 +-
+ client/src/recordings/upload.ts             |  11 +-
+ llm_logs_raburt3.csv                        | 640 ++++++++++++++++++++++++++++
+ 7 files changed, 688 insertions(+), 15 deletions(-)"
+"8f6dd462-73f7-4b8d-bbf2-7dc8e5a9b142:0","2026-12-06T22:13:09.113Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Updating client tests first (red), then the implementation."
+"261b3cae-cc12-400e-833d-e6928ef2b37d:0","2026-12-06T22:13:10.924Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && sed -n 165,185p projects/ProjectPage.test.tsx; grep -n \""^function page\\|^const page\\|function page\"" projects/ProjectPage.test.tsx; grep -n \""Title\\|title\"" projects/NewProjectPage.test.tsx | head -20""}"
+"45f70c83-e7b0-4e8a-a66f-9a7d82484573:0","2026-12-06T22:13:11.018Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && ls node_modules/@smithy | grep util-stream; sed -n 330,460p server/test/recordings.test.ts | grep -n \""describe\\|it(\"" ""}"
+"7a7744c8-6bb5-4b2d-bfc3-c563e75890c4:0","2026-12-06T22:13:11.108Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    await user.click(screen.getByRole('button', { name: 'Approve v3' }))
+    expect(await within(await card()).findByText(""Couldn't approve v3."")).toBeInTheDocument()
+  })
+
+  it('shows approval controls to the owner only', async () => {
+    page('/projects/p1', {}, RILEY)
+    await card()
+    expect(screen.queryByRole('button', { name: /^(un)?approve v/i })).not.toBeInTheDocument()
+  })
+
+  it('says when the project does not exist', async () => {
+    page('/projects/p1', { 'GET /api/projects/p1': envelope(404, 'Project not found') })
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
+  })
+
+  it('offers Retry when loading fails', async () => {
+    const user = userEvent.setup()
+    const { routes } = page('/projects/p1', { 'GET /api/projects/p1': envelope(500, 'Server error') })
+    expect(await screen.findByRole('alert')).toHaveTextContent(""Couldn't load this project."")
+    routes['GET /api/projects/p1'] = envelope(200, 'OK', PROJECT)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+54:function page(route = '/projects/p1', routes: Routes = {}, user: unknown = MAYA) {
+30:  title: 'Porch Chords',
+75:  await user.type(screen.getByLabelText('Title'), '  Porch Chords ')
+158:      title: 'Porch Chords',
+170:  it('sends only the title and needs when every tag is left out', async () => {
+175:    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+181:    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1' })
+189:    await user.type(screen.getByLabelText('Title'), 'Wall of Sound')
+207:      title: 'Wall of Sound',
+223:    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+233:    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1', genres: ['Rock'] })
+263:  it('requires a title and at least one need, and checks the BPM range', async () => {
+274:    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true')
+285:    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')
+413:    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+420:    expect(await screen.findByLabelText('Title')).toHaveValue('Night Bus')
+432:    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')
+447:  it('stays on the details with the error when going Forward to review with a cleared title', async () => {
+454:    await user.clear(await screen.findByLabelText('Title'))
+501:    await user.type(screen.getByLabelText('Title'), 'Wall of Sound')
+523:    expect(screen.getByLabelText('Title')).toHaveValue('Wall of Sound')"
+"67512971-2bfe-4d87-9130-95afbe232274:0","2026-12-06T22:13:11.167Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","10:  it(""returns 404 for another user's recording without touching S3"", async () => {
+22:  it('returns 404 for an unknown id and 400 for an invalid ObjectId', async () => {
+29:  it('returns 401 without a session', async () => {
+34:  it('handles two concurrent confirms: both 200, one ready document, no duplicate key', async () => {
+52:describe('GET /api/recordings', () => {
+53:  it(""lists only the caller's ready recordings, newest first, never another user's"", async () => {
+78:  it('returns 401 without a session', async () => {
+82:  it('lists only my ready recordings with mine=true, including inProject', async () => {
+109:  it('rejects a mine value that is not true or false', async () => {
+115:describe('recording names', () => {
+123:  it('stores a sent name and returns it in my list', async () => {"
+"422d9d25-3730-4242-99a7-41d6fdbb187a:0","2026-12-06T22:13:13.345Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","warning: in the working copy of 'client/src/recordings/uploadType.ts', CRLF will be replaced by LF the next time Git touches it
+ create mode 100644 client/src/recordings/uploadType.ts"
+"7e794036-7927-4b13-b74e-7be3fc9477c2:0","2026-12-06T22:13:13.937Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && sed -n 360,382p test/recordings.test.ts; sed -n 460,640p test/recordings.test.ts | grep -n \""describe\\|it(\\|interleave\"" ""}"
+"eed1f3b2-4e64-464b-b2d0-ec99e0dd451f:0","2026-12-06T22:13:14.084Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    expect((await request(makeApp()).post(`/api/recordings/${id}/confirm`)).status).toBe(401)
+  })
+
+  it('handles two concurrent confirms: both 200, one ready document, no duplicate key', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+
+    const [a, b] = await Promise.all([
+      agent.post(`/api/recordings/${id}/confirm`).send({ durationMs: 500 }),
+      agent.post(`/api/recordings/${id}/confirm`).send({ durationMs: 500 }),
+    ])
+    expect(a.status).toBe(200)
+    expect(b.status).toBe(200)
+    expect(a.body.data.status).toBe('ready')
+    expect(b.body.data.status).toBe('ready')
+    expect(await Recording.countDocuments()).toBe(1)
+    expect(await Recording.countDocuments({ status: 'ready' })).toBe(1)
+  })
+})
+
+describe('GET /api/recordings', () => {
+  it(""lists only the caller's ready recordings, newest first, never another user's"", async () => {
+3:  it('works without a name, and the DTO then has none', async () => {
+13:  it('cuts an overlong name to the cap and drops a whitespace-only one', async () => {
+35:  it(""never shows another user's recording or name, but shows the name to its owner"", async () => {
+50:describe('GET /api/recordings/:id/playback-url', () => {
+51:  it('returns a presigned GET for the audio/ key expiring in about an hour', async () => {
+64:    expect(url.pathname).toBe(`/audio/${userId}/${pendingKey.split('/').pop()}`)
+81:  it(""returns 404 for another user's recording that is in no project"", async () => {
+92:  it(""plays another user's recording once a published version uses it"", async () => {
+105:  it(""returns 404 for another user's recording on a version that is not published yet"", async () => {
+127:  it('returns 404 for a pending recording and 400 for an invalid ObjectId', async () => {
+134:  it('returns 401 without a session', async () => {
+140:describe('DELETE /api/recordings/:id', () => {
+153:  it('lets the owner delete a ready recording: one S3 delete of its audio key, then the document', async () => {
+168:  it(""returns 404 for someone else's recording without touching S3"", async () => {
+180:  it('refuses a recording attached to a project with 409 and leaves it intact', async () => {"
+"26e2146a-4162-45ad-89d0-b9eca3adf0ff:0","2026-12-06T22:13:14.855Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now write U3 tests in recordings.test.ts."
+"238b3f7b-1262-4770-aa45-aa9b62b31023:0","2026-12-06T22:13:16.297Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && grep -n \""^import\\|^} from\\|^  [A-Za-z]*,$\"" test/recordings.test.ts | head -20""}"
+"74e1f0df-f161-4eb4-ba93-07fca133f105:0","2026-12-06T22:13:16.480Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1:import {
+2:  CopyObjectCommand,
+3:  DeleteObjectCommand,
+4:  HeadObjectCommand,
+5:  NoSuchKey,
+6:  NotFound,
+8:} from '@aws-sdk/client-s3'
+9:import { mockClient } from 'aws-sdk-client-mock'
+10:import mongoose from 'mongoose'
+11:import request from 'supertest'
+12:import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+13:import { createApp } from '../src/app.js'
+14:import { User } from '../src/auth/user.model.js'
+15:import { loadConfig } from '../src/config.js'
+16:import { Contribution } from '../src/models/contribution.model.js'
+17:import { Recording } from '../src/recordings/recording.model.js'
+18:import { NAME_MAX } from '../src/recordings/routes.js'"
+"6b742aba-d673-4b36-8025-2333c03831dd:0","2026-12-06T22:13:17.463Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; mkdir \""$S/laurel-download\"" && curl -sSfL -o \""$S/laurel-download/laurel-512.png\"" https://static.thenounproject.com/png/laurel-wreath-icon-3154133-512.png && ls -la \""$S/laurel-download\""; cd \""$S/ec-badge\""; python -I -c \""\nfrom PIL import Image\nfor p in ['client/src/assets/icons/check.png','client/src/assets/icons/play.png']:\n  im=Image.open(p); print(p, im.format, im.mode, im.size, im.info.keys(), im.getextrema())\n\""; sed -n 1,30p client/src/assets/icons/credits.json""}"
+"9480b737-738e-4307-82a4-91f42072dad3:0","2026-12-06T22:13:18.136Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","total 88
+drwxr-xr-x 1 User 197121     0 Dec  6 16:13 ./
+drwxr-xr-x 1 User 197121     0 Dec  6 16:13 ../
+-rw-r--r-- 1 User 197121 21129 Dec  6 16:13 laurel-512.png
+client/src/assets/icons/check.png PNG RGBA (128, 128) dict_keys([]) ((0, 0), (0, 0), (0, 0), (0, 255))
+client/src/assets/icons/play.png PNG RGBA (128, 128) dict_keys([]) ((0, 0), (0, 0), (0, 0), (0, 255))
+[
+  {
+    ""used_for"": [
+      ""Vocals""
+    ],
+    ""icon_title"": ""Microphone"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/microphone-2610161/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-and-multimedia-glyph-77183/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Guitar""
+    ],
+    ""icon_title"": ""Acoustic"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/acoustic-3089124/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Bass""
+    ],
+    ""icon_title"": ""Bass Guitar"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/bass-guitar-2266767/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/rock-and-roll-glyph-68256/"",
+    ""license"": ""CC BY 3.0"""
+"b132e009-b2a6-4391-8cfa-db7e864d56f5:0","2026-12-06T22:13:23.439Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; mkdir -p \""$S/laurel-scripts\""; cat > \""$S/laurel-scripts/resize.py\"" <<'EOF'\nimport sys\nfrom PIL import Image\nsrc, dst = sys.argv[1], sys.argv[2]\nim = Image.open(src)\nprint('source', im.format, im.mode, im.size, im.getextrema())\nim = im.convert('RGBA')\n# Existing icons are black glyphs whose shape lives in the alpha channel.\nr, g, b, a = im.split()\nif a.getextrema() == (255, 255):\n    # Opaque preview: derive alpha from darkness.\n    a = im.convert('L').point(lambda v: 255 - v)\nblack = Image.new('L', im.size, 0)\nout = Image.merge('RGBA', (black, black, black, a)).resize((128, 128), Image.LANCZOS)\nout.save(dst, 'PNG')\no = Image.open(dst); print('out', o.format, o.mode, o.size, o.getextrema())\nEOF\ncd \""$S\""; python -I laurel-scripts/resize.py laurel-download/laurel-512.png laurel-scripts/laurel-wreath.png""}"
+"a2a03978-bbc9-4668-9586-ff4dc7b3f913:0","2026-12-06T22:13:23.824Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","source PNG RGBA (512, 512) ((0, 0), (0, 0), (0, 0), (0, 255))
+out PNG RGBA (128, 128) ((0, 0), (0, 0), (0, 0), (0, 255))"
+"506f49b7-607f-4159-915f-eb7b1101e35e:0","2026-12-06T22:13:25.300Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\laurel-scripts\\laurel-wreath.png""}"
+"51a1d5aa-1d7b-4a92-8d31-b146df6ac9dc:0","2026-12-06T22:13:25.318Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","[image]"
+"7a64167c-945c-4fff-b3a6-1125651356ab:0","2026-12-06T22:13:26.491Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b,n in pairs:\n        assert s.count(a)==n,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\nedit('projects/ContributePage.test.tsx',[\n(\""const S3 = 'https://bucket.s3.example.com/'\\n\"",\""const S3 = 'https://bucket.s3.example.com/'\\n/** The server's reply to the later of two versions sent at once. */\\nconst SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'\\n\"",1),\n(\""envelope(409, 'Project changed; refresh before contributing')\"",\""envelope(409, SAME_MOMENT)\"",3),\n(\""toHaveTextContent('Project changed; refresh before contributing')\"",\""toHaveTextContent(SAME_MOMENT)\"",1),\n(\""toHaveTextContent('Project changed')\"",\""toHaveTextContent(SAME_MOMENT)\"",2),\n(\""\""\""      { 'GET /api/projects/p1': envelope(404, 'Project not found') },\n      'Project not found',\n    ],\n  ])('shows not found for %s', async (_label, at, routes, heading) => {\n    page(routes, at)\n    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()\n  })\""\""\"",\""\""\""      { 'GET /api/projects/p1': envelope(404, 'Project not found') },\n      'Project not found',\n    ],\n    [\n      'a malformed project id',\n      '/projects/p1/contribute?base=3',\n      { 'GET /api/projects/p1': envelope(400, 'Invalid project id') },\n      'Project not found',\n    ],\n  ])('shows not found for %s', async (_label, at, routes, heading) => {\n    page(routes, at)\n    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()\n  })\n\n  it('counts an emoji as one character of the note, and sends no note with nothing visible', async () => {\n    const { fetch, routes } = page({ 'POST /api/projects/p1/contributions': envelope(500, 'Server error') })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\\\.mp3/)\n    const note = screen.getByLabelText(/Note to Maya/)\n    fireEvent.change(note, { target: { value: '🎸'.repeat(501) } })\n    expect(note).toHaveValue('🎸'.repeat(500))\n    fireEvent.change(note, { target: { value: ' \\\\u200B\\\\u2060 ' } })\n    await user.click(send())\n    await screen.findByRole('alert')\n    routes['POST /api/projects/p1/contributions'] = CREATED\n    expect(bodies(fetch, 'POST /api/projects/p1/contributions')[0]).not.toHaveProperty('note')\n  })\""\""\"",1),\n])\n\nedit('projects/ProjectPage.test.tsx',[\n(\""\""\""  it('says when the project does not exist', async () => {\n    page('/projects/p1', { 'GET /api/projects/p1': envelope(404, 'Project not found') })\n    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()\n  })\""\""\"",\""\""\""  it.each([\n    ['does not exist', envelope(404, 'Project not found')],\n    ['has a malformed id', envelope(400, 'Invalid project id')],\n  ])('says not found, without Retry, when the project %s', async (_label, reply) => {\n    page('/projects/p1', { 'GET /api/projects/p1': reply })\n    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()\n  })\""\""\"",1),\n])\n\nedit('components/NoteInput.test.tsx',[\n(\""\""\""it('stops typing at 40 characters', async () => {\""\""\"",\""\""\""it('counts an emoji as one character, never cutting one in half', async () => {\n  render(<Harness />)\n  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })\n  const family = '👨‍👩‍👧‍👦'\n  fireEvent.change(box, { target: { value: family.repeat(45) } })\n  expect(box).toHaveValue(family.repeat(40))\n  expect(box).toHaveAccessibleDescription('Optional, up to 40 characters.')\n})\n\nit('stops typing at 40 characters', async () => {\""\""\"",1),\n(\""import { render, screen } from '@testing-library/react'\"",\""import { fireEvent, render, screen } from '@testing-library/react'\"",1),\n])\n\nedit('projects/projectDetails.test.ts',[\n(\""\""\""  it.each(['', '   '])('asks for a title when it is %j', (title) => {\n    expect(validateDetails(details({ title })).title).toBe(TITLE_REQUIRED)\n  })\""\""\"",\""\""\""  it.each(['', '   ', '\\\\u200B', ' \\\\u200C\\\\u200D\\\\u2060\\\\uFEFF '])('asks for a title when it is %j', (title) => {\n    expect(validateDetails(details({ title })).title).toBe(TITLE_REQUIRED)\n  })\n\n  it('counts an emoji as one character of the title', () => {\n    expect(validateDetails(details({ title: '🎸'.repeat(140) }))).toEqual({})\n    expect(validateDetails(details({ title: '🎸'.repeat(141) })).title).toBe('Keep the title under 141 characters.')\n  })\""\""\"",1),\n])\nEOF\ngrep -n \""describe('updateFromDetails\\|updateFromDetails\"" projects/projectDetails.test.ts | head""}"
+"00b35b22-ec08-417b-b91d-b008cd1e420d:0","2026-12-06T22:13:26.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","<stdin>:40: SyntaxWarning: invalid escape sequence '\.'
+8:  updateFromDetails,
+68:describe('updateFromDetails', () => {
+70:    const update = updateFromDetails(details({ title: '  Song  ', description: '  ' }))
+86:    expect(updateFromDetails(details({ genres: ['Rock', 'Other'], genreNote: ' Shoegaze ' })).genreNote).toBe('Shoegaze')
+87:    expect(updateFromDetails(details({ genres: ['Rock'], genreNote: 'Shoegaze' })).genreNote).toBeNull()
+91:    expect(updateFromDetails(details({ bpm: '92', keyNote: 'G', keyMode: 'minor' }))).toMatchObject({"
+"eaedf102-fe79-4b1b-a3a8-0bf8a3050c51:0","2026-12-06T22:13:28.254Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cp \""$S/laurel-scripts/laurel-wreath.png\"" \""$S/ec-badge/client/src/assets/icons/laurel-wreath.png\""; cd \""$S/ec-badge/client/src/components\""; cat Icon.tsx; cat Icon.test.tsx; grep -n \""check\\|43\\|42\\|Check\"" CreditsFooter.test.tsx; grep -n -B2 -A8 '\""Check\""\\|check-' ../assets/icons/credits.json; tail -12 ../assets/icons/credits.json""}"
+"3cb79a5e-08fc-4482-b581-65f83c051437:0","2026-12-06T22:13:28.600Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Noun Project icons (credited in CreditsFooter), drawn in the surrounding text
+// color through a CSS mask. Icons always sit beside visible text, so they are
+// hidden from assistive technology.
+import type { Skill } from '@exquisite-chorus/shared'
+import type { CSSProperties } from 'react'
+import accordion from '../assets/icons/accordion.png'
+import bagpipes from '../assets/icons/bagpipes.png'
+import banjo from '../assets/icons/banjo.png'
+import bass from '../assets/icons/bass.png'
+import brass from '../assets/icons/brass.png'
+import check from '../assets/icons/check.png'
+import choir from '../assets/icons/choir.png'
+import clarinet from '../assets/icons/clarinet.png'
+import drums from '../assets/icons/drums.png'
+import electricGuitar from '../assets/icons/electric-guitar.png'
+import flute from '../assets/icons/flute.png'
+import frenchHorn from '../assets/icons/french-horn.png'
+import guitar from '../assets/icons/guitar.png'
+import harmonica from '../assets/icons/harmonica.png'
+import harp from '../assets/icons/harp.png'
+import keys from '../assets/icons/keys.png'
+import lyrics from '../assets/icons/lyrics.png'
+import mandolin from '../assets/icons/mandolin.png'
+import maracas from '../assets/icons/maracas.png'
+import mixing from '../assets/icons/mixing.png'
+import organ from '../assets/icons/organ.png'
+import otherGuitar from '../assets/icons/other-guitar.png'
+import otherInstrument from '../assets/icons/other-instrument.png'
+import otherKeys from '../assets/icons/other-keys.png'
+import otherPercussion from '../assets/icons/other-percussion.png'
+import otherStudio from '../assets/icons/other-studio.png'
+import otherVoice from '../assets/icons/other-voice.png'
+import otherWoodwinds from '../assets/icons/other-woodwinds.png'
+import pause from '../assets/icons/pause.png'
+import percussion from '../assets/icons/percussion.png'
+import play from '../assets/icons/play.png'
+import production from '../assets/icons/production.png'
+import recorder from '../assets/icons/recorder.png'
+import samples from '../assets/icons/samples.png'
+import saxophone from '../assets/icons/saxophone.png'
+import strings from '../assets/icons/strings.png'
+import synth from '../assets/icons/synth.png'
+import tambourine from '../assets/icons/tambourine.png'
+import turntables from '../assets/icons/turntables.png'
+import vocals from '../assets/icons/vocals.png'
+import woodwinds from '../assets/icons/woodwinds.png'
+import xylophone from '../assets/icons/xylophone.png'
+
+const ICONS = { play, pause, check }
+
+export type IconName = keyof typeof ICONS
+
+/** Each skill's image. Violin, Trumpet, Other Strings and Other Brass share their family's drawing. */
+const SKILL_ICONS: Record<Skill, string> = {
+  Vocals: vocals,
+  Choir: choir,
+  'Other voice': otherVoice,
+  Guitar: guitar,
+  'Electric guitar': electricGuitar,
+  Bass: bass,
+  'Other Guitar': otherGuitar,
+  Banjo: banjo,
+  Mandolin: mandolin,
+  Harmonica: harmonica,
+  Percussion: percussion,
+  Drums: drums,
+  Tambourine: tambourine,
+  Maracas: maracas,
+  Xylophone: xylophone,
+  'Other Percussion': otherPercussion,
+  Keys: keys,
+  Organ: organ,
+  Accordion: accordion,
+  'Other Keys': otherKeys,
+  Synth: synth,
+  Turntables: turntables,
+  Samples: samples,
+  Strings: strings,
+  Violin: strings,
+  Harp: harp,
+  'Other Strings': strings,
+  Brass: brass,
+  Trumpet: brass,
+  'French horn': frenchHorn,
+  'Other Brass': brass,
+  Woodwinds: woodwinds,
+  Saxophone: saxophone,
+  Clarinet: clarinet,
+  Flute: flute,
+  Recorder: recorder,
+  Bagpipes: bagpipes,
+  'Other Woodwinds': otherWoodwinds,
+  'Other instrument': otherInstrument,
+  Production: production,
+  Mixing: mixing,
+  Lyrics: lyrics,
+  'Other studio skill': otherStudio,
+}
+
+function MaskIcon({ src, className }: { src: string; className?: string }) {
+  const style = { '--icon': `url(""${src}"")` } as CSSProperties
+  return <span className={className ? `icon ${className}` : 'icon'} style={style} aria-hidden=""true"" />
+}
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return <MaskIcon src={ICONS[name]} className={className} />
+}
+
+/** A skill's icon, or nothing for a name the app doesn't know. */
+export function SkillIcon({ skill, className }: { skill: string; className?: string }) {
+  const src = Object.hasOwn(SKILL_ICONS, skill) ? SKILL_ICONS[skill as Skill] : undefined
+  return src ? <MaskIcon src={src} className={className} /> : null
+}
+import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { render } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import credits from '../assets/icons/credits.json'
+import { Icon, SkillIcon } from './Icon.tsx'
+
+const iconOf = (container: HTMLElement) => container.querySelector<HTMLElement>('.icon')
+
+describe('SkillIcon', () => {
+  it.each(SKILLS)('draws an icon for %s, hidden from assistive technology', (skill) => {
+    const { container } = render(<SkillIcon skill={skill} />)
+    const icon = iconOf(container)
+    expect(icon).not.toBeN
+[... truncated, 7315 characters total]"
+"e79cfedb-16a9-4a18-9f39-7575a509a13b:0","2026-12-06T22:13:31.162Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && grep -n \""my-mix\"" projects/ContributePage.test.tsx | sed -n 1,3p; grep -n \""emoji as one character of the note\"" -A 14 projects/ContributePage.test.tsx; sed -n 68,80p projects/projectDetails.test.ts""}"
+"89334db2-5a3b-45b8-9169-516d797a69ce:0","2026-12-06T22:13:31.333Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","89:const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+193:    await screen.findByText(/my-mix\.mp3/)
+220:    await screen.findByText('my-mix.mp3 · 0:03')
+472:  it('counts an emoji as one character of the note, and sends no note with nothing visible', async () => {
+473-    const { fetch, routes } = page({ 'POST /api/projects/p1/contributions': envelope(500, 'Server error') })
+474-    const user = userEvent.setup()
+475-    await pickMix(user)
+476-    await screen.findByText(/my-mix\.mp3/)
+477-    const note = screen.getByLabelText(/Note to Maya/)
+478-    fireEvent.change(note, { target: { value: '🎸'.repeat(501) } })
+479-    expect(note).toHaveValue('🎸'.repeat(500))
+480-    fireEvent.change(note, { target: { value: ' ​⁠ ' } })
+481-    await user.click(send())
+482-    await screen.findByRole('alert')
+483-    routes['POST /api/projects/p1/contributions'] = CREATED
+484-    expect(bodies(fetch, 'POST /api/projects/p1/contributions')[0]).not.toHaveProperty('note')
+485-  })
+486-
+describe('updateFromDetails', () => {
+  it('sends blank details as null and no tags as empty lists, and never sends needs', () => {
+    const update = updateFromDetails(details({ title: '  Song  ', description: '  ' }))
+    expect(update).toEqual({
+      title: 'Song',
+      description: null,
+      bpm: null,
+      musicalKey: null,
+      genres: [],
+      genreNote: null,
+      moods: [],
+      moodNote: null,
+    })"
+"ba5cf411-99b1-42bb-87cd-ffec0a8d4079:0","2026-12-06T22:13:31.578Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; grep -n '\""play\""\\|\""pause\""' -A1 assets/icons/credits.json; cat components/CreditsFooter.tsx | head -40; cat components/CreditsFooter.test.tsx; grep -n \""\\.badge\"" -A8 index.css | head -60""}"
+"5f7f50c8-3948-4803-a358-45e6c8078eb2:0","2026-12-06T22:13:31.802Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","398:      ""play""
+399-    ],
+--
+408:      ""pause""
+409-    ],
+410:    ""icon_title"": ""pause"",
+411-    ""creator"": ""Meko"",
+// The icon credits the Noun Project's CC BY 3.0 license requires, as in the
+// prototype's footer. Every icon in the app is listed in credits.json.
+import credits from '../assets/icons/credits.json'
+
+const external = { target: '_blank', rel: 'noopener noreferrer' }
+
+export default function CreditsFooter() {
+  return (
+    <footer className=""credits"">
+      <details>
+        <summary>Icon credits</summary>
+        <p>
+          Icons from the{' '}
+          <a href=""https://thenounproject.com/"" {...external}>
+            Noun Project
+          </a>
+          , licensed{' '}
+          <a href=""https://creativecommons.org/licenses/by/3.0/"" {...external}>
+            CC BY 3.0
+          </a>
+          .
+        </p>
+        <ul>
+          {credits.map((c) => (
+            <li key={c.icon_url}>
+              <a href={c.icon_url} {...external}>
+                {c.icon_title}
+              </a>{' '}
+              by {c.creator}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </footer>
+  )
+}
+import { render, screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import CreditsFooter from './CreditsFooter.tsx'
+
+it('credits every icon with a link to its Noun Project page and its creator', () => {
+  render(<CreditsFooter />)
+  const footer = screen.getByRole('contentinfo')
+  expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
+
+  const items = within(footer).getAllByRole('listitem')
+  expect(items).toHaveLength(42)
+  for (const item of items) {
+    const link = within(item).getByRole('link')
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
+    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project)$/)
+  }
+
+  const microphone = within(footer).getByRole('link', { name: 'Microphone' })
+  expect(microphone).toHaveAttribute('href', 'https://thenounproject.com/icon/microphone-2610161/')
+  expect(microphone.closest('li')).toHaveTextContent('Microphone by Eucalyp')
+  const check = within(footer).getByRole('link', { name: 'Check Mark' })
+  expect(check.closest('li')).toHaveTextContent('Check Mark by Meko')
+  const organ = within(footer).getByRole('link', { name: 'organ' })
+  expect(organ).toHaveAttribute('href', 'https://thenounproject.com/icon/organ-8495923/')
+  expect(organ.closest('li')).toHaveTextContent('organ by Side Project')
+  const samples = within(footer).getByRole('link', { name: 'Multitrack Recording' })
+  expect(samples).toHaveAttribute('href', 'https://thenounproject.com/icon/multitrack-recording-3158991/')
+  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')
+})
+
+it('links the Noun Project and the CC BY 3.0 license', () => {
+  render(<CreditsFooter />)
+  expect(screen.getByRole('link', { name: 'Noun Project' })).toHaveAttribute('href', 'https://thenounproject.com/')
+  expect(screen.getByRole('link', { name: 'CC BY 3.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by/3.0/',
+  )
+})
+528:.badge {
+529-  display: inline-flex;
+530-  align-items: center;
+531-  padding: 2px 8px;
+532-  border-radius: 999px;
+533-  background: var(--match-bg);
+534-  color: var(--match);
+535-  font-size: 0.75rem;
+536-  font-weight: 600;"
+"eeee5741-99c3-4132-a6cf-ce33eefbc8a7:0","2026-12-06T22:13:33.345Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && node - <<'EOF'\nconst fs=require('fs');const p='test/recordings.test.ts';let s=fs.readFileSync(p,'utf8')\ns=s.replace(`  DeleteObjectCommand,\n  HeadObjectCommand,`,`  DeleteObjectCommand,\n  GetObjectCommand,\n  HeadObjectCommand,`)\ns=s.replace(`function mockStoredObject(size: number, contentType: string) {\n  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })\n  s3Mock.on(CopyObjectCommand).resolves({})\n  s3Mock.on(DeleteObjectCommand).resolves({})\n}`,`/** A minimal hand-built MP4 (M4A) header, the start of a stored audio object. */\nconst M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])\n\n/** Answers GetObject with \\`head\\` as the object's first bytes. */\nfunction mockHead(head: Uint8Array | string) {\n  const bytes = typeof head === 'string' ? new TextEncoder().encode(head) : head\n  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => bytes } } as never)\n}\n\nfunction mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {\n  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })\n  mockHead(head)\n  s3Mock.on(CopyObjectCommand).resolves({})\n  s3Mock.on(DeleteObjectCommand).resolves({})\n}`)\ns=s.replace(`    // Order: head, copy, delete.\n    const order = s3Mock.calls().map((call) => call.args[0].constructor.name)\n    expect(order).toEqual(['HeadObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])`,`    // Order: head, read the first bytes, copy, delete.\n    const order = s3Mock.calls().map((call) => call.args[0].constructor.name)\n    expect(order).toEqual(['HeadObjectCommand', 'GetObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])\n    expect(s3Mock.commandCalls(GetObjectCommand)[0].args[0].input).toEqual({\n      Bucket: BUCKET,\n      Key: pendingKey,\n      Range: 'bytes=0-4095',\n    })`)\n// CopyObject NoSuchKey test mocks Head only; needs head bytes\ns=s.replace(`    s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })\n    s3Mock\n      .on(CopyObjectCommand)`,`    s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })\n    mockHead(M4A_HEAD)\n    s3Mock\n      .on(CopyObjectCommand)`)\ns=s.replace(`  it('returns 422 again for a rejected recording without touching S3'`,`  it('rejects an audio-typed object whose contents are text: 422, rejected, deleted, never promoted', async () => {\n    const { agent, userId } = await signedIn(makeApp())\n    const { id, pendingKey } = await presign(agent, 'audio/wav', 25)\n    mockStoredObject(25, 'audio/wav', 'hello, this is not audio')\n\n    const res = await agent.post(\\`/api/recordings/\\${id}/confirm\\`).send({})\n    expect(res.status).toBe(422)\n    expect(res.body.message).toBe('Upload must be an audio file from 1 byte to 100 MB')\n    const doc = await Recording.findById(id)\n    expect(doc?.status).toBe('rejected')\n    expect(doc?.key).toBeUndefined()\n    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)\n    expect(s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input)).toEqual([\n      { Bucket: BUCKET, Key: pendingKey },\n    ])\n    expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(\\`audio/\\${userId}/\\`)\n  })\n\n  it('stores the sniffed format on a confirmed recording but never sends it', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { id } = await presign(agent, 'audio/webm;codecs=opus', 1000)\n    mockStoredObject(1000, 'audio/webm;codecs=opus', Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]))\n\n    const res = await agent.post(\\`/api/recordings/\\${id}/confirm\\`).send({})\n    expect(res.status).toBe(200)\n    expect(res.body.data.status).toBe('ready')\n    expect(res.body.data).not.toHaveProperty('format')\n    expect((await Recording.findById(id))?.format).toBe('webm')\n  })\n\n  it('returns 409 and leaves the recording pending when the first-bytes read finds no object', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { id } = await presign(agent)\n    mockStoredObject(1000, 'audio/mp4')\n    s3Mock.on(GetObjectCommand).rejects(new NoSuchKey({ $metadata: { httpStatusCode: 404 }, message: 'NoSuchKey' }))\n\n    const res = await agent.post(\\`/api/recordings/\\${id}/confirm\\`).send({})\n    expect(res.status).toBe(409)\n    expect(res.body.message).toBe('The upload has not reached storage yet')\n    expect((await Recording.findById(id))?.status).toBe('pending')\n    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)\n  })\n\n  it('returns 422 again for a rejected recording without touching S3'`)\nfs.writeFileSync(p,s)\nEOF\ngrep -n \""M4A_HEAD\\|mockHead\"" test/recordings.test.ts | head; grep -n \""s3Mock.on(HeadObjectCommand)\"" test/recordings.test.ts""}"
+"c701585c-6289-4e29-a67c-deae7f75faee:0","2026-12-06T22:13:33.646Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","56:const M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+59:function mockHead(head: Uint8Array | string) {
+64:function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
+66:  mockHead(head)
+265:    mockHead(M4A_HEAD)
+65:  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })
+236:    s3Mock.on(HeadObjectCommand).rejects(notFound())
+248:    s3Mock.on(HeadObjectCommand).callsFake(async () => {
+264:    s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })
+362:    s3Mock.on(HeadObjectCommand).rejects(denied)"
+"9a9c677e-14af-4ad8-a5ab-8c7ae2aef241:0","2026-12-06T22:13:36.079Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 520,560p index.css; grep -n \""badge\"" -r --include=*.css --include=*.tsx . | grep -v test | head -20; grep -n \""^:root\\|prefers-color-scheme\\|data-theme\\|--match\\|--accent\\|--ok\\|--warn\\|--gold\\|--approved\"" index.css | head -40; grep -n \""\\.icon\\b\\|^\\.icon\"" -A6 index.css | head -12""}"
+"4964b1dd-07e7-48aa-bc60-5d6be4cca409:0","2026-12-06T22:13:36.304Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result",".chip.need.hit {
+  border: 2px solid var(--accent);
+  background: var(--approved-bg);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--match-bg);
+  color: var(--match);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- icons (Noun Project PNGs drawn in the text color through a mask) ---- */
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* ---- icon credits ---- */
+
+.credits {
+  max-width: var(--shell);
+  margin: 48px auto 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+./index.css:477:/* ---- chips and badges ---- */
+./index.css:528:.badge {
+./my/myProjectsPage.css:43:.badge.my-closed {
+./my/MyProjectsPage.tsx:147:                        <span className={closed ? 'badge my-closed' : 'badge'}>{closed ? 'Closed' : 'Open'}</span>
+./my/MyProjectsPage.tsx:181:                    <span className={version.approved ? 'badge' : 'badge my-closed'}>
+./projects/projectPage.css:165:/* An approved version's badge takes the orange tint; the original's stays plain. */
+./projects/projectPage.css:166:.project-page .badge {
+./projects/projectPage.css:172:.project-page .badge.start {
+./projects/projectPage.css:336:.vt-pop .badge {
+./projects/VersionCard.tsx:58:        {isRoot && <span className=""badge start"">Original</span>}
+./projects/VersionCard.tsx:60:          <span className=""badge"">{approvedLabel(ownerName)}</span>
+./projects/VersionTree.tsx:222:                  <span className=""badge"">{approvedLabel(ownerName)}</span>
+5::root {
+13:  --accent: #ff5f05;
+15:  --accent-ink: #13294b;
+16:  --accent-text: #b83d00;
+20:  --match: #13294b;
+21:  --match-bg: #dfe7f4;
+27:  --approved-bg: #fff1e8;
+43:@media (prefers-color-scheme: dark) {
+52:    --accent: #ff7a33;
+53:    --accent-ink: #13294b;
+54:    --accent-text: #ff8f52;
+58:    --match: #c4d5f5;
+59:    --match-bg: #1d3358;
+63:    --approved-bg: #3a2414;
+252:  background: var(--accent);
+255:    0 0 0 4px var(--accent);
+288:  box-shadow: inset 0 -2px 0 var(--accent);
+319:  box-shadow: inset 0 -2px 0 var(--accent);
+414:  background: var(--accent);
+415:  border-color: var(--accent);
+416:  color: var(--accent-ink);
+470:  accent-color: var(--accent);
+522:  border: 2px solid var(--accent);
+523:  background: var(--approved-bg);
+533:  background: var(--match-bg);
+534:  color: var(--match);
+501:.chip .icon {
+502-  width: 1.4em;
+503-  height: 1.4em;
+504-}
+505-
+506-.chip[aria-pressed='true'] {
+507-  background: var(--ink);
+--
+542:.icon {
+543-  display: inline-block;
+544-  flex: none;
+545-  width: 1.15em;"
+"8631c5c2-a0df-47ed-a308-a60b80014b72:0","2026-12-06T22:13:38.483Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 1,75p index.css; sed -n 160,180p projects/projectPage.css; sed -n 330,340p projects/projectPage.css""}"
+"2079efb5-d283-4129-b96b-74690947d271:0","2026-12-06T22:13:38.633Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","/* The app-wide look, ported from the prototype (prototype/index.html): Illinois
+   Blue for the top bar and text, Illinois Orange for the one main action per
+   screen. Page stylesheets use only these tokens and shared classes. The theme
+   follows the operating system's light or dark preference. */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --sunken: #e9edf4;
+  --ink: #13294b;
+  --muted: #536079;
+  --line: #d5dbe7;
+  --control-line: #7d8ba3;
+  --accent: #ff5f05;
+  /* White on the orange fails contrast, so orange buttons carry blue text. */
+  --accent-ink: #13294b;
+  --accent-text: #b83d00;
+  --bar: #13294b;
+  --bar-ink: #ffffff;
+  --bar-muted: #c3cde0;
+  --match: #13294b;
+  --match-bg: #dfe7f4;
+  --error: #c42b2b;
+  /* Darker orange: the bright accent is under 3:1 on the light page. */
+  --focus: #b83d00;
+  /* The version tree: unselected dots, and approved versions' tint. */
+  --rail: #8794ad;
+  --approved-bg: #fff1e8;
+  --shadow: rgb(19 41 75 / 0.16);
+  /* None of the three fonts has ♯ or ♭, so those fall back to a symbol font. */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif,
+    'Segoe UI Symbol', 'Apple Symbols';
+  --font-body: 'Instrument Sans Variable', 'Instrument Sans', 'Segoe UI', system-ui, -apple-system, sans-serif,
+    'Segoe UI Symbol', 'Apple Symbols';
+  --font-data: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace, 'Segoe UI Symbol', 'Apple Symbols';
+  --radius: 10px;
+  --page: 880px;
+  /* The bar and footer span the widest page, the project page's tree. */
+  --shell: 1280px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1527;
+    --surface: #13213a;
+    --sunken: #0f1b31;
+    --ink: #e9eef7;
+    --muted: #9faac2;
+    --line: #263858;
+    --control-line: #7183a2;
+    --accent: #ff7a33;
+    --accent-ink: #13294b;
+    --accent-text: #ff8f52;
+    --bar: #0f1f3a;
+    --bar-ink: #ffffff;
+    --bar-muted: #b4c0d8;
+    --match: #c4d5f5;
+    --match-bg: #1d3358;
+    --error: #ff7070;
+    --focus: #ff8f52;
+    --rail: #6f81a3;
+    --approved-bg: #3a2414;
+    --shadow: rgb(0 0 0 / 0.4);
+
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+/* An approved version's badge takes the orange tint; the original's stays plain. */
+.project-page .badge {
+  border: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
+  background: var(--approved-bg);
+  color: var(--accent-text);
+}
+
+.project-page .badge.start {
+  background: var(--sunken);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* tree */
+.version-tree {
+  display: grid;
+}
+
+.vt-pop.left {
+  transform: translate(-100%, -50%);
+}
+
+.vt-pop .badge {
+  justify-self: start;
+  margin-top: 4px;
+}"
+"18b7c552-e794-4ef5-af7d-4771d4c55a42:0","2026-12-06T22:13:39.287Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\np='projects/ContributePage.test.tsx'\ns=open(p,encoding='utf-8').read()\nstart=s.index(\""  it('counts an emoji as one character of the note\"")\nend=s.index(\""  })\\n\"",start)+5\nnew=r\""\""\""  it('counts an emoji as one character of the note, and sends no note with nothing visible', async () => {\n    const { fetch } = page()\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\.mp3/)\n    const note = screen.getByLabelText(/Note to Maya/)\n    fireEvent.change(note, { target: { value: '🎸'.repeat(501) } })\n    expect(note).toHaveValue('🎸'.repeat(500))\n    fireEvent.change(note, { target: { value: ' \\u200B\\u2060 ' } })\n    await user.click(send())\n    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })\n    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).not.toHaveProperty('note')\n  })\n\""\""\""\ns=s[:start]+new+s[end:]\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nPYEOF\ngrep -n \""u200B\"" projects/ContributePage.test.tsx projects/projectDetails.test.ts; cd .. && npx vitest run src/projects/ContributePage.test.tsx src/projects/ProjectPage.test.tsx src/components/NoteInput.test.tsx src/projects/projectDetails.test.ts 2>&1 | grep -E \""×|Tests \"" | head -30""}"
+"505be385-2c9c-4e68-aa71-2e71aa82c074:0","2026-12-06T22:13:45.529Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && node - <<'EOF'\nconst fs=require('fs');let p='test/recordings.test.ts';let s=fs.readFileSync(p,'utf8')\ns=s.replace(`    expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(\\`audio/\\${userId}/\\`)\n  })`,`    expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(\\`audio/\\${userId}/\\`)\n\n    const publish = await agent.post('/api/projects').send({ title: 'Not audio', needs: ['Bass'], recordingId: id })\n    expect(publish.status).toBe(409)\n    expect(await Contribution.countDocuments()).toBe(0)\n  })`)\nfs.writeFileSync(p,s)\np='test/collaboration.test.ts';s=fs.readFileSync(p,'utf8')\ns=s.replace(`import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'`,`import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'`)\ns=s.replace(`  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })\n  s3Mock.on(CopyObjectCommand)`,`  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })\n  // The stored object's first bytes: a minimal hand-built M4A header.\n  const m4aHead = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])\n  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => m4aHead } } as never)\n  s3Mock.on(CopyObjectCommand)`)\nfs.writeFileSync(p,s)\nEOF\ngit diff --stat test/collaboration.test.ts; grep -n \""Contribution\"" test/recordings.test.ts | head -3; npx vitest run test/recordings.test.ts test/collaboration.test.ts 2>&1 | grep -E \""×|Tests |Test Files\""""}"
+"4e7d1129-f70f-4e2f-aba5-174d07b5ce1e:0","2026-12-06T22:13:46.993Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""python -I -c \""\ndef L(h):\n  h=h.lstrip('#'); c=[int(h[i:i+2],16)/255 for i in (0,2,4)]\n  c=[x/12.92 if x<=0.03928 else ((x+0.055)/1.055)**2.4 for x in c]\n  return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]\ndef cr(a,b):\n  a,b=sorted([L(a),L(b)],reverse=True); return (a+0.05)/(b+0.05)\nfor f,b in [('#6b4e00','#fbf1cc'),('#f2d27a','#3a3010'),('#6b4e00','#ffffff'),('#f2d27a','#13213a')]: print(f,b,round(cr(f,b),2))\n\""""}"
+"f792f82d-29e1-467d-942e-770aa0b184f2:0","2026-12-06T22:13:47.214Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","#6b4e00 #fbf1cc 6.83
+#f2d27a #3a3010 8.87
+#6b4e00 #ffffff 7.74
+#f2d27a #13213a 10.93"
+"3f0fcf43-01fb-4427-965d-5db9d8b68342:0","2026-12-06T22:13:48.131Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now write the icon entry, credit, badge, CSS, tests."
+"d547615a-3d70-4fbf-992b-a53de67b6a62:0","2026-12-06T22:13:50.374Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," server/test/collaboration.test.ts | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+17:import { Contribution } from '../src/models/contribution.model.js'
+84:  await Promise.all([User.init(), Recording.init(), Contribution.init()])
+313:    expect(await Contribution.countDocuments()).toBe(0)
+     × promotes a valid upload: copy then delete, status ready, key under audio/ 27ms
+     × rejects an audio-typed object whose contents are text: 422, rejected, deleted, never promoted 17ms
+     × stores the sniffed format on a confirmed recording but never sends it 17ms
+     × returns 409 and leaves the recording pending when the first-bytes read finds no object 19ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 1 passed (2)
+      Tests  4 failed | 61 passed (65)"
+"a765e8f8-933d-43e1-b72a-e777450c4702:0","2026-12-06T22:13:51.979Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","projects/ContributePage.test.tsx:480:    fireEvent.change(note, { target: { value: ' \u200B\u2060 ' } })
+     × asks for a title when it is ""​"" 3ms
+     × asks for a title when it is "" ‌‍⁠﻿ "" 1ms
+     × counts an emoji as one character of the title 2ms
+   × counts an emoji as one character, never cutting one in half 9ms
+     × retries only the contribution when it fails after the upload 178ms
+     × sends the same levels again on Retry after a failed send 187ms
+     × shows not found for a malformed project id 1013ms
+     × counts an emoji as one character of the note, and sends no note with nothing visible 93ms
+     × sends the same needs again on Retry after a failed send 227ms
+     × says not found, without Retry, when the project has a malformed id 1007ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 112 passed (122)"
+"fe00701d-a90a-4480-9bad-e1b0155e053f:0","2026-12-06T22:13:53.786Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red for the right reasons. Fixing the literal invisible characters in projectDetails.test.ts to escapes, then implementing."
+"2e8ff388-0506-4914-b4ab-079f2dabdc81:0","2026-12-06T22:13:57.094Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\np='projects/projectDetails.test.ts'\ns=open(p,encoding='utf-8').read()\nfor ch,esc in [('\\u200B',r'\\u200B'),('\\u200C',r'\\u200C'),('\\u200D',r'\\u200D'),('\\u2060',r'\\u2060'),('\\uFEFF',r'\\uFEFF')]:\n    s=s.replace(ch,esc)\ns=s.replace(\""\""\""    const update = updateFromDetails(details({ title: '  Song  ', description: '  ' }))\""\""\"",\""\""\""    const update = updateFromDetails(details({ title: '  Song  ', description: ' \\\\u200B ' }))\""\""\"")\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nPYEOF\ngrep -n \""u200\"" projects/projectDetails.test.ts; grep -rn \""TITLE_MAX\\|DESCRIPTION_MAX\\|NOTE_MAX\\|maxLength\"" --include=*.tsx --include=*.ts . | grep -v test""}"
+"2ccf47da-17b8-4099-bdb6-a35cbeab9860:0","2026-12-06T22:13:57.373Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","34:  it.each(['', '   ', '\u200B', ' \u200C\u200D\u2060\uFEFF '])('asks for a title when it is %j', (title) => {
+./auth/SignUpPage.tsx:158:          maxLength={PASSWORD_MAX}
+./components/NoteInput.tsx:3:import { SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'
+./components/NoteInput.tsx:22:        maxLength={SKILL_NOTE_MAX}
+./components/NoteInput.tsx:28:        Optional, up to {SKILL_NOTE_MAX} characters.
+./friends/FriendsPage.tsx:191:          <div><input id=""friend-query"" ref={searchInput} value={query} maxLength={50} onChange={(event) => setQuery(event.target.value)} />
+./projects/ContributePage.tsx:27:export const NOTE_MAX = 500
+./projects/ContributePage.tsx:414:            maxLength={NOTE_MAX}
+./projects/projectDetails.ts:10:export const TITLE_MAX = 140
+./projects/projectDetails.ts:11:export const DESCRIPTION_MAX = 2000
+./projects/projectDetails.ts:64:  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
+./projects/ProjectDetailsFields.tsx:9:  DESCRIPTION_MAX,
+./projects/ProjectDetailsFields.tsx:10:  TITLE_MAX,
+./projects/ProjectDetailsFields.tsx:33:        maxLength={TITLE_MAX}
+./projects/ProjectDetailsFields.tsx:115:        maxLength={DESCRIPTION_MAX}"
+"7ae19720-85c7-413e-b285-2bcc253a0f2e:0","2026-12-06T22:14:00.126Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Implementing the client changes."
+"7f33db96-c963-4295-8b64-8c416c2cb23f:0","2026-12-06T22:14:01.381Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a); s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='').write(s)\nedit('components/Icon.tsx',[\n(\""import keys from '../assets/icons/keys.png'\\n\"",\""import keys from '../assets/icons/keys.png'\\nimport laurel from '../assets/icons/laurel-wreath.png'\\n\""),\n(\""const ICONS = { play, pause, check }\"",\""const ICONS = { play, pause, check, laurel }\""),\n])\nedit('components/Icon.test.tsx',[(\""['play', 'pause', 'check'] as const\"",\""['play', 'pause', 'check', 'laurel'] as const\"")])\nedit('assets/icons/credits.json',[('''    \""icon_url\"": \""https://thenounproject.com/icon/check-mark-8139582/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/solidified-ui-286748/\"",\n    \""license\"": \""CC BY 3.0\""\n  }\n]''','''    \""icon_url\"": \""https://thenounproject.com/icon/check-mark-8139582/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/solidified-ui-286748/\"",\n    \""license\"": \""CC BY 3.0\""\n  },\n  {\n    \""used_for\"": [\n      \""Exquisite badge\""\n    ],\n    \""icon_title\"": \""Laurel Wreath\"",\n    \""creator\"": \""Eucalyp\"",\n    \""icon_url\"": \""https://thenounproject.com/icon/laurel-wreath-3154133/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/museum-glyph-0000010-106099/\"",\n    \""license\"": \""CC BY 3.0\""\n  }\n]''')])\nedit('components/CreditsFooter.test.tsx',[(\""toHaveLength(42)\"",\""toHaveLength(43)\""),\n(\""\""\""  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')\n\""\""\"",\""\""\""  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')\n  const laurel = within(footer).getByRole('link', { name: 'Laurel Wreath' })\n  expect(laurel).toHaveAttribute('href', 'https://thenounproject.com/icon/laurel-wreath-3154133/')\n  expect(laurel.closest('li')).toHaveTextContent('Laurel Wreath by Eucalyp')\n\""\""\"")])\nedit('index.css',[\n(\""\""\""  --approved-bg: #fff1e8;\n  --shadow: rgb(19 41 75 / 0.16);\""\""\"",\""\""\""  --approved-bg: #fff1e8;\n  /* The Exquisite badge's own gold, apart from the blue and orange badges. */\n  --exquisite: #6b4e00;\n  --exquisite-bg: #fbf1cc;\n  --shadow: rgb(19 41 75 / 0.16);\""\""\""),\n(\""\""\""    --approved-bg: #3a2414;\n    --shadow: rgb(0 0 0 / 0.4);\""\""\"",\""\""\""    --approved-bg: #3a2414;\n    --exquisite: #f2d27a;\n    --exquisite-bg: #3a3010;\n    --shadow: rgb(0 0 0 / 0.4);\""\""\""),\n(\""\""\""  white-space: nowrap;\n}\n\n/* ---- icons\""\""\"",\""\""\""  white-space: nowrap;\n}\n\n/* The project page tints its badges, so its selector is repeated to win there too. */\n.badge.exquisite,\n.project-page .badge.exquisite {\n  gap: 4px;\n  border: 1px solid color-mix(in srgb, var(--exquisite) 35%, transparent);\n  background: var(--exquisite-bg);\n  color: var(--exquisite);\n}\n\n/* ---- icons\""\""\""),\n])\nEOF\ncat > components/ExquisiteBadge.tsx <<'EOF'\n// The badge a version earns with lossless audio, every how-it-was-made answer\n// stated with AI \""None\"", and a fully tagged project (shared/src/exquisite.ts).\n// The visible word is its accessible name; the laurel is decoration.\nimport { Icon } from './Icon.tsx'\n\nexport default function ExquisiteBadge() {\n  return (\n    <span className=\""badge exquisite\"">\n      <Icon name=\""laurel\"" />\n      Exquisite\n    </span>\n  )\n}\nEOF\ncat > components/ExquisiteBadge.test.tsx <<'EOF'\nimport { render, screen } from '@testing-library/react'\nimport { expect, it } from 'vitest'\nimport ExquisiteBadge from './ExquisiteBadge.tsx'\n\nit('reads as \""Exquisite\"", with its laurel hidden from assistive technology', () => {\n  const { container } = render(<ExquisiteBadge />)\n  expect(screen.getByText('Exquisite')).toHaveClass('badge', 'exquisite')\n  expect(container.querySelector('.icon')).toHaveAttribute('aria-hidden', 'true')\n})\nEOF\ncd ..; npx vitest run src/components 2>&1 | grep -E \""×|Tests|Test Files\""; npx tsc --noEmit -p . && echo ok""}"
+"8a259387-2ef7-48b3-92cf-a6f2a019aaa0:0","2026-12-06T22:14:04.298Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server/src\"" && node - <<'EOF'\nconst fs=require('fs');let p='storage/s3.ts';let s=fs.readFileSync(p,'utf8')\nconst rep=(a,b)=>{ if(!s.includes(a)) throw new Error('miss '+a.slice(0,50)); s=s.replace(a,b)}\nrep(`  /** Throws the SDK's NotFound when the object is missing (see isMissingObject). */\n  headObject(key: string): Promise<ObjectInfo>`,`  /** Throws the SDK's NotFound when the object is missing (see isMissingObject). */\n  headObject(key: string): Promise<ObjectInfo>\n  /** The object's first \\`bytes\\` bytes; throws NoSuchKey when it is missing (see isMissingObject). */\n  readHead(key: string, bytes: number): Promise<Uint8Array>`)\nrep(`    async promote(fromKey, toKey) {`,`    async readHead(key, bytes) {\n      const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: \\`bytes=0-\\${bytes - 1}\\` }))\n      return res.Body ? res.Body.transformToByteArray() : new Uint8Array()\n    },\n\n    async promote(fromKey, toKey) {`)\nrep(`// The app's only S3 access: presigned POST for uploads (KTD7), HeadObject and\n// copy/delete for confirm (KTD8), and presigned GET for playback (KTD9).`,`// The app's only S3 access: presigned POST for uploads (KTD7), HeadObject, a\n// ranged GetObject of the first bytes and copy/delete for confirm (KTD8), and\n// presigned GET for playback (KTD9).`)\nfs.writeFileSync(p,s)\n\np='recordings/recording.model.ts';s=fs.readFileSync(p,'utf8')\nrep(`import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'`,`import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'\nimport type { FileFormat } from '@exquisite-chorus/shared/fileSniff'`)\nrep(`  /** The project whose version uses this recording; set by the projects API's claim. */\n  project?: Types.ObjectId`,`  /** The project whose version uses this recording; set by the projects API's claim. */\n  project?: Types.ObjectId\n  /** The container its first bytes showed on confirm, e.g. \\`wav\\` or \\`webm\\`. Never sent to clients. */\n  format?: FileFormat`)\nrep(`    project: { type: Schema.Types.ObjectId },\n  },`,`    project: { type: Schema.Types.ObjectId },\n    format: { type: String },\n  },`)\nfs.writeFileSync(p,s)\n\np='recordings/routes.ts';s=fs.readFileSync(p,'utf8')\nrep(`import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'`,`import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'\nimport { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'`)\nrep(`    if (!isAcceptableObject(info)) {\n      await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })\n      await deleteQuietly(storage, pendingKey)\n      throw new HttpError(422, \\`Upload must be an audio file from 1 byte to \\${MAX_UPLOAD_MB} MB\\`)\n    }\n`,`    const reject = async (): Promise<never> => {\n      await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })\n      await deleteQuietly(storage, pendingKey)\n      throw new HttpError(422, \\`Upload must be an audio file from 1 byte to \\${MAX_UPLOAD_MB} MB\\`)\n    }\n    if (!isAcceptableObject(info)) return reject()\n\n    // The declared type can be anything audio/; the first bytes must be audio too.\n    let head: Uint8Array\n    try {\n      head = await storage.readHead(pendingKey, SNIFF_BYTES)\n    } catch (err) {\n      return onMissing(err)\n    }\n    const sniffed = sniffFile(head)\n    if (sniffed?.kind !== 'audio') return reject()\n`)\nrep(`        contentType: info.contentType,\n        ...(durationMs === undefined ? {} : { durationMs }),`,`        contentType: info.contentType,\n        format: sniffed.format,\n        ...(durationMs === undefined ? {} : { durationMs }),`)\nfs.writeFileSync(p,s)\nEOF\ncd .. && npx vitest run test/recordings.test.ts test/collaboration.test.ts 2>&1 | grep -E \""×|Tests |Test Files\""; npx tsc --noEmit -p . && echo tsc-ok""}"
+"78e02e95-76d1-44f5-ad3b-9ac0d1381ecc:0","2026-12-06T22:14:09.471Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  10 passed (10)
+      Tests  144 passed (144)
+ok"
+"e8f8286a-85b3-45eb-99f5-c6a8783585c9:0","2026-12-06T22:14:12.854Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  2 passed (2)
+      Tests  65 passed (65)
+tsc-ok"
+"eddf12bf-0975-4a9b-827b-8f2fc38fbff3:0","2026-12-06T22:14:16.167Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; M=../ec-badge-msg.txt; cat > $M <<'EOF'\nfeat(client): Exquisite badge with Eucalyp's laurel wreath\n\nAdds the Noun Project laurel wreath by Eucalyp (CC BY 3.0), downscaled\nto 128x128 like the other icons and credited in the footer, and one\nExquisiteBadge component that pairs it with the word \""Exquisite\"". The\nbadge has its own gold colour pair in both themes so it doesn't read as\nthe Original or Approved badge.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd client/src; F=\""assets/icons/laurel-wreath.png assets/icons/credits.json components/Icon.tsx components/Icon.test.tsx components/ExquisiteBadge.tsx components/ExquisiteBadge.test.tsx components/CreditsFooter.test.tsx index.css\""; git add $F && git commit -F ../../$M -- $F 2>&1 | tail -1; cd ../..; git status --short""}"
+"d795a822-6236-4ee1-a2fb-887c8f2e9fb0:0","2026-12-06T22:14:18.199Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\nedit('projects/projectDetails.ts',[\n(\""import { KEY_MODES, OTHER } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { charCount, visibleText } from '@exquisite-chorus/shared/text'\\nimport { KEY_MODES, OTHER } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""\""\""  const title = d.title.trim()\n  if (!title) errors.title = TITLE_REQUIRED\n  else if (title.length > TITLE_MAX)\""\""\"",\""\""\""  const title = visibleText(d.title)\n  if (!title) errors.title = TITLE_REQUIRED\n  else if (charCount(title) > TITLE_MAX)\""\""\""),\n(\""\""\""/** The typed Other description, trimmed; empty unless the tags include Other. */\nexport function otherNote(tags: readonly string[], note: string): string {\n  return tags.includes(OTHER) ? note.trim() : ''\n}\""\""\"",\""\""\""/** The typed Other description, trimmed; empty unless the tags include Other and it shows something. */\nexport function otherNote(tags: readonly string[], note: string): string {\n  return tags.includes(OTHER) ? visibleText(note) : ''\n}\""\""\""),\n(\""\""\""    title: d.title.trim(),\n    description: d.description.trim() || null,\""\""\"",\""\""\""    title: visibleText(d.title),\n    description: visibleText(d.description) || null,\""\""\""),\n])\n\nedit('projects/ProjectDetailsFields.tsx',[\n(\""import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { clipText } from '@exquisite-chorus/shared/text'\\nimport { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""\""\""        value={value.title}\n        maxLength={TITLE_MAX}\n        aria-invalid={errors.title ? true : undefined}\n        aria-describedby={errors.title ? `${id}-title-error` : undefined}\n        onChange={(e) => onChange({ title: e.target.value })}\""\""\"",\""\""\""        value={value.title}\n        aria-invalid={errors.title ? true : undefined}\n        aria-describedby={errors.title ? `${id}-title-error` : undefined}\n        onChange={(e) => onChange({ title: clipText(e.target.value, TITLE_MAX) })}\""\""\""),\n(\""\""\""        maxLength={DESCRIPTION_MAX}\n        placeholder=\""What you’re hearing for it, what to leave alone\""\n        value={value.description}\n        onChange={(e) => onChange({ description: e.target.value })}\""\""\"",\""\""\""        placeholder=\""What you’re hearing for it, what to leave alone\""\n        value={value.description}\n        onChange={(e) => onChange({ description: clipText(e.target.value, DESCRIPTION_MAX) })}\""\""\""),\n])\n\nedit('components/NoteInput.tsx',[\n(\""import { SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { clipText } from '@exquisite-chorus/shared/text'\\nimport { SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""\""\""        maxLength={SKILL_NOTE_MAX}\n        value={value}\n        aria-describedby={`${id}-hint`}\n        onChange={(event) => onChange(event.target.value)}\""\""\"",\""\""\""        value={value}\n        aria-describedby={`${id}-hint`}\n        // Not maxLength, which counts UTF-16 units: an emoji is one character here.\n        onChange={(event) => onChange(clipText(event.target.value, SKILL_NOTE_MAX))}\""\""\""),\n])\n\nedit('projects/format.ts',[\n(\""\""\""    Object.entries(notes).flatMap(([entry, text]) => (text?.trim() ? [[entry, text.trim()]] : [])),\""\""\"",\""\""\""    Object.entries(notes).flatMap(([entry, text]) => {\n      const shown = visibleText(text ?? '')\n      return shown ? [[entry, shown]] : []\n    }),\""\""\""),\n])\n\nedit('projects/NewProjectPage.tsx',[\n(\""  const description = d.description.trim()\\n\"",\""  const description = visibleText(d.description)\\n\""),\n(\""    title: d.title.trim(),\\n    needs: d.needs,\"",\""    title: visibleText(d.title),\\n    needs: d.needs,\""),\n])\n\nedit('api/client.ts',[\n(\""export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))\\n\"",\""\""\""export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))\n\n/** The project is not there: no such project, or an id that could never be one. */\nexport function isMissingProject(err: unknown): boolean {\n  return err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message === 'Invalid project id'))\n}\n\""\""\""),\n])\n\nedit('projects/ProjectPage.tsx',[\n(\""import { ApiError } from '../api/client.ts'\"",\""import { isMissingProject } from '../api/client.ts'\""),\n(\""if (err instanceof ApiError && err.status === 404) setLoad({ status: 'notFound' })\"",\""if (isMissingProject(err)) setLoad({ status: 'notFound' })\""),\n])\n\nedit('projects/ContributePage.tsx',[\n(\""import { ApiError, createContribution, getPlaybackUrl, getProject, listVersions } from '../api/client.ts'\"",\""import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'\""),\n(\""import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { clipText, visibleText } from '@exquisite-chorus/shared/text'\\nimport { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""\""\""/** The server's reply when another version landed first; sending again is safe. */\nconst PROJECT_CHANGED = 'Project changed; refresh before contributing'\""\""\"",\""\""\""/** The server's reply when another version landed first; sending again is safe. */\nconst SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'\""\""\""),\n(\""if (err.status === 409) return err.message === PROJECT_CHANGED\"",\""if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT\""),\n(\""if (err instanceof ApiError && err.status === 404) setLoad({ status: 'projectNotFound' })\"",\""if (isMissingProject(err)) setLoad({ status: 'projectNotFound' })\""),\n(\""    const trimmed = note.trim()\\n\"",\""    const trimmed = visibleText(note)\\n\""),\n(\""\""\""            maxLength={NOTE_MAX}\n            placeholder=\""What you played, anything you changed in the mix\""\n            value={note}\n            disabled={busy}\n            onChange={(e) => setNote(e.target.value)}\""\""\"",\""\""\""            placeholder=\""What you played, anything you changed in the mix\""\n            value={note}\n            disabled={busy}\n            onChange={(e) => setNote(clipText(e.target.value, NOTE_MAX))}\""\""\""),\n])\nPYEOF\nhead -12 projects/format.ts | grep import; grep -n \""^import\"" projects/NewProjectPage.tsx""}"
+"bd22321a-2e8b-4e75-961e-d116d83b893d:0","2026-12-06T22:14:18.511Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { OTHER } from '@exquisite-chorus/shared/vocabulary'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { VersionNode } from './types.ts'
+11:import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+12:import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+13:import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+14:import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+15:import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+16:import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
+17:import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+18:import { ReauthForm } from '../auth/ReauthForm.tsx'
+19:import { useAuth } from '../auth/useAuth.ts'
+20:import LevelSliders from '../components/LevelSliders.tsx'
+21:import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
+22:import SkillPicker from '../components/SkillPicker.tsx'
+23:import type { Take } from '../recordings/recorder.ts'
+24:import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+25:import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+26:import ProjectDetailsFields from './ProjectDetailsFields.tsx'
+27:import {
+36:import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
+37:import './newProjectPage.css'"
+"b58c228c-197a-40c6-bfea-0cb50a527756:0","2026-12-06T22:14:22.491Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && (cd server && npx vitest run 2>&1 | grep -E \""×|Tests |Test Files\"") && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\nfix(server): check a stored upload's first bytes on confirm\n\nThe client check can be skipped by calling the API directly, so confirm now\nreads the pending object's first 4 KB and rejects anything that isn't audio\nthe same way it rejects other unacceptable uploads (422, marked rejected,\npending object deleted). The sniffed container is stored on the recording,\nserver-side only.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""server/src/storage/s3.ts server/src/recordings/recording.model.ts server/src/recordings/routes.ts server/test/recordings.test.ts server/test/collaboration.test.ts\""; git add $F && git commit -q -F \""$M\"" -- $F && git log --stat -1 --format=%s | tail -8""}"
+"70f4117d-c915-4413-9cb2-8dbcf7739c42:0","2026-12-06T22:14:24.030Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('projects/format.ts',[(\""import { OTHER } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { visibleText } from '@exquisite-chorus/shared/text'\\nimport { OTHER } from '@exquisite-chorus/shared/vocabulary'\\n\"")])\nedit('projects/NewProjectPage.tsx',[\n(\""import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\\n\"",\""import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\\nimport { visibleText } from '@exquisite-chorus/shared/text'\\n\""),\n(\""['Note to contributors', details.description.trim() || null],\"",\""['Note to contributors', visibleText(details.description) || null],\""),\n])\nPYEOF\nsed -n 375,392p projects/NewProjectPage.tsx""}"
+"433b8417-e706-4148-9715-fcb31eb44057:0","2026-12-06T22:14:24.561Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  }
+
+  if (step === 'review' && track) {
+    const key = musicalKey(details)
+    // [label, value, what an empty value shows as]
+    const rows: [string, string | null, string?][] = [
+      ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
+      ['Title', details.title.trim()],
+      ['BPM', bpmOf(details)?.toString() ?? null],
+      ['Key', key],
+      ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
+      ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
+      ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
+      ['Note to contributors', visibleText(details.description) || null],
+      ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
+        LEVEL_LABELS[field],
+        details.levels[field] ?? null,
+        NOT_STATED,"
+"a934e52b-803a-4ba3-9c06-9e156cc88c3f:0","2026-12-06T22:14:29.306Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('projects/format.ts',[(\""  const text = note?.trim()\\n  return tags.map\"",\""  const text = visibleText(note ?? '')\\n  return tags.map\"")])\nedit('projects/NewProjectPage.tsx',[\n(\""withNote(need, details.needNotes[need]?.trim())\"",\""withNote(need, visibleText(details.needNotes[need] ?? ''))\""),\n(\""      ['Title', details.title.trim()],\"",\""      ['Title', visibleText(details.title)],\""),\n])\nPYEOF\ncd .. && npx vitest run src/projects src/components 2>&1 | grep -E \""×|Tests \"" | head -30""}"

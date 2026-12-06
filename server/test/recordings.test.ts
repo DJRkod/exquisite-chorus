@@ -1,6 +1,7 @@
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   NoSuchKey,
   NotFound,
@@ -51,8 +52,18 @@ function decodePolicy(fields: Record<string, string>) {
   }
 }
 
-function mockStoredObject(size: number, contentType: string) {
+/** A minimal hand-built MP4 (M4A) header, the start of a stored audio object. */
+const M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+
+/** Answers GetObject with `head` as the object's first bytes. */
+function mockHead(head: Uint8Array | string) {
+  const bytes = typeof head === 'string' ? new TextEncoder().encode(head) : head
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => bytes } } as never)
+}
+
+function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
   s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })
+  mockHead(head)
   s3Mock.on(CopyObjectCommand).resolves({})
   s3Mock.on(DeleteObjectCommand).resolves({})
 }
@@ -182,9 +193,14 @@ describe('POST /api/recordings/:id/confirm', () => {
     expect(del).toHaveLength(1)
     expect(del[0].args[0].input).toEqual({ Bucket: BUCKET, Key: pendingKey })
 
-    // Order: head, copy, delete.
+    // Order: head, read the first bytes, copy, delete.
     const order = s3Mock.calls().map((call) => call.args[0].constructor.name)
-    expect(order).toEqual(['HeadObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])
+    expect(order).toEqual(['HeadObjectCommand', 'GetObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])
+    expect(s3Mock.commandCalls(GetObjectCommand)[0].args[0].input).toEqual({
+      Bucket: BUCKET,
+      Key: pendingKey,
+      Range: 'bytes=0-4095',
+    })
 
     const doc = await Recording.findById(id)
     expect(doc?.status).toBe('ready')
@@ -246,6 +262,7 @@ describe('POST /api/recordings/:id/confirm', () => {
     const { agent } = await signedIn(makeApp())
     const { id } = await presign(agent)
     s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })
+    mockHead(M4A_HEAD)
     s3Mock
       .on(CopyObjectCommand)
       .rejects(new NoSuchKey({ $metadata: { httpStatusCode: 404 }, message: 'NoSuchKey' }))
@@ -272,6 +289,53 @@ describe('POST /api/recordings/:id/confirm', () => {
     const del = s3Mock.commandCalls(DeleteObjectCommand)
     expect(del).toHaveLength(1)
     expect(del[0].args[0].input).toEqual({ Bucket: BUCKET, Key: pendingKey })
+  })
+
+  it('rejects an audio-typed object whose contents are text: 422, rejected, deleted, never promoted', async () => {
+    const { agent, userId } = await signedIn(makeApp())
+    const { id, pendingKey } = await presign(agent, 'audio/wav', 25)
+    mockStoredObject(25, 'audio/wav', 'hello, this is not audio')
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(422)
+    expect(res.body.message).toBe('Upload must be an audio file from 1 byte to 100 MB')
+    const doc = await Recording.findById(id)
+    expect(doc?.status).toBe('rejected')
+    expect(doc?.key).toBeUndefined()
+    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)
+    expect(s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input)).toEqual([
+      { Bucket: BUCKET, Key: pendingKey },
+    ])
+    expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(`audio/${userId}/`)
+
+    const publish = await agent.post('/api/projects').send({ title: 'Not audio', needs: ['Bass'], recordingId: id })
+    expect(publish.status).toBe(409)
+    expect(await Contribution.countDocuments()).toBe(0)
+  })
+
+  it('stores the sniffed format on a confirmed recording but never sends it', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent, 'audio/webm;codecs=opus', 1000)
+    mockStoredObject(1000, 'audio/webm;codecs=opus', Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(200)
+    expect(res.body.data.status).toBe('ready')
+    expect(res.body.data).not.toHaveProperty('format')
+    expect((await Recording.findById(id))?.format).toBe('webm')
+  })
+
+  it('returns 409 and leaves the recording pending when the first-bytes read finds no object', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    s3Mock.on(GetObjectCommand).rejects(new NoSuchKey({ $metadata: { httpStatusCode: 404 }, message: 'NoSuchKey' }))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('The upload has not reached storage yet')
+    expect((await Recording.findById(id))?.status).toBe('pending')
+    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)
   })
 
   it('returns 422 again for a rejected recording without touching S3', async () => {
