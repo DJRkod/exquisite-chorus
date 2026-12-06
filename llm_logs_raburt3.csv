@@ -286445,6 +286445,7 @@ describe('project descriptions', () => {
   await drummer.patch(path).send({ status: 'closed' }).expect(403)
   await guitarist.patch(path).send({ status: 'closed' }).expect(200)
   expect((await bassist.get(matched).expect(200)).body.data).toEqual([])"
+"5278ce38-b2cd-492c-a461-5ff21e48cb8b:0","2026-12-06T09:24:12.450Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ok"
 "db0423c0-2e50-419d-bd10-cd9fe44d3759:0","2026-12-06T09:24:13.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × walks the steps with browser Back and Forward, keeping the file and the details 191ms
      × goes from review back to the details with every field kept 1445ms
      × opens on the first step when a later step has nothing to show 16ms
@@ -286467,3 +286468,272 @@ describe('project descriptions', () => {
      × reviews and sends ""1e2"" as the number 100 585ms
 ⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
       Tests  20 failed | 29 passed (49)"
+"a5486dc2-5b46-49ce-8e88-596dcb5f3191:0","2026-12-06T09:24:16.338Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"c0d5f29c-4f8c-4297-895d-86157396df84:0","2026-12-06T09:24:16.367Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && python - <<'EOF'\np='test/collaboration.test.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b,1)\nrep(\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })\n  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])\n  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])\""\""\"",\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1, skillsAdded: ['Drums'], needs: ['Bass'],\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix, needs: ['Bass'] })\n  // The original still needs drums; the drummer's version needs bass.\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass', 'Drums'] })\n  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id, matchedVersions: [1] }])\n  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2, matchedVersions: [2] }])\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""it(\\|describe(\"" test/projects.test.ts | sed -n 1,80p""}"
+"f3ba1d85-980e-492e-90be-8e0bf5a06705:0","2026-12-06T09:24:16.657Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","52:  await User.init()
+53:  await Project.init()
+54:  await Contribution.init()
+55:  await Recording.init()
+58:describe('POST /api/projects', () => {
+59:  it('requires authentication', async () => {
+65:  it('creates an owned project and its original version', async () => {
+92:  it('accepts projects without optional tags and rejects owner spoofing', async () => {
+137:describe('GET /api/projects', () => {
+138:  it('requires auth and lists open projects with owner names', async () => {
+150:  it('matched=true returns projects requiring the user skills, excluding their own', async () => {
+162:  describe('matched=true with instrument families', () => {
+183:    it('shows a family request to someone who plays a member', async () => {
+187:    it('shows a member request to someone who plays the family, but not to a sibling', async () => {
+192:    it('links Drums with Percussion and Electric guitar with Guitar', async () => {
+197:    it('does not show a Guitar request to a Banjo player', async () => {
+202:  it('mine=true includes closed projects, and invalid flags return 400', async () => {
+212:describe('GET /api/projects/:id', () => {
+213:  it('returns project metadata or useful 400 and 404 errors', async () => {
+242:describe('original audio attachment', () => {
+243:  it('attaches a confirmed recording to version 1 and prevents reuse', async () => {
+257:  it('rejects malformed, missing, foreign and unconfirmed recordings', async () => {
+271:describe('project contributions', () => {
+272:  it('publishes the next mix and updates requested skills and history', async () => {
+292:  it('supports note-only contributions and preserves needs if omitted', async () => {
+301:  it('checks auth, input, ownership, upload status and closed projects', async () => {
+325:  it('keeps version numbers unique for simultaneous branches and permits a conflicted submission to retry', async () => {
+357:describe('contribution levels', () => {
+361:  it('stores the levels a contributor states and returns null for the one left out', async () => {
+373:  it('stores levels sent with a new project on version 1, not on the project', async () => {
+383:  it('accepts full AI without blocking it', async () => {
+390:  it('leaves all three unstated, and unstored, when none are sent', async () => {
+402:  it('rejects an unknown step, a step from another scale, a number and null on both routes without claiming audio', async () => {
+416:  it('cannot be changed after sending, by project edits or by approval', async () => {
+430:describe('GET /api/tags', () => {
+431:  it('returns the shared picker options without requiring a session', async () => {
+437:describe('project tag filters', () => {
+438:  it('combines exact tags, BPM and requested skill', async () => {
+447:  it('preserves skill matching when another requested skill is selected', async () => {
+455:  it('matches a requested family to projects that need one of its instruments', async () => {
+463:  it('combines a family filter with the matched feed', async () => {
+475:  it('filters to projects whose genre is Other', async () => {
+484:  it('rejects invalid or repeated filters', async () => {
+492:describe('genre and mood lists', () => {
+500:  it('creates a project with several genres and moods', async () => {
+506:  it('stores any number of genres, each once', async () => {
+515:  it('finds a project under each of its genres', async () => {
+523:  it('finds a project saved with a single genre and mood, and shows them as lists', async () => {
+534:  it('keeps the requested-skill filter alongside a genre on the matched feed', async () => {
+547:  it('replaces the genres on PATCH', async () => {
+554:  it('clears the genres of a project saved with a single genre for good', async () => {
+566:  it('moves a project saved with a single genre onto the list when its genres change', async () => {
+578:describe('PATCH /api/projects/:id', () => {
+579:  it('edits owned metadata, clears optional tags and preserves versions', async () => {
+589:  it('requires authentication and ownership', async () => {
+601:  it('rejects invalid and noneditable fields', async () => {
+611:  it('closes and reopens projects, controlling browse and contribution access', async () => {
+627:describe('branching history and version approvals', () => {
+628:  it('branches from older versions, records added skills and uses the latest version if no parent is specified', async () => {
+647:  it('rejects malformed or nonexistent parents and invalid skills without claiming audio', async () => {
+660:  it('persists multiple independent approvals, and repeated approve/unapprove calls are idempotent', async () => {
+682:  it('enforces owner authorization and rejects invalid or unpublished versions', async () => {
+706:describe('GET /api/contributions?mine=true', () => {
+707:  it('lists my published versions on other people\'s projects, newest first, with project title and owner', async () => {
+729:  it('leaves out my own projects, version 1, and versions not yet published', 
+[... truncated, 5069 characters total]"
+"76c9d0e4-1bcb-4da9-9405-e3cab7787c04:0","2026-12-06T09:24:17.995Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y\"" && npx oxlint; echo exit $?""}"
+"3599936d-71cf-47e4-a002-f541ae60741b:0","2026-12-06T09:24:18.992Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src/projects\"" && python - <<'EOF'\np='projectPage.css'; s=open(p,encoding='utf-8',newline='').read()\na=\""\""\"".pp-owner,\n.pp-desc {\""\""\""\nassert s.count(a)==1\ns=s.replace(a,\""\""\""/* The owner's Edit project and Close / Reopen, and the edit form that\n   replaces the description and tags while it is open. */\n.pp-owner-tools {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n.pp-edit form {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  max-width: 36rem;\n  padding: 20px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n}\n\n.pp-edit-actions {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.75rem;\n  margin-top: 0.5rem;\n}\n\n.pp-edit .reauth {\n  max-width: 36rem;\n  margin-top: 12px;\n}\n\n\""\""\""+a)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""reauth\"" ../index.css ../**/*.css 2>/dev/null | head""}"
+"5b03d68f-6f4e-437f-895c-aaac29d974b6:0","2026-12-06T09:24:19.024Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -n 20,136p test/projects.test.ts; sed -n 271,325p test/projects.test.ts; sed -n 578,660p test/projects.test.ts; sed -n 706,760p test/projects.test.ts""}"
+"7ef804d4-ac63-4c81-924f-a16136a3fbb1:0","2026-12-06T09:24:19.268Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  app = createApp(loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' }), {
+    clientDist: null,
+    bcryptRounds: 4,
+    // These API tests verify auth cookies, not MongoDB session persistence.
+    sessionStore: new session.MemoryStore(),
+  })
+})
+
+const alice = {
+  email: '[redacted-email]',
+  password: 'correct horse',
+  displayName: 'Alice',
+  skills: ['Bass', 'Vocals'],
+}
+
+async function signedIn(profile = alice) {
+  const agent = request.agent(app)
+  await agent.post('/api/auth/signup').send(profile).expect(201)
+  return agent
+}
+
+const validProject = {
+  title: '  Indie Guitar Riff  ',
+  description: 'Need drums and bass!',
+  bpm: 120,
+  musicalKey: 'G major',
+  genres: ['Indie'],
+  moods: ['Upbeat'],
+  needs: ['Drums', 'Bass', 'Bass'],
+}
+
+beforeAll(async () => {
+  await User.init()
+  await Project.init()
+  await Contribution.init()
+  await Recording.init()
+})
+
+describe('POST /api/projects', () => {
+  it('requires authentication', async () => {
+    const res = await request(app).post('/api/projects').send(validProject)
+    expect(res.status).toBe(401)
+    expect(await Project.countDocuments()).toBe(0)
+  })
+
+  it('creates an owned project and its original version', async () => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send(validProject)
+    expect(res.status).toBe(201)
+    expect(res.body).toMatchObject({
+      message: 'Project created',
+      data: {
+        title: 'Indie Guitar Riff',
+        ownerDisplayName: 'Alice',
+        status: 'open',
+        currentVersion: 1,
+        needs: ['Drums', 'Bass'],
+        bpm: 120,
+        genres: ['Indie'],
+        moods: ['Upbeat'],
+      },
+    })
+    const user = await User.findOne({ email: alice.email })
+    expect(res.body.data.ownerId).toBe(String(user!._id))
+    const saved = await Project.findById(res.body.data.id)
+    expect(saved?.owner.toString()).toBe(String(user!._id))
+    const versions = await Contribution.find({ project: saved!._id })
+    expect(versions).toHaveLength(1)
+    expect(versions[0]).toMatchObject({ version: 1, note: ORIGINAL_TRACK_NOTE })
+    expect(versions[0].contributor.toString()).toBe(String(user!._id))
+  })
+
+  it('accepts projects without optional tags and rejects owner spoofing', async () => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send({
+      title: 'Minimal Idea',
+      needs: ['Keys'],
+      owner: '000000000000000000000000',
+      status: 'closed',
+      currentVersion: 999,
+    })
+    expect(res.status).toBe(201)
+    expect(res.body.data).toMatchObject({
+      title: 'Minimal Idea',
+      status: 'open',
+      currentVersion: 1,
+      description: null,
+      bpm: null,
+      musicalKey: null,
+      genres: [],
+      moods: [],
+    })
+    expect(res.body.data.ownerId).not.toBe('000000000000000000000000')
+  })
+
+  it.each([
+    ['missing title', { ...validProject, title: '   ' }],
+    ['oversized title', { ...validProject, title: 'x'.repeat(141) }],
+    ['missing needs', { ...validProject, needs: undefined }],
+    ['empty needs', { ...validProject, needs: [] }],
+    ['unknown skills', { ...validProject, needs: ['Triangle'] }],
+    ['invalid BPM', { ...validProject, bpm: 120.5 }],
+    ['BPM out of range', { ...validProject, bpm: 401 }],
+    ['unknown genre', { ...validProject, genres: ['Polka'] }],
+    ['unknown mood', { ...validProject, moods: ['Hopeful', 'Wistful'] }],
+    ['a genre that is not a list', { ...validProject, genres: 'Rock' }],
+    ['a genre that is not text', { ...validProject, genres: [1] }],
+    ['invalid description', { ...validProject, description: 123 }],
+  ])('rejects %s with 400', async (_label, body) => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send(body)
+    expect(res.status).toBe(400)
+    expect(res.body.data).toBeNull()
+    expect(await Project.countDocuments()).toBe(0)
+  })
+})
+
+describe('project contributions', () => {
+  it('publishes the next mix and updates requested skills and history', async () => {
+    const owner = await signedIn()
+    const contributor = await signedIn(bob)
+    const original = await recordingFor(alice.email)
+    const project = await owner.post('/api/projects').send({ ...validProject, recordingId: original.id }).expect(201)
+    const id = project.body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    const mix = await recordingFor(bob.email)
+    const submitted = await contributor.post(path).send({ recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }).expect(201)
+    expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob' })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Vocals'] })
+    const history = await owner.get(path).expect(200)
+    expect(history.body.data.map((v: {version: number}) => v.version)).toEqual([2, 1])
+    expe
+[... truncated, 16180 characters total]"
+"5ec85635-4d27-4c6b-bd7c-af0a5b4ede22:0","2026-12-06T09:24:19.354Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","../index.css:560:.reauth {
+../index.css:571:.reauth label,
+../index.css:578:.reauth {
+../projects/projectPage.css:98:.pp-edit .reauth {"
+"3bc034b1-5cf3-4943-a9ee-e790c9f6a444:0","2026-12-06T09:24:19.456Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","exit 0"
+"042b7685-5bdb-4ff7-94f9-d33832125eb2:0","2026-12-06T09:24:21.559Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src\"" && sed -n 555,590p index.css""}"
+"7467582d-458e-486c-a0a1-45e66db5f7e2:0","2026-12-06T09:24:21.603Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""// A failed step retries from where it stopped: a confirmed recording is never\n// uploaded twice.\nimport type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'\nimport { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\nimport { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'\nimport { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'\nimport { Link } from 'react-router-dom'\nimport { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'\nimport { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'\nimport { ReauthForm } from '../auth/ReauthForm.tsx'"", ""new_string"": ""// A failed step retries from where it stopped: a confirmed recording is never\n// uploaded twice.\n//\n// Each step is its own history entry (?step=details, ?step=review), so browser\n// Back and Forward walk the steps. Typed details are kept for the tab (see\n// newProjectDraft) and leaving with unsaved work asks first.\nimport type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'\nimport { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\nimport { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'\nimport { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'\nimport { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'\nimport { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'\nimport { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'\nimport { ReauthForm } from '../auth/ReauthForm.tsx'\nimport { useAuth } from '../auth/useAuth.ts'""}"
+"28be23be-794e-4f4f-b057-7a0644803d05:0","2026-12-06T09:24:21.643Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"5d183bca-de85-4793-9021-cac3d1322c82:0","2026-12-06T09:24:21.676Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  max-width: 520px;
+  margin: 28px auto 0;
+}
+
+.auth-page form,
+.reauth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-page form .btn {
+  margin-top: 12px;
+}
+
+.auth-page label,
+.reauth label,
+.new-project label:not(.skill-choice, .file-pick),
+.friend-search label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reauth {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.wake-banner p {
+  margin: 1rem 0;
+}
+
+.file-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;"
+"4633b4ed-978d-489f-b0c9-4bfa633325ef:0","2026-12-06T09:24:23.553Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""import { customTags, filledNotes, formatDuration, withNote } from './format.ts'\nimport './newProjectPage.css'"", ""new_string"": ""import { customTags, filledNotes, formatDuration, withNote } from './format.ts'\nimport { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'\nimport './newProjectPage.css'""}"
+"17b37e96-9fa3-4ccc-8364-d5dce3f75d88:0","2026-12-06T09:24:23.578Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"5cf756d0-3551-4b5b-923d-f7e599d55346:0","2026-12-06T09:24:24.805Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\"" && cat > msg-d4.txt <<'EOF'\nfix(client): add a skip link and match the phone header's tab order\n\nA \""Skip to content\"" link is now the first Tab stop in the signed-in\nshell. It shows on focus and moves focus to the page's <main> (given\nid=\""main-content\"" and tabIndex=-1 when used, since each page renders its\nown <main>).\n\nAt 560px and below the main links no longer jump below your name and\nSign out; the bar shows name, links, then your name and Sign out, the\norder Tab visits them. The desktop bar is unchanged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd ec-a11y && F=\""client/src/components/Layout.tsx client/src/index.css client/src/App.test.tsx\"" && git add $F && git commit -q -F ../msg-d4.txt -- $F; git log --oneline -5""}"
+"0d6f37d0-92e2-4d67-b425-a05b36d8a4fc:0","2026-12-06T09:24:26.571Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src\"" && grep -n \""label\"" components/TagPicker.tsx components/NoteInput.tsx | head; python - <<'EOF'\np='projects/projectPage.css'; s=open(p,encoding='utf-8',newline='').read()\na=\""\""\"".pp-edit .reauth {\n  max-width: 36rem;\n  margin-top: 12px;\n}\n\""\""\""\nassert a in s\ns=s.replace(a,\""\""\"".pp-edit label:not(.skill-choice) {\n  font-weight: 600;\n  font-size: 0.9rem;\n}\n\n.pp-edit .reauth {\n  margin-top: 12px;\n}\n\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF""}"
+"ed40fa31-f7ef-41bb-95b8-238cf8d18bc1:0","2026-12-06T09:24:26.882Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","components/TagPicker.tsx:16:  /** What one entry is called, e.g. ""genre""; used in the warning and the description label. */
+components/TagPicker.tsx:48:          <label key={tag} className=""skill-choice"">
+components/TagPicker.tsx:51:          </label>
+components/NoteInput.tsx:2:// (""cello"", ""Shoegaze""). It is a label only: matching ignores it.
+components/NoteInput.tsx:18:      <label htmlFor={id}>Describe {entry}</label>"
+"acf3738f-ca69-4c87-962a-3e1b3bb97dfc:0","2026-12-06T09:24:27.515Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""export const BPM_INVALID = `BPM must be a whole number from ${BPM_MIN} to ${BPM_MAX}.`\n\ntype Step = 'track' | 'details' | 'review' | 'published'"", ""new_string"": ""export const BPM_INVALID = `BPM must be a whole number from ${BPM_MIN} to ${BPM_MAX}.`\nexport const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'\nexport const LEAVE_PROMPT =\n  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'\n\ntype Step = 'track' | 'details' | 'review' | 'published'\n\n/** The step the address asks for; the first step has no ?step. */\nfunction requestedStep(step: string | null): Step {\n  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'\n}\n\nconst stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)\n\n/** Marks a history entry this page pushed, so its own Back can go back to it. */\ninterface StepState {\n  pushedByPage?: boolean\n}""}"
+"135f69b7-e051-44b3-8760-f8d76557f8b2:0","2026-12-06T09:24:27.547Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"5c74cb66-7ab0-48ca-ac8e-1430dd52c532:0","2026-12-06T09:24:28.363Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now BPM parsing in validate/toRequest."
+"ab7d4561-b06e-4e56-b07d-29e80e5c5d70:0","2026-12-06T09:24:33.957Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""function validate(d: Details): DetailErrors {\n  const errors: DetailErrors = {}\n  const title = d.title.trim()\n  if (!title) errors.title = TITLE_REQUIRED\n  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`\n  if (d.bpm.trim()) {\n    const bpm = Number(d.bpm)\n    if (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX) errors.bpm = BPM_INVALID\n  }"", ""new_string"": ""/** Unsaved work worth asking about before leaving: anything typed or picked. */\nconst isEmpty = (d: Details) => JSON.stringify(d) === JSON.stringify(EMPTY_DETAILS)\n\n/**\n * The BPM as it will be saved: undefined when left blank, NaN when the text is\n * not a number (`1e`, `-`), so validation reports it instead of dropping it.\n */\nfunction bpmOf(d: Details): number | undefined {\n  const text = d.bpm.trim()\n  return text ? Number(text) : undefined\n}\n\nfunction validate(d: Details): DetailErrors {\n  const errors: DetailErrors = {}\n  const title = d.title.trim()\n  if (!title) errors.title = TITLE_REQUIRED\n  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`\n  const bpm = bpmOf(d)\n  if (bpm !== undefined && (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) errors.bpm = BPM_INVALID""}"
+"98218864-f728-4951-ad2a-9f9464ac6d71:0","2026-12-06T09:24:33.980Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"3a6361c1-ecf3-4634-beda-2de92e481943:0","2026-12-06T09:24:35.907Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""  const moodNote = d.moods.includes(OTHER) ? d.moodNote.trim() : ''\n  return {"", ""new_string"": ""  const moodNote = d.moods.includes(OTHER) ? d.moodNote.trim() : ''\n  const bpm = bpmOf(d)\n  return {""}"
+"35e3d53f-246a-47d1-b5d7-b4e50bab980f:0","2026-12-06T09:24:35.933Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"534a6da4-718b-46cb-b8cd-d47859b9624c:0","2026-12-06T09:24:37.557Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""    ...(d.bpm.trim() ? { bpm: Number(d.bpm) } : {}),"", ""new_string"": ""    ...(bpm === undefined ? {} : { bpm }),""}"
+"1d6bb94f-acff-49d1-9fcb-9ba7dc32a97d:0","2026-12-06T09:24:37.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"09f27be5-91bc-4a3c-aa68-da2eba1b6440:0","2026-12-06T09:24:39.759Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-newproj/client\"" && grep -n \""export default function NewProjectPage\\|// ---- render ----\"" src/projects/NewProjectPage.tsx"", ""description"": ""Locate component body bounds""}"
+"2f5879e3-d324-4617-b213-376705486d62:0","2026-12-06T09:24:39.882Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","155:export default function NewProjectPage() {
+293:  // ---- render ----"
