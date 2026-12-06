@@ -63,6 +63,7 @@ export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
 export interface RecordingDto {
   id: string
   ownerId: string
+  kind: RecordingKind
   /** Present in list responses. */
   ownerDisplayName?: string
   /** The uploaded file's name; present only on the caller's own recordings. */
@@ -81,7 +82,11 @@ export interface RecordingDto {
 
 /** POST /api/recordings body. */
 export interface CreateUploadRequest {
+  /** Absent means audio. */
+  kind?: RecordingKind
+  /** Required for audio; for MIDI and text the server picks the type and ignores this. */
   contentType: string
+  /** Bytes, up to the kind's limit in UPLOAD_LIMITS. */
   size: number
   /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
   name?: string

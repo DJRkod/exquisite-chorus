@@ -399799,3 +399799,871 @@ src/midi/PianoRoll.tsx:13:17: warning react(only-export-components): Fast refres
 "1fd74629-1bd5-4424-b138-387b57d239ce:0","2026-12-06T23:08:11.540Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && npx oxlint; echo \""exit $?\""""}"
 "58eb1605-d7af-4bb6-af76-708b65f3bbc5:0","2026-12-06T23:08:12.781Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","exit 0"
 "48de2e94-8f04-47af-932d-f2f1f09e176e:0","2026-12-06T23:08:18.693Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-3.txt\"" <<'EOF'\nfeat(client): read MIDI files and draw them as a piano roll\n\nA small Standard MIDI File reader returns ticks per quarter note, the\nnotes (pitch, start, length, velocity, track) and the first time\nsignature. It handles running status (kept across meta events, as many\nsequencers write it), note-on with velocity 0, sysex and meta events, and\nnotes left open at a track's end. Format 2 files, SMPTE timing and damaged\ndata throw a MidiParseError so the caller can offer the download instead.\n\nThe piano roll lays notes on a beat grid, so tempo never distorts them,\nspans only the pitches used, and draws at most 10,000 notes. It sits in a\nfixed-height, focusable, horizontally scrolling region named for the file,\nwith a summary line such as \""3 notes · 1 bar · C4–E4\"", in the app's theme\ncolors.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && git add client/src/midi && git commit -q -F \""$S/msg-midi-3.txt\"" -- client/src/midi; git log --oneline -1 --stat | tail -9""}"
+"75d41b2c-5310-424d-a957-1bec2e12f21d:0","2026-12-06T23:08:43.359Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 22548 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+ client/src/midi/PianoRoll.test.tsx      |  55 +++++
+ client/src/midi/PianoRoll.tsx           |  53 +++++
+ client/src/midi/parseMidi.test.ts       | 151 +++++++++++++
+ client/src/midi/parseMidi.ts            | 160 ++++++++++++++
+ client/src/midi/pianoRoll.css           |  47 ++++
+ client/src/midi/pianoRollLayout.test.ts |  92 ++++++++
+ client/src/midi/pianoRollLayout.ts      |  87 ++++++++
+ llm_logs_raburt3.csv                    | 368 ++++++++++++++++++++++++++++++++
+ 8 files changed, 1013 insertions(+)"
+"29e7bb1e-7bf7-473d-b920-51165cfd3903:0","2026-12-06T23:08:44.284Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now U3: server recordings. Let me read the routes, model and s3."
+"dcf6ed9e-8690-40ca-9c83-0d15023413ae:0","2026-12-06T23:08:45.289Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/src\"" && cat recordings/recording.model.ts recordings/routes.ts""}"
+"19758fa3-34b9-4516-bb2a-ab75ded0da37:0","2026-12-06T23:08:45.397Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Recording metadata (R3): the audio itself lives only in S3. A recording is
+// `pending` from presign until confirm promotes its object to `audio/` (KTD8).
+// JSON serialization never includes S3 keys.
+import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'
+import type { FileFormat } from '@exquisite-chorus/shared/fileSniff'
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+
+export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected', 'deleting']
+
+export interface RecordingFields {
+  owner: Types.ObjectId
+  status: RecordingStatus
+  /** `pending/{userId}/{uuid}`: where the browser uploads. */
+  pendingKey: string
+  /** `audio/{userId}/{uuid}`: set when the recording becomes ready. */
+  key?: string
+  contentType: string
+  size?: number
+  durationMs?: number
+  /** The uploaded file's name, shown only to the owner. */
+  name?: string
+  /** The project whose version uses this recording; set by the projects API's claim. */
+  project?: Types.ObjectId
+  /** The container its first bytes showed on confirm, e.g. `wav` or `webm`. Never sent to clients. */
+  format?: FileFormat
+  /** When the leftover sweep next looks at it (see sweep.ts); absent on recordings it never touches. */
+  sweepAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+const recordingSchema = new Schema<RecordingFields>(
+  {
+    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    status: { type: String, enum: RECORDING_STATUSES, required: true, default: 'pending' },
+    pendingKey: { type: String, required: true },
+    key: { type: String, unique: true, sparse: true },
+    contentType: { type: String, required: true },
+    size: { type: Number },
+    durationMs: { type: Number },
+    name: { type: String },
+    project: { type: Schema.Types.ObjectId },
+    format: { type: String },
+    sweepAt: { type: Date },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      versionKey: false,
+      transform: (_doc, ret): RecordingDto => toRecordingDto(ret as unknown as RecordingFields & { _id: unknown }),
+    },
+  },
+)
+
+recordingSchema.index({ status: 1, createdAt: -1 })
+recordingSchema.index({ sweepAt: 1 }, { sparse: true })
+
+export const Recording = model<RecordingFields>('Recording', recordingSchema)
+
+export type RecordingDocument = HydratedDocument<RecordingFields>
+
+/**
+ * The client-facing shape, from a document or a lean object. The name is
+ * included only when `viewerId` is the owner, so other users never see it.
+ */
+export function toRecordingDto(
+  rec: Pick<
+    RecordingFields,
+    'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+  > & {
+    _id: unknown
+  },
+  { ownerDisplayName, viewerId }: { ownerDisplayName?: string; viewerId?: string } = {},
+): RecordingDto {
+  const showName = rec.name !== undefined && viewerId !== undefined && viewerId === String(rec.owner)
+  return {
+    id: String(rec._id),
+    ownerId: String(rec.owner),
+    ...(ownerDisplayName === undefined ? {} : { ownerDisplayName }),
+    ...(showName ? { name: rec.name } : {}),
+    status: rec.status,
+    contentType: rec.contentType,
+    size: rec.size ?? null,
+    durationMs: rec.durationMs ?? null,
+    inProject: rec.project != null,
+    createdAt: new Date(rec.createdAt).toISOString(),
+  }
+}
+// /api/recordings: presign an upload, confirm it against S3, list the
+// caller's ready recordings, issue playback URLs, and let owners delete their
+// own. Every route needs a session.
+import { randomUUID } from 'node:crypto'
+import type {
+  CreateUploadRequest,
+  CreateUploadResponse,
+  PlaybackUrlResponse,
+  RecordingDto,
+} from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { Router, type Response } from 'express'
+import { Types } from 'mongoose'
+import { requireAuth } from '../auth/guards.js'
+import { field, flag, HttpError, respond } from '../http.js'
+import { reserveDaily } from '../limits/dailyLimit.js'
+import { Contribution } from '../models/contribution.model.js'
+import { Project } from '../models/project.model.js'
+import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
+import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
+import { removeRecording } from './removal.js'
+import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
+
+export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
+export const CONTENT_TYPE_MAX = 100
+export const DURATION_MAX_MS = 30 * 60 * 1000
+export const LIST_LIMIT = 100
+export const USED_IN_PROJECT = 'Used in a project'
+/** Longer names are cut to this many characters, not rejected. */
+export const NAME_MAX = 200
+
+function isAudioType(value: unknown): value is string {
+  return typeof value === 'string' && va
+[... truncated, 14132 characters total]"
+"bf257e8b-dd66-4f20-97d5-4381801d5d69:0","2026-12-06T23:08:47.735Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/src\"" && sed -n 40,140p storage/s3.ts; grep -n \""RecordingDto\\|CreateUploadRequest\\|recordings\"" ../../shared/src/index.ts""}"
+"38da83aa-8f17-43a7-9518-57f5174a93ec:0","2026-12-06T23:08:47.867Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  /** Identifies this version of the object, so later reads can insist on the same bytes. */
+  etag?: string
+}
+
+export interface Storage {
+  presignUpload(input: { key: string; contentType: string }): Promise<{
+    url: string
+    fields: Record<string, string>
+  }>
+  /** Throws the SDK's NotFound when the object is missing (see isMissingObject). */
+  headObject(key: string): Promise<ObjectInfo>
+  /**
+   * The object's first `bytes` bytes; throws NoSuchKey when it is missing (see
+   * isMissingObject), and PreconditionFailed when `etag` no longer matches (see isChangedObject).
+   */
+  readHead(key: string, bytes: number, etag?: string): Promise<Uint8Array>
+  /** Copies `fromKey` to `toKey`; with `etag`, only if the source is still that version. */
+  promote(fromKey: string, toKey: string, etag?: string): Promise<void>
+  deleteObject(key: string): Promise<void>
+  presignPlayback(key: string): Promise<{ url: string; expiresAt: string }>
+}
+
+function encodeKey(key: string): string {
+  return key.split('/').map(encodeURIComponent).join('/')
+}
+
+export function s3Storage(client: S3Client, bucket: string): Storage {
+  return {
+    async presignUpload({ key, contentType }) {
+      return createPresignedPost(client, {
+        Bucket: bucket,
+        Key: key,
+        Conditions: [
+          ['content-length-range', 1, MAX_UPLOAD_BYTES],
+          ['eq', '$Content-Type', contentType],
+          { key },
+        ],
+        Fields: { 'Content-Type': contentType },
+        Expires: UPLOAD_POLICY_SECONDS,
+      })
+    },
+
+    async headObject(key) {
+      const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+      return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? '', etag: head.ETag }
+    },
+
+    async readHead(key, bytes, etag) {
+      const res = await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=0-${bytes - 1}`, IfMatch: etag }),
+      )
+      return res.Body ? res.Body.transformToByteArray() : new Uint8Array()
+    },
+
+    async promote(fromKey, toKey, etag) {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket: bucket,
+          Key: toKey,
+          CopySource: `${encodeURIComponent(bucket)}/${encodeKey(fromKey)}`,
+          CopySourceIfMatch: etag,
+        }),
+      )
+    },
+
+    async deleteObject(key) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
+    },
+
+    async presignPlayback(key) {
+      const expiresAt = new Date(Date.now() + PLAYBACK_URL_SECONDS * 1000).toISOString()
+      const url = await getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+        expiresIn: PLAYBACK_URL_SECONDS,
+      })
+      return { url, expiresAt }
+    },
+  }
+}
+
+/** True for the SDK errors S3 returns when an object does not exist. */
+export function isMissingObject(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false
+  const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: number } }
+  return name === 'NotFound' || name === 'NoSuchKey' || $metadata?.httpStatusCode === 404
+}
+
+/** True for the SDK error S3 returns when an If-Match condition fails: the object was replaced. */
+export function isChangedObject(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false
+  const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: number } }
+  return name === 'PreconditionFailed' || $metadata?.httpStatusCode === 412
+}
+16:  CreateUploadRequest,
+19:  RecordingDto,
+21:} from './recordings.js'"
+"06ae7b64-daab-4dbf-8b59-905d01875610:0","2026-12-06T23:08:58.479Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/test\"" && wc -l recordings.test.ts && grep -n \""^describe\\|^  describe\\|^function\\|^async function\\|^const\\|^let\\|^beforeEach\\|^import\"" recordings.test.ts | head -80""}"
+"edfc9cd8-3685-48c1-a287-3a63599bbd82:0","2026-12-06T23:08:58.623Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1012 recordings.test.ts
+1:import {
+10:import { mockClient } from 'aws-sdk-client-mock'
+11:import mongoose from 'mongoose'
+12:import request from 'supertest'
+13:import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+14:import { createApp } from '../src/app.js'
+15:import { User } from '../src/auth/user.model.js'
+16:import { loadConfig } from '../src/config.js'
+17:import { USAGE_WINDOW_MS } from '../src/limits/usage.model.js'
+18:import { Contribution } from '../src/models/contribution.model.js'
+19:import { Recording } from '../src/recordings/recording.model.js'
+20:import { NAME_MAX } from '../src/recordings/routes.js'
+21:import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
+22:import { s3Storage } from '../src/storage/s3.js'
+24:const BUCKET = 'chorus-audio'
+25:const REGION = 'us-east-2'
+26:const MAX_BYTES = 100 * 1024 * 1024
+27:const HOUR = 60 * 60 * 1000
+28:const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: REGION })
+32:const s3 = new S3Client({
+37:const s3Mock = mockClient(s3)
+39:function makeApp() {
+43:const alice = { email: '[redacted-email]', password: 'correct horse', displayName: 'Alice' }
+44:const bob = { email: '[redacted-email]', password: 'battery staple', displayName: 'Bob' }
+46:async function signedIn(app: ReturnType<typeof makeApp>, user = alice) {
+52:function decodePolicy(fields: Record<string, string>) {
+60:const M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+63:function mockHead(head: Uint8Array | string) {
+68:const ETAG = '""5d41402abc4b2a76b9719d911017c592""'
+70:function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
+77:function notFound() {
+82:async function presign(agent: request.Agent, contentType = 'audio/mp4', size = 5 * 1024 * 1024) {
+93:beforeEach(() => {
+101:describe('POST /api/recordings (presign)', () => {
+165:describe('POST /api/recordings/:id/confirm', () => {
+471:describe('GET /api/recordings', () => {
+534:describe('recording names', () => {
+599:describe('GET /api/recordings/:id/playback-url', () => {
+689:describe('DELETE /api/recordings/:id', () => {
+887:describe('without a configured bucket', () => {
+901:describe('the leftover sweep', () => {"
+"581b596e-048e-4101-8969-b922634f315f:0","2026-12-06T23:09:00.368Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/test\"" && sed -n 1,240p recordings.test.ts""}"
+"17658f38-2a38-4e12-b6e3-e90918ca15de:0","2026-12-06T23:09:00.475Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  NoSuchKey,
+  NotFound,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { mockClient } from 'aws-sdk-client-mock'
+import mongoose from 'mongoose'
+import request from 'supertest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { USAGE_WINDOW_MS } from '../src/limits/usage.model.js'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Recording } from '../src/recordings/recording.model.js'
+import { NAME_MAX } from '../src/recordings/routes.js'
+import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
+import { s3Storage } from '../src/storage/s3.js'
+
+const BUCKET = 'chorus-audio'
+const REGION = 'us-east-2'
+const MAX_BYTES = 100 * 1024 * 1024
+const HOUR = 60 * 60 * 1000
+const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: REGION })
+
+// Fake credentials: presigning is pure local crypto, and every command sent
+// through the client is intercepted by aws-sdk-client-mock. No network.
+const s3 = new S3Client({
+  region: REGION,
+  credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+})
+const s3Mock = mockClient(s3)
+
+function makeApp() {
+  return createApp(config, { clientDist: null, bcryptRounds: 4, s3 })
+}
+
+const alice = { email: '[redacted-email]', password: 'correct horse', displayName: 'Alice' }
+const bob = { email: '[redacted-email]', password: 'battery staple', displayName: 'Bob' }
+
+async function signedIn(app: ReturnType<typeof makeApp>, user = alice) {
+  const agent = request.agent(app)
+  const res = await agent.post('/api/auth/signup').send(user).expect(201)
+  return { agent, userId: res.body.data.id as string }
+}
+
+function decodePolicy(fields: Record<string, string>) {
+  return JSON.parse(Buffer.from(fields.Policy, 'base64').toString('utf8')) as {
+    expiration: string
+    conditions: unknown[]
+  }
+}
+
+/** A minimal hand-built MP4 (M4A) header, the start of a stored audio object. */
+const M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+
+/** Answers GetObject with `head` as the object's first bytes. */
+function mockHead(head: Uint8Array | string) {
+  const bytes = typeof head === 'string' ? new TextEncoder().encode(head) : head
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => bytes } } as never)
+}
+
+const ETAG = '""5d41402abc4b2a76b9719d911017c592""'
+
+function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
+  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType, ETag: ETAG })
+  mockHead(head)
+  s3Mock.on(CopyObjectCommand).resolves({})
+  s3Mock.on(DeleteObjectCommand).resolves({})
+}
+
+function notFound() {
+  return new NotFound({ $metadata: { httpStatusCode: 404 }, message: 'NotFound' })
+}
+
+/** Creates a pending recording through the API; returns its id and pending key. */
+async function presign(agent: request.Agent, contentType = 'audio/mp4', size = 5 * 1024 * 1024) {
+  const res = await agent.post('/api/recordings').send({ contentType, size }).expect(201)
+  const id = res.body.data.recordingId as string
+  const doc = await Recording.findById(id)
+  return { id, pendingKey: doc!.pendingKey, res }
+}
+
+beforeAll(async () => {
+  await Promise.all([User.init(), Recording.init(), Contribution.init()])
+})
+
+beforeEach(() => {
+  s3Mock.reset()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('POST /api/recordings (presign)', () => {
+  it('returns 201 with a presigned POST whose policy pins size, exact type and a pending key', async () => {
+    const { agent, userId } = await signedIn(makeApp())
+    const contentType = 'audio/webm;codecs=opus'
+    const res = await agent.post('/api/recordings').send({ contentType, size: 12345 })
+    expect(res.status).toBe(201)
+
+    const { recordingId, url, fields } = res.body.data
+    expect(mongoose.isValidObjectId(recordingId)).toBe(true)
+    expect(url).toBe(`https://${BUCKET}.s3.${REGION}.amazonaws.com/`)
+    expect(fields.key).toMatch(new RegExp(`^pending/${userId}/[0-9a-f-]{36}$`))
+    expect(fields['Content-Type']).toBe(contentType)
+    expect(fields['X-Amz-Signature']).toMatch(/^[0-9a-f]{64}$/)
+
+    const policy = decodePolicy(fields)
+    expect(policy.conditions).toContainEqual(['content-length-range', 1, MAX_BYTES])
+    expect(policy.conditions).toContainEqual(['eq', '$Content-Type', contentType])
+    expect(policy.conditions).toContainEqual({ key: fields.key })
+    expect(policy.conditions).toContainEqual({ bucket: BUCKET })
+    const expiresIn = Date.parse(policy.expiration) - Date.now()
+    expect(expiresIn).toBeGreaterThan(290_000)
+    expect(expiresIn).toBeLessThanOrEqual(300_000)
+
+    const doc = await Recording.findById(record
+[... truncated, 9736 characters total]"
+"06d036f1-a364-4d49-b9c7-88c06e204b7b:0","2026-12-06T23:09:03.344Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/test\"" && sed -n 471,535p recordings.test.ts; sed -n 599,690p recordings.test.ts""}"
+"f6c1963a-0d04-48b6-b60d-9af785551d46:0","2026-12-06T23:09:03.471Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","describe('GET /api/recordings', () => {
+  it(""lists only the caller's ready recordings, newest first, never another user's"", async () => {
+    const app = makeApp()
+    const { agent: a, userId: aliceId } = await signedIn(app, alice)
+    const { agent: b } = await signedIn(app, bob)
+    mockStoredObject(1000, 'audio/mp4')
+
+    const older = await presign(a)
+    await a.post(`/api/recordings/${older.id}/confirm`).send({}).expect(200)
+    const theirs = await presign(b)
+    await b.post(`/api/recordings/${theirs.id}/confirm`).send({}).expect(200)
+    const newer = await presign(a)
+    await a.post(`/api/recordings/${newer.id}/confirm`).send({}).expect(200)
+    await presign(a) // stays pending
+    await Recording.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(older.id) },
+      { $set: { createdAt: new Date(Date.now() - 60_000) } },
+    )
+
+    const res = await a.get('/api/recordings')
+    expect(res.status).toBe(200)
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual([newer.id, older.id])
+    expect(res.body.data[0]).toMatchObject({ ownerId: aliceId, ownerDisplayName: 'Alice', status: 'ready' })
+    expect(JSON.stringify(res.body)).not.toMatch(/pendingKey|""key""|pending\//)
+  })
+
+  it('returns 401 without a session', async () => {
+    expect((await request(makeApp()).get('/api/recordings')).status).toBe(401)
+  })
+
+  it('lists only my ready recordings with mine=true, including inProject', async () => {
+    const app = makeApp()
+    const { agent: a } = await signedIn(app, alice)
+    const { agent: b } = await signedIn(app, bob)
+    mockStoredObject(1000, 'audio/mp4')
+    const attached = await presign(a)
+    await a.post(`/api/recordings/${attached.id}/confirm`).send({}).expect(200)
+    const loose = await presign(a)
+    await a.post(`/api/recordings/${loose.id}/confirm`).send({}).expect(200)
+    await presign(a) // stays pending
+    const theirs = await presign(b)
+    await b.post(`/api/recordings/${theirs.id}/confirm`).send({}).expect(200)
+    await Recording.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(attached.id) },
+      { $set: { project: new mongoose.Types.ObjectId() } },
+    )
+
+    const mine = await a.get('/api/recordings?mine=true').expect(200)
+    expect(mine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+    expect(mine.body.data.map((r: { inProject: boolean }) => r.inProject)).toEqual([false, true])
+    // The flag is still accepted, but every list is the caller's own.
+    const all = await a.get('/api/recordings').expect(200)
+    expect(all.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+    const notMine = await a.get('/api/recordings?mine=false').expect(200)
+    expect(notMine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+  })
+
+  it('rejects a mine value that is not true or false', async () => {
+    const { agent } = await signedIn(makeApp())
+    expect((await agent.get('/api/recordings?mine=maybe').expect(400)).body.message).toMatch(/mine/)
+  })
+})
+
+describe('recording names', () => {
+  async function upload(agent: request.Agent, body: Record<string, unknown>) {
+describe('GET /api/recordings/:id/playback-url', () => {
+  it('returns a presigned GET for the audio/ key expiring in about an hour', async () => {
+    const app = makeApp()
+    const { agent, userId } = await signedIn(app, alice)
+    const { id, pendingKey } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+
+    // The owner may play their own recording before it joins a project.
+    const res = await agent.get(`/api/recordings/${id}/playback-url`)
+    expect(res.status).toBe(200)
+
+    const url = new URL(res.body.data.url)
+    expect(url.host).toBe(`${BUCKET}.s3.${REGION}.amazonaws.com`)
+    expect(url.pathname).toBe(`/audio/${userId}/${pendingKey.split('/').pop()}`)
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('3600')
+    expect(url.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/)
+
+    const expiresIn = Date.parse(res.body.data.expiresAt) - Date.now()
+    expect(expiresIn).toBeGreaterThan(3590_000)
+    expect(expiresIn).toBeLessThanOrEqual(3600_000)
+  })
+
+  /** A confirmed recording owned by the agent's user. */
+  async function readyRecording(agent: request.Agent) {
+    mockStoredObject(1000, 'audio/mp4')
+    const { id } = await presign(agent)
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    return id
+  }
+
+  it(""returns 404 for another user's recording that is in no project"", async () => {
+    const app = makeApp()
+    const { agent: owner } = await signedIn(app, alice)
+    const { agent: other } = await signedIn(app, bob)
+    const id = await readyRecording(owner)
+
+    const res = await other.get(`/api/recordings/${id}/playback-url`)
+    expect(res.status).toBe(404)
+    expect(res.body.message).toBe('Recording not found')
+  })
+
+  it(""plays another user
+[... truncated, 7450 characters total]"
+"119d2877-2213-410a-8967-e03102ffbc15:0","2026-12-06T23:09:06.616Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/test\"" && sed -n 887,1012p recordings.test.ts""}"
+"2c5207ea-ba13-4753-ae77-fe2fd5009567:0","2026-12-06T23:09:06.719Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","describe('without a configured bucket', () => {
+  it('boots, and recording routes return a 503 envelope', async () => {
+    const app = createApp(loadConfig({ NODE_ENV: 'test' }), { clientDist: null, bcryptRounds: 4 })
+    expect((await request(app).get('/api/health')).status).toBe(200)
+
+    const { agent } = await signedIn(app)
+    const res = await agent.post('/api/recordings').send({ contentType: 'audio/mp4', size: 1000 })
+    expect(res.status).toBe(503)
+    expect(res.body).toEqual({ message: 'Audio storage is not configured', data: null })
+    expect((await agent.get('/api/recordings')).status).toBe(503)
+    expect(await Recording.countDocuments()).toBe(0)
+  })
+})
+
+describe('the leftover sweep', () => {
+  const storage = s3Storage(s3, BUCKET)
+  const past = () => new Date(Date.now() - 1000)
+
+  /** A recording as the API leaves it, made directly so no upload request starts a sweep of its own. */
+  async function recording(status: 'pending' | 'rejected' | 'ready', fields: Record<string, unknown> = {}) {
+    const owner = new mongoose.Types.ObjectId()
+    const uuid = crypto.randomUUID()
+    return Recording.create({
+      owner,
+      status,
+      pendingKey: `pending/${owner}/${uuid}`,
+      ...(status === 'ready' ? { key: `audio/${owner}/${uuid}` } : {}),
+      contentType: 'audio/wav',
+      sweepAt: past(),
+      ...fields,
+    })
+  }
+
+  const deletedKeys = () => s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
+
+  beforeEach(() => {
+    s3Mock.on(DeleteObjectCommand).resolves({})
+  })
+
+  it('removes a pending recording past its time: its pending object and its document', async () => {
+    const rec = await recording('pending')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a rejected recording past its time', async () => {
+    const rec = await recording('rejected')
+    await sweepRecordings(storage)
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a ready recording no version uses: its pending key, its audio and its document', async () => {
+    const rec = await recording('ready')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('finishes an owner delete that failed and left the recording hidden', async () => {
+    const rec = await recording('ready', { status: 'deleting' })
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('keeps an attached recording and its audio, deleting only a form posted again after confirm', async () => {
+    const rec = await recording('ready', { project: new mongoose.Types.ObjectId() })
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    const kept = await Recording.findById(rec._id).lean()
+    expect(kept).toMatchObject({ status: 'ready', key: rec.key })
+    expect(kept?.sweepAt).toBeUndefined()
+  })
+
+  it('leaves a recording before its time, and one made before the sweep existed', async () => {
+    const early = await recording('ready', { sweepAt: new Date(Date.now() + HOUR) })
+    const older = await recording('pending', { sweepAt: undefined })
+    await sweepRecordings(storage)
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    expect(await Recording.countDocuments({ _id: { $in: [early._id, older._id] } })).toBe(2)
+  })
+
+  it('deletes no audio when a project claims the recording between the sweep reading and marking it', async () => {
+    const rec = await recording('ready')
+    const project = new mongoose.Types.ObjectId()
+    const original = Recording.updateOne.bind(Recording)
+    vi.spyOn(Recording, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      Recording.collection
+        .updateOne({ _id: rec._id }, { $set: { project } })
+        .then(() => original(...args))) as unknown as typeof Recording.updateOne)
+
+    await sweepRecordings(storage)
+    expect(deletedKeys()).not.toContain(rec.key)
+    expect(await Recording.findById(rec._id).lean()).toMatchObject({ status: 'ready', project })
+  })
+
+  it('logs an S3 failure without failing the upload request, and retries on a later sweep', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rec = await recording('pending')
+    s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 hiccup'))
+    const { agent } = await signedIn(makeApp())
+
+    await agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 1000 }).expect(201)
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining(String(rec._id)), expect.any(Error)))
+    expect(await Recording.findById(rec._id)).not.toBeNull()
+
+    s3Mock.on(DeleteObjectCommand).resolves({})
+    await sweepRecord
+[... truncated, 5754 characters total]"
+"b48223e7-1ace-41be-ab82-c135ff403a91:0","2026-12-06T23:09:07.377Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now writing U3 tests."
+"6324166c-f5fd-4d97-b63f-a7b0cdddc2f9:0","2026-12-06T23:09:31.336Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/test\"" && cat >> recordings.test.ts <<'EOF'\n\ndescribe('MIDI and text files', () => {\n  /** A minimal hand-built Standard MIDI File: header, then one track with middle C on and off. */\n  const MIDI_HEAD = Uint8Array.from([\n    ...Buffer.from('MThd'), 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0,\n    ...Buffer.from('MTrk'), 0, 0, 0, 13, 0x00, 0x90, 0x3c, 0x64, 0x83, 0x60, 0x80, 0x3c, 0x00, 0x00, 0xff, 0x2f, 0x00,\n  ])\n  const PNG_HEAD = Uint8Array.from([0x89, ...Buffer.from('PNG'), 0x0d, 0x0a, 0x1a, 0x0a])\n  const TEXT_TYPE = 'text/plain; charset=utf-8'\n\n  async function presignKind(agent: request.Agent, kind: string, size = 2000, contentType?: string) {\n    const res = await agent.post('/api/recordings').send({ kind, size, ...(contentType ? { contentType } : {}) }).expect(201)\n    return res.body.data as { recordingId: string; fields: Record<string, string> }\n  }\n\n  /** Uploads and confirms a file of `kind` whose stored bytes are `head`; returns its id. */\n  async function readyFile(agent: request.Agent, kind: 'midi' | 'text', head: Uint8Array | string) {\n    const { recordingId } = await presignKind(agent, kind)\n    mockStoredObject(2000, kind === 'midi' ? 'audio/midi' : TEXT_TYPE, head)\n    await agent.post(`/api/recordings/${recordingId}/confirm`).send({}).expect(200)\n    return recordingId\n  }\n\n  it('signs a MIDI upload for audio/midi up to 1 MiB, whatever type the browser sent', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { recordingId, fields } = await presignKind(agent, 'midi', 3000, 'audio/x-midi')\n    expect(fields['Content-Type']).toBe('audio/midi')\n    const policy = decodePolicy(fields)\n    expect(policy.conditions).toContainEqual(['content-length-range', 1, 1024 * 1024])\n    expect(policy.conditions).toContainEqual(['eq', '$Content-Type', 'audio/midi'])\n    expect(await Recording.findById(recordingId).lean()).toMatchObject({ kind: 'midi', contentType: 'audio/midi' })\n  })\n\n  it('signs a text upload for UTF-8 plain text up to 100 KiB', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { fields } = await presignKind(agent, 'text', 100 * 1024)\n    expect(fields['Content-Type']).toBe(TEXT_TYPE)\n    expect(decodePolicy(fields).conditions).toContainEqual(['content-length-range', 1, 100 * 1024])\n  })\n\n  it.each([\n    ['a text file of 100 KiB and 1 byte', { kind: 'text', size: 100 * 1024 + 1 }],\n    ['a MIDI file over 1 MiB', { kind: 'midi', size: 1024 * 1024 + 1 }],\n    ['an unknown kind', { kind: 'pdf', size: 1000, contentType: 'audio/mp4' }],\n  ])('refuses %s with 400', async (_name, body) => {\n    const { agent } = await signedIn(makeApp())\n    expect((await agent.post('/api/recordings').send(body)).status).toBe(400)\n    expect(await Recording.countDocuments()).toBe(0)\n  })\n\n  it('confirms a MIDI upload whose bytes are MIDI', async () => {\n    const { agent } = await signedIn(makeApp())\n    const id = await readyFile(agent, 'midi', MIDI_HEAD)\n    const doc = await Recording.findById(id).lean()\n    expect(doc).toMatchObject({ status: 'ready', kind: 'midi', format: 'midi' })\n  })\n\n  it('confirms a text upload whose bytes are UTF-8 text, and returns its kind', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { recordingId } = await presignKind(agent, 'text')\n    mockStoredObject(2000, TEXT_TYPE, 'Verse 1\\nla la la\\n')\n    const res = await agent.post(`/api/recordings/${recordingId}/confirm`).send({}).expect(200)\n    expect(res.body.data).toMatchObject({ kind: 'text', status: 'ready', contentType: TEXT_TYPE })\n  })\n\n  it.each([\n    ['a \""MIDI\"" upload whose bytes are a PNG', 'midi', 'audio/midi', PNG_HEAD, /MIDI/],\n    ['a \""text\"" upload containing NUL bytes', 'text', TEXT_TYPE, 'lyrics\\u0000\\u0000binary', /text/],\n    ['a \""text\"" upload whose bytes are MIDI', 'text', TEXT_TYPE, MIDI_HEAD, /text/],\n    ['a MIDI upload stored with another content type', 'midi', 'text/plain', MIDI_HEAD, /MIDI/],\n  ])('rejects %s with 422 and deletes the pending object', async (_name, kind, storedType, head, message) => {\n    const { agent } = await signedIn(makeApp())\n    const { recordingId } = await presignKind(agent, kind)\n    const pendingKey = (await Recording.findById(recordingId))!.pendingKey\n    mockStoredObject(2000, storedType, head)\n    const res = await agent.post(`/api/recordings/${recordingId}/confirm`).send({})\n    expect(res.status).toBe(422)\n    expect(res.body.message).toMatch(message)\n    expect((await Recording.findById(recordingId))?.status).toBe('rejected')\n    expect(s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)).toEqual([pendingKey])\n    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)\n  })\n\n  it('rejects a text file that grew past 100 KiB before confirm', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { recordingId } = await presignKind(agent, 'text')\n    mockStoredObject(100 * 1024 + 1, TEXT_TYPE, 'lyrics')\n    expect((await agent.post(`/api/recordings/${recordingId}/confirm`).send({})).status).toBe(422)\n  })\n\n  it('still refuses a MIDI file sent as audio', async () => {\n    const { agent } = await signedIn(makeApp())\n    const { id } = await presign(agent, 'audio/midi', 2000)\n    mockStoredObject(2000, 'audio/midi', MIDI_HEAD)\n    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})\n    expect(res.status).toBe(422)\n    expect(res.body.message).toMatch(/audio/)\n  })\n\n  it('lists only audio: MIDI and text files never appear in the recordings list', async () => {\n    const { agent } = await signedIn(makeApp())\n    await readyFile(agent, 'midi', MIDI_HEAD)\n    await readyFile(agent, 'text', 'lyrics')\n    mockStoredObject(1000, 'audio/mp4')\n    const { id: audio } = await presign(agent)\n    await agent.post(`/api/recordings/${audio}/confirm`).send({}).expect(200)\n\n    const res = await agent.get('/api/recordings').expect(200)\n    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual([audio])\n    expect(res.body.data[0].kind).toBe('audio')\n  })\n\n  it('treats a recording stored before kinds existed as audio', async () => {\n    const { agent } = await signedIn(makeApp())\n    mockStoredObject(1000, 'audio/mp4')\n    const { id } = await presign(agent)\n    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)\n    await Recording.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $unset: { kind: '' } })\n\n    const res = await agent.get('/api/recordings').expect(200)\n    expect(res.body.data.map((r: { id: string; kind: string }) => [r.id, r.kind])).toEqual([[id, 'audio']])\n  })\n\n  it(\""plays another user's attachment once a published version links it, and 404 before\"", async () => {\n    const app = makeApp()\n    const { agent: owner } = await signedIn(app, alice)\n    const { agent: other } = await signedIn(app, bob)\n    const midi = await readyFile(owner, 'midi', MIDI_HEAD)\n    expect((await other.get(`/api/recordings/${midi}/playback-url`)).status).toBe(404)\n\n    const project = new mongoose.Types.ObjectId()\n    await Recording.updateOne({ _id: midi }, { $set: { project } })\n    await mongoose.connection.collection('projects').insertOne({ _id: project, currentVersion: 2 })\n    await Contribution.create({\n      project,\n      contributor: new mongoose.Types.ObjectId(),\n      version: 2,\n      parentVersion: 1,\n      attachments: [new mongoose.Types.ObjectId(midi)],\n    })\n    expect((await other.get(`/api/recordings/${midi}/playback-url`)).status).toBe(200)\n  })\n})\nEOF\ncd .. && npx vitest run test/recordings.test.ts -t \""MIDI and text\"" 2>&1 | grep -E \""Tests |✓|×\"" | head -30""}"
+"1db38eca-83bb-444d-85dd-17997e6ce717:0","2026-12-06T23:09:34.990Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × signs a MIDI upload for audio/midi up to 1 MiB, whatever type the browser sent 74ms
+     × signs a text upload for UTF-8 plain text up to 100 KiB 14ms
+     × refuses an unknown kind with 400 17ms
+     × confirms a MIDI upload whose bytes are MIDI 13ms
+     × confirms a text upload whose bytes are UTF-8 text, and returns its kind 12ms
+     × rejects a ""MIDI"" upload whose bytes are a PNG with 422 and deletes the pending object 13ms
+     × rejects a ""text"" upload containing NUL bytes with 422 and deletes the pending object 12ms
+     × rejects a ""text"" upload whose bytes are MIDI with 422 and deletes the pending object 11ms
+     × rejects a MIDI upload stored with another content type with 422 and deletes the pending object 11ms
+     × rejects a text file that grew past 100 KiB before confirm 11ms
+     × lists only audio: MIDI and text files never appear in the recordings list 11ms
+     × treats a recording stored before kinds existed as audio 27ms
+     × plays another user's attachment once a published version links it, and 404 before 16ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  13 failed | 3 passed | 75 skipped (91)"
+"50ee564e-a92f-4f85-a131-d0c42afded95:0","2026-12-06T23:09:38.531Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server/src\"" && cat models/contribution.model.ts; grep -rn \""presignUpload\"" --include=*.ts .. | grep -v node_modules""}"
+"cbe8149a-919f-4b2d-85ba-f0d83ac972f6:0","2026-12-06T23:09:38.667Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// One version of a project's mix. Version 1 is the owner's original track,
+// created together with the project; every later version is a contribution
+// someone submitted (""pass an amended track on to new contributors""). The
+// version history the project page shows is these documents, newest first.
+//
+// `recording` stays optional: the recording endpoints (upload/confirm) already
+// exist, and a contribution links to one once that wiring is built; a lyrics
+// contribution may carry only a note.
+import type { ContributionDto, ContributionLevels, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { LEVEL_SCALES, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+import type { StoredNotes } from '../notes.js'
+import { textLimit } from '../text.js'
+
+export const NOTE_MAX = 500
+export const ORIGINAL_TRACK_NOTE = 'Original track'
+
+export interface ContributionFields extends ContributionLevels {
+  project: Types.ObjectId
+  contributor: Types.ObjectId
+  /** 1 = the owner's original track; one document per version. */
+  version: number
+  /** Absent on legacy entries; null for the original, otherwise an older version. */
+  parentVersion?: number | null
+  approved?: boolean
+  skillsAdded?: Skill[]
+  /**
+   * What this version still needs, controlled by its author. Absent on
+   * versions saved before versions had their own needs; versionNeeds.ts
+   * derives those.
+   */
+  needs?: Skill[]
+  /** Typed descriptions of Other entries in `needs`, keyed by entry. */
+  needNotes?: StoredNotes
+  /** What changed in this version, e.g. 'Added brushed drums'. */
+  note?: string
+  /** The Recording behind this version, once an upload is attached. */
+  recording?: Types.ObjectId
+  createdAt: Date
+  updatedAt: Date
+}
+
+const contributionSchema = new Schema<ContributionFields>(
+  {
+    project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
+    contributor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    version: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    parentVersion: {
+      type: Number,
+      validate: {
+        validator(this: ContributionFields, parent: number | null) {
+          return this.version === 1
+            ? parent === null
+            : parent !== null && Number.isSafeInteger(parent) && parent >= 1 && parent < this.version
+        },
+        message: 'Parent must be null for the original or an earlier version',
+      },
+    },
+    approved: { type: Boolean, default: false },
+    skillsAdded: { type: [String], enum: [...SKILLS], default: [] },
+    // No default: an absent list marks a version saved before this field.
+    needs: { type: [String], enum: [...SKILLS], default: undefined },
+    needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
+    // How the version was made, as its sender stated; absent when not stated.
+    postProcessing: { type: String, enum: [...LEVEL_SCALES.postProcessing] },
+    effects: { type: String, enum: [...LEVEL_SCALES.effects] },
+    ai: { type: String, enum: [...LEVEL_SCALES.ai] },
+    note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },
+    recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      versionKey: false,
+      transform: (_doc, ret): ContributionDto =>
+        toContributionDto(ret as unknown as ContributionFields & { _id: unknown }),
+    },
+  },
+)
+
+// A real unique index (KTD13): a project can hold each version number once,
+// so concurrent submissions cannot create two v2s.
+contributionSchema.index({ project: 1, version: 1 }, { unique: true })
+
+// Backs the My projects list of a user's versions on other projects.
+contributionSchema.index({ contributor: 1, createdAt: -1 })
+
+export const Contribution = model<ContributionFields>('Contribution', contributionSchema)
+
+export type ContributionDocument = HydratedDocument<ContributionFields>
+
+/**
+ * The client-facing shape, from a document or a lean object. A version's needs
+ * are included only when given, already resolved (versionNeeds.ts), because
+ * not every response shows them.
+ */
+export function toContributionDto(
+  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded' | keyof ContributionLevels> & {
+    _id: unknown
+  },
+  contributorDisplayName?: string,
+  needs?: { needs: Skill[]; needNotes: SkillNotes },
+): ContributionDto {
+  return {
+    id: String(contribution._id),
+    projectId: String(contribution.project),
+    contributorId: String(contribution.contributor),
+    ...(contributorDisplayName === undefined ? {} : { contributorDisplayName }),
+    version: contribution.version,
+    // Legacy seed data had only consecutive version numbers. Do not require a migration.
+    parentVersion: contribution.version === 1 ? null : (contribut
+[... truncated, 5925 characters total]"
+"ccc35b57-ffa4-49d0-bfcd-4250e6f647c7:0","2026-12-06T23:09:39.441Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Implementing U3 server changes."
+"9810dc33-1049-43aa-9c58-b505c9f99ae5:0","2026-12-06T23:09:53.285Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../u3.py <<'PYEOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\n\n# shared DTO and request\np='shared/src/recordings.ts'\nsub(p,\""\""\""export interface RecordingDto {\n  id: string\n  ownerId: string\""\""\"",\""\""\""export interface RecordingDto {\n  id: string\n  ownerId: string\n  kind: RecordingKind\""\""\"")\nsub(p,\""\""\""export interface CreateUploadRequest {\n  contentType: string\n  size: number\""\""\"",\""\""\""export interface CreateUploadRequest {\n  /** Absent means audio. */\n  kind?: RecordingKind\n  /** Required for audio; for MIDI and text the server picks the type and ignores this. */\n  contentType: string\n  /** Bytes, up to the kind's limit in UPLOAD_LIMITS. */\n  size: number\""\""\"")\n\n# s3\np='server/src/storage/s3.ts'\nsub(p,\""import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'\\n\"",\""\"")\nsub(p,\""  presignUpload(input: { key: string; contentType: string }): Promise<{\"",\""  /** A form for one upload of exactly `contentType`, from 1 byte to `maxBytes`. */\\n  presignUpload(input: { key: string; contentType: string; maxBytes: number }): Promise<{\"")\nsub(p,\""\""\""    async presignUpload({ key, contentType }) {\""\""\"",\""\""\""    async presignUpload({ key, contentType, maxBytes }) {\""\""\"")\nsub(p,\""['content-length-range', 1, MAX_UPLOAD_BYTES],\"",\""['content-length-range', 1, maxBytes],\"")\n\n# model\np='server/src/recordings/recording.model.ts'\nsub(p,\""\""\""// Recording metadata (R3): the audio itself lives only in S3.\""\""\"",\""\""\""// Recording metadata (R3): the file itself lives only in S3. Most recordings\n// are audio mixes; MIDI and text files are recordings too, attached to a\n// version beside its mix.\""\""\"")\nsub(p,\""\""\""import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'\nimport type { FileFormat } from '@exquisite-chorus/shared/fileSniff'\n\""\""\"",\""\""\""import type { RecordingDto, RecordingKind, RecordingStatus } from '@exquisite-chorus/shared'\nimport type { FileFormat } from '@exquisite-chorus/shared/fileSniff'\nimport { RECORDING_KINDS } from '@exquisite-chorus/shared/recordings'\n\""\""\"")\nsub(p,\""\""\""  owner: Types.ObjectId\n  status: RecordingStatus\n\""\""\"",\""\""\""  owner: Types.ObjectId\n  /** Absent on recordings saved before kinds existed, which are all audio (see AUDIO_KIND). */\n  kind?: RecordingKind\n  status: RecordingStatus\n\""\""\"")\nsub(p,\""\""\""    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },\n\""\""\"",\""\""\""    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },\n    kind: { type: String, enum: RECORDING_KINDS },\n\""\""\"")\nsub(p,\""\""\""export type RecordingDocument = HydratedDocument<RecordingFields>\n\""\""\"",\""\""\""export type RecordingDocument = HydratedDocument<RecordingFields>\n\n/** Matches audio in a query: older recordings have no `kind` at all. */\nexport const AUDIO_KIND = { $in: ['audio', null] }\n\""\""\"")\nsub(p,\""\""\""    RecordingFields,\n    'owner' | 'status'\""\""\"",\""\""\""    RecordingFields,\n    'owner' | 'kind' | 'status'\""\""\"")\nsub(p,\""\""\""    ownerId: String(rec.owner),\n\""\""\"",\""\""\""    ownerId: String(rec.owner),\n    kind: rec.kind ?? 'audio',\n\""\""\"")\n\n# contribution model: attachments\np='server/src/models/contribution.model.ts'\nsub(p,\""\""\""  /** The Recording behind this version, once an upload is attached. */\n  recording?: Types.ObjectId\n\""\""\"",\""\""\""  /** The audio mix behind this version; absent on versions that carry only MIDI or text files. */\n  recording?: Types.ObjectId\n  /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */\n  attachments?: Types.ObjectId[]\n\""\""\"")\nsub(p,\""\""\""    recording: { type: Schema.Types.ObjectId, ref: 'Recording' },\n  },\""\""\"",\""\""\""    recording: { type: Schema.Types.ObjectId, ref: 'Recording' },\n    attachments: { type: [{ type: Schema.Types.ObjectId, ref: 'Recording' }], default: undefined },\n  },\""\""\"")\nsub(p,\""\""\""// Backs the My projects list of a user's versions on other projects.\ncontributionSchema.index({ contributor: 1, createdAt: -1 })\""\""\"",\""\""\""// Backs the My projects list of a user's versions on other projects.\ncontributionSchema.index({ contributor: 1, createdAt: -1 })\n\n// Finds the version that links an attachment, to decide who may open it.\ncontributionSchema.index({ attachments: 1 }, { sparse: true })\""\""\"")\nPYEOF\npython ../u3.py && grep -n \""RecordingDto\\|RecordingKind\\|AttachmentKind\"" shared/src/index.ts""}"
+"bb1c1ff1-ec37-4abd-86a2-d07603564e0d:0","2026-12-06T23:09:53.669Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","19:  RecordingDto,"
+"da686a3d-7e17-40ff-b8a3-eb1cf26197c1:0","2026-12-06T23:09:55.172Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -n 1,40p shared/src/index.ts""}"
+"23aeaba8-42b5-444d-86d3-2a68ac860501:0","2026-12-06T23:09:55.274Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// API payload types shared by client and server.
+// Types only: this package has no build step and no runtime code, so consumers
+// must use `import type { ... } from '@exquisite-chorus/shared'`.
+
+/** Every API response body has this shape. */
+export interface ApiEnvelope<T> {
+  message: string
+  data: T
+}
+
+export type { PublicUser, SignInRequest, SignUpRequest, UpdateSkillsRequest } from './auth.js'
+export type { MusicianDto } from './friends.js'
+export type { DailyAllowanceDto } from './limits.js'
+export type {
+  ConfirmUploadRequest,
+  CreateUploadRequest,
+  CreateUploadResponse,
+  PlaybackUrlResponse,
+  RecordingDto,
+  RecordingStatus,
+} from './recordings.js'
+export type {
+  ContributionDto,
+  ContributionLevels,
+  CreateContributionRequest,
+  CreateProjectRequest,
+  MyContributionDto,
+  ProjectDto,
+  ProjectStatus,
+  TagOptionsDto,
+  UpdateProjectRequest,
+  UpdateVersionNeedsRequest,
+} from './projects.js'
+// The vocabulary's runtime lists (SKILLS, GENRES, ...) are NOT re-exported
+// here: the root entry stays types-only. Import values from
+// '@exquisite-chorus/shared/vocabulary' instead.
+export type {
+  AiLevel,
+  EffectsLevel,
+  Genre,"
+"3fbbb504-902e-4074-a4c5-3712c806a070:0","2026-12-06T23:09:56.027Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the routes."
+"21af457e-9f77-4882-8cde-19cecc83da6f:0","2026-12-06T23:10:18.777Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../u3b.py <<'PYEOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='shared/src/index.ts'\nsub(p,\""\""\""  PlaybackUrlResponse,\n  RecordingDto,\n  RecordingStatus,\n} from './recordings.js'\""\""\"",\""\""\""  AttachmentKind,\n  PlaybackUrlResponse,\n  RecordingDto,\n  RecordingKind,\n  RecordingStatus,\n} from './recordings.js'\""\""\"")\np='server/src/recordings/routes.ts'\nsub(p,\""\""\""import type {\n  CreateUploadRequest,\n  CreateUploadResponse,\n  PlaybackUrlResponse,\n  RecordingDto,\n} from '@exquisite-chorus/shared'\nimport { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'\nimport { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\""\""\"",\""\""\""import type {\n  CreateUploadRequest,\n  CreateUploadResponse,\n  PlaybackUrlResponse,\n  RecordingDto,\n  RecordingKind,\n} from '@exquisite-chorus/shared'\nimport { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'\nimport { ATTACHMENT_CONTENT_TYPES, RECORDING_KINDS, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'\""\""\"")\nsub(p,\""\""\""import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'\""\""\"",\""\""\""import { AUDIO_KIND, Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'\""\""\"")\nsub(p,\""\""\""function isValidSize(value: unknown): value is number {\n  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_UPLOAD_BYTES\n}\n\nfunction parseCreateUpload(body: unknown): CreateUploadRequest {\n  const contentType = field(body, 'contentType')\n  const size = field(body, 'size')\n  if (!isAudioType(contentType)) {\n    throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)\n  }\n  if (!isValidSize(size)) {\n    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${MAX_UPLOAD_BYTES}`)\n  }\n  const name = optionalName(body)\n  return { contentType, size, ...(name === undefined ? {} : { name }) }\n}\""\""\"",\""\""\""function isValidSize(value: unknown, kind: RecordingKind): value is number {\n  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= UPLOAD_LIMITS[kind].bytes\n}\n\n/** Audio keeps the browser's audio/ type; MIDI and text always get the server's. */\nfunction isAcceptableType(value: unknown, kind: RecordingKind): boolean {\n  return kind === 'audio' ? isAudioType(value) : value === ATTACHMENT_CONTENT_TYPES[kind]\n}\n\n/** Why confirm refused a file, naming what it had to be. */\nconst REJECTED: Record<RecordingKind, string> = {\n  audio: `Upload must be an audio file from 1 byte to ${UPLOAD_LIMITS.audio.label}`,\n  midi: `Upload must be a MIDI file from 1 byte to ${UPLOAD_LIMITS.midi.label}`,\n  text: `Upload must be plain UTF-8 text from 1 byte to ${UPLOAD_LIMITS.text.label}`,\n}\n\nfunction parseKind(body: unknown): RecordingKind {\n  const kind = field(body, 'kind')\n  if (kind === undefined) return 'audio'\n  if (!RECORDING_KINDS.includes(kind as RecordingKind)) {\n    throw new HttpError(400, `kind must be one of ${RECORDING_KINDS.join(', ')}`)\n  }\n  return kind as RecordingKind\n}\n\nfunction parseCreateUpload(body: unknown): CreateUploadRequest & { kind: RecordingKind } {\n  const kind = parseKind(body)\n  const size = field(body, 'size')\n  let contentType = field(body, 'contentType')\n  if (kind !== 'audio') contentType = ATTACHMENT_CONTENT_TYPES[kind]\n  else if (!isAudioType(contentType)) {\n    throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)\n  }\n  if (!isValidSize(size, kind)) {\n    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${UPLOAD_LIMITS[kind].bytes}`)\n  }\n  const name = optionalName(body)\n  return { kind, contentType: contentType as string, size, ...(name === undefined ? {} : { name }) }\n}\""\""\"")\nsub(p,\""\""\""function isAcceptableObject(info: ObjectInfo): boolean {\n  return isValidSize(info.size) && isAudioType(info.contentType)\n}\n\nasync function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {\n  if (rec.owner.equals(viewer)) return true\n  if (!rec.project) return false\n  const [project, version] = await Promise.all([\n    Project.findById(rec.project, { currentVersion: 1 }).lean(),\n    Contribution.findOne({ project: rec.project, recording: rec._id }, { version: 1 }).lean(),\n  ])\""\""\"",\""\""\""function isAcceptableObject(info: ObjectInfo, kind: RecordingKind): boolean {\n  return isValidSize(info.size, kind) && isAcceptableType(info.contentType, kind)\n}\n\n/** The owner always; anyone else once a published version links it as its mix or an attachment. */\nasync function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {\n  if (rec.owner.equals(viewer)) return true\n  if (!rec.project) return false\n  const [project, version] = await Promise.all([\n    Project.findById(rec.project, { currentVersion: 1 }).lean(),\n    Contribution.findOne(\n      { project: rec.project, $or: [{ recording: rec._id }, { attachments: rec._id }] },\n      { version: 1 },\n    ).lean(),\n  ])\""\""\"")\nsub(p,\""\""\""    const rec = await Recording.create({\n      owner,\n      status: 'pending',\""\""\"",\""\""\""    const rec = await Recording.create({\n      owner,\n      kind: input.kind,\n      status: 'pending',\""\""\"")\nsub(p,\""\""\""    const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })\""\""\"",\""\""\""    const { url, fields } = await storage.presignUpload({\n      key: pendingKey,\n      contentType: input.contentType,\n      maxBytes: UPLOAD_LIMITS[input.kind].bytes,\n    })\""\""\"")\nsub(p,\""\""\""    const { pendingKey } = rec\n\""\""\"",\""\""\""    const { pendingKey } = rec\n    const kind = rec.kind ?? 'audio'\n\""\""\"")\nsub(p,\""\""\""      throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)\n    }\n    if (!isAcceptableObject(info)) return reject()\""\""\"",\""\""\""      throw new HttpError(422, REJECTED[kind])\n    }\n    if (!isAcceptableObject(info, kind)) return reject()\""\""\"")\nsub(p,\""\""\""    // The declared type can be anything audio/; the first bytes must be audio too.\""\""\"",\""\""\""    // The declared type says little; the first bytes must show the recording's kind.\""\""\"")\nsub(p,\""\""\""    if (sniffed?.kind !== 'audio') return reject()\""\""\"",\""\""\""    if (sniffed?.kind !== kind) return reject()\""\""\"")\nsub(p,\""\""\""        ...(durationMs === undefined ? {} : { durationMs }),\""\""\"",\""\""\""        ...(durationMs === undefined || kind !== 'audio' ? {} : { durationMs }),\""\""\"")\nsub(p,\""\""\""  // Always the caller's own recordings. `mine` is still validated so older\n  // clients keep working, but it no longer changes the result.\n  router.get('/recordings', async (req, res) => {\n    flag(req.query.mine, 'mine')\n    const recs = await Recording.find({ status: 'ready', owner: req.user!._id })\""\""\"",\""\""\""  // Always the caller's own audio: MIDI and text files only ever appear on\n  // the version they were sent with. `mine` is still validated so older\n  // clients keep working, but it no longer changes the result.\n  router.get('/recordings', async (req, res) => {\n    flag(req.query.mine, 'mine')\n    const recs = await Recording.find({ status: 'ready', owner: req.user!._id, kind: AUDIO_KIND })\""\""\"")\nPYEOF\npython ../u3b.py && head -3 server/src/recordings/routes.ts && npm run typecheck 2>&1 | grep -E \""error\"" | head""}"
+"287401e9-ed2f-4c29-887c-462bdfd756f6:0","2026-12-06T23:10:25.634Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// /api/recordings: presign an upload, confirm it against S3, list the
+// caller's ready recordings, issue playback URLs, and let owners delete their
+// own. Every route needs a session.
+src/recordings/routes.ts(256,34): error TS2769: No overload matches this call.
+  Overload 1 of 9, '(filter?: _QueryFilter<{ kind: NonNullable<FileKind | undefined>; format: NonNullable<FileFormat | undefined>; status: NonNullable<RecordingStatus>; ... 10 more ...; sweepAt: Date; }> | undefined, projection?: ProjectionType<...> | ... 1 more ... | undefined, options?: (QueryOptions<...> & Abortable) | undefined): Query<...>', gave the following error.
+  Overload 2 of 9, '(filter?: Query<any, any, {}, unknown, ""find"", Record<string, never>, unknown> | undefined, projection?: ProjectionType<RecordingFields> | null | undefined, options?: (QueryOptions<...> & Abortable) | undefined): Query<...>', gave the following error.
+src/recordings/routes.ts(261,51): error TS2345: Argument of type '(RecordingFields & { _id: ObjectId; } & { __v: number; }) | Omit<RecordingFields & { _id: ObjectId; } & { __v: number; }, never> | Pick<...>' is not assignable to parameter of type 'Pick<RecordingFields, ""kind"" | ""status"" | ""name"" | ""size"" | ""owner"" | ""createdAt"" | ""project"" | ""contentType"" | ""durationMs""> & { _id: unknown; }'.
+npm error Lifecycle script `typecheck` failed with error:
+npm error code 2
+npm error path C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\***\scratchpad\ec-midi\server
+npm error workspace @exquisite-chorus/[redacted-email]
+npm error location C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\***\scratchpad\ec-midi\server
+npm error command failed"
+"92b076ad-8403-44bd-882c-d2d5ab10ebb5:0","2026-12-06T23:10:31.511Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../u3c.py <<'PYEOF'\np='server/src/recordings/recording.model.ts'\ns=open(p,encoding='utf-8').read()\na=\""\""\""/** Matches audio in a query: older recordings have no `kind` at all. */\nexport const AUDIO_KIND = { $in: ['audio', null] }\n\""\""\""\nb=\""\""\""/** Matches audio in a query, including older recordings that have no `kind` at all. */\nexport const AUDIO_KIND: { $nin: RecordingKind[] } = { $nin: ['midi', 'text'] }\n\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../u3c.py && npm run typecheck 2>&1 | grep -E \""error\"" | head -5; cd server && npx vitest run test/recordings.test.ts 2>&1 | grep -E \""Tests |×\"" | head -30""}"
+"1a428b9e-36f6-4595-801b-bc0a338af70b:0","2026-12-06T23:10:42.935Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × promotes a valid upload: copy then delete, status ready, key under audio/ 28ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 90 passed (91)"
+"6afd8458-3711-4ee8-9691-735014bfb33d:0","2026-12-06T23:10:48.275Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../u3d.py <<'PYEOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\nsub('server/src/recordings/recording.model.ts',\""export const AUDIO_KIND: { $nin: RecordingKind[] } = { $nin: ['midi', 'text'] }\"",\""export const AUDIO_KIND = { $nin: RECORDING_KINDS.filter((kind) => kind !== 'audio') }\"")\nsub('server/test/recordings.test.ts',\""\""\""    expect(res.body.data).toEqual({\n      id,\n      ownerId: userId,\n      status: 'ready',\""\""\"",\""\""\""    expect(res.body.data).toEqual({\n      id,\n      ownerId: userId,\n      kind: 'audio',\n      status: 'ready',\""\""\"")\nPYEOF\npython ../u3d.py && npm run typecheck 2>&1 | grep -E \""error\"" | head -5; cd server && npx vitest run 2>&1 | grep -E \""Tests |×|FAIL\"" | head -30""}"
+"43cd6d48-8121-4013-a7d3-ee667d9d57bc:0","2026-12-06T23:11:04.748Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  512 passed (512)"
+"bd0cabde-72eb-4116-9efb-a05c144dbbe9:0","2026-12-06T23:11:08.214Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && grep -n \""^#\"" docs/api.md | head -60; grep -n \""recordings\"" docs/api.md | head -40""}"
+"65431f44-7a76-449b-bc99-56f617b5b937:0","2026-12-06T23:11:08.378Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1:# Exquisite Chorus API integration guide
+5:## Common conventions
+13:## Endpoint reference
+41:### Authentication and picker options
+49:### Audio upload (before project or contribution submission)
+59:### Daily limits
+65:### Create a project
+89:### Browse and filter projects
+107:### Open a project and show version history
+113:### Submit a contribution
+132:### Contribution levels
+144:### Exquisite versions
+148:### Approve or unapprove a version
+152:### Version needs
+160:### Edit, close or reopen
+164:## Error handling
+179:## Integration checks
+24:| POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
+25:| POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
+26:| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready recordings) |
+27:| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's audio) | 200, `PlaybackUrlResponse` |
+28:| DELETE `/api/recordings/:id` | No body, owner only | 204, empty |
+51:1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). The stored type decides whether a version's audio counts as lossless (see Exquisite versions below). ALAC and AAC files share `audio/mp4` and `audio/x-m4a`, so when an MP4 file holds ALAC, declare it as `audio/mp4;codecs=alac`; the app's upload pages read the file to do this.
+53:3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ ""durationMs"": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: ""ready""`. Confirm checks the stored file's first bytes as well as its size and type: anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type.
+55:5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 ""Recording not found"", the same as for a recording that does not exist.
+56:6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
+57:7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 ""Used in a project"". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
+61:Each account may make at most 50 upload requests (`POST /api/recordings`) and publish at most 20 new projects and new versions combined (`POST /api/projects` plus `POST /api/projects/:id/contributions`) in any rolling 24 hours. Going over answers 429 with a message that names the limit and the wait (""You can upload again in about 3 hours.""), and a `Retry-After` header in seconds. Nothing already uploaded is lost: a recording uploaded for a refused publish stays ready to send once the wait is over. Every upload request counts, even one whose upload is never finished. A publish that fails for any other reason (400, 404, 409) does not count.
+109:`GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.
+146:A version is Exquisite when all of these hold: its recording's declared type is lossless (`audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave`, `audio/flac`, `audio/x-flac`, `audio/aiff`, `audio/x-aiff`, or `audio/mp4` / `audio/x-m4a` with `codecs=alac`; case and spaces don't matter); its `postProcessing`, `effects` and `ai` are all stated and `ai` is `None`; and its project has a `musicalKey`, a `bpm`, at least one genre and at least one mood. Nothing is stored: the server works it out on every read, so clearing a tag removes the badge at once. Browser recordings (`audio/webm`, `audio/ogg`) never qualify. The rule is `i
+[... truncated, 5130 characters total]"
+"b1890e29-780f-458c-9277-f745e33140fe:0","2026-12-06T23:11:11.226Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\docs\\api.md"", ""offset"": 49, ""limit"": 10}"
+"3bfa7a19-c933-4a08-b7b6-655aa016bd82:0","2026-12-06T23:11:11.245Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","49	### Audio upload (before project or contribution submission)
+50	
+51	1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). The stored type decides whether a version's audio counts as lossless (see Exquisite versions below). ALAC and AAC files share `audio/mp4` and `audio/x-m4a`, so when an MP4 file holds ALAC, declare it as `audio/mp4;codecs=alac`; the app's upload pages read the file to do this.
+52	2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes, so start the POST as soon as the response arrives.
+53	3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ ""durationMs"": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: ""ready""`. Confirm checks the stored file's first bytes as well as its size and type: anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type.
+54	4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user. An unused upload does not last: one never confirmed is removed an hour after the upload request, and a ready recording no version uses is removed 48 hours after confirm (or after a failed project or contribution let it go).
+55	5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 ""Recording not found"", the same as for a recording that does not exist.
+56	6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
+57	7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 ""Used in a project"". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
+58	"
+"c3227519-e372-40c2-b921-050baf6097d7:0","2026-12-06T23:11:20.642Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../u3doc.py <<'PYEOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='docs/api.md'\nsub(p,\""\""\""### Audio upload (before project or contribution submission)\n\""\""\"",\""\""\""### Audio, MIDI and text upload (before project or contribution submission)\n\nEvery uploaded file is a recording with a `kind`: `audio` (a mix), `midi` (a Standard MIDI File, `.mid`/`.midi`) or `text` (plain UTF-8 text such as lyrics, `.txt`). They all go through the steps below. `RecordingDto.kind` reports it; recordings stored before kinds existed are `audio`.\n\""\""\"")\nsub(p,\""\""\""(use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).\""\""\"",\""\""\""(use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). For a MIDI or text file send `{ \""kind\"": \""midi\"", \""size\"": 2000 }` or `{ \""kind\"": \""text\"", \""size\"": 2000 }`: the server ignores any `contentType` and signs the upload as `audio/midi` or `text/plain; charset=utf-8`, and the size limit is 1 MiB for MIDI and 100 KiB for text. An unknown `kind` or a size over the kind's limit returns 400.\""\""\"")\nsub(p,\""\""\""anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type.\""\""\"",\""\""\""anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type. A MIDI upload must start with a MIDI header (`MThd`, format 0 to 2, at least one track) followed by a track chunk (`MTrk`); a text upload must be UTF-8 (a leading byte order mark is fine) with no control characters other than tab, line feed and carriage return. Each kind must match what was asked for, so a MIDI file sent as `audio` is refused, and the 422 message names the kind (\""Upload must be a MIDI file from 1 byte to 1 MB\"", \""Upload must be plain UTF-8 text from 1 byte to 100 KB\""). Duration is kept only for audio.\""\""\"")\nsub(p,\""\""\""6. `GET /api/recordings` lists only the caller's own ready recordings, newest first.\""\""\"",\""\""\""6. `GET /api/recordings` lists only the caller's own ready audio recordings, newest first. MIDI and text files never appear here; they show only on the version they were sent with.\""\""\"")\nsub(p,\""\""\""Anyone else can play it only once a published version uses it (its version number\""\""\"",\""\""\""Anyone else can play it only once a published version uses it as its mix or one of its attachments (its version number\""\""\"")\nPYEOF\npython ../u3doc.py && sed -n 26,28p docs/api.md""}"
+"89fd1385-733b-438c-ba1b-65ba812944ee:0","2026-12-06T23:11:21.010Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready recordings) |
+| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's audio) | 200, `PlaybackUrlResponse` |
+| DELETE `/api/recordings/:id` | No body, owner only | 204, empty |"
+"3cc3643a-c915-4ba3-b25f-ed2b471223b5:0","2026-12-06T23:11:23.477Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -i \""s/(up to 100 of the caller's own ready recordings) |/(up to 100 of the caller's own ready audio recordings) |/; s/| None (owner, or a published version's audio) |/| None (owner, or a published version's mix or attachment) |/\"" docs/api.md && sed -n 26,27p docs/api.md && npx oxlint 2>&1 | tail -2""}"
+"24bb5519-1939-4a89-a69a-8c92be996e09:0","2026-12-06T23:11:24.830Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready audio recordings) |
+| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's mix or attachment) | 200, `PlaybackUrlResponse` |
+[This command modified 1 file you've previously read: ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\docs\api.md. Call Read before editing.]"
+"39c94141-0968-473f-9e49-a15be211cd55:0","2026-12-06T23:11:32.152Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-4.txt\"" <<'EOF'\nfeat(server): upload MIDI and text files as recordings of their own kind\n\nPOST /api/recordings takes an optional kind (audio, midi or text). MIDI\nand text uploads are signed for the server's own content type (audio/midi\nor UTF-8 plain text) and their kind's size limit, 1 MiB and 100 KiB, so\nthe browser's claimed type no longer matters. Confirm checks the stored\nobject against that kind: size, type, and a head sniff that must name the\nsame kind, so a renamed PNG or a binary file sent as text is rejected with\na message naming the kind, and a MIDI file sent as audio is still refused.\n\nThe recordings list stays audio only, and a published version's\nattachments become playable by others just like its mix. Recordings saved\nbefore kinds existed read as audio.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""shared/src/recordings.ts shared/src/index.ts server/src/storage/s3.ts server/src/recordings/recording.model.ts server/src/recordings/routes.ts server/src/models/contribution.model.ts server/test/recordings.test.ts docs/api.md\"" && git add $F && git commit -q -F \""$S/msg-midi-4.txt\"" -- $F; git log --oneline -1; git status --short""}"

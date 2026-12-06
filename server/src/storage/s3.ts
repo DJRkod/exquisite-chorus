@@ -11,7 +11,6 @@ import {
 } from '@aws-sdk/client-s3'
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'
 import type { Config } from '../config.js'
 
 /**
@@ -42,7 +41,8 @@ export interface ObjectInfo {
 }
 
 export interface Storage {
-  presignUpload(input: { key: string; contentType: string }): Promise<{
+  /** A form for one upload of exactly `contentType`, from 1 byte to `maxBytes`. */
+  presignUpload(input: { key: string; contentType: string; maxBytes: number }): Promise<{
     url: string
     fields: Record<string, string>
   }>
@@ -65,12 +65,12 @@ function encodeKey(key: string): string {
 
 export function s3Storage(client: S3Client, bucket: string): Storage {
   return {
-    async presignUpload({ key, contentType }) {
+    async presignUpload({ key, contentType, maxBytes }) {
       return createPresignedPost(client, {
         Bucket: bucket,
         Key: key,
         Conditions: [
-          ['content-length-range', 1, MAX_UPLOAD_BYTES],
+          ['content-length-range', 1, maxBytes],
           ['eq', '$Content-Type', contentType],
           { key },
         ],

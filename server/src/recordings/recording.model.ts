@@ -1,14 +1,19 @@
-// Recording metadata (R3): the audio itself lives only in S3. A recording is
+// Recording metadata (R3): the file itself lives only in S3. Most recordings
+// are audio mixes; MIDI and text files are recordings too, attached to a
+// version beside its mix. A recording is
 // `pending` from presign until confirm promotes its object to `audio/` (KTD8).
 // JSON serialization never includes S3 keys.
-import type { RecordingDto, RecordingStatus } from '@exquisite-chorus/shared'
+import type { RecordingDto, RecordingKind, RecordingStatus } from '@exquisite-chorus/shared'
 import type { FileFormat } from '@exquisite-chorus/shared/fileSniff'
+import { RECORDING_KINDS } from '@exquisite-chorus/shared/recordings'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
 export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected', 'deleting']
 
 export interface RecordingFields {
   owner: Types.ObjectId
+  /** Absent on recordings saved before kinds existed, which are all audio (see AUDIO_KIND). */
+  kind?: RecordingKind
   status: RecordingStatus
   /** `pending/{userId}/{uuid}`: where the browser uploads. */
   pendingKey: string
@@ -32,6 +37,7 @@ export interface RecordingFields {
 const recordingSchema = new Schema<RecordingFields>(
   {
     owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    kind: { type: String, enum: RECORDING_KINDS },
     status: { type: String, enum: RECORDING_STATUSES, required: true, default: 'pending' },
     pendingKey: { type: String, required: true },
     key: { type: String, unique: true, sparse: true },
@@ -59,6 +65,9 @@ export const Recording = model<RecordingFields>('Recording', recordingSchema)
 
 export type RecordingDocument = HydratedDocument<RecordingFields>
 
+/** Matches audio in a query, including older recordings that have no `kind` at all. */
+export const AUDIO_KIND = { $nin: RECORDING_KINDS.filter((kind) => kind !== 'audio') }
+
 /**
  * The client-facing shape, from a document or a lean object. The name is
  * included only when `viewerId` is the owner, so other users never see it.
@@ -66,7 +75,7 @@ export type RecordingDocument = HydratedDocument<RecordingFields>
 export function toRecordingDto(
   rec: Pick<
     RecordingFields,
-    'owner' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
   > & {
     _id: unknown
   },
@@ -76,6 +85,7 @@ export function toRecordingDto(
   return {
     id: String(rec._id),
     ownerId: String(rec.owner),
+    kind: rec.kind ?? 'audio',
     ...(ownerDisplayName === undefined ? {} : { ownerDisplayName }),
     ...(showName ? { name: rec.name } : {}),
     status: rec.status,

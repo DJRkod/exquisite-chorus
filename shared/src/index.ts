@@ -15,8 +15,10 @@ export type {
   ConfirmUploadRequest,
   CreateUploadRequest,
   CreateUploadResponse,
+  AttachmentKind,
   PlaybackUrlResponse,
   RecordingDto,
+  RecordingKind,
   RecordingStatus,
 } from './recordings.js'
 export type {

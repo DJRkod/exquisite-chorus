@@ -7,9 +7,10 @@ import type {
   CreateUploadResponse,
   PlaybackUrlResponse,
   RecordingDto,
+  RecordingKind,
 } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { ATTACHMENT_CONTENT_TYPES, RECORDING_KINDS, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -18,7 +19,7 @@ import { reserveDaily } from '../limits/dailyLimit.js'
 import { Contribution } from '../models/contribution.model.js'
 import { Project } from '../models/project.model.js'
 import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
-import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
+import { AUDIO_KIND, Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
 import { removeRecording } from './removal.js'
 import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
 
@@ -34,21 +35,44 @@ function isAudioType(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
 }
 
-function isValidSize(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_UPLOAD_BYTES
+function isValidSize(value: unknown, kind: RecordingKind): value is number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= UPLOAD_LIMITS[kind].bytes
 }
 
-function parseCreateUpload(body: unknown): CreateUploadRequest {
-  const contentType = field(body, 'contentType')
+/** Audio keeps the browser's audio/ type; MIDI and text always get the server's. */
+function isAcceptableType(value: unknown, kind: RecordingKind): boolean {
+  return kind === 'audio' ? isAudioType(value) : value === ATTACHMENT_CONTENT_TYPES[kind]
+}
+
+/** Why confirm refused a file, naming what it had to be. */
+const REJECTED: Record<RecordingKind, string> = {
+  audio: `Upload must be an audio file from 1 byte to ${UPLOAD_LIMITS.audio.label}`,
+  midi: `Upload must be a MIDI file from 1 byte to ${UPLOAD_LIMITS.midi.label}`,
+  text: `Upload must be plain UTF-8 text from 1 byte to ${UPLOAD_LIMITS.text.label}`,
+}
+
+function parseKind(body: unknown): RecordingKind {
+  const kind = field(body, 'kind')
+  if (kind === undefined) return 'audio'
+  if (!RECORDING_KINDS.includes(kind as RecordingKind)) {
+    throw new HttpError(400, `kind must be one of ${RECORDING_KINDS.join(', ')}`)
+  }
+  return kind as RecordingKind
+}
+
+function parseCreateUpload(body: unknown): CreateUploadRequest & { kind: RecordingKind } {
+  const kind = parseKind(body)
   const size = field(body, 'size')
-  if (!isAudioType(contentType)) {
+  let contentType = field(body, 'contentType')
+  if (kind !== 'audio') contentType = ATTACHMENT_CONTENT_TYPES[kind]
+  else if (!isAudioType(contentType)) {
     throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)
   }
-  if (!isValidSize(size)) {
-    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${MAX_UPLOAD_BYTES}`)
+  if (!isValidSize(size, kind)) {
+    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${UPLOAD_LIMITS[kind].bytes}`)
   }
   const name = optionalName(body)
-  return { contentType, size, ...(name === undefined ? {} : { name }) }
+  return { kind, contentType: contentType as string, size, ...(name === undefined ? {} : { name }) }
 }
 
 /** Trimmed and cut to NAME_MAX; undefined when absent or blank. */
@@ -76,16 +100,20 @@ function parseId(raw: string | string[] | undefined): Types.ObjectId {
   return new Types.ObjectId(raw)
 }
 
-function isAcceptableObject(info: ObjectInfo): boolean {
-  return isValidSize(info.size) && isAudioType(info.contentType)
+function isAcceptableObject(info: ObjectInfo, kind: RecordingKind): boolean {
+  return isValidSize(info.size, kind) && isAcceptableType(info.contentType, kind)
 }
 
+/** The owner always; anyone else once a published version links it as its mix or an attachment. */
 async function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {
   if (rec.owner.equals(viewer)) return true
   if (!rec.project) return false
   const [project, version] = await Promise.all([
     Project.findById(rec.project, { currentVersion: 1 }).lean(),
-    Contribution.findOne({ project: rec.project, recording: rec._id }, { version: 1 }).lean(),
+    Contribution.findOne(
+      { project: rec.project, $or: [{ recording: rec._id }, { attachments: rec._id }] },
+      { version: 1 },
+    ).lean(),
   ])
   return project !== null && version !== null && version.version <= project.currentVersion
 }
@@ -121,13 +149,18 @@ export function recordingsRouter(storage: Storage | null): Router {
     const pendingKey = `pending/${String(owner)}/${randomUUID()}`
     const rec = await Recording.create({
       owner,
+      kind: input.kind,
       status: 'pending',
       pendingKey,
       contentType: input.contentType,
       ...(input.name === undefined ? {} : { name: input.name }),
       sweepAt: sweepIn(SWEEP_UNCONFIRMED_MS),
     })
-    const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })
+    const { url, fields } = await storage.presignUpload({
+      key: pendingKey,
+      contentType: input.contentType,
+      maxBytes: UPLOAD_LIMITS[input.kind].bytes,
+    })
     respond<CreateUploadResponse>(res, 201, 'Upload URL created', { recordingId: rec.id, url, fields })
     // After the response, so the upload never waits on it.
     sweepRecordings(storage).catch((err: unknown) => console.error('The recording sweep failed.', err))
@@ -143,6 +176,7 @@ export function recordingsRouter(storage: Storage | null): Router {
     if (rec.status === 'rejected') throw new HttpError(422, 'This upload was rejected')
 
     const { pendingKey } = rec
+    const kind = rec.kind ?? 'audio'
     const key = `audio/${String(owner)}/${pendingKey.split('/').pop()}`
 
     // Another confirm may have finished first: answer with its result if so.
@@ -169,16 +203,16 @@ export function recordingsRouter(storage: Storage | null): Router {
     const reject = async (): Promise<never> => {
       await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })
       await deleteQuietly(storage, pendingKey)
-      throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)
+      throw new HttpError(422, REJECTED[kind])
     }
-    if (!isAcceptableObject(info)) return reject()
+    if (!isAcceptableObject(info, kind)) return reject()
 
     // The upload form stays usable for a short while, so the object could be
     // posted again mid-confirm. Every read below insists on the version
     // checked above; a replaced object is rejected rather than published unchecked.
     const onMissingOrChanged = (err: unknown): Promise<void> => (isChangedObject(err) ? reject() : onMissing(err))
 
-    // The declared type can be anything audio/; the first bytes must be audio too.
+    // The declared type says little; the first bytes must show the recording's kind.
     let head: Uint8Array
     try {
       head = await storage.readHead(pendingKey, SNIFF_BYTES, info.etag)
@@ -186,7 +220,7 @@ export function recordingsRouter(storage: Storage | null): Router {
       return onMissingOrChanged(err)
     }
     const sniffed = sniffFile(head)
-    if (sniffed?.kind !== 'audio') return reject()
+    if (sniffed?.kind !== kind) return reject()
 
     try {
       await storage.promote(pendingKey, key, info.etag)
@@ -204,7 +238,7 @@ export function recordingsRouter(storage: Storage | null): Router {
         contentType: info.contentType,
         format: sniffed.format,
         sweepAt: sweepIn(SWEEP_UNUSED_MS),
-        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(durationMs === undefined || kind !== 'audio' ? {} : { durationMs }),
       },
       { returnDocument: 'after' },
     )
@@ -214,11 +248,12 @@ export function recordingsRouter(storage: Storage | null): Router {
     sendRecording(res, ready)
   })
 
-  // Always the caller's own recordings. `mine` is still validated so older
+  // Always the caller's own audio: MIDI and text files only ever appear on
+  // the version they were sent with. `mine` is still validated so older
   // clients keep working, but it no longer changes the result.
   router.get('/recordings', async (req, res) => {
     flag(req.query.mine, 'mine')
-    const recs = await Recording.find({ status: 'ready', owner: req.user!._id })
+    const recs = await Recording.find({ status: 'ready', owner: req.user!._id, kind: AUDIO_KIND })
       .sort({ createdAt: -1, _id: -1 })
       .limit(LIST_LIMIT)
       .lean()
