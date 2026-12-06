@@ -99,5 +99,8 @@ export const LEVEL_LABELS: Record<LevelField, string> = {
   ai: 'AI',
 }
 
-/** A contribution level as shown: its step name, or "Not stated" when the sender left it unset. */
-export const levelText = (level: string | null | undefined): string => level ?? 'Not stated'
+/** What a contribution level the sender left unset shows as. */
+export const NOT_STATED = 'Not stated'
+
+/** A contribution level as shown: its step name, or NOT_STATED. */
+export const levelText = (level: string | null | undefined): string => level ?? NOT_STATED

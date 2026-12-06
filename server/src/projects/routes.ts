@@ -84,7 +84,6 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
     ...(needNotes && Object.keys(needNotes).length ? { needNotes } : {}),
     ...(genreNote ? { genreNote } : {}),
     ...(moodNote ? { moodNote } : {}),
-    ...parseLevels(body),
   }
 }
 
@@ -133,7 +132,6 @@ function parseContribution(body: unknown): CreateContributionRequest {
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
     ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
-    ...parseLevels(body),
   }
 }
 
@@ -237,8 +235,8 @@ export function projectsRouter(): Router {
   })
 
   router.post('/projects', async (req, res) => {
-    // The levels describe version 1, so they never reach the project document.
-    const { recordingId, postProcessing, effects, ai, ...input } = parseCreateProject(req.body)
+    const { recordingId, ...input } = parseCreateProject(req.body)
+    const levels = parseLevels(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })
     let recording: Types.ObjectId | undefined
@@ -252,9 +250,7 @@ export function projectsRouter(): Router {
         approved: false,
         skillsAdded: [],
         note: ORIGINAL_TRACK_NOTE,
-        postProcessing,
-        effects,
-        ai,
+        ...levels,
         ...(recording ? { recording } : {}),
       })
       await project.save()
@@ -396,6 +392,7 @@ export function projectsRouter(): Router {
   router.post('/projects/:id/contributions', async (req, res) => {
     const id = projectId(req.params.id)
     const input = parseContribution(req.body)
+    const levels = parseLevels(req.body)
     const contributor = req.user!._id
     const project = await Project.findById(id).lean()
     if (!project) throw new HttpError(404, 'Project not found')
@@ -417,9 +414,7 @@ export function projectsRouter(): Router {
       parentVersion,
       approved: false,
       skillsAdded: input.skillsAdded ?? [],
-      postProcessing: input.postProcessing,
-      effects: input.effects,
-      ai: input.ai,
+      ...levels,
       ...(input.note ? { note: input.note } : {}),
     })
     let recording: Types.ObjectId | undefined
