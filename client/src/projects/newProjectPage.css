@@ -50,24 +50,6 @@
   outline-offset: 2px;
 }
 
-.np-tags {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin: 0.75rem 0;
-}
-
-.np-tags > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.np-key {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .np-track {
   display: flex;
   flex-wrap: wrap;

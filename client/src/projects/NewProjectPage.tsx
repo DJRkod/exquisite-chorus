@@ -10,7 +10,7 @@
 // newProjectDraft) and leaving with unsaved work asks first.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'
+import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
@@ -20,23 +20,24 @@ import { useAuth } from '../auth/useAuth.ts'
 import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
-import TagPicker from '../components/TagPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
 import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+import ProjectDetailsFields from './ProjectDetailsFields.tsx'
+import {
+  EMPTY_PROJECT_DETAILS,
+  bpmOf,
+  musicalKey,
+  otherNote,
+  validateDetails,
+  type ProjectDetailErrors,
+  type ProjectDetails,
+} from './projectDetails.ts'
 import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
 import './newProjectPage.css'
 
-// Mirror the server's project limits (server/src/models/project.model.ts);
-// the server still decides.
-export const TITLE_MAX = 140
-export const DESCRIPTION_MAX = 2000
-export const BPM_MIN = 20
-export const BPM_MAX = 400
-
-export const TITLE_REQUIRED = 'Give your project a title.'
+export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
 export const NEEDS_REQUIRED = 'Pick at least one part it needs.'
-export const BPM_INVALID = `BPM must be a whole number from ${BPM_MIN} to ${BPM_MAX}.`
 export const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'
 export const LEAVE_PROMPT =
   'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'
@@ -59,41 +60,16 @@ interface Track extends Take {
   name: string
 }
 
-interface Details {
-  title: string
-  bpm: string
-  keyNote: string
-  keyMode: (typeof KEY_MODES)[number]
-  genres: string[]
-  /** Typed genre, kept only while the genres include 'Other'. */
-  genreNote: string
-  moods: string[]
-  moodNote: string
+interface Details extends ProjectDetails {
   needs: Skill[]
   needNotes: SkillNotes
-  description: string
   /** How version 1 was made; only the levels that were set. */
   levels: ContributionLevels
 }
 
-const EMPTY_DETAILS: Details = {
-  title: '',
-  bpm: '',
-  keyNote: '',
-  keyMode: 'major',
-  genres: [],
-  genreNote: '',
-  moods: [],
-  moodNote: '',
-  needs: [],
-  needNotes: {},
-  description: '',
-  levels: {},
-}
+const EMPTY_DETAILS: Details = { ...EMPTY_PROJECT_DETAILS, needs: [], needNotes: {}, levels: {} }
 
-interface DetailErrors {
-  title?: string
-  bpm?: string
+interface DetailErrors extends ProjectDetailErrors {
   needs?: string
 }
 
@@ -109,22 +85,8 @@ type Publish =
 const EMPTY_JSON = JSON.stringify(EMPTY_DETAILS)
 const isEmpty = (d: Details) => JSON.stringify(d) === EMPTY_JSON
 
-/**
- * The BPM as it will be saved: undefined when left blank, NaN when the text is
- * not a number (`1e`, `-`), so validation reports it instead of dropping it.
- */
-function bpmOf(d: Details): number | undefined {
-  const text = d.bpm.trim()
-  return text ? Number(text) : undefined
-}
-
 function validate(d: Details): DetailErrors {
-  const errors: DetailErrors = {}
-  const title = d.title.trim()
-  if (!title) errors.title = TITLE_REQUIRED
-  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
-  const bpm = bpmOf(d)
-  if (bpm !== undefined && (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) errors.bpm = BPM_INVALID
+  const errors: DetailErrors = validateDetails(d)
   if (d.needs.length === 0) errors.needs = NEEDS_REQUIRED
   return errors
 }
@@ -133,8 +95,9 @@ function validate(d: Details): DetailErrors {
 function toRequest(d: Details, recordingId?: string): NewProjectRequest {
   const description = d.description.trim()
   const needNotes = filledNotes(d.needNotes)
-  const genreNote = d.genres.includes(OTHER) ? d.genreNote.trim() : ''
-  const moodNote = d.moods.includes(OTHER) ? d.moodNote.trim() : ''
+  const key = musicalKey(d)
+  const genreNote = otherNote(d.genres, d.genreNote)
+  const moodNote = otherNote(d.moods, d.moodNote)
   const bpm = bpmOf(d)
   return {
     title: d.title.trim(),
@@ -143,7 +106,7 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     ...(recordingId ? { recordingId } : {}),
     ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm }),
-    ...(d.keyNote ? { musicalKey: `${d.keyNote} ${d.keyMode}` } : {}),
+    ...(key ? { musicalKey: key } : {}),
     ...(d.genres.length ? { genres: d.genres } : {}),
     ...(genreNote ? { genreNote } : {}),
     ...(d.moods.length ? { moods: d.moods } : {}),
@@ -411,7 +374,7 @@ export default function NewProjectPage() {
   }
 
   if (step === 'review' && track) {
-    const key = details.keyNote ? `${details.keyNote} ${details.keyMode}` : null
+    const key = musicalKey(details)
     // [label, value, what an empty value shows as]
     const rows: [string, string | null, string?][] = [
       ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
@@ -484,108 +447,25 @@ export default function NewProjectPage() {
         <form onSubmit={handleReview} noValidate>
           {/* While publishing, what was sent is what gets saved, so edits wait. */}
           <fieldset className="np-fields" disabled={busy}>
-            <label htmlFor="np-title">Title</label>
-            <input
-              id="np-title"
-              value={details.title}
-              maxLength={TITLE_MAX}
-              aria-invalid={errors.title ? true : undefined}
-              aria-describedby={errors.title ? 'np-title-error' : undefined}
-              onChange={(e) => update('title', e.target.value)}
-            />
-            {errors.title && (
-              <p id="np-title-error" className="form-error">
-                {errors.title}
-              </p>
-            )}
-
-            <div className="np-tags">
-              <div>
-                <label htmlFor="np-bpm">BPM</label>
-                <input
-                  id="np-bpm"
-                  // Text, not type="number": a number input hides text it can't
-                  // read (1e, -) as an empty value, so the error would be skipped.
-                  inputMode="numeric"
-                  value={details.bpm}
-                  aria-invalid={errors.bpm ? true : undefined}
-                  aria-describedby={errors.bpm ? 'np-bpm-error' : undefined}
-                  onChange={(e) => update('bpm', e.target.value)}
-                />
-                {errors.bpm && (
-                  <p id="np-bpm-error" className="form-error">
-                    {errors.bpm}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="np-key">Key</label>
-                <div className="np-key">
-                  <select id="np-key" value={details.keyNote} onChange={(e) => update('keyNote', e.target.value)}>
-                    <option value="">Not sure</option>
-                    {KEY_NOTE_NAMES.map((note) => (
-                      <option key={note}>{note}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Major or minor"
-                    value={details.keyMode}
-                    disabled={!details.keyNote}
-                    onChange={(e) => update('keyMode', e.target.value as Details['keyMode'])}
-                  >
-                    {KEY_MODES.map((mode) => (
-                      <option key={mode}>{mode}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <TagPicker
-              id="np-genres"
-              legend="Genres"
-              noun="genre"
-              options={GENRES}
-              value={details.genres}
-              onChange={(genres) => update('genres', genres)}
-              note={details.genreNote}
-              onNoteChange={(text) => update('genreNote', text)}
-            />
-            <TagPicker
-              id="np-moods"
-              legend="Moods"
-              noun="mood"
-              options={MOODS}
-              value={details.moods}
-              onChange={(moods) => update('moods', moods)}
-              note={details.moodNote}
-              onNoteChange={(text) => update('moodNote', text)}
-            />
-
-            <SkillPicker
-              id="np-needs"
-              legend="What does it need?"
-              hint="Musicians who play these see your project in their feed."
-              value={details.needs}
-              onChange={(needs) => update('needs', needs)}
-              notes={details.needNotes}
-              onNotesChange={(notes) => update('needNotes', notes)}
-              error={errors.needs}
-            />
-
-            <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
-
-            <label htmlFor="np-description">
-              Note to contributors <span className="hint">(optional)</span>
-            </label>
-            <textarea
-              id="np-description"
-              rows={4}
-              maxLength={DESCRIPTION_MAX}
-              placeholder="What you’re hearing for it, what to leave alone"
-              value={details.description}
-              onChange={(e) => update('description', e.target.value)}
-            />
+            <ProjectDetailsFields
+              id="np"
+              value={details}
+              onChange={(change) => setDetails((d) => ({ ...d, ...change }))}
+              errors={errors}
+            >
+              <SkillPicker
+                id="np-needs"
+                legend="What does it need?"
+                hint="Musicians who play these see your project in their feed."
+                value={details.needs}
+                onChange={(needs) => update('needs', needs)}
+                notes={details.needNotes}
+                onNotesChange={(notes) => update('needNotes', notes)}
+                error={errors.needs}
+              />
+  
+              <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
+            </ProjectDetailsFields>
           </fieldset>
 
           <div className="np-actions">
