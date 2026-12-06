@@ -398882,3 +398882,552 @@ AssertionError: expected [ Array(3) ] to deeply equal [ Array(3) ]
       Tests  14 passed (14)
    Start at  17:04:19
    Duration  1.25s (environment 77%, setup 19%, transform 3%, tests 1%)"
+"3ba503d2-f641-4b07-a09b-58c60d5478c1:0","2026-12-06T23:04:37.540Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && cat > pianoRollLayout.test.ts <<'EOF'\nimport { describe, expect, it } from 'vitest'\nimport type { MidiNote, ParsedMidi } from './parseMidi.ts'\nimport { MAX_DRAWN_NOTES, noteName, pianoRollLayout } from './pianoRollLayout.ts'\n\nfunction note(pitch: number, start: number, length: number): MidiNote {\n  return { pitch, start, length, velocity: 90, track: 0 }\n}\n\nfunction midi(notes: MidiNote[], timeSignature: ParsedMidi['timeSignature'] = null): ParsedMidi {\n  return { ticksPerQuarter: 100, notes, timeSignature }\n}\n\ndescribe('noteName', () => {\n  it('names middle C as C4 and uses sharps', () => {\n    expect(noteName(60)).toBe('C4')\n    expect(noteName(61)).toBe('C#4')\n    expect(noteName(21)).toBe('A0')\n    expect(noteName(127)).toBe('G9')\n  })\n})\n\ndescribe('pianoRollLayout', () => {\n  const options = { pixelsPerBeat: 40, rowHeight: 10 }\n\n  it('spans only the pitches used, one row per semitone, highest on top', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 100), note(64, 100, 100), note(62, 200, 100)]), options)\n    const byPitch = new Map(layout.rects.map((r) => [r.pitch, r]))\n    expect(byPitch.get(64)!.y).toBe(0)\n    expect(byPitch.get(62)!.y).toBe(20)\n    expect(byPitch.get(60)!.y).toBe(40)\n    expect(layout.height).toBe(50)\n    expect(layout.summary.lowest).toBe('C4')\n    expect(layout.summary.highest).toBe('E4')\n  })\n\n  it('scales x and width with ticks at a fixed pixels per beat', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 100), note(60, 150, 50)]), options)\n    expect(layout.rects.map((r) => [r.x, r.width])).toEqual([\n      [0, 40],\n      [60, 20],\n    ])\n  })\n\n  it('draws bar lines every four beats by default', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 100), note(60, 700, 100)]), options)\n    expect(layout.barLines).toEqual([0, 160, 320])\n    expect(layout.summary.barCount).toBe(2)\n    expect(layout.width).toBe(320)\n  })\n\n  it('follows a 3/4 time signature', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 100), note(60, 500, 100)], { numerator: 3, denominator: 4 }), options)\n    expect(layout.barLines).toEqual([0, 120, 240])\n    expect(layout.summary.barCount).toBe(2)\n  })\n\n  it('counts beats by the denominator in 6/8', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 100)], { numerator: 6, denominator: 8 }), options)\n    // A bar is six eighth notes = three quarter notes = 300 ticks.\n    expect(layout.barLines).toEqual([0, 120])\n  })\n\n  it('counts at least one bar when there are notes', () => {\n    expect(pianoRollLayout(midi([note(60, 0, 1)]), options).summary.barCount).toBe(1)\n  })\n\n  it('gives a lone narrow note a visible width', () => {\n    const layout = pianoRollLayout(midi([note(60, 0, 1)]), options)\n    expect(layout.rects[0].width).toBeGreaterThanOrEqual(2)\n  })\n\n  it('draws the first 10,000 of 12,000 notes and flags it', () => {\n    const notes = Array.from({ length: 12_000 }, (_, i) => note(40 + (i % 30), i * 10, 10))\n    const layout = pianoRollLayout(midi(notes), options)\n    expect(MAX_DRAWN_NOTES).toBe(10_000)\n    expect(layout.rects).toHaveLength(10_000)\n    expect(layout.truncated).toBe(true)\n    expect(layout.summary.noteCount).toBe(12_000)\n  })\n\n  it('is not truncated at the cap', () => {\n    const notes = Array.from({ length: 10_000 }, (_, i) => note(60, i, 1))\n    expect(pianoRollLayout(midi(notes), options).truncated).toBe(false)\n  })\n\n  it('handles a file with no notes', () => {\n    const layout = pianoRollLayout(midi([]), options)\n    expect(layout.rects).toEqual([])\n    expect(layout.summary).toEqual({ noteCount: 0, barCount: 0, lowest: null, highest: null })\n    expect(layout.truncated).toBe(false)\n  })\n})\nEOF\ncd ../.. && npx vitest run src/midi/pianoRollLayout 2>&1 | tail -6""}"
+"ab3a3ff2-999b-47d0-ab20-cca2dcfaab22:0","2026-12-06T23:04:40.407Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  1 failed (1)
+      Tests  no tests
+   Start at  17:04:38
+   Duration  1.32s (environment 77%, setup 22%, transform 1%)"
+"4507efdd-b599-4930-bafa-f800408d7996:0","2026-12-06T23:04:40.503Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 22487 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ client/src/assets/icons/credits.json         |   10 +
+ client/src/assets/icons/midi.png             |  Bin 0 -> 6009 bytes
+ client/src/components/CreditsFooter.test.tsx |    7 +-
+ client/src/components/Icon.tsx               |    2 +
+ client/src/components/SkillPicker.test.tsx   |    3 +-
+ llm_logs_raburt3.csv                         | 1508 ++++++++++++++++++++++++++
+ server/test/vocabulary.test.ts               |   13 +-
+ shared/src/vocabulary.ts                     |    2 +-
+ 8 files changed, 1535 insertions(+), 10 deletions(-)
+MM llm_logs_raburt3.csv
+?? client/src/midi/"
+"341f7fa5-73d3-45ce-8215-826b1e6130be:0","2026-12-06T23:04:42.973Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat shared/src/fileSniff.ts shared/src/recordings.ts; ls shared/src; cat shared/package.json""}"
+"fb551ac7-f677-40f0-865e-2d2185fe97c9:0","2026-12-06T23:04:43.168Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// What a file is, judged by its first bytes rather than its name or declared
+// type. The browser checks a picked file with this before uploading it, and
+// the server checks the stored object again on confirm, so both always agree.
+//
+// Each accepted format is one row of SIGNATURES. To accept a new kind of file
+// (MIDI, text), add rows with that kind; callers decide which kinds they take.
+//
+// A match proves the container, not that the audio decodes: a WebM or MP4
+// with video still passes. That is enough to stop renamed text, images and
+// documents.
+
+/** How many bytes from the start of a file to read before sniffing. */
+export const SNIFF_BYTES = 4096
+
+export type FileKind = 'audio'
+
+export type FileFormat = 'wav' | 'aiff' | 'flac' | 'caf' | 'ogg' | 'webm' | 'mp4' | 'mp3'
+
+export interface SniffResult {
+  kind: FileKind
+  format: FileFormat
+}
+
+interface Signature extends SniffResult {
+  matches: (head: Uint8Array) => boolean
+}
+
+function hasBytes(head: Uint8Array, offset: number, expected: readonly number[]): boolean {
+  return head.length >= offset + expected.length && expected.every((byte, i) => head[offset + i] === byte)
+}
+
+/** True when `text` (ASCII) sits at `offset`. */
+const hasText = (head: Uint8Array, offset: number, text: string) =>
+  hasBytes(head, offset, Array.from(text, (ch) => ch.charCodeAt(0)))
+
+const anyText = (head: Uint8Array, offset: number, options: readonly string[]) =>
+  options.some((text) => hasText(head, offset, text))
+
+/** HEIC and AVIF photos share MP4's `ftyp` box; these brands mark them. */
+const IMAGE_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis']
+
+/**
+ * An MPEG audio frame sync: FF, then a byte with its top three bits set and
+ * layer bits other than 11 (Layer I). Layer III, Layer II and ADTS AAC pass;
+ * refusing Layer I also refuses the UTF-16LE text mark FF FE.
+ */
+function hasFrameSync(head: Uint8Array): boolean {
+  return head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0 && (head[1] & 0x06) !== 0x06
+}
+
+const SIGNATURES: readonly Signature[] = [
+  { kind: 'audio', format: 'wav', matches: (h) => anyText(h, 0, ['RIFF', 'RF64', 'BW64']) && hasText(h, 8, 'WAVE') },
+  { kind: 'audio', format: 'aiff', matches: (h) => hasText(h, 0, 'FORM') && anyText(h, 8, ['AIFF', 'AIFC']) },
+  { kind: 'audio', format: 'flac', matches: (h) => hasText(h, 0, 'fLaC') },
+  { kind: 'audio', format: 'caf', matches: (h) => hasText(h, 0, 'caff') },
+  { kind: 'audio', format: 'ogg', matches: (h) => hasText(h, 0, 'OggS') },
+  { kind: 'audio', format: 'webm', matches: (h) => hasBytes(h, 0, [0x1a, 0x45, 0xdf, 0xa3]) },
+  {
+    kind: 'audio',
+    format: 'mp4',
+    matches: (h) => hasText(h, 4, 'ftyp') && h.length >= 12 && !anyText(h, 8, IMAGE_BRANDS),
+  },
+  { kind: 'audio', format: 'mp3', matches: (h) => hasText(h, 0, 'ID3') || hasFrameSync(h) },
+]
+
+/** The file's kind and format from its first bytes, or null when no signature matches. */
+export function sniffFile(head: Uint8Array): SniffResult | null {
+  const found = SIGNATURES.find((signature) => signature.matches(head))
+  return found ? { kind: found.kind, format: found.format } : null
+}
+// Recording request and response shapes for /api/recordings/*, and the
+// upload size limit both sides enforce.
+
+/** The largest audio file anyone can upload, in megabytes (MiB). */
+export const MAX_UPLOAD_MB = 100
+
+/**
+ * The same limit in bytes. The server signs it into the S3 upload policy and
+ * re-checks it on confirm; the client checks it before uploading.
+ */
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+
+/** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
+export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
+
+/** A recording as the API returns it. Never carries S3 object keys. */
+export interface RecordingDto {
+  id: string
+  ownerId: string
+  /** Present in list responses. */
+  ownerDisplayName?: string
+  /** The uploaded file's name; present only on the caller's own recordings. */
+  name?: string
+  status: RecordingStatus
+  /** MIME type as recorded, e.g. `audio/webm;codecs=opus`. */
+  contentType: string
+  /** Bytes; known once the upload is confirmed. */
+  size: number | null
+  durationMs: number | null
+  /** True while a project version uses it; such a recording can't be deleted. */
+  inProject: boolean
+  /** ISO 8601. */
+  createdAt: string
+}
+
+/** POST /api/recordings body. */
+export interface CreateUploadRequest {
+  contentType: string
+  size: number
+  /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
+  name?: string
+}
+
+/** POST /api/recordings response: a presigned POST valid for 2 minutes. */
+export interface CreateUploadResponse {
+  recordingId: string
+  url: string
+  /** Form fields to send, in order, before the file field. */
+  fields: Record<string, string>
+}
+
+/** POST /api/recordings/:id/confirm body. */
+export interface ConfirmUploadRequest {
+  durationMs?: number
+}
+
+/
+[... truncated, 6309 characters total]"
+"ff810c4f-0239-4fd0-a671-502341273b45:0","2026-12-06T23:04:46.655Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && grep -rn \""sniffFile\\|SNIFF_BYTES\\|FileKind\\|FileFormat\\|MAX_UPLOAD\"" --include=*.ts --include=*.tsx server/src client/src shared/src | grep -v \""^shared/src/fileSniff\""; sed -n 1,40p server/test/fileSniff.test.ts; cat shared/src/text.ts | head -60""}"
+"5b7391e3-187a-43ef-8dea-bcd7e03b9515:0","2026-12-06T23:04:46.846Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","server/src/recordings/recording.model.ts:5:import type { FileFormat } from '@exquisite-chorus/shared/fileSniff'
+server/src/recordings/recording.model.ts:25:  format?: FileFormat
+server/src/recordings/routes.ts:11:import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+server/src/recordings/routes.ts:12:import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+server/src/recordings/routes.ts:38:  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_UPLOAD_BYTES
+server/src/recordings/routes.ts:48:    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${MAX_UPLOAD_BYTES}`)
+server/src/recordings/routes.ts:172:      throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)
+server/src/recordings/routes.ts:184:      head = await storage.readHead(pendingKey, SNIFF_BYTES, info.etag)
+server/src/recordings/routes.ts:188:    const sniffed = sniffFile(head)
+server/src/storage/s3.ts:14:import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'
+server/src/storage/s3.ts:73:          ['content-length-range', 1, MAX_UPLOAD_BYTES],
+client/src/projects/ContributePage.tsx:7:import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+client/src/projects/ContributePage.tsx:378:              <span className=""hint"">Audio files up to {MAX_UPLOAD_MB} MB</span>
+client/src/projects/NewProjectPage.tsx:12:import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+client/src/projects/NewProjectPage.tsx:524:      <p className=""hint"">Audio files up to {MAX_UPLOAD_MB} MB.</p>
+client/src/recordings/upload.ts:5:import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+client/src/recordings/upload.ts:6:import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+client/src/recordings/upload.ts:13:export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
+client/src/recordings/upload.ts:14:export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
+client/src/recordings/upload.ts:35:  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
+client/src/recordings/upload.ts:39:    head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+client/src/recordings/upload.ts:44:  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
+shared/src/recordings.ts:5:export const MAX_UPLOAD_MB = 100
+shared/src/recordings.ts:11:export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+// The shared header sniffer lives in `shared`, which has no test runner, so
+// its table is checked here. Every header below is a minimal hand-built byte
+// sequence, not real audio.
+import { sniffFile } from '@exquisite-chorus/shared/fileSniff'
+import { describe, expect, it } from 'vitest'
+
+/** Bytes from ASCII text and numbers, in order. */
+function bytes(...parts: (string | number[])[]): Uint8Array {
+  const out: number[] = []
+  for (const part of parts) {
+    if (typeof part === 'string') for (const ch of part) out.push(ch.charCodeAt(0))
+    else out.push(...part)
+  }
+  return Uint8Array.from(out)
+}
+
+const SIZE = [0x24, 0x08, 0x00, 0x00]
+
+describe('sniffFile', () => {
+  it.each([
+    ['wav', bytes('RIFF', SIZE, 'WAVEfmt ')],
+    ['wav', bytes('RF64', SIZE, 'WAVEds64')],
+    ['wav', bytes('BW64', SIZE, 'WAVEds64')],
+    ['aiff', bytes('FORM', SIZE, 'AIFFCOMM')],
+    ['aiff', bytes('FORM', SIZE, 'AIFCFVER')],
+    ['flac', bytes('fLaC', [0x00, 0x00, 0x00, 0x22])],
+    ['caf', bytes('caff', [0x00, 0x01, 0x00, 0x00])],
+    ['ogg', bytes('OggS', [0x00, 0x02, 0x00, 0x00])],
+    ['webm', bytes([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+    ['mp4', bytes([0x00, 0x00, 0x00, 0x20], 'ftypM4A ', [0x00, 0x00, 0x00, 0x00])],
+    ['mp4', bytes([0x00, 0x00, 0x00, 0x20], 'ftypisom', [0x00, 0x00, 0x02, 0x00])],
+    ['mp3', bytes('ID3', [0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])],
+    ['mp3', bytes([0xff, 0xfb, 0x90, 0x64])],
+    ['mp3', bytes([0xff, 0xfd, 0x90, 0x64])],
+    ['mp3', bytes([0xff, 0xf1, 0x50, 0x80])],
+  ])('names %s from its header', (format, head) => {
+    expect(sniffFile(head)).toEqual({ kind: 'audio', format })
+  })
+
+  it.each([
+// How typed text is measured, shared by the client forms and the server
+// checks so both agree on what a ""character"" is and when text is empty.
+//
+// - A character is what a person sees as one: an emoji, a flag or a letter
+//   with accents counts once, however many UTF-16 units it takes.
+// - Text with nothing visible (only spaces, zero-width or other format
+//   characters) counts as empty.
+//
+// Like vocabulary.ts this file is a LEAF with only erasable syntax, so the
+// compiled server can load it straight from source (see that file's header).
+
+// Anything that is not whitespace, a control or format character (U+200B,
+// U+200D, U+2060, U+FEFF...), a separator, or a code point fonts draw as
+// nothing (Hangul fillers, variation selectors).
+c
+[... truncated, 6910 characters total]"
+"dfea8d84-92a0-4fcd-93ee-a36176ce5ce7:0","2026-12-06T23:04:49.114Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && cat > pianoRollLayout.ts <<'EOF'\n// Turns parsed MIDI into plain rectangles. Time is ticks scaled by a fixed\n// width per beat, so tempo never changes the picture.\nimport type { ParsedMidi } from './parseMidi.ts'\n\nexport const MAX_DRAWN_NOTES = 10_000\n\nconst NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']\nconst MIN_NOTE_WIDTH = 2\n\nexport function noteName(pitch: number) {\n  return `${NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`\n}\n\nexport interface PianoRollOptions {\n  /** Pixels per quarter note. */\n  pixelsPerBeat?: number\n  rowHeight?: number\n}\n\nexport interface NoteRect {\n  x: number\n  y: number\n  width: number\n  height: number\n  pitch: number\n  track: number\n}\n\nexport interface PianoRollLayout {\n  rects: NoteRect[]\n  /** x of every bar line, from the start to the end of the last bar. */\n  barLines: number[]\n  width: number\n  height: number\n  summary: { noteCount: number; barCount: number; lowest: string | null; highest: string | null }\n  /** More notes than MAX_DRAWN_NOTES, so only the first ones are in rects. */\n  truncated: boolean\n}\n\nexport function pianoRollLayout(midi: ParsedMidi, options: PianoRollOptions = {}): PianoRollLayout {\n  const { pixelsPerBeat = 48, rowHeight = 8 } = options\n  const { notes, ticksPerQuarter } = midi\n  const px = pixelsPerBeat / ticksPerQuarter\n\n  if (notes.length === 0) {\n    return {\n      rects: [],\n      barLines: [],\n      width: 0,\n      height: 0,\n      summary: { noteCount: 0, barCount: 0, lowest: null, highest: null },\n      truncated: false,\n    }\n  }\n\n  let low = 127\n  let high = 0\n  let end = 0\n  for (const n of notes) {\n    low = Math.min(low, n.pitch)\n    high = Math.max(high, n.pitch)\n    end = Math.max(end, n.start + n.length)\n  }\n\n  const { numerator, denominator } = midi.timeSignature ?? { numerator: 4, denominator: 4 }\n  const ticksPerBar = (numerator * ticksPerQuarter * 4) / denominator\n  const barCount = Math.max(1, Math.ceil(end / ticksPerBar))\n  const barLines = Array.from({ length: barCount + 1 }, (_, i) => i * ticksPerBar * px)\n\n  const rects = notes.slice(0, MAX_DRAWN_NOTES).map((n) => ({\n    x: n.start * px,\n    y: (high - n.pitch) * rowHeight,\n    width: Math.max(MIN_NOTE_WIDTH, n.length * px),\n    height: rowHeight,\n    pitch: n.pitch,\n    track: n.track,\n  }))\n\n  return {\n    rects,\n    barLines,\n    width: barLines[barCount],\n    height: (high - low + 1) * rowHeight,\n    summary: { noteCount: notes.length, barCount, lowest: noteName(low), highest: noteName(high) },\n    truncated: notes.length > MAX_DRAWN_NOTES,\n  }\n}\nEOF\ncd ../.. && npx vitest run src/midi/pianoRollLayout 2>&1 | tail -15""}"
+"3ef8ac09-2692-4a12-bfeb-76310ddf9932:0","2026-12-06T23:04:51.909Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client
+
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  17:04:50
+   Duration  1.24s (environment 76%, setup 20%, transform 3%, tests 1%)"
+"ea3417d3-82f9-4eed-8c23-44cb7e2a44e1:0","2026-12-06T23:04:57.886Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -n 1,25p shared/src/vocabulary.ts; cat server/package.json | head -20; sed -n 40,80p server/test/fileSniff.test.ts; grep -n \""import\"" shared/src/exquisite.ts shared/src/limits.ts""}"
+"21d87e57-fea1-461e-b83e-c1f3b8a6846c:0","2026-12-06T23:04:58.110Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// The tag and skill vocabulary, first drafted by the clickable prototype's demo
+// content (prototype/README.md). Single source of truth for client pickers,
+// server-side validation, and the Mongoose model enums.
+//
+// This file is a LEAF: it imports nothing. That constraint is what lets it be
+// both the runtime list and the type source without a build step:
+//
+// - Consumers import values from '@exquisite-chorus/shared/vocabulary'. The
+//   package has no compiled output, so the exports map points at this source
+//   file. tsx (server dev), vitest, and Vite (client) compile TypeScript
+//   directly, and the compiled server on Node 24 loads it through native type
+//   stripping: the workspace symlink resolves to a real path outside
+//   node_modules, and everything here is erasable syntax (`as const`, types).
+//   Leaf-ness matters because Node does not rewrite specifiers, so the file
+//   must never import another module.
+// - The package root ('.') stays types-only: vocabulary VALUES always come
+//   through the './vocabulary' subpath, which keeps the two contracts distinct.
+//
+// Keep every declaration erasable (no enums, no parameter properties).
+//
+// It also holds the one rule for when two skills match (skillsMatch,
+// matchingSkills). Plain functions are erasable too.
+
+/**
+ * The groups the skill picker shows, in order. They are only for display: a
+{
+  ""name"": ""@exquisite-chorus/server"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""scripts"": {
+    ""dev"": ""tsx watch src/index.ts"",
+    ""build"": ""tsc -p tsconfig.build.json"",
+    ""start"": ""node dist/index.js"",
+    ""typecheck"": ""tsc --noEmit -p ."",
+    ""test"": ""vitest run"",
+    ""test:watch"": ""vitest"",
+    ""seed"": ""tsx src/models/seed.ts --"",
+    ""demo:audio"": ""tsx src/scripts/demoAudio.ts --"",
+    ""convert:needs"": ""tsx src/scripts/convertVersionNeeds.ts --""
+  },
+  ""dependencies"": {
+    ""@aws-sdk/client-s3"": ""3.1169.0"",
+    ""@aws-sdk/s3-presigned-post"": ""3.1169.0"",
+    ""@aws-sdk/s3-request-presigner"": ""3.1169.0"",
+  it.each([
+    ['a RIFF file that is not WAVE (AVI)', bytes('RIFF', SIZE, 'AVI LIST')],
+    ['a FORM file that is not AIFF', bytes('FORM', SIZE, 'ILBMBMHD')],
+    ['plain ASCII text', bytes('hello, this is not audio')],
+    ['a PNG header', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a])],
+    ['a PDF header', bytes('%PDF-1.7')],
+    ['an empty buffer', bytes()],
+    ['a 3-byte buffer', bytes('RIF')],
+    ['FF 00, no frame sync', bytes([0xff, 0x00, 0x00, 0x00])],
+    ['UTF-16LE text', bytes([0xff, 0xfe, 0x68, 0x00, 0x65, 0x00])],
+    ['an MPEG Layer I frame', bytes([0xff, 0xff, 0x90, 0x64])],
+    ['a HEIC photo', bytes([0x00, 0x00, 0x00, 0x18], 'ftypheic', [0x00, 0x00, 0x00, 0x00])],
+    ['an AVIF image', bytes([0x00, 0x00, 0x00, 0x1c], 'ftypavif', [0x00, 0x00, 0x00, 0x00])],
+    ['an ftyp box cut before its brand', bytes([0x00, 0x00, 0x00, 0x18], 'ftyp')],
+  ])('refuses %s', (_name, head) => {
+    expect(sniffFile(head)).toBeNull()
+  })
+})
+shared/src/exquisite.ts:2:// imports types only and every declaration stays erasable.
+shared/src/exquisite.ts:3:import type { AiLevel, EffectsLevel, PostProcessingLevel } from './vocabulary.js'"
+"cc2ee6cc-8158-4322-99d8-a74f59777af2:0","2026-12-06T23:05:07.892Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && cat > PianoRoll.tsx <<'EOF'\n// A read-only piano roll: notes as bars on a bar-line grid. MIDI is shown,\n// never played.\nimport { useMemo } from 'react'\nimport type { ParsedMidi } from './parseMidi.ts'\nimport { MAX_DRAWN_NOTES, pianoRollLayout, type PianoRollLayout } from './pianoRollLayout.ts'\nimport './pianoRoll.css'\n\nexport interface PianoRollProps {\n  data: ParsedMidi\n  fileName: string\n}\n\nexport function summaryText({ summary }: PianoRollLayout) {\n  if (summary.noteCount === 0) return 'No notes'\n  const { noteCount, barCount, lowest, highest } = summary\n  const range = lowest === highest ? lowest : `${lowest}–${highest}`\n  return `${noteCount} ${noteCount === 1 ? 'note' : 'notes'} · ${barCount} ${barCount === 1 ? 'bar' : 'bars'} · ${range}`\n}\n\nexport default function PianoRoll({ data, fileName }: PianoRollProps) {\n  const layout = useMemo(() => pianoRollLayout(data), [data])\n  const summary = summaryText(layout)\n\n  return (\n    <div className=\""piano-roll\"">\n      <p className=\""piano-roll-summary\"" aria-hidden=\""true\"">\n        {summary}\n      </p>\n      <div className=\""piano-roll-scroll\"" role=\""region\"" tabIndex={0} aria-label={`Piano roll of ${fileName}`}>\n        <svg\n          className=\""piano-roll-svg\""\n          role=\""img\""\n          aria-label={summary}\n          width={layout.width}\n          height={layout.height}\n          viewBox={`0 0 ${layout.width} ${layout.height}`}\n        >\n          {layout.barLines.map((x) => (\n            <line key={x} className=\""piano-roll-bar\"" x1={x} x2={x} y1={0} y2={layout.height} />\n          ))}\n          {layout.rects.map((r, i) => (\n            <rect key={i} className=\""piano-roll-note\"" x={r.x} y={r.y} width={r.width} height={r.height} rx={1} />\n          ))}\n        </svg>\n      </div>\n      {layout.truncated && (\n        <p className=\""piano-roll-truncated\"">\n          Showing the first {MAX_DRAWN_NOTES.toLocaleString('en-US')} notes. Use Download for the whole file.\n        </p>\n      )}\n    </div>\n  )\n}\nEOF\ncat > pianoRoll.css <<'EOF'\n/* The read-only MIDI piano roll, built on the app-wide tokens in index.css so\n   it follows the light and dark themes. */\n.piano-roll {\n  max-width: 100%;\n  min-width: 0;\n}\n\n.piano-roll-summary,\n.piano-roll-truncated {\n  margin: 0 0 6px;\n  color: var(--muted);\n  font-family: var(--font-data);\n  font-size: 0.85rem;\n}\n\n.piano-roll-truncated {\n  margin: 6px 0 0;\n}\n\n.piano-roll-scroll {\n  max-width: 100%;\n  height: 168px;\n  overflow: auto;\n  background: var(--sunken);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n}\n\n.piano-roll-scroll:focus-visible {\n  outline: 3px solid var(--focus);\n  outline-offset: 2px;\n}\n\n.piano-roll-svg {\n  display: block;\n}\n\n.piano-roll-bar {\n  stroke: var(--line);\n  stroke-width: 1;\n}\n\n.piano-roll-note {\n  fill: var(--accent);\n  stroke: var(--ink);\n  stroke-width: 0.5;\n}\nEOF\ncat > PianoRoll.test.tsx <<'EOF'\nimport { render, screen } from '@testing-library/react'\nimport { describe, expect, it } from 'vitest'\nimport PianoRoll from './PianoRoll.tsx'\nimport type { MidiNote, ParsedMidi } from './parseMidi.ts'\n\nfunction note(pitch: number, start: number, length: number): MidiNote {\n  return { pitch, start, length, velocity: 90, track: 0 }\n}\n\nfunction midi(notes: MidiNote[]): ParsedMidi {\n  return { ticksPerQuarter: 100, notes, timeSignature: null }\n}\n\nconst three = midi([note(60, 0, 100), note(62, 100, 100), note(64, 200, 100)])\n\ndescribe('PianoRoll', () => {\n  it('draws one rectangle per note', () => {\n    const { container } = render(<PianoRoll data={three} fileName=\""riff.mid\"" />)\n    expect(container.querySelectorAll('rect')).toHaveLength(3)\n  })\n\n  it('is a focusable scroll region named for the file', () => {\n    render(<PianoRoll data={three} fileName=\""riff.mid\"" />)\n    const region = screen.getByRole('region', { name: 'Piano roll of riff.mid' })\n    expect(region).toHaveAttribute('tabindex', '0')\n  })\n\n  it('shows the summary and gives it to the drawing as its name', () => {\n    render(<PianoRoll data={three} fileName=\""riff.mid\"" />)\n    expect(screen.getByText('3 notes · 1 bar · C4–E4')).toBeInTheDocument()\n    expect(screen.getByRole('img', { name: '3 notes · 1 bar · C4–E4' })).toBeInTheDocument()\n  })\n\n  it('pluralises bars and handles a single note', () => {\n    render(<PianoRoll data={midi([note(60, 0, 100), note(60, 500, 100)])} fileName=\""a.mid\"" />)\n    expect(screen.getByText('2 notes · 2 bars · C4')).toBeInTheDocument()\n  })\n\n  it('says so when a file has no notes', () => {\n    render(<PianoRoll data={midi([])} fileName=\""empty.mid\"" />)\n    expect(screen.getByText('No notes')).toBeInTheDocument()\n  })\n\n  it('tells the reader when only the first 10,000 notes are drawn', () => {\n    const notes = Array.from({ length: 10_001 }, (_, i) => note(60 + (i % 12), i * 10, 10))\n    const { container } = render(<PianoRoll data={midi(notes)} fileName=\""big.mid\"" />)\n    expect(container.querySelectorAll('rect')).toHaveLength(10_000)\n    expect(screen.getByText(/first 10,000 notes/)).toHaveTextContent(/Download for the whole file/)\n  })\n\n  it('says nothing about truncation for a normal file', () => {\n    render(<PianoRoll data={three} fileName=\""riff.mid\"" />)\n    expect(screen.queryByText(/first 10,000/)).not.toBeInTheDocument()\n  })\n})\nEOF\ncd ../.. && npx vitest run src/midi 2>&1 | tail -15; npx tsc --noEmit -p . 2>&1 | head; ls tsconfig*""}"
+"c4d3dd5c-338e-49b3-8f6c-6f1950b61ee2:0","2026-12-06T23:05:10.696Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && head -30 shared/src/messages.ts; cat server/test/*.ts | grep -n \""recordings'\"" | head; ls server/test""}"
+"2944cc8d-dcbb-4dd3-9aaa-e4fbe5c0900e:0","2026-12-06T23:05:10.877Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Server replies the client acts on by their exact text, kept in one place so
+// rewording one cannot silently change what the client shows. A LEAF with
+// only erasable syntax, like vocabulary.ts.
+
+/** 400 for a project id that could never exist; the client shows ""Project not found"". */
+export const INVALID_PROJECT_ID = 'Invalid project id'
+
+/** 409 when another version took the next number first; the client offers Retry. */
+export const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
+834:  const upload = await agent.post('/api/recordings').send({ contentType: 'audio/mp4', size: 1000 }).expect(201)
+1943:const presign = (agent: request.Agent) => agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 1000 })
+3166:  it('rejects malformed, missing, foreign and unconfirmed recordings', async () => {
+3776:  const res = await agent.post('/api/recordings').send({ contentType, size }).expect(201)
+3798:    const res = await agent.post('/api/recordings').send({ contentType, size: 12345 })
+3837:    const res = await agent.post('/api/recordings').send(body)
+3846:    await agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 50 * 1024 * 1024 }).expect(201)
+3851:      .post('/api/recordings')
+4164:describe('GET /api/recordings', () => {
+4183:    const res = await a.get('/api/recordings')
+app.test.ts
+auth.test.ts
+branchNeeds.test.ts
+collaboration.test.ts
+convertVersionNeeds.test.ts
+demoAudio.test.ts
+exquisite.test.ts
+exquisiteBadge.test.ts
+fileSniff.test.ts
+friends.test.ts
+inputEdgeCases.test.ts
+limits.test.ts
+models.test.ts
+notes.test.ts
+projects.test.ts
+recordings.test.ts
+setup.ts
+text.test.ts
+versionNeeds.test.ts
+vocabulary.test.ts"
+"b31cd154-91f0-4caa-8204-e99a868b8d1d:0","2026-12-06T23:05:12.044Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now writing the U2 tests first (sniffer rows + new fileKinds test)."
+"fd547019-80c8-4258-a42a-5b2b6878bfe8:0","2026-12-06T23:05:14.632Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client
+
+
+ Test Files  3 passed (3)
+      Tests  32 passed (32)
+   Start at  17:05:09
+   Duration  1.61s (environment 69%, setup 18%, tests 10%, transform 2%, import 1%)
+
+src/midi/parseMidi.ts(31,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+src/midi/parseMidi.ts(32,5): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+tsconfig.json"
+"c4010c95-8578-4097-bd32-7ad7d71bdcf8:0","2026-12-06T23:05:17.779Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && python - <<'EOF'\np='src/midi/parseMidi.ts'\ns=open(p).read()\ns=s.replace(\""\""\""  pos = 0\n  constructor(\n    private readonly data: Uint8Array,\n    readonly end = data.length,\n  ) {}\n\""\""\"",\""\""\""  pos = 0\n  private readonly data: Uint8Array\n  readonly end: number\n\n  constructor(data: Uint8Array, end = data.length) {\n    this.data = data\n    this.end = end\n  }\n\""\""\"")\nopen(p,'w').write(s)\nEOF\nnpx tsc --noEmit -p . 2>&1 | head; npx vitest run src/midi 2>&1 | tail -5""}"
+"08caa247-da6f-42f1-aeaf-3e96f5f6e107:0","2026-12-06T23:05:24.404Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  3 passed (3)
+      Tests  32 passed (32)
+   Start at  17:05:22
+   Duration  1.57s (environment 70%, setup 18%, tests 9%, transform 2%, import 1%)"
+"de9e201b-be04-4e87-8f2a-afeb342d7f50:0","2026-12-06T23:05:33.355Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='server/test/fileSniff.test.ts'\nsub(p,\""\""\""    ['plain ASCII text', bytes('hello, this is not audio')],\n\""\""\"",\""\"")\nsub(p,\""\""\""    ['a PDF header', bytes('%PDF-1.7')],\""\""\"",\""\""\""    ['a PDF header', bytes('%PDF-1.7\\\\n%', [0xe2, 0xe3, 0xcf, 0xd3])],\""\""\"")\ns=open(p,encoding='utf-8').read()\ns=s.rstrip('\\n')\nassert s.endswith('})')\ns=s[:-2]+r\""\""\""\n  describe('MIDI', () => {\n    /** A Standard MIDI File header chunk: format, track count, ticks per quarter note. */\n    const mthd = (format: number, tracks: number) => bytes('MThd', [0, 0, 0, 6, 0, format, 0, tracks, 0x01, 0xe0])\n    /** One track: middle C on, then off a quarter note later, then end of track. */\n    const mtrk = bytes('MTrk', [0, 0, 0, 13], [0x00, 0x90, 0x3c, 0x64, 0x83, 0x60, 0x80, 0x3c, 0x00, 0x00, 0xff, 0x2f, 0x00])\n\n    it.each([0, 1, 2])('names a format-%i file with a track as midi', (format) => {\n      expect(sniffFile(Uint8Array.from([...mthd(format, 1), ...mtrk]))).toEqual({ kind: 'midi', format: 'midi' })\n    })\n\n    it.each([\n      ['a header with no track chunk after it', mthd(0, 1)],\n      ['a header that promises no tracks', Uint8Array.from([...mthd(0, 0), ...mtrk])],\n      ['an unknown format', Uint8Array.from([...mthd(3, 1), ...mtrk])],\n      ['a header chunk shorter than 6 bytes', bytes('MThd', [0, 0, 0, 4, 0, 0, 0, 1], 'MTrk')],\n    ])('refuses %s', (_name, head) => {\n      expect(sniffFile(head)).toBeNull()\n    })\n  })\n\n  describe('text', () => {\n    const utf8 = (text: string) => new TextEncoder().encode(text)\n\n    it.each([\n      ['plain ASCII', utf8('hello, these are lyrics')],\n      ['accents, tabs and CRLF line ends', utf8('Verse 1\\r\\n\\tCafé, señor, naïve\\r\\nChorus: ça va\\r\\n')],\n      ['a leading byte order mark', Uint8Array.from([0xef, 0xbb, 0xbf, ...utf8('Lyrics')])],\n      ['emoji', utf8('la la la 🎶\\n')],\n    ])('names %s as text', (_name, head) => {\n      expect(sniffFile(head)).toEqual({ kind: 'text', format: 'text' })\n    })\n\n    it('accepts a 4096-byte head cut in the middle of a character', () => {\n      // 'é' is two bytes, so 2048 of them end exactly at 4096; drop the last byte to split one.\n      const head = utf8('é'.repeat(2048)).slice(0, 4095)\n      expect(head.length).toBe(4095)\n      expect(sniffFile(head)).toEqual({ kind: 'text', format: 'text' })\n    })\n\n    it.each([\n      ['a NUL byte', utf8('lyrics\\u0000more')],\n      ['a control character other than tab and line ends', utf8('lyrics\\u0007bell')],\n      ['an invalid UTF-8 sequence', Uint8Array.from([...utf8('lyrics '), 0xc3, 0x28, ...utf8(' more')])],\n      ['UTF-16LE text without a byte order mark', bytes([0x68, 0x00, 0x69, 0x00, 0x0a, 0x00])],\n      ['UTF-16BE text with a byte order mark', bytes([0xfe, 0xff, 0x00, 0x68, 0x00, 0x69])],\n      ['an empty buffer', bytes()],\n    ])('does not name %s as text', (_name, head) => {\n      expect(sniffFile(head)?.kind).not.toBe('text')\n    })\n\n    it('still names audio headers as audio, not text', () => {\n      expect(sniffFile(bytes('RIFF', SIZE, 'WAVEfmt '))).toEqual({ kind: 'audio', format: 'wav' })\n      expect(sniffFile(bytes('ID3', [0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))).toEqual({ kind: 'audio', format: 'mp3' })\n    })\n\n    it.each([\n      ['a PNG header', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a])],\n      ['a WAV header', bytes('RIFF', SIZE, 'WAVEfmt ')],\n    ])('never names %s as MIDI or text', (_name, head) => {\n      expect(['midi', 'text']).not.toContain(sniffFile(head)?.kind)\n    })\n  })\n})\n\""\""\""\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncat > server/test/fileKinds.test.ts <<'EOF'\n// Per-kind upload limits and the rule for when a version may go without an\n// audio mix. Both live in `shared`, which has no test runner.\nimport {\n  MIX_REQUIRED,\n  UPLOAD_LIMITS,\n  mayOmitMix,\n} from '@exquisite-chorus/shared/recordings'\nimport { describe, expect, it } from 'vitest'\n\ndescribe('upload limits', () => {\n  it('allows audio up to 100 MiB, MIDI up to 1 MiB and text up to 100 KiB', () => {\n    expect(UPLOAD_LIMITS.audio.bytes).toBe(100 * 1024 * 1024)\n    expect(UPLOAD_LIMITS.midi.bytes).toBe(1024 * 1024)\n    expect(UPLOAD_LIMITS.text.bytes).toBe(100 * 1024)\n    expect([UPLOAD_LIMITS.audio.label, UPLOAD_LIMITS.midi.label, UPLOAD_LIMITS.text.label]).toEqual(['100 MB', '1 MB', '100 KB'])\n  })\n})\n\ndescribe('mayOmitMix', () => {\n  it.each([\n    ['no attachments', ['Bass'], [], false],\n    ['no attachments, even when the part is MIDI', ['MIDI'], [], false],\n    ['only MIDI files when the added parts include MIDI', ['MIDI'], ['midi'], true],\n    ['only text files when the added parts include Lyrics', ['Lyrics', 'Vocals'], ['text', 'text'], true],\n    ['MIDI and text files when the added parts include both', ['Lyrics', 'MIDI'], ['midi', 'text'], true],\n    ['MIDI files when the added part is Bass', ['Bass'], ['midi'], false],\n    ['text files when the added part is MIDI', ['MIDI'], ['text'], false],\n    ['MIDI and text files when only MIDI was added', ['MIDI'], ['midi', 'text'], false],\n    ['an audio attachment', ['MIDI'], ['audio'], false],\n  ])('%s: %s', (_name, skills, kinds, expected) => {\n    expect(mayOmitMix(skills, kinds)).toBe(expected)\n  })\n\n  it('names the rule in its refusal', () => {\n    expect(MIX_REQUIRED).toMatch(/mix/i)\n    expect(MIX_REQUIRED).toMatch(/MIDI/)\n    expect(MIX_REQUIRED).toMatch(/Lyrics/)\n  })\n})\nEOF\ncd server && npx vitest run test/fileSniff.test.ts test/fileKinds.test.ts 2>&1 | grep -E \""Test Files|Tests |FAIL\"" | head""}"
+"f3941c2d-9ebe-4082-b063-45c0d6135b32:0","2026-12-06T23:05:35.289Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","The MIDI parser, layout and `PianoRoll` component are in place under `client/src/midi/`. The 32 focused tests pass and `npx tsc --noEmit -p .` reports no errors.
+
+**(a) Files changed**
+
+All are new, under `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\midi\`:
+- `parseMidi.ts` and `parseMidi.test.ts`
+- `pianoRollLayout.ts` and `pianoRollLayout.test.ts`
+- `PianoRoll.tsx`, `pianoRoll.css` and `PianoRoll.test.tsx`
+
+**(b) Verification**
+- **Tests added:** 14 parser tests, 11 layout tests and 7 component tests.
+- **Red first:** I wrote `parseMidi.test.ts` before the parser existed. The first run failed with ""1 failed, no tests"" because `./parseMidi.ts` could not be imported.
+- **Fixtures:** Three failures after the first implementation were my own mistakes, not parser bugs.
+  - The parser built its track reader at position 0 instead of the chunk start; I fixed that.
+  - One fixture used a raw 200 where a variable-length encoding was needed, so I corrected it.
+  - One expected start tick (720) was wrong; the correct value is 960.
+- **Final run:** `npx vitest run src/midi` gives 3 files and 32 tests passed. `npx tsc --noEmit -p .` printed nothing. The only typecheck error along the way came from my own `Reader` class, which used parameter properties that the repo's `erasableSyntaxOnly` setting forbids; I rewrote it.
+
+**(c) Deviations and things not built**
+- Nothing was refused or held. I touched no files outside `client/src/midi/` and ran no git write commands.
+- The CSS uses the existing variables `--sunken`, `--line`, `--accent`, `--ink`, `--muted`, `--focus`, `--radius` and `--font-data`. It has no hex colors.
+- I did not check the layout in a real browser at 390px. The CSS has `max-width: 100%` and `overflow: auto` on the scroll region, but that is unverified.
+- Not built:
+  - Playback and tempo handling.
+  - Zoom.
+  - Per-track colors.
+  - Piano-key labels.
+  - A parse-in-component wrapper. The component takes already-parsed data.
+  - Guards for files with a missing `MTrk` track count. The parser ignores the header's track count.
+
+**Exported API**
+
+`parseMidi.ts`:
+- `parseMidi(input: Uint8Array | ArrayBuffer): ParsedMidi`
+- `class MidiParseError extends Error`. It is thrown for non-MIDI data, truncated data, format 2 and SMPTE timing.
+- `interface MidiNote { pitch: number; start: number; length: number; velocity: number; track: number }`
+- `interface ParsedMidi { ticksPerQuarter: number; notes: MidiNote[]; timeSignature: { numerator: number; denominator: number } | null }`
+
+`pianoRollLayout.ts`:
+- `pianoRollLayout(midi: ParsedMidi, options?: { pixelsPerBeat?: number; rowHeight?: number }): PianoRollLayout`
+  - The defaults are 48 px per quarter note and 8 px per row.
+  - The result is `{ rects: { x, y, width, height, pitch, track }[]; barLines: number[]; width; height; summary: { noteCount, barCount, lowest: string | null, highest: string | null }; truncated: boolean }`.
+  - `noteCount`, the pitch range and the bar count come from all notes. Only `rects` is capped.
+  - An empty file gives a zero-size layout and a `barCount` of 0.
+- `MAX_DRAWN_NOTES = 10_000`
+- `noteName(pitch: number): string`, where 60 gives ""C4"".
+
+`PianoRoll.tsx`:
+- Default export `PianoRoll({ data, fileName }: { data: ParsedMidi; fileName: string })`.
+- It renders `div.piano-roll` containing a summary line (`aria-hidden`) and a `role=""region""`, `tabIndex=0` scroll area labelled `Piano roll of ${fileName}`.
+  - Inside the scroll area is an SVG with `role=""img""` whose `aria-label` is the summary text. When truncated, a line says ""Showing the first 10,000 notes. Use Download for the whole file.""
+  - The summary reads ""3 notes · 1 bar · C4–E4"", shows a single pitch when the range is one note (""C4""), and shows ""No notes"" when empty.
+- Named export `summaryText(layout)`.
+- Importing the component loads `pianoRoll.css`."
+"cf9cdfcd-67b0-41be-be46-4c86606c6e9c:0","2026-12-06T23:05:36.238Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," FAIL  test/fileSniff.test.ts [ test/fileSniff.test.ts ]
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/fileKinds.test.ts > upload limits > allows audio up to 100 MiB, MIDI up to 1 MiB and text up to 100 KiB
+ FAIL  test/fileKinds.test.ts > mayOmitMix > no attachments: Bass
+ FAIL  test/fileKinds.test.ts > mayOmitMix > no attachments, even when the part is MIDI: MIDI
+ FAIL  test/fileKinds.test.ts > mayOmitMix > only MIDI files when the added parts include MIDI: MIDI
+ FAIL  test/fileKinds.test.ts > mayOmitMix > only text files when the added parts include Lyrics: Lyrics,Vocals
+ FAIL  test/fileKinds.test.ts > mayOmitMix > MIDI and text files when the added parts include both: Lyrics,MIDI
+ FAIL  test/fileKinds.test.ts > mayOmitMix > MIDI files when the added part is Bass: Bass
+ FAIL  test/fileKinds.test.ts > mayOmitMix > text files when the added part is MIDI: MIDI"
+"7db5a6b5-b39b-452a-ae5a-06798ff0a288:0","2026-12-06T23:05:39.069Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now implementing the sniffer rows and shared kinds."
+"42f516cb-2f21-4cee-a08b-0451c8923ff3:0","2026-12-06T23:05:50.181Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='shared/src/fileSniff.ts'\nsub(p,\""\""\""// Each accepted format is one row of SIGNATURES. To accept a new kind of file\n// (MIDI, text), add rows with that kind; callers decide which kinds they take.\n//\n// A match proves the container, not that the audio decodes: a WebM or MP4\n// with video still passes. That is enough to stop renamed text, images and\n// documents.\""\""\"",\""\""\""// Each accepted format is one row of SIGNATURES. To accept a new kind of file,\n// add rows with that kind; callers decide which kinds they take. Plain text\n// has no signature, so it is tried only after every row fails.\n//\n// A match proves the container, not that the contents decode: a WebM or MP4\n// with video still passes, and a file that is text for its first 4 KB and\n// binary after passes as text. That is enough to stop renamed text, images\n// and documents.\""\""\"")\nsub(p,\""\""\""export type FileKind = 'audio'\n\nexport type FileFormat = 'wav' | 'aiff' | 'flac' | 'caf' | 'ogg' | 'webm' | 'mp4' | 'mp3'\""\""\"",\""\""\""export type FileKind = 'audio' | 'midi' | 'text'\n\nexport type FileFormat = 'wav' | 'aiff' | 'flac' | 'caf' | 'ogg' | 'webm' | 'mp4' | 'mp3' | 'midi' | 'text'\""\""\"")\nsub(p,\""\""\""const SIGNATURES: readonly Signature[] = [\""\""\"",\""\""\""const uint32 = (head: Uint8Array, offset: number) =>\n  ((head[offset] << 24) | (head[offset + 1] << 16) | (head[offset + 2] << 8) | head[offset + 3]) >>> 0\nconst uint16 = (head: Uint8Array, offset: number) => (head[offset] << 8) | head[offset + 1]\n\n/**\n * A Standard MIDI File: an `MThd` chunk of at least 6 bytes giving format 0\n * to 2 and at least one track, followed by the first `MTrk` chunk.\n */\nfunction isMidi(head: Uint8Array): boolean {\n  if (!hasText(head, 0, 'MThd') || head.length < 14) return false\n  const length = uint32(head, 4)\n  return length >= 6 && uint16(head, 8) <= 2 && uint16(head, 10) >= 1 && hasText(head, 8 + length, 'MTrk')\n}\n\n// Controls other than tab, line feed and carriage return; NUL included.\nconst CONTROL = /[\\\\u0000-\\\\u0008\\\\u000b\\\\u000c\\\\u000e-\\\\u001f\\\\u007f-\\\\u009f]/\n\n/**\n * UTF-8 text (a leading byte order mark allowed) with no control characters\n * but tab and line ends. A character cut off at the end of the head passes,\n * since the head is usually a slice of a longer file.\n */\nfunction isText(head: Uint8Array): boolean {\n  if (head.length === 0) return false\n  let text: string\n  try {\n    // `stream` holds back an incomplete last character instead of failing on it.\n    text = new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: true })\n  } catch {\n    return false\n  }\n  return !CONTROL.test(text)\n}\n\nconst SIGNATURES: readonly Signature[] = [\""\""\"")\nsub(p,\""\""\""  { kind: 'audio', format: 'mp3', matches: (h) => hasText(h, 0, 'ID3') || hasFrameSync(h) },\n]\""\""\"",\""\""\""  { kind: 'audio', format: 'mp3', matches: (h) => hasText(h, 0, 'ID3') || hasFrameSync(h) },\n  { kind: 'midi', format: 'midi', matches: isMidi },\n  // Last: text has no signature, so every binary format gets its chance first.\n  { kind: 'text', format: 'text', matches: isText },\n]\""\""\"")\nEOF\ngrep -n \""CONTROL = \"" shared/src/fileSniff.ts""}"
+"0cca162f-21bd-4d2b-87e9-bde061d05d48:0","2026-12-06T23:05:50.456Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Binary file shared/src/fileSniff.ts matches"
+"215a35d2-42dd-4ec3-995f-2d5d24ce038f:0","2026-12-06T23:05:53.826Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && grep -an \""CONTROL = \\|UTF-8 sequence\\|NUL byte\"" shared/src/fileSniff.ts server/test/fileSniff.test.ts | cat -A | head; grep -c $'\\x00' shared/src/fileSniff.ts server/test/fileSniff.test.ts""}"
+"7798a541-bcb9-40ea-bbdc-62ce356ad514:0","2026-12-06T23:05:54.074Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","shared/src/fileSniff.ts:68:const CONTROL = /[^@-^H^K^L^N-^_^?-M-BM-^_]/$
+server/test/fileSniff.test.ts:98:      ['a NUL byte', utf8('lyrics\u0000more')],$
+server/test/fileSniff.test.ts:100:      ['an invalid UTF-8 sequence', Uint8Array.from([...utf8('lyrics '), 0xc3, 0x28, ...utf8(' more')])],$
+shared/src/fileSniff.ts:110
+server/test/fileSniff.test.ts:120"
+"bad12c54-1659-4f90-ab8a-f4792f76663d:0","2026-12-06T23:05:57.803Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\shared\\src\\fileSniff.ts"", ""offset"": 66, ""limit"": 4}"
+"5c51efef-38ce-4270-ae5d-b520747768bc:0","2026-12-06T23:05:57.833Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","66	
+67	// Controls other than tab, line feed and carriage return; NUL included.
+68	const CONTROL = /[ ---]/
+69	
+
+[This file has NUL bytes in its first 8 KB: binary data, UTF-16/UTF-32 without a byte-order mark, or text with embedded NULs. Edit and Write will refuse it: change it with a shell command that keeps its encoding, or ask the user whether to convert it to UTF-8.]"
+"9e0cead7-26ae-4519-ac38-06b7f552a7a2:0","2026-12-06T23:06:01.459Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../fixctl.py <<'PYEOF'\nimport sys\np=sys.argv[1]\nlines=open(p,encoding='utf-8').read().split('\\n')\nfor i,l in enumerate(lines):\n    if l.startswith('const CONTROL = '):\n        lines[i]='const CONTROL = /[' + r'\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f' + ']/'\nopen(p,'w',encoding='utf-8',newline='').write('\\n'.join(lines))\nPYEOF\npython ../fixctl.py shared/src/fileSniff.ts && sed -n 68p shared/src/fileSniff.ts && grep -c -P '\\x00' shared/src/fileSniff.ts""}"
+"f5361869-e1f9-4bcb-aed0-0b01654412c3:0","2026-12-06T23:06:01.749Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/
+0"
+"43e4db79-6ead-4c74-a7f5-782145088a1b:0","2026-12-06T23:06:12.648Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../edit_rec.py <<'PYEOF'\np='shared/src/recordings.ts'\ns=open(p,encoding='utf-8').read()\na=\""\""\""// Recording request and response shapes for /api/recordings/*, and the\n// upload size limit both sides enforce.\n\""\""\""\nb=\""\""\""// Recording request and response shapes for /api/recordings/*, the upload\n// size limits both sides enforce, and the rule for when a version may go\n// without an audio mix. A LEAF with only erasable syntax, like vocabulary.ts:\n// it imports types only.\nimport type { FileKind } from './fileSniff.js'\n\n/**\n * What a recording holds. Audio is a mix; MIDI and text files are attached\n * to a version beside its mix. Stored recordings with no kind are audio.\n */\nexport type RecordingKind = FileKind\n\nexport type AttachmentKind = Exclude<RecordingKind, 'audio'>\n\nexport const RECORDING_KINDS: readonly RecordingKind[] = ['audio', 'midi', 'text']\n\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\na=\""\""\""export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024\n\""\""\""\nb=\""\""\""export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024\n\n/** The largest file of each kind, in bytes and as people read it. */\nexport const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {\n  audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },\n  midi: { bytes: 1024 * 1024, label: '1 MB' },\n  text: { bytes: 100 * 1024, label: '100 KB' },\n}\n\n/** The content type the server stores for each attachment kind, whatever the browser claimed. */\nexport const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> = {\n  midi: 'audio/midi',\n  text: 'text/plain; charset=utf-8',\n}\n\n/** The added part that lets a version carry files of this kind instead of a mix. */\nconst PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }\n\n/** 400 when a version has no mix and the rule below doesn't excuse it. */\nexport const MIX_REQUIRED =\n  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'\n\n/**\n * Whether a version may go without an audio mix: only when it carries at\n * least one attachment and every attachment's kind matches a part it adds\n * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers\n * can pass unvalidated input.\n */\nexport function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {\n  return (\n    attachmentKinds.length > 0 &&\n    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))\n  )\n}\n\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../edit_rec.py && cd server && npx vitest run test/fileSniff.test.ts test/fileKinds.test.ts 2>&1 | grep -E \""Test Files|Tests |FAIL|Error\"" | head""}"
+"4f7cc5ea-b76e-4cf3-bb5d-ac4c7cf3d306:0","2026-12-06T23:06:15.391Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," FAIL  test/fileSniff.test.ts [ test/fileSniff.test.ts ]
+Error: Transform failed with 1 error:
+ Test Files  1 failed | 1 passed (2)
+      Tests  11 passed (11)"
+"51e0aeb6-b479-40d8-a996-52ac5858a17e:0","2026-12-06T23:06:17.174Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/server\"" && npx vitest run test/fileSniff.test.ts 2>&1 | grep -A8 \""Transform failed\""""}"
+"15af2ea2-0667-4b3e-b36f-666fce2ca950:0","2026-12-06T23:06:19.480Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Error: Transform failed with 1 error:
+
+[31m[PARSE_ERROR] [0mUnterminated string
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m test/fileSniff.test.ts:44:28 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m44 │[0m [38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m[[0m[38;5;249m'[0m[38;5;249ma[0m[38;5;249m [0m[38;5;249mP[0m[38;5;249mD[0m[38;5;249mF[0m[38;5;249m [0m[38;5;249mh[0m[38;5;249me[0m[38;5;249ma[0m[38;5;249md[0m[38;5;249me[0m[38;5;249mr[0m[38;5;249m'[0m[38;5;249m,[0m[38;5;249m [0m[38;5;249mb[0m[38;5;249my[0m[38;5;249mt[0m[38;5;249me[0m[38;5;249ms[0m[38;5;249m([0m'%PDF-1.7
+ [38;5;240m   │[0m                            ─────┬────  
+ [38;5;240m   │[0m                                 ╰────── 
+[38;5;246m────╯[0m"
+"90491d62-332c-4b4b-b5f4-bd0e17ab0745:0","2026-12-06T23:06:23.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../fixpdf.py <<'PYEOF'\np='server/test/fileSniff.test.ts'\ns=open(p,encoding='utf-8').read()\na=\""bytes('%PDF-1.7\\n%', [0xe2\""\nassert s.count(a)==1\ns=s.replace(a, \""bytes('%PDF-1.7\"" + chr(92) + \""n%', [0xe2\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../fixpdf.py && sed -n 44p server/test/fileSniff.test.ts && cd server && npx vitest run test/fileSniff.test.ts test/fileKinds.test.ts 2>&1 | grep -E \""Test Files|Tests |FAIL|×\"" | head -20""}"
+"ea03d5af-79c8-47e4-ad4a-ac792cac6843:0","2026-12-06T23:06:26.140Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    ['a PDF header', bytes('%PDF-1.7\n%', [0xe2, 0xe3, 0xcf, 0xd3])],
+     × refuses a 3-byte buffer 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/fileSniff.test.ts > sniffFile > refuses a 3-byte buffer
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 58 passed (59)"
+"0081f074-7e17-4cbe-8b8f-9e4fad496f1a:0","2026-12-06T23:06:32.471Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -i \""s/    \\['a 3-byte buffer', bytes('RIF')\\],/    ['a WebM header cut to 3 bytes', bytes([0x1a, 0x45, 0xdf])],/\"" server/test/fileSniff.test.ts && git diff server/test/fileSniff.test.ts | head -30 && cd server && npx vitest run test/fileSniff.test.ts test/fileKinds.test.ts 2>&1 | grep -E \""Tests \""""}"
+"fcb41e3c-038f-4517-b40d-7c462ad0b746:0","2026-12-06T23:06:35.183Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","diff --git a/server/test/fileSniff.test.ts b/server/test/fileSniff.test.ts
+index 9db52d4..709f57b 100644
+--- a/server/test/fileSniff.test.ts
++++ b/server/test/fileSniff.test.ts
+@@ -40,11 +40,10 @@ describe('sniffFile', () => {
+   it.each([
+     ['a RIFF file that is not WAVE (AVI)', bytes('RIFF', SIZE, 'AVI LIST')],
+     ['a FORM file that is not AIFF', bytes('FORM', SIZE, 'ILBMBMHD')],
+-    ['plain ASCII text', bytes('hello, this is not audio')],
+     ['a PNG header', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a])],
+-    ['a PDF header', bytes('%PDF-1.7')],
++    ['a PDF header', bytes('%PDF-1.7\n%', [0xe2, 0xe3, 0xcf, 0xd3])],
+     ['an empty buffer', bytes()],
+-    ['a 3-byte buffer', bytes('RIF')],
++    ['a WebM header cut to 3 bytes', bytes([0x1a, 0x45, 0xdf])],
+     ['FF 00, no frame sync', bytes([0xff, 0x00, 0x00, 0x00])],
+     ['UTF-16LE text', bytes([0xff, 0xfe, 0x68, 0x00, 0x65, 0x00])],
+     ['an MPEG Layer I frame', bytes([0xff, 0xff, 0x90, 0x64])],
+@@ -54,4 +53,67 @@ describe('sniffFile', () => {
+   ])('refuses %s', (_name, head) => {
+     expect(sniffFile(head)).toBeNull()
+   })
++
++  describe('MIDI', () => {
++    /** A Standard MIDI File header chunk: format, track count, ticks per quarter note. */
++    const mthd = (format: number, tracks: number) => bytes('MThd', [0, 0, 0, 6, 0, format, 0, tracks, 0x01, 0xe0])
++    /** One track: middle C on, then off a quarter note later, then end of track. */
++    const mtrk = bytes('MTrk', [0, 0, 0, 13], [0x00, 0x90, 0x3c, 0x64, 0x83, 0x60, 0x80, 0x3c, 0x00, 0x00, 0xff, 0x2f, 0x00])
++
++    it.each([0, 1, 2])('names a format-%i file with a track as midi', (format) => {
+      Tests  59 passed (59)"
+"8c2b50dd-999a-415b-86e6-899650cf72d9:0","2026-12-06T23:06:38.951Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && npm run typecheck 2>&1 | grep -E \""error|^>\"" | head; npx oxlint shared server/test 2>&1 | tail -5""}"
+"b324b893-1bed-4444-b1a3-9d4d2f06a73a:0","2026-12-06T23:06:46.565Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","> [redacted-email] typecheck
+> npm run typecheck --workspaces
+> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+shared/src/fileSniff.ts:68:19: warning eslint(no-control-regex): Unexpected control characters help: Avoid matching control characters in regular expressions. If intentional, disable this rule for the expression."
+"addaec12-a000-4b77-bf1c-d2213dc94b4c:0","2026-12-06T23:06:52.259Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat > ../fixctl2.py <<'PYEOF'\np='shared/src/fileSniff.ts'\ns=open(p,encoding='utf-8').read()\nstart=s.index('// Controls other than tab')\nend=s.index('/**\\n * UTF-8 text')\ns=s[:start]+'''/** C0 and C1 controls and DEL, except tab, line feed and carriage return. */\nfunction isForbiddenControl(code: number): boolean {\n  return (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || (code >= 0x7f && code <= 0x9f)\n}\n\n'''+s[end:]\na=\""  return !CONTROL.test(text)\\n\""\nassert s.count(a)==1\ns=s.replace(a,\""\""\""  for (let i = 0; i < text.length; i++) if (isForbiddenControl(text.charCodeAt(i))) return false\n  return true\n\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../fixctl2.py && sed -n 60,95p shared/src/fileSniff.ts && npx oxlint shared server/test 2>&1 | tail -2 && cd server && npx vitest run test/fileSniff.test.ts test/fileKinds.test.ts 2>&1 | grep -E \""Tests \""""}"
+"9809360f-7e25-4dd5-bfc5-95bfcd647b68:0","2026-12-06T23:06:56.000Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," */
+function isMidi(head: Uint8Array): boolean {
+  if (!hasText(head, 0, 'MThd') || head.length < 14) return false
+  const length = uint32(head, 4)
+  return length >= 6 && uint16(head, 8) <= 2 && uint16(head, 10) >= 1 && hasText(head, 8 + length, 'MTrk')
+}
+
+/** C0 and C1 controls and DEL, except tab, line feed and carriage return. */
+function isForbiddenControl(code: number): boolean {
+  return (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || (code >= 0x7f && code <= 0x9f)
+}
+
+/**
+ * UTF-8 text (a leading byte order mark allowed) with no control characters
+ * but tab and line ends. A character cut off at the end of the head passes,
+ * since the head is usually a slice of a longer file.
+ */
+function isText(head: Uint8Array): boolean {
+  if (head.length === 0) return false
+  let text: string
+  try {
+    // `stream` holds back an incomplete last character instead of failing on it.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: true })
+  } catch {
+    return false
+  }
+  for (let i = 0; i < text.length; i++) if (isForbiddenControl(text.charCodeAt(i))) return false
+  return true
+}
+
+const SIGNATURES: readonly Signature[] = [
+  { kind: 'audio', format: 'wav', matches: (h) => anyText(h, 0, ['RIFF', 'RF64', 'BW64']) && hasText(h, 8, 'WAVE') },
+  { kind: 'audio', format: 'aiff', matches: (h) => hasText(h, 0, 'FORM') && anyText(h, 8, ['AIFF', 'AIFC']) },
+  { kind: 'audio', format: 'flac', matches: (h) => hasText(h, 0, 'fLaC') },
+  { kind: 'audio', format: 'caf', matches: (h) => hasText(h, 0, 'caff') },
+  { kind: 'audio', format: 'ogg', matches: (h) => hasText(h, 0, 'OggS') },
+      Tests  59 passed (59)"
+"e1d84207-9f85-449c-9302-2f20681acebb:0","2026-12-06T23:07:02.411Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-2.txt\"" <<'EOF'\nfeat(shared): recognize MIDI and text files and when a mix may be skipped\n\nThe shared sniffer now names Standard MIDI Files (an MThd header with\nformat 0 to 2 and at least one track, then an MTrk chunk) and plain UTF-8\ntext with no control characters but tabs and line ends. Text is tried\nlast, so every binary signature gets its chance first, and a character\ncut off at the end of the 4 KB head still passes.\n\nRecordings gain a kind (audio, MIDI or text) with its own size limit:\n100 MB, 1 MB and 100 KB. mayOmitMix holds the one rule for a version\nwithout audio: it needs attachments, and each one's kind must match an\nadded part (MIDI files need MIDI, text files need Lyrics).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""shared/src/fileSniff.ts shared/src/recordings.ts server/test/fileSniff.test.ts server/test/fileKinds.test.ts\"" && git add $F && git commit -q -F \""$S/msg-midi-2.txt\"" -- $F; git log --oneline -1; git status --short""}"

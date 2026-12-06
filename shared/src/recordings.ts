@@ -1,5 +1,18 @@
-// Recording request and response shapes for /api/recordings/*, and the
-// upload size limit both sides enforce.
+// Recording request and response shapes for /api/recordings/*, the upload
+// size limits both sides enforce, and the rule for when a version may go
+// without an audio mix. A LEAF with only erasable syntax, like vocabulary.ts:
+// it imports types only.
+import type { FileKind } from './fileSniff.js'
+
+/**
+ * What a recording holds. Audio is a mix; MIDI and text files are attached
+ * to a version beside its mix. Stored recordings with no kind are audio.
+ */
+export type RecordingKind = FileKind
+
+export type AttachmentKind = Exclude<RecordingKind, 'audio'>
+
+export const RECORDING_KINDS: readonly RecordingKind[] = ['audio', 'midi', 'text']
 
 /** The largest audio file anyone can upload, in megabytes (MiB). */
 export const MAX_UPLOAD_MB = 100
@@ -9,6 +22,39 @@ export const MAX_UPLOAD_MB = 100
  * re-checks it on confirm; the client checks it before uploading.
  */
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+
+/** The largest file of each kind, in bytes and as people read it. */
+export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
+  audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
+  midi: { bytes: 1024 * 1024, label: '1 MB' },
+  text: { bytes: 100 * 1024, label: '100 KB' },
+}
+
+/** The content type the server stores for each attachment kind, whatever the browser claimed. */
+export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> = {
+  midi: 'audio/midi',
+  text: 'text/plain; charset=utf-8',
+}
+
+/** The added part that lets a version carry files of this kind instead of a mix. */
+const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+
+/** 400 when a version has no mix and the rule below doesn't excuse it. */
+export const MIX_REQUIRED =
+  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'
+
+/**
+ * Whether a version may go without an audio mix: only when it carries at
+ * least one attachment and every attachment's kind matches a part it adds
+ * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers
+ * can pass unvalidated input.
+ */
+export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
+  return (
+    attachmentKinds.length > 0 &&
+    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))
+  )
+}
 
 /** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
 export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
