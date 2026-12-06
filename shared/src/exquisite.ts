@@ -54,6 +54,11 @@ export interface ExquisiteProject {
   moods: readonly string[]
 }
 
+/** Whether the project has the key, BPM, genre and mood every Exquisite version needs. */
+export function hasExquisiteTags(project: ExquisiteProject): boolean {
+  return project.musicalKey != null && project.bpm != null && project.genres.length > 0 && project.moods.length > 0
+}
+
 /** Whether a version is Exquisite on its project right now. */
 export function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {
   return (
@@ -61,9 +66,6 @@ export function isExquisite(version: ExquisiteVersion, project: ExquisiteProject
     version.postProcessing != null &&
     version.effects != null &&
     version.ai === 'None' &&
-    project.musicalKey != null &&
-    project.bpm != null &&
-    project.genres.length > 0 &&
-    project.moods.length > 0
+    hasExquisiteTags(project)
   )
 }

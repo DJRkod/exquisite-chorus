@@ -2,6 +2,7 @@
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
 import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
@@ -163,6 +164,12 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
   )
   if (!claimed) throw new HttpError(409, 'Recording already attached to a project')
   return claimed._id
+}
+
+/** Which of these recordings have a lossless declared type, by id. */
+async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
+  const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()
+  return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
 }
 
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
@@ -343,6 +350,23 @@ export function projectsRouter(): Router {
           .sort((a, b) => a - b)
       })
     }
+    // Worked out from current facts on every read, never stored. A project
+    // whose tags fail the rule can have no Exquisite version, so only the
+    // fully tagged ones need their versions loaded.
+    const tagged = dtos.filter(hasExquisiteTags)
+    const candidates = tagged.length
+      ? await Contribution.find(
+        { project: { $in: tagged.map((dto) => dto.id) } },
+        { project: 1, version: 1, recording: 1, postProcessing: 1, effects: 1, ai: 1 },
+      ).sort({ version: 1 }).lean()
+      : []
+    const lossless = await losslessRecordings(candidates.map((v) => v.recording))
+    for (const dto of dtos) {
+      dto.exquisiteVersions = candidates
+        .filter((v) => String(v.project) === dto.id && v.version <= dto.currentVersion)
+        .filter((v) => isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
+        .map((v) => v.version)
+    }
     respond<ProjectDto[]>(res, 200, 'OK', dtos)
   })
 
@@ -429,8 +453,11 @@ export function projectsRouter(): Router {
     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
     const needs = effectiveNeeds(project, versions)
-    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>
-      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))
+    const lossless = await losslessRecordings(versions.map((version) => version.recording))
+    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
+      ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
+      losslessAudio: lossless.has(String(version.recording)),
+    })))
   })
 
   router.post('/projects/:id/contributions', async (req, res) => {
