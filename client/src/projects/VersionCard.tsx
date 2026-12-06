@@ -106,12 +106,14 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
             {props.downloading ? 'Downloading…' : 'Download'}
           </button>
           {isOwner && (
+            // aria-disabled, not disabled: a disabled button drops keyboard
+            // focus to the page, and this one changes label as it toggles.
             <button
               type="button"
               className="btn approve"
               aria-pressed={!!node.approved}
-              onClick={props.onToggleApprove}
-              disabled={props.approvePending}
+              onClick={props.approvePending ? undefined : props.onToggleApprove}
+              aria-disabled={props.approvePending || undefined}
               aria-busy={props.approvePending || undefined}
             >
               {node.approved ? `Unapprove ${v}` : `Approve ${v}`}
