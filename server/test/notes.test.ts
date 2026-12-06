@@ -1,0 +1,199 @@
+// Typed descriptions on Other entries, genres and moods: what is saved, what
+// is rejected, and that a description never changes who matches.
+import session from 'express-session'
+import request from 'supertest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Project } from '../src/models/project.model.js'
+
+let app: ReturnType<typeof createApp>
+beforeEach(() => {
+  app = createApp(loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' }), {
+    clientDist: null,
+    bcryptRounds: 4,
+    sessionStore: new session.MemoryStore(),
+  })
+})
+
+beforeAll(async () => {
+  await User.init()
+  await Project.init()
+  await Contribution.init()
+})
+
+let signups = 0
+async function signedIn(body: Record<string, unknown> = {}) {
+  signups += 1
+  const agent = request.agent(app)
+  const res = await agent
+    .post('/api/auth/signup')
+    .send({ email: `user${signups}@example.com`, password: 'correct horse', displayName: `User ${signups}`, skills: ['Bass'], ...body })
+  return { agent, res }
+}
+
+const cello = { skills: ['Other Strings'], skillNotes: { 'Other Strings': ' cello ' } }
+
+describe('skill descriptions', () => {
+  it('saves a trimmed description at sign-up and returns it from /me', async () => {
+    const { agent, res } = await signedIn(cello)
+    expect(res.status).toBe(201)
+    expect(res.body.data.skillNotes).toEqual({ 'Other Strings': 'cello' })
+    expect((await agent.get('/api/auth/me')).body.data.skillNotes).toEqual({ 'Other Strings': 'cello' })
+  })
+
+  it('stores nothing for an Other entry left undescribed', async () => {
+    const { res } = await signedIn({ skills: ['Other Brass'], skillNotes: { 'Other Brass': '   ' } })
+    expect(res.body.data.skillNotes).toEqual({})
+  })
+
+  it('rejects a description over 40 characters, saving nothing', async () => {
+    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': 'x'.repeat(41) } })
+    expect(res.status).toBe(400)
+    expect(await User.countDocuments({ email: `user${signups}@example.com` })).toBe(0)
+  })
+
+  it('rejects a description on a non-Other skill or on an entry not chosen', async () => {
+    expect((await signedIn({ skills: ['Violin'], skillNotes: { Violin: 'baroque' } })).res.status).toBe(400)
+    expect((await signedIn({ skills: ['Bass'], skillNotes: { 'Other Strings': 'cello' } })).res.status).toBe(400)
+    expect((await signedIn({ skills: ['Other Strings'], skillNotes: ['cello'] })).res.status).toBe(400)
+  })
+
+  it('drops a description when its entry is unticked, and replaces the set when one is sent', async () => {
+    const { agent } = await signedIn({ skills: ['Other Strings', 'Other voice'], skillNotes: { 'Other Strings': 'cello', 'Other voice': 'beatbox' } })
+    const kept = await agent.patch('/api/auth/me').send({ skills: ['Other voice'] }).expect(200)
+    expect(kept.body.data.skillNotes).toEqual({ 'Other voice': 'beatbox' })
+    const cleared = await agent.patch('/api/auth/me').send({ skills: ['Other voice'], skillNotes: {} }).expect(200)
+    expect(cleared.body.data.skillNotes).toEqual({})
+  })
+
+  it('replaces descriptions with a sent set, and validates it like sign-up does', async () => {
+    const { agent } = await signedIn(cello)
+    const replaced = await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other Strings': 'viola' } }).expect(200)
+    expect(replaced.body.data.skillNotes).toEqual({ 'Other Strings': 'viola' })
+    await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other Strings': 'x'.repeat(41) } }).expect(400)
+    await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other voice': 'beatbox' } }).expect(400)
+    expect((await agent.get('/api/auth/me')).body.data.skillNotes).toEqual({ 'Other Strings': 'viola' })
+  })
+
+  it('returns descriptions to friends and musician search', async () => {
+    const { agent } = await signedIn()
+    const { res } = await signedIn({ displayName: 'Cellist', ...cello })
+    const found = await agent.get('/api/users?search=Cellist').expect(200)
+    expect(found.body.data).toEqual([{ id: res.body.data.id, displayName: 'Cellist', skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }])
+    await agent.post(`/api/friends/${res.body.data.id}`).expect(200)
+    const friends = await agent.get('/api/friends').expect(200)
+    expect(friends.body.data[0].skillNotes).toEqual({ 'Other Strings': 'cello' })
+  })
+})
+
+const shoegaze = {
+  title: 'Wall of Sound',
+  needs: ['Other Woodwinds', 'Bass'],
+  needNotes: { 'Other Woodwinds': 'oboe' },
+  genre: 'Other',
+  genreNote: 'Shoegaze',
+  mood: 'Other',
+  moodNote: 'Hazy',
+}
+
+describe('project descriptions', () => {
+  it('saves need, genre and mood descriptions and returns them in detail and list', async () => {
+    const { agent } = await signedIn()
+    const created = await agent.post('/api/projects').send(shoegaze).expect(201)
+    expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genre: 'Other', genreNote: 'Shoegaze', mood: 'Other', moodNote: 'Hazy' })
+    const detail = await agent.get(`/api/projects/${created.body.data.id}`).expect(200)
+    expect(detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
+    const list = await agent.get('/api/projects?mine=true').expect(200)
+    expect(list.body.data[0]).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze', moodNote: 'Hazy' })
+  })
+
+  it('rejects a genre or mood description without the Other choice', async () => {
+    const { agent } = await signedIn()
+    await agent.post('/api/projects').send({ ...shoegaze, genre: 'Rock' }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, mood: undefined }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, genreNote: 'x'.repeat(41) }).expect(400)
+  })
+
+  it('clears a genre description when the genre changes, and judges a lone description against the stored genre', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const changed = await agent.patch(`/api/projects/${id}`).send({ genre: 'Rock' }).expect(200)
+    expect(changed.body.data).toMatchObject({ genre: 'Rock', genreNote: null })
+    await agent.patch(`/api/projects/${id}`).send({ genreNote: 'Shoegaze' }).expect(400)
+  })
+
+  it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const kept = await agent.patch(`/api/projects/${id}`).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
+    expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+    const replaced = await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)
+    expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })
+    await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Strings': 'cello' } }).expect(400)
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ needNotes: {} }).expect(200)
+    expect(cleared.body.data.needNotes).toEqual({})
+  })
+
+  it('sets, clears and checks a mood description the same way as a genre one', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send({ title: 'Mood', needs: ['Bass'] }).expect(201)).body.data.id
+    const set = await agent.patch(`/api/projects/${id}`).send({ mood: 'Other', moodNote: 'Hazy' }).expect(200)
+    expect(set.body.data).toMatchObject({ mood: 'Other', moodNote: 'Hazy' })
+    const blank = await agent.patch(`/api/projects/${id}`).send({ moodNote: '' }).expect(200)
+    expect(blank.body.data.moodNote).toBeNull()
+    await agent.patch(`/api/projects/${id}`).send({ moodNote: 'Hazy' }).expect(200)
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ mood: null }).expect(200)
+    expect(cleared.body.data).toMatchObject({ mood: null, moodNote: null })
+  })
+
+  it('keeps the descriptions of needs a contribution keeps', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const { agent: player } = await signedIn()
+    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+  })
+
+  it('drops a need description when the need goes, through PATCH or a contribution', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const patched = await agent.patch(`/api/projects/${id}`).send({ needs: ['Bass'] }).expect(200)
+    expect(patched.body.data.needNotes).toEqual({})
+
+    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const { agent: player } = await signedIn()
+    await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
+    expect((await Project.findById(other).lean())!.needNotes).toBeFalsy()
+  })
+
+  it('loads a project saved before descriptions existed', async () => {
+    const owner = await User.create({ email: 'old@example.com', displayName: 'Old', passwordHash: 'unused' })
+    const old = await Project.create({ owner: owner._id, title: 'Old', needs: ['Bass'] })
+    const { agent } = await signedIn()
+    const res = await agent.get(`/api/projects/${old._id}`).expect(200)
+    expect(res.body.data).toMatchObject({ needNotes: {}, genreNote: null, moodNote: null })
+  })
+})
+
+describe('descriptions never change matching', () => {
+  it('shows a cellist a project needing Other Strings described as viola', async () => {
+    const { agent: owner } = await signedIn()
+    await owner.post('/api/projects').send({ title: 'Viola wanted', needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } }).expect(201)
+    await owner.post('/api/projects').send({ title: 'Violin wanted', needs: ['Violin'] }).expect(201)
+    const { agent: cellist } = await signedIn(cello)
+    const feed = await cellist.get('/api/projects?matched=true').expect(200)
+    expect(feed.body.data.map((p: { title: string }) => p.title)).toEqual(['Viola wanted'])
+  })
+
+  it('records the entry without its description when a cellist contributes', async () => {
+    const { agent: owner } = await signedIn()
+    const id = (await owner.post('/api/projects').send({ title: 'Strings', needs: ['Other Strings'] }).expect(201)).body.data.id
+    const { agent: cellist } = await signedIn(cello)
+    const res = await cellist.post(`/api/projects/${id}/contributions`).send({ note: 'Cello part', skillsAdded: ['Other Strings'] }).expect(201)
+    expect(res.body.data.skillsAdded).toEqual(['Other Strings'])
+    expect(JSON.stringify(res.body.data)).not.toMatch(/cello"/)
+  })
+})

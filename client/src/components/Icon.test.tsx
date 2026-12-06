@@ -26,6 +26,14 @@ describe('SkillIcon', () => {
     expect(src('Saxophone')).not.toBe(src('Woodwinds'))
   })
 
+  it('draws Other Strings and Other Brass with their family icon, and other Other entries with their own', () => {
+    const src = (skill: string) => iconOf(render(<SkillIcon skill={skill} />).container)!.style.getPropertyValue('--icon')
+    expect(src('Other Strings')).toBe(src('Strings'))
+    expect(src('Other Brass')).toBe(src('Brass'))
+    expect(src('Other Woodwinds')).not.toBe(src('Woodwinds'))
+    expect(src('Other voice')).not.toBe(src('Vocals'))
+  })
+
   it('draws nothing for a skill it does not know', () => {
     const { container } = render(<SkillIcon skill="Kazoo" />)
     expect(container).toBeEmptyDOMElement()

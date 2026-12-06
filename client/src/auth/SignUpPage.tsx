@@ -1,10 +1,11 @@
 // Sign-up in two steps, as in the prototype: the account form, then "What do
 // you play?". The account is created only after the second step, so the skills
 // travel in the same POST /api/auth/signup request.
-import type { Skill } from '@exquisite-chorus/shared'
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import SkillPicker from '../components/SkillPicker.tsx'
+import { filledNotes } from '../projects/format.ts'
 import { errorMessage } from './errorMessage.ts'
 import { returnTo, useAuth } from './useAuth.ts'
 
@@ -23,6 +24,7 @@ export default function SignUpPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [skills, setSkills] = useState<Skill[]>([])
+  const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -52,7 +54,8 @@ export default function SignUpPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await signUp({ displayName, email, password, skills })
+      const notes = filledNotes(skillNotes)
+      await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
     } catch (err) {
       setError(errorMessage(err))
       setSubmitting(false)
@@ -73,6 +76,8 @@ export default function SignUpPage() {
             hint="Pick everything you could add to someone’s track. Your feed shows projects that need these."
             value={skills}
             onChange={setSkills}
+            notes={skillNotes}
+            onNotesChange={setSkillNotes}
           />
           <p className="hint" role="status">
             {skills.length ? `${skills.length} selected` : 'Pick at least one'}

@@ -4,13 +4,16 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { withNote } from '../projects/format.ts'
 import './friendsPage.css'
 
 function Musician({ musician }: { musician: MusicianDto }) {
   return (
     <div className="friend-details">
       <strong>{musician.displayName}</strong>
-      <span className="hint">{musician.skills.join(', ') || 'No skills listed'}</span>
+      <span className="hint">
+        {musician.skills.map((skill) => withNote(skill, musician.skillNotes?.[skill], 'plain')).join(', ') || 'No skills listed'}
+      </span>
     </div>
   )
 }

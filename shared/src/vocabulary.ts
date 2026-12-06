@@ -26,16 +26,17 @@
  * group like "Folk" is not a family, and matching follows SKILL_FAMILIES.
  */
 export const SKILL_CATEGORIES = {
-  Voice: ['Vocals', 'Choir'],
-  'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass'],
+  Voice: ['Vocals', 'Choir', 'Other voice'],
+  'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass', 'Other Guitar'],
   Folk: ['Banjo', 'Mandolin', 'Harmonica'],
-  'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone'],
-  Keys: ['Keys', 'Organ', 'Accordion'],
+  'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+  Keys: ['Keys', 'Organ', 'Accordion', 'Other Keys'],
   Electronic: ['Synth', 'Turntables'],
-  Strings: ['Strings', 'Violin', 'Harp'],
-  Brass: ['Brass', 'Trumpet', 'French horn'],
-  Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes'],
-  Studio: ['Production', 'Mixing', 'Lyrics'],
+  Strings: ['Strings', 'Violin', 'Harp', 'Other Strings'],
+  Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
+  Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
+  Other: ['Other instrument'],
+  Studio: ['Production', 'Mixing', 'Lyrics', 'Other studio skill'],
 } as const
 
 /** Every skill, in picker order. */
@@ -49,13 +50,29 @@ export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][num
  * other both ways; two members of one family do not match each other.
  */
 export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
-  Strings: ['Violin', 'Harp'],
-  Brass: ['Trumpet', 'French horn'],
-  Woodwinds: ['Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes'],
-  Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone'],
-  Keys: ['Organ', 'Accordion'],
-  Guitar: ['Electric guitar'],
+  Strings: ['Violin', 'Harp', 'Other Strings'],
+  Brass: ['Trumpet', 'French horn', 'Other Brass'],
+  Woodwinds: ['Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
+  Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+  Keys: ['Organ', 'Accordion', 'Other Keys'],
+  Guitar: ['Electric guitar', 'Other Guitar'],
+  Vocals: ['Other voice'],
 }
+
+/**
+ * The entries that can carry a short typed description ("cello"). The text is
+ * only a label: matching still goes by the entry.
+ */
+export const OTHER_SKILLS: readonly Skill[] = [
+  'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
+  'Other voice', 'Other instrument', 'Other studio skill',
+]
+
+/** The longest description an Other entry, genre or mood can carry. */
+export const SKILL_NOTE_MAX = 40
+
+/** Typed descriptions, by Other entry: { 'Other Strings': 'cello' }. */
+export type SkillNotes = Partial<Record<Skill, string>>
 
 const familyOf = (skill: Skill): Skill | undefined =>
   (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
@@ -71,12 +88,12 @@ export function matchingSkills(skills: readonly Skill[]): Skill[] {
 }
 
 /** Project genres. */
-export const GENRES = ['Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock'] as const
+export const GENRES = ['Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock', 'Other'] as const
 
 export type Genre = (typeof GENRES)[number]
 
 /** Project moods. */
-export const MOODS = ['Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving'] as const
+export const MOODS = ['Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving', 'Other'] as const
 
 export type Mood = (typeof MOODS)[number]
 

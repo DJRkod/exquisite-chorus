@@ -1,4 +1,4 @@
-import type { PublicUser, SignInRequest, SignUpRequest, Skill } from '@exquisite-chorus/shared'
+import type { PublicUser, SignInRequest, SignUpRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { createContext, useContext } from 'react'
 
 export interface AuthState {
@@ -8,8 +8,8 @@ export interface AuthState {
   signIn: (input: SignInRequest) => Promise<void>
   signUp: (input: SignUpRequest) => Promise<void>
   signOut: () => Promise<void>
-  /** Replaces the signed-in user's skills and keeps the returned user. */
-  updateSkills: (skills: Skill[]) => Promise<void>
+  /** Replaces the signed-in user's skills and descriptions and keeps the returned user. */
+  updateSkills: (skills: Skill[], skillNotes: SkillNotes) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

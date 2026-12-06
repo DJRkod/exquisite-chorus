@@ -9,7 +9,7 @@ import { SkillIcon } from '../components/Icon.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { versionTrack } from './format.ts'
+import { projectTagList, versionTrack, withNote } from './format.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -283,9 +283,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
 
   // A closed project takes no more contributions.
   const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
-  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood].filter(
-    (t): t is string => !!t,
-  )
+  const tags = projectTagList(project)
 
   return (
     <Shell source={source}>
@@ -299,8 +297,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         {project.description && <p className="pp-desc">{project.description}</p>}
         {tags.length > 0 && (
           <ul className="pp-tags data" aria-label="Tags">
-            {tags.map((t) => (
-              <li key={t}>{t}</li>
+            {tags.map((t, i) => (
+              <li key={i}>{t}</li>
             ))}
           </ul>
         )}
@@ -310,7 +308,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             {project.needs.map((n) => (
               <li key={n} className="chip static need">
                 <SkillIcon skill={n} />
-                {n}
+                {withNote(n, project.needNotes?.[n])}
               </li>
             ))}
           </ul>

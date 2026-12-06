@@ -393,6 +393,15 @@ describe('project tag filters', () => {
     expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Sax and bass'])
   })
 
+  it('filters to projects whose genre is Other', async () => {
+    const agent = await signedIn()
+    const owner = await User.findOne({ email: alice.email }).orFail()
+    await Project.create({ owner: owner._id, title: 'Custom', needs: ['Bass'], genre: 'Other', genreNote: 'Shoegaze' }, { owner: owner._id, title: 'Rock', needs: ['Bass'], genre: 'Rock' })
+    const res = await agent.get('/api/projects?genre=Other').expect(200)
+    expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Custom'])
+    expect(res.body.data[0].genreNote).toBe('Shoegaze')
+  })
+
   it('rejects invalid or repeated filters', async () => {
     const agent = await signedIn()
     for (const query of ['genre=Polka', 'mood=unknown', 'musicalKey=H', 'need=Triangle', 'bpm=120.5', 'bpm=401', 'genre=Rock&genre=Indie', 'need=Bass&need=Drums']) {

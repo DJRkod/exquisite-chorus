@@ -116,6 +116,17 @@ describe('Contribute', () => {
     expect(chip('Keys')).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('preselects a cellist’s Other Strings without showing their description', async () => {
+    page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }),
+      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Other Strings'] }),
+    })
+    const group = await screen.findByRole('group', { name: 'What did you add?' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Other Strings'])
+    expect(chip('Other Strings')).toHaveAttribute('aria-pressed', 'true')
+    expect(group).not.toHaveTextContent('cello')
+  })
+
   it('preselects your instrument when it belongs to a family the project needs', async () => {
     page({
       'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Saxophone'] }),

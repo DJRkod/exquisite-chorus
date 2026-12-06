@@ -1,4 +1,4 @@
-import type { ProjectDto } from '@exquisite-chorus/shared'
+import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
 
@@ -27,10 +27,41 @@ export function formatDuration(ms: number | null | undefined): string | null {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/**
+ * A name with its typed description: "Other Strings · cello" on a chip, or
+ * "Other Strings (cello)" in running text. A name without one is unchanged.
+ */
+export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+  if (!note) return name
+  return form === 'chip' ? `${name} · ${note}` : `${name} (${note})`
+}
+
+/** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
+export function filledNotes(notes: SkillNotes): SkillNotes {
+  return Object.fromEntries(
+    Object.entries(notes).flatMap(([entry, text]) => (text?.trim() ? [[entry, text.trim()]] : [])),
+  ) as SkillNotes
+}
+
+/** A genre or mood as shown: its typed text in place of "Other", or null when unset. */
+export function customTag(tag: string | null, note: string | null | undefined): string | null {
+  return tag === 'Other' && note?.trim() ? note.trim() : tag || null
+}
+
+/** BPM, key, genre and mood, with a custom genre or mood in place of "Other". */
+export function projectTagList(project: ProjectDto): string[] {
+  const tags = [
+    project.bpm !== null ? `${project.bpm} BPM` : null,
+    project.musicalKey,
+    customTag(project.genre, project.genreNote),
+    customTag(project.mood, project.moodNote),
+  ]
+  return tags.filter((tag): tag is string => !!tag)
+}
+
 /** e.g. "92 BPM · G major · Rock", or null when the project has no tags. */
 export function projectTags(project: ProjectDto): string | null {
-  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood]
-  return tags.filter((tag): tag is string => !!tag).join(' · ') || null
+  return projectTagList(project).join(' · ') || null
 }
 
 export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'

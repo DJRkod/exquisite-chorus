@@ -36,7 +36,7 @@ describe('Friends API', () => {
     const { id } = await signup('Alicia', 'b@example.com', ['Bass'])
     await signup('Bob', 'c@example.com')
     const result = await agent.get('/api/users?search=ALI').expect(200)
-    expect(result.body.data).toEqual([{ id, displayName: 'Alicia', skills: ['Bass'] }])
+    expect(result.body.data).toEqual([{ id, displayName: 'Alicia', skills: ['Bass'], skillNotes: {} }])
     expect(JSON.stringify(result.body)).not.toMatch(/passwordHash|email|friendIds/)
   })
 
@@ -45,7 +45,7 @@ describe('Friends API', () => {
     const { id } = await signup('Dot.*', 'b@example.com')
     await signup('Bob', 'c@example.com')
     const result = await agent.get('/api/users').query({ search: '.*' }).expect(200)
-    expect(result.body.data).toEqual([{ id, displayName: 'Dot.*', skills: [] }])
+    expect(result.body.data).toEqual([{ id, displayName: 'Dot.*', skills: [], skillNotes: {} }])
     await agent.get('/api/users').expect(400)
     await agent.get('/api/users').query({ search: '   ' }).expect(400)
     await agent.get('/api/users').query({ search: 'x'.repeat(51) }).expect(400)
@@ -56,7 +56,7 @@ describe('Friends API', () => {
     const alice = await signup('Alice', 'a@example.com')
     const bob = await signup('Bob', 'b@example.com', ['Drums'])
     expect((await alice.agent.get('/api/friends').expect(200)).body.data).toEqual([])
-    const saved = { id: bob.id, displayName: 'Bob', skills: ['Drums'] }
+    const saved = { id: bob.id, displayName: 'Bob', skills: ['Drums'], skillNotes: {} }
     expect((await alice.agent.post(`/api/friends/${bob.id}`).expect(200)).body.data).toEqual(saved)
     await alice.agent.post(`/api/friends/${bob.id}`).expect(200)
     const stored = await User.findById(alice.id)

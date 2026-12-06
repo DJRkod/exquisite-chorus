@@ -1,0 +1,23 @@
+/* A description box under its chips: a full-width row with its own label,
+   so it never pushes the chips around. */
+.note-input {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+
+.note-input label {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.note-input input {
+  width: 100%;
+  max-width: 28rem;
+  box-sizing: border-box;
+}
+
+.note-input .hint {
+  margin: 0;
+  font-size: 0.8rem;
+}

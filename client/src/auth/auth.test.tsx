@@ -42,6 +42,25 @@ describe('auth flows', () => {
     })
   })
 
+  it('sends a typed description for an Other skill, and none when left blank', async () => {
+    const { fetch } = renderApp('/signup', {
+      'POST /api/auth/signup': envelope(201, 'Account created', { ...ADA, skills: ['Other Strings', 'Other Brass'] }),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada Lovelace')
+    await user.click(screen.getByRole('checkbox', { name: 'Other Strings' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Other Brass' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other Strings' }), 'cello')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({
+      skills: ['Other Strings', 'Other Brass'],
+      skillNotes: { 'Other Strings': 'cello' },
+    })
+  })
+
   it('shows the server message on a failed sign-up', async () => {
     renderApp('/signup', {
       'POST /api/auth/signup': envelope(409, 'An account with that email already exists'),

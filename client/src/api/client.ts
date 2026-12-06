@@ -97,8 +97,9 @@ export interface Health {
 export const getHealth = () => request<Health>('GET', '/api/health', undefined, { timeoutMs: HEALTH_TIMEOUT_MS })
 export const getMe = () => request<PublicUser>('GET', '/api/auth/me')
 export const signUp = (input: SignUpRequest) => request<PublicUser>('POST', '/api/auth/signup', input)
-export const updateSkills = (skills: UpdateSkillsRequest['skills']) =>
-  request<PublicUser>('PATCH', '/api/auth/me', { skills })
+/** Replaces the skills and, always, the whole set of descriptions. */
+export const updateSkills = (skills: UpdateSkillsRequest['skills'], skillNotes: NonNullable<UpdateSkillsRequest['skillNotes']>) =>
+  request<PublicUser>('PATCH', '/api/auth/me', { skills, skillNotes })
 export const signIn = (input: SignInRequest) => request<PublicUser>('POST', '/api/auth/login', input)
 export const signOut = () => request<void>('POST', '/api/auth/logout')
 

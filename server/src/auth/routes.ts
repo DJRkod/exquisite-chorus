@@ -6,6 +6,7 @@ import { Router, type Request, type Response } from 'express'
 import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit'
 import type { Config } from '../config.js'
 import { field, HttpError, isRecord, respond } from '../http.js'
+import { keptNotes, parseSkillNotes } from '../notes.js'
 import { requireAuth } from './guards.js'
 import { sessionCookieOptions, SESSION_COOKIE } from './session.js'
 import { DISPLAY_NAME_MAX, toPublicUser, User } from './user.model.js'
@@ -49,6 +50,7 @@ function parseSignUp(body: unknown): SignUpRequest {
   const rawName = field(body, 'displayName')
   const displayName = typeof rawName === 'string' ? rawName.trim() : ''
   const skills = parseSkills(field(body, 'skills'))
+  const skillNotes = parseSkillNotes(field(body, 'skillNotes'), skills ?? [], 'skillNotes')
 
   if (!email || email.length > EMAIL_MAX || !EMAIL_SHAPE.test(email)) {
     throw new HttpError(400, 'Enter a valid email address')
@@ -59,7 +61,13 @@ function parseSignUp(body: unknown): SignUpRequest {
   if (displayName.length === 0 || displayName.length > DISPLAY_NAME_MAX) {
     throw new HttpError(400, `Display name must be 1 to ${DISPLAY_NAME_MAX} characters`)
   }
-  return { email, password, displayName, ...(skills === undefined ? {} : { skills }) }
+  return {
+    email,
+    password,
+    displayName,
+    ...(skills === undefined ? {} : { skills }),
+    ...(skillNotes === undefined ? {} : { skillNotes }),
+  }
 }
 
 function parseSignIn(body: unknown): SignInRequest {
@@ -125,6 +133,7 @@ export function authRouter(config: Config, options: AuthRouterOptions = {}): Rou
         displayName: input.displayName,
         passwordHash,
         ...(input.skills === undefined ? {} : { skills: input.skills }),
+        ...(input.skillNotes === undefined ? {} : { skillNotes: input.skillNotes }),
       })
     } catch (err) {
       if (isRecord(err) && err.code === 11000) {
@@ -160,8 +169,12 @@ export function authRouter(config: Config, options: AuthRouterOptions = {}): Rou
     if (skills === undefined || skills.length === 0) {
       throw new HttpError(400, 'Choose at least one instrument or studio skill')
     }
+    const sent = parseSkillNotes(field(req.body, 'skillNotes'), skills, 'skillNotes')
     const user = req.user!
+    // A sent set replaces every description; otherwise kept entries keep theirs.
+    const notes = sent ?? keptNotes(user.skillNotes, skills)
     user.skills = skills
+    user.set('skillNotes', notes)
     await user.save()
     respond<PublicUser>(res, 200, 'Skills updated', toPublicUser(user))
   })

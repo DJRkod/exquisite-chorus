@@ -3,8 +3,9 @@
 // plays or does, from the shared vocabulary; the feed matches it against
 // project needs.
 import type { PublicUser, Skill } from '@exquisite-chorus/shared'
-import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+import { plainNotes } from '../notes.js'
 
 export const DISPLAY_NAME_MAX = 50
 
@@ -13,6 +14,8 @@ export interface UserFields {
   displayName: string
   passwordHash: string
   skills: Skill[]
+  /** Typed descriptions of Other entries in `skills`, keyed by entry. */
+  skillNotes?: Map<string, string>
   /** One-way saved collaborators; never exposed by the account DTO. */
   friendIds: Types.ObjectId[]
 }
@@ -23,6 +26,7 @@ const userSchema = new Schema<UserFields>(
     displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: DISPLAY_NAME_MAX },
     passwordHash: { type: String, required: true },
     skills: { type: [String], enum: [...SKILLS], default: [] },
+    skillNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },
     friendIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
   },
   {
@@ -35,6 +39,7 @@ const userSchema = new Schema<UserFields>(
         displayName: ret.displayName,
         // `?? []` covers documents created before the field existed.
         skills: ret.skills ?? [],
+        skillNotes: plainNotes(ret.skillNotes),
       }),
     },
   },

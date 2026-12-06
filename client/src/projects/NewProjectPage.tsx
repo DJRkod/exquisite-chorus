@@ -4,17 +4,18 @@
 // recordings flow) and then creates the project with that recording attached.
 // A failed step retries from where it stopped: a confirmed recording is never
 // uploaded twice.
-import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import type { ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
+import NoteInput from '../components/NoteInput.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { formatDuration } from './format.ts'
+import { customTag, filledNotes, formatDuration, withNote } from './format.ts'
 import './newProjectPage.css'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -40,8 +41,12 @@ interface Details {
   keyNote: string
   keyMode: (typeof KEY_MODES)[number]
   genre: string
+  /** Typed genre, kept only while genre is 'Other'. */
+  genreNote: string
   mood: string
+  moodNote: string
   needs: Skill[]
+  needNotes: SkillNotes
   description: string
 }
 
@@ -51,8 +56,11 @@ const EMPTY_DETAILS: Details = {
   keyNote: '',
   keyMode: 'major',
   genre: '',
+  genreNote: '',
   mood: '',
+  moodNote: '',
   needs: [],
+  needNotes: {},
   description: '',
 }
 
@@ -85,15 +93,21 @@ function validate(d: Details): DetailErrors {
 /** The request body: blank optional fields are left out, as the API expects. */
 function toRequest(d: Details, recordingId?: string): NewProjectRequest {
   const description = d.description.trim()
+  const needNotes = filledNotes(d.needNotes)
+  const genreNote = d.genre === 'Other' ? d.genreNote.trim() : ''
+  const moodNote = d.mood === 'Other' ? d.moodNote.trim() : ''
   return {
     title: d.title.trim(),
     needs: d.needs,
+    ...(Object.keys(needNotes).length ? { needNotes } : {}),
     ...(recordingId ? { recordingId } : {}),
     ...(description ? { description } : {}),
     ...(d.bpm.trim() ? { bpm: Number(d.bpm) } : {}),
     ...(d.keyNote ? { musicalKey: `${d.keyNote} ${d.keyMode}` } : {}),
     ...(d.genre ? { genre: d.genre } : {}),
+    ...(genreNote ? { genreNote } : {}),
     ...(d.mood ? { mood: d.mood } : {}),
+    ...(moodNote ? { moodNote } : {}),
   }
 }
 
@@ -138,6 +152,11 @@ export default function NewProjectPage() {
 
   function update<K extends keyof Details>(key: K, value: Details[K]) {
     setDetails((d) => ({ ...d, [key]: value }))
+  }
+
+  // Leaving Other discards its description, so it can't come back by surprise.
+  function chooseTag(tag: 'genre' | 'mood', value: string) {
+    setDetails((d) => ({ ...d, [tag]: value, ...(value === 'Other' ? {} : { [`${tag}Note`]: '' }) }))
   }
 
   // ---- step 1: the track ----
@@ -267,9 +286,9 @@ export default function NewProjectPage() {
       ['Title', details.title.trim()],
       ['BPM', details.bpm.trim() || null],
       ['Key', key],
-      ['Genre', details.genre || null],
-      ['Mood', details.mood || null],
-      ['Needs', details.needs.join(', ')],
+      ['Genre', customTag(details.genre, details.genreNote)],
+      ['Mood', customTag(details.mood, details.moodNote)],
+      ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
       ['Note to contributors', details.description.trim() || null],
     ]
     return (
@@ -384,21 +403,27 @@ export default function NewProjectPage() {
             </div>
             <div>
               <label htmlFor="np-genre">Genre</label>
-              <select id="np-genre" value={details.genre} onChange={(e) => update('genre', e.target.value)}>
+              <select id="np-genre" value={details.genre} onChange={(e) => chooseTag('genre', e.target.value)}>
                 <option value="">None</option>
                 {GENRES.map((genre) => (
                   <option key={genre}>{genre}</option>
                 ))}
               </select>
+              {details.genre === 'Other' && (
+                <NoteInput id="np-genre-note" entry="genre" value={details.genreNote} onChange={(text) => update('genreNote', text)} />
+              )}
             </div>
             <div>
               <label htmlFor="np-mood">Mood</label>
-              <select id="np-mood" value={details.mood} onChange={(e) => update('mood', e.target.value)}>
+              <select id="np-mood" value={details.mood} onChange={(e) => chooseTag('mood', e.target.value)}>
                 <option value="">None</option>
                 {MOODS.map((mood) => (
                   <option key={mood}>{mood}</option>
                 ))}
               </select>
+              {details.mood === 'Other' && (
+                <NoteInput id="np-mood-note" entry="mood" value={details.moodNote} onChange={(text) => update('moodNote', text)} />
+              )}
             </div>
           </div>
 
@@ -408,6 +433,8 @@ export default function NewProjectPage() {
             hint="Musicians who play these see your project in their feed."
             value={details.needs}
             onChange={(needs) => update('needs', needs)}
+            notes={details.needNotes}
+            onNotesChange={(notes) => update('needNotes', notes)}
             error={errors.needs}
           />
 

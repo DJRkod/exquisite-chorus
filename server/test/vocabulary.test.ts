@@ -3,7 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Skill } from '@exquisite-chorus/shared'
 import {
+  GENRES,
+  MOODS,
+  OTHER_SKILLS,
   SKILL_CATEGORIES,
+  SKILL_NOTE_MAX,
   SKILL_FAMILIES,
   SKILLS,
   matchingSkills,
@@ -16,16 +20,31 @@ const INSTRUMENTS = [
   'Synth', 'Turntables', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
   'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes',
 ]
-const STUDIO = ['Production', 'Mixing', 'Lyrics']
+const OTHERS = [
+  'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
+  'Other voice', 'Other instrument',
+]
+const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
 
 describe('skill list', () => {
-  it('has the 30 instruments and 3 studio skills, each once', () => {
+  it('has the 30 instruments, 8 Other entries and 4 studio skills, each once', () => {
     expect(INSTRUMENTS).toHaveLength(30)
-    expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...STUDIO].sort())
+    expect(SKILLS).toHaveLength(42)
+    expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
+  })
+
+  it('lists the nine Other entries, and the 40-character limit on their descriptions', () => {
+    expect([...OTHER_SKILLS].sort()).toEqual([...OTHERS, 'Other studio skill'].sort())
+    expect(SKILL_NOTE_MAX).toBe(40)
+  })
+
+  it('offers Other last among genres and moods', () => {
+    expect(GENRES.at(-1)).toBe('Other')
+    expect(MOODS.at(-1)).toBe('Other')
   })
 
   it('keeps every name the app shipped with, spelled the same', () => {
-    for (const name of ['Vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Synth', 'Strings', 'Brass', ...STUDIO]) {
+    for (const name of ['Vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Synth', 'Strings', 'Brass', 'Production', 'Mixing', 'Lyrics']) {
       expect(SKILLS).toContain(name)
     }
   })
@@ -33,7 +52,7 @@ describe('skill list', () => {
   it('shows the picker groups in order, and lists skills in that order', () => {
     expect(Object.keys(SKILL_CATEGORIES)).toEqual([
       'Voice', 'Guitar & bass', 'Folk', 'Drums & percussion', 'Keys', 'Electronic',
-      'Strings', 'Brass', 'Woodwinds', 'Studio',
+      'Strings', 'Brass', 'Woodwinds', 'Other', 'Studio',
     ])
     expect(SKILLS).toEqual(Object.values(SKILL_CATEGORIES).flat())
   })
@@ -77,6 +96,32 @@ describe('skillsMatch', () => {
   })
 })
 
+describe('Other entries', () => {
+  it('match their family both ways, and others in the same entry', () => {
+    expect(skillsMatch('Other Strings', 'Strings')).toBe(true)
+    expect(skillsMatch('Strings', 'Other Strings')).toBe(true)
+    expect(skillsMatch('Other Strings', 'Other Strings')).toBe(true)
+    expect(skillsMatch('Other Guitar', 'Guitar')).toBe(true)
+    expect(skillsMatch('Other Percussion', 'Percussion')).toBe(true)
+  })
+
+  it('do not match a sibling in the family', () => {
+    expect(skillsMatch('Other Strings', 'Violin')).toBe(false)
+    expect(skillsMatch('Other Brass', 'Trumpet')).toBe(false)
+  })
+
+  it('make Vocals a family of Other voice only', () => {
+    expect(skillsMatch('Other voice', 'Vocals')).toBe(true)
+    expect(skillsMatch('Vocals', 'Other voice')).toBe(true)
+    expect(skillsMatch('Choir', 'Vocals')).toBe(false)
+  })
+
+  it('leave Other instrument and Other studio skill on their own', () => {
+    expect(matchingSkills(['Other instrument'])).toEqual(['Other instrument'])
+    expect(matchingSkills(['Other studio skill'])).toEqual(['Other studio skill'])
+  })
+})
+
 describe('matchingSkills', () => {
   const sorted = (skills: readonly Skill[]) => [...skills].sort()
 
@@ -86,18 +131,18 @@ describe('matchingSkills', () => {
 
   it('adds every member to a family', () => {
     expect(sorted(matchingSkills(['Woodwinds']))).toEqual(
-      ['Bagpipes', 'Clarinet', 'Flute', 'Recorder', 'Saxophone', 'Woodwinds'],
+      ['Bagpipes', 'Clarinet', 'Flute', 'Other Woodwinds', 'Recorder', 'Saxophone', 'Woodwinds'],
     )
   })
 
   it('leaves skills with no family alone', () => {
-    expect(sorted(matchingSkills(['Vocals', 'Mixing']))).toEqual(['Mixing', 'Vocals'])
+    expect(sorted(matchingSkills(['Choir', 'Mixing']))).toEqual(['Choir', 'Mixing'])
   })
 
   it('returns nothing for nothing, and no duplicates', () => {
     expect(matchingSkills([])).toEqual([])
     const both = matchingSkills(['Strings', 'Violin'])
     expect(new Set(both).size).toBe(both.length)
-    expect(sorted(both)).toEqual(['Harp', 'Strings', 'Violin'])
+    expect(sorted(both)).toEqual(['Harp', 'Other Strings', 'Strings', 'Violin'])
   })
 })

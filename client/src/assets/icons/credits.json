@@ -62,7 +62,8 @@
   {
     "used_for": [
       "Strings",
-      "Violin"
+      "Violin",
+      "Other Strings"
     ],
     "icon_title": "Violin",
     "creator": "Eucalyp",
@@ -73,7 +74,8 @@
   {
     "used_for": [
       "Brass",
-      "Trumpet"
+      "Trumpet",
+      "Other Brass"
     ],
     "icon_title": "Trumpet",
     "creator": "Eucalyp",
@@ -309,6 +311,76 @@
     "creator": "Side Project",
     "icon_url": "https://thenounproject.com/icon/organ-8495923/",
     "collection_url": "https://thenounproject.com/browse/collection-icon/musical-instruments-299119/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Woodwinds"
+    ],
+    "icon_title": "Pan Flute",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/pan-flute-3089136/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Percussion"
+    ],
+    "icon_title": "Cymbals",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/cymbals-3089121/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Keys"
+    ],
+    "icon_title": "Keyboard",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/keyboard-2266784/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/rock-and-roll-glyph-68256/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Guitar"
+    ],
+    "icon_title": "Guitar",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/guitar-2266774/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/rock-and-roll-glyph-68256/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other voice"
+    ],
+    "icon_title": "Singer",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/singer-5167791/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/singing-glyph-604-169120/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other studio skill"
+    ],
+    "icon_title": "Sound Editing",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/sound-editing-3158999/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other instrument"
+    ],
+    "icon_title": "Music Note",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/music-note-2610163/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-and-multimedia-glyph-77183/",
     "license": "CC BY 3.0"
   },
   {

@@ -24,6 +24,13 @@ import mandolin from '../assets/icons/mandolin.png'
 import maracas from '../assets/icons/maracas.png'
 import mixing from '../assets/icons/mixing.png'
 import organ from '../assets/icons/organ.png'
+import otherGuitar from '../assets/icons/other-guitar.png'
+import otherInstrument from '../assets/icons/other-instrument.png'
+import otherKeys from '../assets/icons/other-keys.png'
+import otherPercussion from '../assets/icons/other-percussion.png'
+import otherStudio from '../assets/icons/other-studio.png'
+import otherVoice from '../assets/icons/other-voice.png'
+import otherWoodwinds from '../assets/icons/other-woodwinds.png'
 import pause from '../assets/icons/pause.png'
 import percussion from '../assets/icons/percussion.png'
 import play from '../assets/icons/play.png'
@@ -42,13 +49,15 @@ const ICONS = { play, pause, check }
 
 export type IconName = keyof typeof ICONS
 
-/** Each skill's image. Violin and Trumpet share their family's drawing. */
+/** Each skill's image. Violin, Trumpet, Other Strings and Other Brass share their family's drawing. */
 const SKILL_ICONS: Record<Skill, string> = {
   Vocals: vocals,
   Choir: choir,
+  'Other voice': otherVoice,
   Guitar: guitar,
   'Electric guitar': electricGuitar,
   Bass: bass,
+  'Other Guitar': otherGuitar,
   Banjo: banjo,
   Mandolin: mandolin,
   Harmonica: harmonica,
@@ -57,26 +66,33 @@ const SKILL_ICONS: Record<Skill, string> = {
   Tambourine: tambourine,
   Maracas: maracas,
   Xylophone: xylophone,
+  'Other Percussion': otherPercussion,
   Keys: keys,
   Organ: organ,
   Accordion: accordion,
+  'Other Keys': otherKeys,
   Synth: synth,
   Turntables: turntables,
   Strings: strings,
   Violin: strings,
   Harp: harp,
+  'Other Strings': strings,
   Brass: brass,
   Trumpet: brass,
   'French horn': frenchHorn,
+  'Other Brass': brass,
   Woodwinds: woodwinds,
   Saxophone: saxophone,
   Clarinet: clarinet,
   Flute: flute,
   Recorder: recorder,
   Bagpipes: bagpipes,
+  'Other Woodwinds': otherWoodwinds,
+  'Other instrument': otherInstrument,
   Production: production,
   Mixing: mixing,
   Lyrics: lyrics,
+  'Other studio skill': otherStudio,
 }
 
 function MaskIcon({ src, className }: { src: string; className?: string }) {
