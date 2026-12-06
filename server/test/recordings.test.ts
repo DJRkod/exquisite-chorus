@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
+import { Contribution } from '../src/models/contribution.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
 
@@ -69,7 +70,7 @@ async function presign(agent: request.Agent, contentType = 'audio/mp4', size = 5
 }
 
 beforeAll(async () => {
-  await Promise.all([User.init(), Recording.init()])
+  await Promise.all([User.init(), Recording.init(), Contribution.init()])
 })
 
 beforeEach(() => {
@@ -378,16 +379,18 @@ describe('POST /api/recordings/:id/confirm', () => {
 })
 
 describe('GET /api/recordings', () => {
-  it('lists only ready recordings, newest first, with owner display names', async () => {
+  it("lists only the caller's ready recordings, newest first, never another user's", async () => {
     const app = makeApp()
     const { agent: a, userId: aliceId } = await signedIn(app, alice)
-    const { agent: b, userId: bobId } = await signedIn(app, bob)
+    const { agent: b } = await signedIn(app, bob)
     mockStoredObject(1000, 'audio/mp4')
 
     const older = await presign(a)
     await a.post(`/api/recordings/${older.id}/confirm`).send({}).expect(200)
-    const newer = await presign(b)
-    await b.post(`/api/recordings/${newer.id}/confirm`).send({}).expect(200)
+    const theirs = await presign(b)
+    await b.post(`/api/recordings/${theirs.id}/confirm`).send({}).expect(200)
+    const newer = await presign(a)
+    await a.post(`/api/recordings/${newer.id}/confirm`).send({}).expect(200)
     await presign(a) // stays pending
     await Recording.collection.updateOne(
       { _id: new mongoose.Types.ObjectId(older.id) },
@@ -397,8 +400,7 @@ describe('GET /api/recordings', () => {
     const res = await a.get('/api/recordings')
     expect(res.status).toBe(200)
     expect(res.body.data.map((r: { id: string }) => r.id)).toEqual([newer.id, older.id])
-    expect(res.body.data[0]).toMatchObject({ ownerId: bobId, ownerDisplayName: 'Bob', status: 'ready' })
-    expect(res.body.data[1]).toMatchObject({ ownerId: aliceId, ownerDisplayName: 'Alice' })
+    expect(res.body.data[0]).toMatchObject({ ownerId: aliceId, ownerDisplayName: 'Alice', status: 'ready' })
     expect(JSON.stringify(res.body)).not.toMatch(/pendingKey|"key"|pending\//)
   })
 
@@ -426,9 +428,11 @@ describe('GET /api/recordings', () => {
     const mine = await a.get('/api/recordings?mine=true').expect(200)
     expect(mine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
     expect(mine.body.data.map((r: { inProject: boolean }) => r.inProject)).toEqual([false, true])
+    // The flag is still accepted, but every list is the caller's own.
     const all = await a.get('/api/recordings').expect(200)
-    expect(all.body.data).toHaveLength(3)
-    await a.get('/api/recordings?mine=false').expect(200)
+    expect(all.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+    const notMine = await a.get('/api/recordings?mine=false').expect(200)
+    expect(notMine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
   })
 
   it('rejects a mine value that is not true or false', async () => {
@@ -487,7 +491,7 @@ describe('recording names', () => {
     expect(await Recording.countDocuments()).toBe(0)
   })
 
-  it("hides another user's name in the all-users list but shows it to its owner", async () => {
+  it("never shows another user's recording or name, but shows the name to its owner", async () => {
     const app = makeApp()
     const { agent: kai } = await signedIn(app, alice)
     const { agent: sam } = await signedIn(app, bob)
@@ -495,10 +499,7 @@ describe('recording names', () => {
     const id = await upload(sam, { name: 'Dm87 2 Bass.flac' })
 
     const all = await kai.get('/api/recordings').expect(200)
-    expect(all.body.data).toHaveLength(1)
-    expect(all.body.data[0].id).toBe(id)
-    expect(all.body.data[0]).not.toHaveProperty('name')
-    expect(JSON.stringify(all.body)).not.toMatch(/Dm87/)
+    expect(all.body.data).toEqual([])
 
     const samMine = await sam.get('/api/recordings?mine=true').expect(200)
     expect(samMine.body.data[0]).toMatchObject({ id, name: 'Dm87 2 Bass.flac' })
@@ -513,9 +514,8 @@ describe('GET /api/recordings/:id/playback-url', () => {
     mockStoredObject(1000, 'audio/mp4')
     await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
 
-    // Any signed-in user may play a ready recording.
-    const { agent: listener } = await signedIn(app, bob)
-    const res = await listener.get(`/api/recordings/${id}/playback-url`)
+    // The owner may play their own recording before it joins a project.
+    const res = await agent.get(`/api/recordings/${id}/playback-url`)
     expect(res.status).toBe(200)
 
     const url = new URL(res.body.data.url)
@@ -527,6 +527,60 @@ describe('GET /api/recordings/:id/playback-url', () => {
     const expiresIn = Date.parse(res.body.data.expiresAt) - Date.now()
     expect(expiresIn).toBeGreaterThan(3590_000)
     expect(expiresIn).toBeLessThanOrEqual(3600_000)
+  })
+
+  /** A confirmed recording owned by the agent's user. */
+  async function readyRecording(agent: request.Agent) {
+    mockStoredObject(1000, 'audio/mp4')
+    const { id } = await presign(agent)
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    return id
+  }
+
+  it("returns 404 for another user's recording that is in no project", async () => {
+    const app = makeApp()
+    const { agent: owner } = await signedIn(app, alice)
+    const { agent: other } = await signedIn(app, bob)
+    const id = await readyRecording(owner)
+
+    const res = await other.get(`/api/recordings/${id}/playback-url`)
+    expect(res.status).toBe(404)
+    expect(res.body.message).toBe('Recording not found')
+  })
+
+  it("plays another user's recording once a published version uses it", async () => {
+    const app = makeApp()
+    const { agent: owner } = await signedIn(app, alice)
+    const { agent: other } = await signedIn(app, bob)
+    const original = await readyRecording(owner)
+    const created = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: original }).expect(201)
+    const mix = await readyRecording(other)
+    await other.post(`/api/projects/${created.body.data.id}/contributions`).send({ recordingId: mix }).expect(201)
+
+    expect((await other.get(`/api/recordings/${original}/playback-url`)).status).toBe(200)
+    expect((await owner.get(`/api/recordings/${mix}/playback-url`)).status).toBe(200)
+  })
+
+  it("returns 404 for another user's recording on a version that is not published yet", async () => {
+    const app = makeApp()
+    const { agent: owner } = await signedIn(app, alice)
+    const { agent: other } = await signedIn(app, bob)
+    const created = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'] }).expect(201)
+    const project = new mongoose.Types.ObjectId(created.body.data.id as string)
+    const id = await readyRecording(other)
+    // Mid-submission: the version is saved and the recording claimed, but the
+    // project has not moved its currentVersion past 1 yet.
+    await Recording.updateOne({ _id: id }, { $set: { project } })
+    await Contribution.create({
+      project,
+      contributor: new mongoose.Types.ObjectId(),
+      version: 2,
+      parentVersion: 1,
+      recording: new mongoose.Types.ObjectId(id),
+    })
+
+    expect((await owner.get(`/api/recordings/${id}/playback-url`)).status).toBe(404)
+    expect((await other.get(`/api/recordings/${id}/playback-url`)).status).toBe(200)
   })
 
   it('returns 404 for a pending recording and 400 for an invalid ObjectId', async () => {

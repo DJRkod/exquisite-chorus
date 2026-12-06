@@ -1,5 +1,5 @@
-// /api/recordings: presign an upload, confirm it against S3, list ready
-// recordings, issue playback URLs (KTD7–KTD9), and let owners delete their
+// /api/recordings: presign an upload, confirm it against S3, list the
+// caller's ready recordings, issue playback URLs, and let owners delete their
 // own. Every route needs a session.
 import { randomUUID } from 'node:crypto'
 import type {
@@ -12,10 +12,11 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/record
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
-import { User } from '../auth/user.model.js'
 import { field, flag, HttpError, respond } from '../http.js'
+import { Contribution } from '../models/contribution.model.js'
+import { Project } from '../models/project.model.js'
 import { isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
-import { Recording, toRecordingDto, type RecordingDocument } from './recording.model.js'
+import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
 
 export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
 export const CONTENT_TYPE_MAX = 100
@@ -73,6 +74,21 @@ function parseId(raw: string | string[] | undefined): Types.ObjectId {
 
 function isAcceptableObject(info: ObjectInfo): boolean {
   return isValidSize(info.size) && isAudioType(info.contentType)
+}
+
+/**
+ * The owner may always play a recording. Anyone else may only once a
+ * published version uses it: claimed by a project, on a version no higher
+ * than the project's currentVersion.
+ */
+async function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {
+  if (rec.owner.equals(viewer)) return true
+  if (!rec.project) return false
+  const [project, version] = await Promise.all([
+    Project.findById(rec.project, { currentVersion: 1 }).lean(),
+    Contribution.findOne({ project: rec.project, recording: rec._id }, { version: 1 }).lean(),
+  ])
+  return project !== null && version !== null && version.version <= project.currentVersion
 }
 
 function sendRecording(res: Response, rec: RecordingDocument): void {
@@ -177,19 +193,16 @@ export function recordingsRouter(storage: Storage | null): Router {
     sendRecording(res, ready)
   })
 
+  // Always the caller's own recordings. `mine` is still validated so older
+  // clients keep working, but it no longer changes the result.
   router.get('/recordings', async (req, res) => {
-    const mine = flag(req.query.mine, 'mine')
-    const recs = await Recording.find({ status: 'ready', ...(mine ? { owner: req.user!._id } : {}) })
+    flag(req.query.mine, 'mine')
+    const recs = await Recording.find({ status: 'ready', owner: req.user!._id })
       .sort({ createdAt: -1, _id: -1 })
       .limit(LIST_LIMIT)
       .lean()
-    const ownerIds = [...new Set(recs.map((rec) => String(rec.owner)))]
-    const owners = await User.find({ _id: { $in: ownerIds } }, { displayName: 1 }).lean()
-    const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
-    const viewerId = String(req.user!._id)
-    const data = recs.map((rec) =>
-      toRecordingDto(rec, { ownerDisplayName: names.get(String(rec.owner)) ?? '', viewerId }),
-    )
+    const { displayName, _id } = req.user!
+    const data = recs.map((rec) => toRecordingDto(rec, { ownerDisplayName: displayName, viewerId: String(_id) }))
     respond<RecordingDto[]>(res, 200, 'OK', data)
   })
 
@@ -231,8 +244,9 @@ export function recordingsRouter(storage: Storage | null): Router {
 
   router.get('/recordings/:id/playback-url', async (req, res) => {
     const id = parseId(req.params.id)
-    const rec = await Recording.findOne({ _id: id, status: 'ready' }, { key: 1 }).lean()
-    if (!rec?.key) throw new HttpError(404, 'Recording not found')
+    const rec = await Recording.findOne({ _id: id, status: 'ready' }, { key: 1, owner: 1, project: 1 }).lean()
+    // A recording the caller may not play answers like a missing one.
+    if (!rec?.key || !(await canPlay(rec, req.user!._id))) throw new HttpError(404, 'Recording not found')
     respond<PlaybackUrlResponse>(res, 200, 'OK', await storage.presignPlayback(rec.key))
   })
 
