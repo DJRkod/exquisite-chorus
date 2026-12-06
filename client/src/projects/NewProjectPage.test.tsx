@@ -779,6 +779,75 @@ describe('Publishing a new project once', () => {
   })
 })
 
+describe('A publish that outlives the step it started on', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it('keeps the details from changing while publishing', async () => {
+    const create = held()
+    const { router } = page({ 'POST /api/projects': create.route })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByText('Publishing your project…')
+    await browserBack(router)
+
+    expect(await screen.findByLabelText('Title')).toBeDisabled()
+    expect(screen.getByLabelText('BPM')).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Bass' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Review' })).toBeEnabled()
+
+    await act(async () => create.release(envelope(201, 'Project created', PROJECT)))
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+  })
+
+  it('forgets the details when a publish finishes after leaving the page', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const create = held()
+    page({ ...FEED_ROUTES, 'POST /api/projects': create.route })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByText('Publishing your project…')
+    await user.click(feedLink())
+    await screen.findByRole('heading', { name: FEED })
+    await act(async () => create.release(envelope(201, 'Project created', PROJECT)))
+
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))
+    await screen.findByRole('heading', { name: 'Start a project' })
+    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()
+    await toDetails(user)
+    expect(screen.getByLabelText('Title')).toHaveValue('')
+  })
+
+  it('drops a failed publish once the file is replaced', async () => {
+    page()
+    const user = userEvent.setup()
+    FakeXHR.statuses = [403]
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Back' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await toDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByRole('button', { name: 'Publish project' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
 describe('BPM on a new project', () => {
   let media: ReturnType<typeof installMedia>
   beforeEach(() => {

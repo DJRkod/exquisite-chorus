@@ -304,6 +304,8 @@ export default function NewProjectPage() {
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
     setTrack(null)
+    // A failure belonged to the old file; the next one starts fresh.
+    if (!publishing.current) setPublish({ phase: 'idle' })
   }
 
   // ---- step 2: details ----
@@ -359,6 +361,9 @@ export default function NewProjectPage() {
     setPublish({ phase: 'creating' })
     try {
       const project = await createProject(toRequest(details, id))
+      // Forget the draft even if the user has already left the page, so it
+      // can't come back and be published a second time.
+      clearDraft(userId)
       if (!mounted.current) return
       // Nothing is left unsaved, so leaving afterwards doesn't ask. The
       // address follows to ?step=published.
@@ -475,109 +480,113 @@ export default function NewProjectPage() {
           Describe it
         </h1>
         <p className="hint">Only the title and what it needs are required. Tags help the right people find it.</p>
+        {busy && <p role="status">Your project is being published, so the details can't change right now.</p>}
         <form onSubmit={handleReview} noValidate>
-          <label htmlFor="np-title">Title</label>
-          <input
-            id="np-title"
-            value={details.title}
-            maxLength={TITLE_MAX}
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={errors.title ? 'np-title-error' : undefined}
-            onChange={(e) => update('title', e.target.value)}
-          />
-          {errors.title && (
-            <p id="np-title-error" className="form-error">
-              {errors.title}
-            </p>
-          )}
+          {/* While publishing, what was sent is what gets saved, so edits wait. */}
+          <fieldset className="np-fields" disabled={busy}>
+            <label htmlFor="np-title">Title</label>
+            <input
+              id="np-title"
+              value={details.title}
+              maxLength={TITLE_MAX}
+              aria-invalid={errors.title ? true : undefined}
+              aria-describedby={errors.title ? 'np-title-error' : undefined}
+              onChange={(e) => update('title', e.target.value)}
+            />
+            {errors.title && (
+              <p id="np-title-error" className="form-error">
+                {errors.title}
+              </p>
+            )}
 
-          <div className="np-tags">
-            <div>
-              <label htmlFor="np-bpm">BPM</label>
-              <input
-                id="np-bpm"
-                // Text, not type="number": a number input hides text it can't
-                // read (1e, -) as an empty value, so the error would be skipped.
-                inputMode="numeric"
-                value={details.bpm}
-                aria-invalid={errors.bpm ? true : undefined}
-                aria-describedby={errors.bpm ? 'np-bpm-error' : undefined}
-                onChange={(e) => update('bpm', e.target.value)}
-              />
-              {errors.bpm && (
-                <p id="np-bpm-error" className="form-error">
-                  {errors.bpm}
-                </p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="np-key">Key</label>
-              <div className="np-key">
-                <select id="np-key" value={details.keyNote} onChange={(e) => update('keyNote', e.target.value)}>
-                  <option value="">Not sure</option>
-                  {KEY_NOTE_NAMES.map((note) => (
-                    <option key={note}>{note}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Major or minor"
-                  value={details.keyMode}
-                  disabled={!details.keyNote}
-                  onChange={(e) => update('keyMode', e.target.value as Details['keyMode'])}
-                >
-                  {KEY_MODES.map((mode) => (
-                    <option key={mode}>{mode}</option>
-                  ))}
-                </select>
+            <div className="np-tags">
+              <div>
+                <label htmlFor="np-bpm">BPM</label>
+                <input
+                  id="np-bpm"
+                  // Text, not type="number": a number input hides text it can't
+                  // read (1e, -) as an empty value, so the error would be skipped.
+                  inputMode="numeric"
+                  value={details.bpm}
+                  aria-invalid={errors.bpm ? true : undefined}
+                  aria-describedby={errors.bpm ? 'np-bpm-error' : undefined}
+                  onChange={(e) => update('bpm', e.target.value)}
+                />
+                {errors.bpm && (
+                  <p id="np-bpm-error" className="form-error">
+                    {errors.bpm}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="np-key">Key</label>
+                <div className="np-key">
+                  <select id="np-key" value={details.keyNote} onChange={(e) => update('keyNote', e.target.value)}>
+                    <option value="">Not sure</option>
+                    {KEY_NOTE_NAMES.map((note) => (
+                      <option key={note}>{note}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Major or minor"
+                    value={details.keyMode}
+                    disabled={!details.keyNote}
+                    onChange={(e) => update('keyMode', e.target.value as Details['keyMode'])}
+                  >
+                    {KEY_MODES.map((mode) => (
+                      <option key={mode}>{mode}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
 
-          <TagPicker
-            id="np-genres"
-            legend="Genres"
-            noun="genre"
-            options={GENRES}
-            value={details.genres}
-            onChange={(genres) => update('genres', genres)}
-            note={details.genreNote}
-            onNoteChange={(text) => update('genreNote', text)}
-          />
-          <TagPicker
-            id="np-moods"
-            legend="Moods"
-            noun="mood"
-            options={MOODS}
-            value={details.moods}
-            onChange={(moods) => update('moods', moods)}
-            note={details.moodNote}
-            onNoteChange={(text) => update('moodNote', text)}
-          />
+            <TagPicker
+              id="np-genres"
+              legend="Genres"
+              noun="genre"
+              options={GENRES}
+              value={details.genres}
+              onChange={(genres) => update('genres', genres)}
+              note={details.genreNote}
+              onNoteChange={(text) => update('genreNote', text)}
+            />
+            <TagPicker
+              id="np-moods"
+              legend="Moods"
+              noun="mood"
+              options={MOODS}
+              value={details.moods}
+              onChange={(moods) => update('moods', moods)}
+              note={details.moodNote}
+              onNoteChange={(text) => update('moodNote', text)}
+            />
 
-          <SkillPicker
-            id="np-needs"
-            legend="What does it need?"
-            hint="Musicians who play these see your project in their feed."
-            value={details.needs}
-            onChange={(needs) => update('needs', needs)}
-            notes={details.needNotes}
-            onNotesChange={(notes) => update('needNotes', notes)}
-            error={errors.needs}
-          />
+            <SkillPicker
+              id="np-needs"
+              legend="What does it need?"
+              hint="Musicians who play these see your project in their feed."
+              value={details.needs}
+              onChange={(needs) => update('needs', needs)}
+              notes={details.needNotes}
+              onNotesChange={(notes) => update('needNotes', notes)}
+              error={errors.needs}
+            />
 
-          <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
+            <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
 
-          <label htmlFor="np-description">
-            Note to contributors <span className="hint">(optional)</span>
-          </label>
-          <textarea
-            id="np-description"
-            rows={4}
-            maxLength={DESCRIPTION_MAX}
-            placeholder="What you’re hearing for it, what to leave alone"
-            value={details.description}
-            onChange={(e) => update('description', e.target.value)}
-          />
+            <label htmlFor="np-description">
+              Note to contributors <span className="hint">(optional)</span>
+            </label>
+            <textarea
+              id="np-description"
+              rows={4}
+              maxLength={DESCRIPTION_MAX}
+              placeholder="What you’re hearing for it, what to leave alone"
+              value={details.description}
+              onChange={(e) => update('description', e.target.value)}
+            />
+          </fieldset>
 
           <div className="np-actions">
             <button type="button" className="btn" onClick={() => goBackTo('track')}>
