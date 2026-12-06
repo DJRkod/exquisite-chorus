@@ -143,6 +143,7 @@ function renderCard(props: Partial<VersionCardProps> = {}) {
     onDownload: vi.fn(),
     onAddPart: vi.fn(),
     onToggleApprove: vi.fn(),
+    elements: [],
     ...props,
   }
   render(<VersionCard {...all} />)
@@ -190,5 +191,28 @@ describe('VersionCard', () => {
   it('shows a message', () => {
     renderCard({ message: "Couldn't play v3" })
     expect(screen.getByText("Couldn't play v3")).toBeInTheDocument()
+  })
+
+  it('shows what is in the mix, marking the parts this version added', () => {
+    renderCard({ elements: [{ skill: 'Bass', own: false }, { skill: 'Drums', own: true }] })
+    const mix = within(screen.getByRole('list', { name: 'In this mix' })).getAllByRole('listitem')
+    expect(mix.map((chip) => chip.textContent)).toEqual(['Bass', '+ Drums (added in v3)'])
+  })
+
+  it('lists no mix when nothing is itemised, as on the original', () => {
+    renderCard({ isRoot: true })
+    expect(screen.queryByRole('list', { name: 'In this mix' })).not.toBeInTheDocument()
+  })
+
+  it('shows the version’s needs with their descriptions', () => {
+    renderCard({ node: { ...NODE, needs: ['Other Strings', 'Keys'], needNotes: { 'Other Strings': 'cello' } } })
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((chip) => chip.textContent)).toEqual(['Other Strings · cello', 'Keys'])
+  })
+
+  it('says so when the version needs nothing, and offers no editing without a save', () => {
+    renderCard({ node: { ...NODE, needs: [] } })
+    expect(screen.getByText('Needs nothing right now')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
   })
 })

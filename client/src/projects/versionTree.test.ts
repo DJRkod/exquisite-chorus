@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VersionNode } from './types.ts'
-import { buildTree, defaultVersion, descendantCounts, lineage } from './versionTree.ts'
+import { allNeeds, buildTree, defaultVersion, descendantCounts, lineage, versionElements } from './versionTree.ts'
 
 let day = 0
 function v(version: number, extra: Partial<VersionNode> = {}): VersionNode {
@@ -108,5 +108,49 @@ describe('lineage and descendants', () => {
     expect(descendantCounts(tree).get(1)).toBe(4)
     expect(descendantCounts(tree).get(2)).toBe(2)
     expect(descendantCounts(tree).get(7)).toBe(0)
+  })
+})
+
+describe('what is in a version’s mix', () => {
+  const tree = buildTree([
+    v(1, { skillsAdded: ['Guitar'] }),
+    v(2, { parentVersion: 1, skillsAdded: ['Bass'] }),
+    v(3, { parentVersion: 2, skillsAdded: ['Drums', 'Bass'] }),
+    v(4, { parentVersion: 1, skillsAdded: ['Keys'] }),
+  ])
+
+  it('lists every part added along the line, oldest first, marking the version’s own', () => {
+    expect(versionElements(tree, 3)).toEqual([
+      { skill: 'Bass', own: true },
+      { skill: 'Drums', own: true },
+    ])
+    expect(versionElements(tree, 2)).toEqual([{ skill: 'Bass', own: true }])
+  })
+
+  it('leaves out other branches and the original’s parts', () => {
+    expect(versionElements(tree, 4)).toEqual([{ skill: 'Keys', own: true }])
+    expect(versionElements(tree, 1)).toEqual([])
+  })
+
+  it('marks parts inherited from older versions as not the version’s own', () => {
+    const longer = buildTree([v(1), v(2, { skillsAdded: ['Bass'] }), v(3, { skillsAdded: ['Drums'] })])
+    expect(versionElements(longer, 3)).toEqual([
+      { skill: 'Bass', own: false },
+      { skill: 'Drums', own: true },
+    ])
+  })
+})
+
+describe('allNeeds', () => {
+  it('lists every version’s needs in vocabulary order, with the lowest version’s description', () => {
+    const versions = [
+      v(2, { needs: ['Keys', 'Other Strings'], needNotes: { 'Other Strings': 'viola' } }),
+      v(1, { needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': 'cello' } }),
+    ]
+    expect(allNeeds(versions)).toEqual({ needs: ['Drums', 'Keys', 'Other Strings'], needNotes: { 'Other Strings': 'cello' } })
+  })
+
+  it('is empty when no version needs anything', () => {
+    expect(allNeeds([v(1, { needs: [] })])).toEqual({ needs: [], needNotes: {} })
   })
 })

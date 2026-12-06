@@ -19,6 +19,7 @@ import type {
   SignInRequest,
   SignUpRequest,
   UpdateSkillsRequest,
+  UpdateVersionNeedsRequest,
 } from '@exquisite-chorus/shared'
 
 export const DEFAULT_TIMEOUT_MS = 15_000
@@ -131,6 +132,9 @@ export const listVersions = (id: string) => request<VersionNode[]>('GET', `${pro
 export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
 export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
+/** Replaces one version's needs; only that version's author may. */
+export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
+  request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)
 
 // Projects (contract: docs/api.md, added with the projects API). The server attaches a
 // confirmed recording as version 1 when `recordingId` is sent.

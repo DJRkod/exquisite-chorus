@@ -2,6 +2,8 @@
 // incomplete or inconsistent (no parent links yet, repeated version numbers),
 // so this repairs it first: every parent has a lower version number than its
 // child, which rules out cycles, and every version ends up under one root.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import type { VersionNode } from './types.ts'
 
 export interface VersionTree {
@@ -84,4 +86,38 @@ export function descendantCounts(tree: VersionTree): Map<number, number> {
   }
   if (tree.root) count(tree.root.version)
   return counts
+}
+
+/** A part already in a version's mix; `own` when this version added it. */
+export interface Element {
+  skill: Skill
+  own: boolean
+}
+
+/**
+ * What is in a version's mix: every part added along its line, oldest first,
+ * each once. The original's own parts are not itemised, so it lists none.
+ */
+export function versionElements(tree: VersionTree, version: number): Element[] {
+  const line = lineage(tree, version).reverse().slice(1)
+  const own = new Set(tree.get(version)?.skillsAdded ?? [])
+  const seen = new Set<Skill>()
+  for (const v of line) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
+  return [...seen].map((skill) => ({ skill, own: own.has(skill) }))
+}
+
+/**
+ * Everything any version still needs, in vocabulary order, each Other entry
+ * described as the lowest-numbered version describes it.
+ */
+export function allNeeds(versions: readonly VersionNode[]): { needs: Skill[]; needNotes: SkillNotes } {
+  const ascending = [...versions].sort((a, b) => a.version - b.version)
+  const needs = SKILLS.filter((skill) => ascending.some((v) => v.needs?.includes(skill)))
+  const needNotes: SkillNotes = {}
+  for (const v of ascending) {
+    for (const [entry, note] of Object.entries(v.needNotes ?? {}) as [Skill, string][]) {
+      if (needs.includes(entry)) needNotes[entry] ??= note
+    }
+  }
+  return { needs, needNotes }
 }

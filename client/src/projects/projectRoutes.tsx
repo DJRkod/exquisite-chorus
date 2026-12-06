@@ -8,6 +8,7 @@ import {
   getProject,
   listRecordings,
   listVersions,
+  setVersionNeeds,
   unapproveVersion,
 } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
@@ -28,6 +29,7 @@ export function ApiProjectRoute() {
         return { project, versions }
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
+      setVersionNeeds: (version, needs, needNotes) => setVersionNeeds(id, version, { needs, needNotes }),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
       myRecordings: () => listRecordings({ mine: true }),
       contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,
