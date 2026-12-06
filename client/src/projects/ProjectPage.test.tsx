@@ -630,9 +630,9 @@ describe('ProjectPage owner tools', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Front Porch' })).toBeInTheDocument()
   })
 
-  it('offers sign-in when the session expired, keeping the draft', async () => {
+  it('offers sign-in when the session expired, then saves the kept draft', async () => {
     const user = userEvent.setup()
-    page('/projects/p1', { 'PATCH /api/projects/p1': envelope(401, 'Not signed in') })
+    const { routes, fetch } = page('/projects/p1', { 'PATCH /api/projects/p1': envelope(401, 'Not signed in') })
     await card()
     await user.click(screen.getByRole('button', { name: 'Edit project' }))
     const title = within(editForm()).getByLabelText('Title')
@@ -642,6 +642,14 @@ describe('ProjectPage owner tools', () => {
 
     expect(await screen.findByRole('button', { name: 'Sign in and save' })).toBeInTheDocument()
     expect(within(editForm()).getByLabelText('Title')).toHaveValue('Front Porch')
+
+    routes['POST /api/auth/login'] = envelope(200, 'Signed in', MAYA)
+    routes['PATCH /api/projects/p1'] = stores['PATCH /api/projects/p1']
+    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await user.click(screen.getByRole('button', { name: 'Sign in and save' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Front Porch' })).toBeInTheDocument()
+    expect(patches(fetch).at(-1)).toMatchObject({ title: 'Front Porch' })
   })
 
   it('discards the draft on Cancel', async () => {
