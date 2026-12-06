@@ -1,8 +1,8 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { GENRES, MOODS, MUSICAL_KEYS, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -41,6 +41,16 @@ function optionalTag(body: unknown, name: string, allowed: readonly string[]): s
   return value
 }
 
+/** The contribution levels the sender stated; a field left out stays not stated. */
+function parseLevels(body: unknown): ContributionLevels {
+  const levels: Record<string, string> = {}
+  for (const name of LEVEL_FIELDS) {
+    const level = optionalTag(body, name, LEVEL_SCALES[name])
+    if (level !== undefined) levels[name] = level
+  }
+  return levels as ContributionLevels
+}
+
 function parseCreateProject(body: unknown): CreateProjectRequest {
   const rawTitle = field(body, 'title')
   const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
@@ -74,6 +84,7 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
     ...(needNotes && Object.keys(needNotes).length ? { needNotes } : {}),
     ...(genreNote ? { genreNote } : {}),
     ...(moodNote ? { moodNote } : {}),
+    ...parseLevels(body),
   }
 }
 
@@ -122,6 +133,7 @@ function parseContribution(body: unknown): CreateContributionRequest {
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
     ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
+    ...parseLevels(body),
   }
 }
 
@@ -225,7 +237,8 @@ export function projectsRouter(): Router {
   })
 
   router.post('/projects', async (req, res) => {
-    const { recordingId, ...input } = parseCreateProject(req.body)
+    // The levels describe version 1, so they never reach the project document.
+    const { recordingId, postProcessing, effects, ai, ...input } = parseCreateProject(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })
     let recording: Types.ObjectId | undefined
@@ -239,6 +252,9 @@ export function projectsRouter(): Router {
         approved: false,
         skillsAdded: [],
         note: ORIGINAL_TRACK_NOTE,
+        postProcessing,
+        effects,
+        ai,
         ...(recording ? { recording } : {}),
       })
       await project.save()
@@ -401,6 +417,9 @@ export function projectsRouter(): Router {
       parentVersion,
       approved: false,
       skillsAdded: input.skillsAdded ?? [],
+      postProcessing: input.postProcessing,
+      effects: input.effects,
+      ai: input.ai,
       ...(input.note ? { note: input.note } : {}),
     })
     let recording: Types.ObjectId | undefined
