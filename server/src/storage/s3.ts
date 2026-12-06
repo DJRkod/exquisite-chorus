@@ -10,9 +10,9 @@ import {
 } from '@aws-sdk/client-s3'
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'
 import type { Config } from '../config.js'
 
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 export const UPLOAD_POLICY_SECONDS = 5 * 60
 export const PLAYBACK_URL_SECONDS = 60 * 60
 

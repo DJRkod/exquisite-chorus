@@ -1,4 +1,14 @@
-// Recording request and response shapes for /api/recordings/*.
+// Recording request and response shapes for /api/recordings/*, and the
+// upload size limit both sides enforce.
+
+/** The largest audio file anyone can upload, in megabytes (MiB). */
+export const MAX_UPLOAD_MB = 100
+
+/**
+ * The same limit in bytes. The server signs it into the S3 upload policy and
+ * re-checks it on confirm; the client checks it before uploading.
+ */
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 /** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
 export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'

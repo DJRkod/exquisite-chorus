@@ -78,6 +78,13 @@ function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
 
 const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
 
+/** A WAV that reports one byte over 100 MB without allocating it. */
+function oversized() {
+  const file = new File(['x'], 'huge.wav', { type: 'audio/wav' })
+  Object.defineProperty(file, 'size', { value: 100 * 1024 * 1024 + 1 })
+  return file
+}
+
 type User = ReturnType<typeof userEvent.setup>
 
 async function pickMix(user: User, file: File = mp3()) {
@@ -180,10 +187,11 @@ describe('Contribute', () => {
 
   it.each([
     ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
-    ['a file over 20 MB', new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'huge.wav', { type: 'audio/wav' }), TOO_LARGE],
+    ['a file over 100 MB', oversized(), TOO_LARGE],
   ])('refuses %s before uploading', async (_label, file, message) => {
     const { fetch } = page()
     const user = userEvent.setup({ applyAccept: false })
+    expect(await screen.findByText('Audio files up to 100 MB')).toBeInTheDocument()
     await pickMix(user, file)
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expect(send()).toBeDisabled()

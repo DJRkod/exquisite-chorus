@@ -4,6 +4,7 @@
 // is created with that recording. A failed send retries without re-uploading.
 // On success the page turns into the "sent" confirmation.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -324,7 +325,7 @@ export default function ContributePage() {
           ) : (
             <label className="ct-drop">
               <strong>Choose an audio file</strong>
-              <span className="hint">Audio files up to 20 MB</span>
+              <span className="hint">Audio files up to {MAX_UPLOAD_MB} MB</span>
               <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
             </label>
           )}

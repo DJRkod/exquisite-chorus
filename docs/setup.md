@@ -285,7 +285,7 @@ and the contribute-page mixer plays v2 with a part).
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| Upload fails with CORS error, `AccessDenied` or `SignatureDoesNotMatch` | Bucket CORS missing the exact origin (scheme, host, no trailing slash); IAM policy missing `s3:PutObject` on `<bucket>/*`; wrong `AWS_REGION`/bucket pair; file type not `audio/*` or over 20 MB. |
+| Upload fails with CORS error, `AccessDenied` or `SignatureDoesNotMatch` | Bucket CORS missing the exact origin (scheme, host, no trailing slash); IAM policy missing `s3:PutObject` on `<bucket>/*`; wrong `AWS_REGION`/bucket pair; file type not `audio/*` or over 100 MB. |
 | Confirm returns 403 / "access denied" instead of 404 | IAM policy missing `s3:ListBucket` on `arn:aws:s3:::<bucket>` (no `/*`). |
 | Playback or the mixer fails but upload works | CORS lacks `GET`/`HEAD` for that origin; presigned URL expired (reload). |
 | Signed in, but reload signs you out / cookie not kept | `APP_ORIGIN` not exactly `https://<service>.onrender.com`; `TRUST_PROXY` not `1` so the secure cookie is never set. |

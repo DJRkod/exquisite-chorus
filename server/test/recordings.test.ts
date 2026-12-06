@@ -18,7 +18,7 @@ import { NAME_MAX } from '../src/recordings/routes.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
-const MAX_BYTES = 20 * 1024 * 1024
+const MAX_BYTES = 100 * 1024 * 1024
 const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: REGION })
 
 // Fake credentials: presigning is pure local crypto, and every command sent
@@ -113,7 +113,7 @@ describe('POST /api/recordings (presign)', () => {
 
   it.each([
     ['a video content type', { contentType: 'video/mp4', size: 1000 }],
-    ['a 30 MB size', { contentType: 'audio/mp4', size: 30 * 1024 * 1024 }],
+    ['a size over 100 MB', { contentType: 'audio/mp4', size: MAX_BYTES + 1 }],
     ['a zero size', { contentType: 'audio/mp4', size: 0 }],
     ['a fractional size', { contentType: 'audio/mp4', size: 10.5 }],
     ['a string size', { contentType: 'audio/mp4', size: '1000' }],
@@ -126,6 +126,11 @@ describe('POST /api/recordings (presign)', () => {
     expect(res.body.data).toBeNull()
     expect(res.body.message.length).toBeGreaterThan(0)
     expect(await Recording.countDocuments()).toBe(0)
+  })
+
+  it('accepts a 50 MB size', async () => {
+    const { agent } = await signedIn(makeApp())
+    await agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 50 * 1024 * 1024 }).expect(201)
   })
 
   it('returns 401 without a session', async () => {
@@ -250,7 +255,7 @@ describe('POST /api/recordings/:id/confirm', () => {
   })
 
   it.each([
-    ['a 25 MB object', 25 * 1024 * 1024, 'audio/mp4'],
+    ['an object over 100 MB', MAX_BYTES + 1, 'audio/mp4'],
     ['an empty object', 0, 'audio/mp4'],
     ['a non-audio object', 1000, 'text/html'],
   ])('rejects %s with 422, marks it rejected and deletes it', async (_name, size, type) => {
@@ -271,11 +276,11 @@ describe('POST /api/recordings/:id/confirm', () => {
   it('returns 422 again for a rejected recording without touching S3', async () => {
     const { agent } = await signedIn(makeApp())
     const { id } = await presign(agent)
-    mockStoredObject(25 * 1024 * 1024, 'audio/mp4')
+    mockStoredObject(MAX_BYTES + 1, 'audio/mp4')
     await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(422)
 
     s3Mock.reset()
-    mockStoredObject(25 * 1024 * 1024, 'audio/mp4')
+    mockStoredObject(MAX_BYTES + 1, 'audio/mp4')
     const again = await agent.post(`/api/recordings/${id}/confirm`).send({})
     expect(again.status).toBe(422)
     expect(again.body.data).toBeNull()
