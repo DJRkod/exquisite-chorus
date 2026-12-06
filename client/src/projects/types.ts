@@ -2,7 +2,7 @@
 // parent or approval yet; these optional fields are the contract the client
 // proposes for /api/projects/:id/contributions. Until they arrive, a version
 // with no parent is treated as built on the one numbered below it.
-import type { ContributionDto, ProjectDto, RecordingDto, Skill, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { ContributionDto, ProjectDto, RecordingDto, Skill, SkillNotes, UpdateProjectRequest } from '@exquisite-chorus/shared'
 
 export interface VersionNode extends ContributionDto {
   /** The version this one was built on; null or absent for "the one before". */
@@ -26,6 +26,11 @@ export interface ProjectSource {
   demoLabel?: string
   load: (signal: AbortSignal) => Promise<ProjectData>
   setApproved: (version: number, approved: boolean) => Promise<void>
+  /**
+   * Saves a version's needs and returns what was stored; absent when the source
+   * cannot save them (the demo), so no editor shows.
+   */
+  setVersionNeeds?: (version: number, needs: Skill[], needNotes: SkillNotes) => Promise<ContributionDto>
   /** A playable/downloadable URL for a recording. */
   recordingUrl: (recordingId: string) => Promise<string>
   /** The viewer's own recordings, offered in the mixer; absent when there are none to offer (the demo). */

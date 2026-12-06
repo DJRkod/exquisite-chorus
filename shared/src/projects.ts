@@ -24,10 +24,19 @@ export interface ProjectDto {
   moods: string[]
   /** The typed mood when the moods include 'Other', else null. */
   moodNote: string | null
-  /** What kinds of contribution the project is asking for. */
+  /**
+   * Everything any published version still needs, in vocabulary order: a
+   * summary the server keeps from the versions' own needs. Each version's
+   * needs are on its ContributionDto.
+   */
   needs: Skill[]
-  /** Typed descriptions of the project's Other needs; empty when none. */
+  /** Typed descriptions of the summary's Other needs; empty when none. */
   needNotes: SkillNotes
+  /**
+   * Only on the matched feed (GET /api/projects?matched=true): the published
+   * versions, ascending, whose needs fit the signed-in user's skills.
+   */
+  matchedVersions?: number[]
   status: ProjectStatus
   /** Highest published version number, not a canonical mix; 1 is the original. */
   currentVersion: number
@@ -62,6 +71,13 @@ export interface ContributionDto {
   approved?: boolean
   /** Musical skills added by this version. */
   skillsAdded?: Skill[]
+  /**
+   * What this version still needs, set by its author. Present on a project's
+   * version list and on create and needs-edit responses.
+   */
+  needs?: Skill[]
+  /** Typed descriptions of this version's Other needs. */
+  needNotes?: SkillNotes
   /** How processed, how much effect and how much AI, as the sender stated; null when not stated. */
   postProcessing?: PostProcessingLevel | null
   effects?: EffectsLevel | null
@@ -110,6 +126,22 @@ export interface CreateContributionRequest extends ContributionLevels {
   /** Existing version to branch from; omit to use the highest published version. */
   baseVersion?: number
   skillsAdded?: Skill[]
+  /**
+   * What the new version will need; [] for nothing. Omit to start from the
+   * base version's needs minus the ones the added skills fill. Never changes
+   * any other version.
+   */
+  needs?: Skill[]
+  /** Descriptions for the new version's Other needs; omit to keep the base version's for kept needs. */
+  needNotes?: SkillNotes
+}
+
+/** PUT /api/projects/:id/contributions/:version/needs: only the version's author may send it. */
+export interface UpdateVersionNeedsRequest {
+  /** Replaces the version's needs; [] for nothing. */
+  needs: Skill[]
+  /** When sent, replaces every description; when omitted, descriptions of kept needs stay. */
+  needNotes?: SkillNotes
 }
 
 /** PATCH /api/projects/:id: omit unchanged fields; null clears optional tags. */
@@ -124,9 +156,6 @@ export interface UpdateProjectRequest {
   /** Judged against the genres the project has after the update; null or '' clears it. */
   genreNote?: string | null
   moodNote?: string | null
-  needs?: Skill[]
-  /** When sent, replaces every need description; when omitted, descriptions of kept needs stay. */
-  needNotes?: SkillNotes
   status?: ProjectStatus
 }
 

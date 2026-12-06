@@ -81,14 +81,13 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
 
   const mix = await uploadRecording(drummer)
   const contributed = await drummer.post(`${path}/contributions`).send({
-    recordingId: mix, note: 'Added drums', baseVersion: 1,
+    recordingId: mix, note: 'Added drums', baseVersion: 1, skillsAdded: ['Drums'], needs: ['Bass'],
   }).expect(201)
-  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })
-  // The owner, not the contributor, says what the project needs next.
-  await guitarist.patch(path).send({ needs: ['Bass'] }).expect(200)
-  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
-  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])
-  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])
+  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix, needs: ['Bass'] })
+  // The original still needs drums; the drummer's version needs bass.
+  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass', 'Drums'] })
+  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id, matchedVersions: [1] }])
+  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2, matchedVersions: [2] }])
   expect((await bassist.get(`${path}/contributions`).expect(200)).body.data).toMatchObject([
     { version: 2, recordingId: mix }, { version: 1, recordingId: original },
   ])

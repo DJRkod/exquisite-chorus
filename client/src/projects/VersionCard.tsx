@@ -1,9 +1,12 @@
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import { approvedLabel, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
+import VersionNeedsEditor from './VersionNeedsEditor.tsx'
+import type { MixPart } from './versionTree.ts'
 
 export type PlayState = 'idle' | 'loading' | 'playing'
 
@@ -24,6 +27,10 @@ export interface VersionCardProps {
   /** Absent when this project cannot take a new part (the demo). */
   onAddPart?: () => void
   onToggleApprove: () => void
+  /** The parts already in this version's mix. */
+  elements: MixPart[]
+  /** Present only for the version's author. */
+  onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
   className?: string
   style?: React.CSSProperties
 }
@@ -66,15 +73,35 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </div>
         ))}
       </dl>
-      {node.skillsAdded?.length ? (
-        <ul className="chips" aria-label="Added">
-          {node.skillsAdded.map((s) => (
-            <li key={s} className="chip static">
-              <SkillIcon skill={s} />+ {s}
-            </li>
-          ))}
-        </ul>
+      {props.elements.length ? (
+        <div className="vc-mix">
+          <p className="label" id={`vc-mix-${node.version}`}>
+            In this mix
+          </p>
+          <ul className="chips" aria-labelledby={`vc-mix-${node.version}`}>
+            {props.elements.map(({ skill, own }) => (
+              <li key={skill} className="chip static">
+                <SkillIcon skill={skill} />
+                {own ? (
+                  <>
+                    + {skill}
+                    <span className="visually-hidden"> (added in {v})</span>
+                  </>
+                ) : (
+                  skill
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
+      <VersionNeedsEditor
+        key={node.version}
+        version={node.version}
+        needs={node.needs ?? []}
+        needNotes={node.needNotes ?? {}}
+        onSave={props.onSaveNeeds}
+      />
       {node.note && <p className="vc-note">{node.note}</p>}
 
       <div className="vc-actions">

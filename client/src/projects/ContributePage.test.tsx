@@ -7,7 +7,7 @@ import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
-// Jordan plays Bass and Keys; the project needs Bass and Drums.
+// Jordan plays Bass and Keys; every version needs Bass and Drums.
 const JORDAN = { id: 'u-jordan', email: 'jordan@example.com', displayName: 'Jordan Hale', skills: ['Bass', 'Keys'] }
 const S3 = 'https://bucket.s3.example.com/'
 
@@ -28,7 +28,7 @@ const PROJECT = {
   updatedAt: '2026-11-20T00:00:00.000Z',
 }
 
-function ver(version: number, parentVersion: number | null) {
+function ver(version: number, parentVersion: number | null, needs: string[] = ['Bass', 'Drums'], needNotes = {}) {
   return {
     id: `c${version}`,
     projectId: 'p1',
@@ -39,10 +39,17 @@ function ver(version: number, parentVersion: number | null) {
     recordingId: `r${version}`,
     createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
     parentVersion,
+    needs,
+    needNotes,
   }
 }
 
 const VERSIONS = [ver(1, null), ver(2, 1), ver(3, 2), ver(4, 2)]
+
+/** The versions with v3, the base the tests build on, needing `needs`. */
+const baseNeeding = (needs: string[], needNotes = {}) => ({
+  'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(2, 1), ver(3, 2, needs, needNotes), ver(4, 2)]),
+})
 
 const presigned = envelope(201, 'Upload URL created', {
   recordingId: 'rec1',
@@ -119,7 +126,7 @@ describe('Contribute', () => {
     expect(screen.getByRole('link', { name: '← Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
   })
 
-  it('offers the project’s needs and the user’s other skills, preselecting the needs they play', async () => {
+  it('offers the base version’s needs and the user’s other skills, preselecting the needs they play', async () => {
     page()
     const group = await screen.findByRole('group', { name: 'What did you add?' })
     const options = within(group).getAllByRole('button')
@@ -132,7 +139,7 @@ describe('Contribute', () => {
   it('preselects a cellist’s Other Strings without showing their description', async () => {
     page({
       'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }),
-      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Other Strings'] }),
+      ...baseNeeding(['Other Strings']),
     })
     const group = await screen.findByRole('group', { name: 'What did you add?' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Other Strings'])
@@ -143,7 +150,7 @@ describe('Contribute', () => {
   it('preselects your instrument when it belongs to a family the project needs', async () => {
     page({
       'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Saxophone'] }),
-      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Woodwinds', 'Bass'] }),
+      ...baseNeeding(['Woodwinds', 'Bass']),
     })
     const group = await screen.findByRole('group', { name: 'What did you add?' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Woodwinds', 'Bass', 'Saxophone'])
@@ -155,7 +162,7 @@ describe('Contribute', () => {
   it('preselects the family you play when the project asks for one of its instruments', async () => {
     page({
       'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Woodwinds'] }),
-      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Saxophone'] }),
+      ...baseNeeding(['Saxophone']),
     })
     await screen.findByRole('group', { name: 'What did you add?' })
     expect(chip('Woodwinds')).toHaveAttribute('aria-pressed', 'true')
@@ -225,6 +232,8 @@ describe('Contribute', () => {
       recordingId: 'rec1',
       baseVersion: 3,
       skillsAdded: ['Bass', 'Keys'],
+      needs: ['Drums'],
+      needNotes: {},
       note: 'Walking bass in the verses',
     })
     expect(screen.getByRole('link', { name: 'Find another project' })).toHaveAttribute('href', '/')
@@ -242,6 +251,8 @@ describe('Contribute', () => {
       recordingId: 'rec1',
       baseVersion: 3,
       skillsAdded: ['Bass'],
+      needs: ['Drums'],
+      needNotes: {},
     })
     expect(screen.getByTestId('address')).toHaveTextContent('/projects/p1?v=5')
   })
@@ -260,6 +271,8 @@ describe('Contribute', () => {
       recordingId: 'rec1',
       baseVersion: 3,
       skillsAdded: ['Bass'],
+      needs: ['Drums'],
+      needNotes: {},
       postProcessing: 'Lightly Corrected',
       effects: 'Light',
     })
@@ -295,6 +308,7 @@ describe('Contribute', () => {
 
     expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
     for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Your version will need' })).getByRole('checkbox', { name: 'Drums' })).toBeDisabled()
   })
 
   it('retries only the contribution when it fails after the upload', async () => {
@@ -551,5 +565,111 @@ describe('Contribute mixer', () => {
     expect(await screen.findByRole('button', { name: 'Play mix' })).toBeEnabled()
     for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
     expect(uploads(fetch)).toHaveLength(0)
+  })
+})
+
+describe('Contribute: the new version’s needs', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  const needsGroup = () => screen.findByRole('group', { name: 'Your version will need' })
+  const willNeed = async () =>
+    within(await needsGroup()).queryAllByRole('checkbox', { checked: true }).map((box) => box.closest('label')!.textContent)
+  const tick = async (user: User, name: string) => user.click(within(await needsGroup()).getByRole('checkbox', { name }))
+
+  it('starts from the base version’s needs minus the part you add', async () => {
+    page()
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(chip('Bass')).toHaveAttribute('aria-pressed', 'true')
+    expect(await willNeed()).toEqual(['Drums'])
+  })
+
+  it('lets a family member fill a family need, leaving nothing needed', async () => {
+    page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Saxophone'] }),
+      ...baseNeeding(['Woodwinds']),
+    })
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(chip('Saxophone')).toHaveAttribute('aria-pressed', 'true')
+    expect(await willNeed()).toEqual([])
+    expect(screen.getByText('Your version will need nothing more.')).toBeInTheDocument()
+  })
+
+  it('sends the needs you add and leaves out the ones you remove', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await tick(user, 'Vocals')
+    await tick(user, 'Drums')
+    await user.click(send())
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ needs: ['Vocals'], needNotes: {} })
+  })
+
+  it('puts a filled need back when its part is unticked, but keeps your removals', async () => {
+    page({ ...baseNeeding(['Bass', 'Drums', 'Vocals']) })
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(await willNeed()).toEqual(['Vocals', 'Drums'])
+    await tick(user, 'Drums')
+    await user.click(chip('Bass'))
+    expect(await willNeed()).toEqual(['Vocals', 'Bass'])
+  })
+
+  it('offers the base version’s needs, not needs only another branch has', async () => {
+    page({
+      'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Vocals', 'Drums'] }),
+      ...baseNeeding(['Drums']),
+    })
+    const group = await screen.findByRole('group', { name: 'What did you add?' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Drums', 'Bass', 'Keys'])
+  })
+
+  it('keeps the base version’s descriptions of the needs it keeps', async () => {
+    const { fetch } = page({ ...baseNeeding(['Bass', 'Other Strings'], { 'Other Strings': 'cello' }) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    expect(within(await needsGroup()).getByRole('textbox')).toHaveValue('cello')
+    await user.click(send())
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({
+      needs: ['Other Strings'],
+      needNotes: { 'Other Strings': 'cello' },
+    })
+  })
+
+  it('sends a description edited for the new version', async () => {
+    const { fetch } = page({ ...baseNeeding(['Bass', 'Other Strings'], { 'Other Strings': 'cello' }) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    const box = within(await needsGroup()).getByRole('textbox')
+    await user.clear(box)
+    await user.type(box, 'viola')
+    await user.click(send())
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ needNotes: { 'Other Strings': 'viola' } })
+  })
+
+  it('sends the same needs again on Retry after a failed send', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await tick(user, 'Vocals')
+    await user.click(send())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    const sent = bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.needs)
+    expect(sent).toEqual([['Drums', 'Vocals'], ['Drums', 'Vocals']])
   })
 })

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
+import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
@@ -214,6 +214,132 @@ describe('ProjectPage', () => {
     expect(screen.queryByText('Closed to new parts.')).not.toBeInTheDocument()
   })
 
+})
+
+describe('ProjectPage version needs', () => {
+  // Maya owns the project and v1; Riley made v2 on v1 and v3 on v2.
+  const NEEDS_VERSIONS = [
+    ver(1, null, { contributorId: 'u-maya', contributorDisplayName: 'Maya Okafor', needs: ['Bass', 'Drums'], needNotes: {} }),
+    ver(2, 1, { contributorId: 'u-riley', contributorDisplayName: 'Riley Chen', skillsAdded: ['Bass'], needs: ['Drums'], needNotes: {} }),
+    ver(3, 2, {
+      contributorId: 'u-riley', contributorDisplayName: 'Riley Chen', skillsAdded: ['Keys'],
+      needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': 'cello' },
+    }),
+  ]
+  const needsPage = (route: string, user: unknown, routes: Routes = {}) =>
+    page(route, { 'GET /api/projects/p1/contributions': envelope(200, 'OK', NEEDS_VERSIONS), ...routes }, user)
+  const cardNeeds = async () =>
+    within(within(await card()).getByRole('list', { name: 'Needs' })).getAllByRole('listitem').map((chip) => chip.textContent)
+  const headerNeeds = () =>
+    within(screen.getAllByRole('list', { name: 'Needs' })[0]).getAllByRole('listitem').map((chip) => chip.textContent)
+  const saved = (version: number, needs: string[], needNotes = {}) =>
+    envelope(200, 'Version needs updated', { ...NEEDS_VERSIONS[version - 1], needs, needNotes })
+
+  it('shows a version’s own needs and everything in its mix, and the header lists every version’s needs', async () => {
+    needsPage('/projects/p1?v=3', RILEY)
+    expect(await cardNeeds()).toEqual(['Drums', 'Other Strings · cello'])
+    const mix = within(await card()).getByRole('list', { name: 'In this mix' })
+    expect(within(mix).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual(['Bass', '+ Keys (added in v3)'])
+    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Other Strings · cello'])
+  })
+
+  it('lets only each version’s author edit its needs', async () => {
+    const user = userEvent.setup()
+    needsPage('/projects/p1?v=2', RILEY)
+    expect(within(await card()).getByRole('button', { name: 'Edit needs' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^v1 by Maya/ }))
+    expect(within(await card()).queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+
+  it('gives the owner the editor on the original only', async () => {
+    const user = userEvent.setup()
+    needsPage('/projects/p1?v=1', MAYA)
+    expect(within(await card()).getByRole('button', { name: 'Edit needs' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^v2 by Riley/ }))
+    expect(within(await card()).queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+
+  it('gives another viewer no editor', async () => {
+    needsPage('/projects/p1?v=2', { id: 'u-kai', email: 'kai@example.com', displayName: 'Kai', skills: [] })
+    await card()
+    expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+
+  it('saves new needs, updates the card and the header, announces it, and returns focus to Edit needs', async () => {
+    const user = userEvent.setup()
+    const { fetch } = needsPage('/projects/p1?v=2', RILEY, {
+      'PUT /api/projects/p1/contributions/2/needs': saved(2, ['Drums', 'Keys']),
+    })
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    expect(screen.getByText('What does v2 need?')).toHaveFocus()
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Save needs' }))
+    expect(await screen.findByText('Saved the needs of v2.')).toBeInTheDocument()
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/needs')).toEqual({ needs: ['Drums', 'Keys'], needNotes: {} })
+    expect(await cardNeeds()).toEqual(['Drums', 'Keys'])
+    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Keys', 'Other Strings · cello'])
+    expect(screen.getByRole('button', { name: 'Edit needs' })).toHaveFocus()
+  })
+
+  it('locks the choices while the save is in flight', async () => {
+    const user = userEvent.setup()
+    needsPage('/projects/p1?v=2', RILEY, { 'PUT /api/projects/p1/contributions/2/needs': () => new Promise(() => {}) })
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Save needs' }))
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('checkbox', { name: 'Keys' })).toBeDisabled()
+  })
+
+  it('keeps the edit and shows the error when saving fails, and lets the author retry', async () => {
+    const user = userEvent.setup()
+    let fail = true
+    needsPage('/projects/p1?v=2', RILEY, {
+      'PUT /api/projects/p1/contributions/2/needs': () => (fail ? envelope(500, 'Server error') : saved(2, ['Drums', 'Keys'])),
+    })
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Save needs' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save the needs of v2. Server error')
+    expect(screen.getByRole('checkbox', { name: 'Keys' })).toBeChecked()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Save needs' }))
+    expect(await screen.findByText('Saved the needs of v2.')).toBeInTheDocument()
+    expect(await cardNeeds()).toEqual(['Drums', 'Keys'])
+  })
+
+  it('restores the saved needs on Cancel and returns focus to Edit needs', async () => {
+    const user = userEvent.setup()
+    needsPage('/projects/p1?v=2', RILEY)
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Drums' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await cardNeeds()).toEqual(['Drums'])
+    expect(screen.getByRole('button', { name: 'Edit needs' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Edit needs' }))
+    expect(screen.getByRole('checkbox', { name: 'Drums' })).toBeChecked()
+  })
+
+  it('drops an unsaved edit when another version opens, sending nothing', async () => {
+    const user = userEvent.setup()
+    const { fetch } = needsPage('/projects/p1?v=2', RILEY)
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: /^v3 by Riley/ }))
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(screen.queryByRole('button', { name: 'Save needs' })).not.toBeInTheDocument()
+    expect(await cardNeeds()).toEqual(['Drums', 'Other Strings · cello'])
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('says when nothing is needed', async () => {
+    needsPage('/projects/p1?v=1', MAYA, {
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [{ ...NEEDS_VERSIONS[0], needs: [] }]),
+    })
+    await card()
+    expect(screen.getByText('Nothing needed right now')).toBeInTheDocument()
+    expect(within(await card()).getByText('Needs nothing right now')).toBeInTheDocument()
+  })
 })
 
 describe('ProjectPage contribution levels', () => {
@@ -555,6 +681,15 @@ describe('demo project', () => {
     expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
+  })
+
+  it('shows each version’s needs and mix, but no needs editor', async () => {
+    renderApp('/demo/project?v=3', { 'GET /api/health': envelope(500, 'down') })
+    const open = await card()
+    expect(within(within(open).getByRole('list', { name: 'Needs' })).getAllByRole('listitem').map((c) => c.textContent)).toEqual(['Strings'])
+    expect(within(within(open).getByRole('list', { name: 'In this mix' })).getAllByRole('listitem').map((c) => c.textContent))
+      .toEqual(['Bass', '+ Drums (added in v3)'])
+    expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
   })
 })
 

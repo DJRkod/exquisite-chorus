@@ -89,6 +89,16 @@
   gap: 8px;
 }
 
+.feed-versions {
+  margin: 0;
+}
+
+/* Above the title link, which covers the whole card. */
+.feed-versions a {
+  position: relative;
+  z-index: 1;
+}
+
 .feed-empty-actions {
   display: flex;
   flex-wrap: wrap;

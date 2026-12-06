@@ -93,7 +93,6 @@ describe('Project model', () => {
     ['an out-of-range bpm', { bpm: 401 }],
     ['a non-integer bpm', { bpm: 92.5 }],
     ['an unknown needed skill', { needs: ['Triangle'] }],
-    ['no needed skills', { needs: [] }],
     ['a missing title', { title: undefined }],
     ['an over-long title', { title: 'x'.repeat(141) }],
   ])('rejects %s with a validation error', async (_name, overrides) => {

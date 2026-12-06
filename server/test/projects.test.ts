@@ -85,7 +85,7 @@ describe('POST /api/projects', () => {
     expect(saved?.owner.toString()).toBe(String(user!._id))
     const versions = await Contribution.find({ project: saved!._id })
     expect(versions).toHaveLength(1)
-    expect(versions[0]).toMatchObject({ version: 1, note: ORIGINAL_TRACK_NOTE })
+    expect(versions[0]).toMatchObject({ version: 1, note: ORIGINAL_TRACK_NOTE, needs: ['Drums', 'Bass'] })
     expect(versions[0].contributor.toString()).toBe(String(user!._id))
   })
 
@@ -269,7 +269,7 @@ describe('original audio attachment', () => {
 })
 
 describe('project contributions', () => {
-  it('publishes the next mix and history, leaving the project needs as they were', async () => {
+  it('publishes the next mix with its own needs, and keeps the original’s', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
     const original = await recordingFor(alice.email)
@@ -278,9 +278,10 @@ describe('project contributions', () => {
     const path = `/api/projects/${id}/contributions`
     const mix = await recordingFor(bob.email)
     const submitted = await contributor.post(path).send({ recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }).expect(201)
-    expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob' })
-    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Drums', 'Bass'] })
+    expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob', needs: ['Vocals'] })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Vocals', 'Bass', 'Drums'] })
     const history = await owner.get(path).expect(200)
+    expect(history.body.data.map((v: { needs: string[] }) => v.needs)).toEqual([['Vocals'], ['Drums', 'Bass']])
     expect(history.body.data.map((v: {version: number}) => v.version)).toEqual([2, 1])
     expect(history.body.data.map((v: {recordingId: string}) => v.recordingId)).toEqual([mix.id, original.id])
     expect(String((await Recording.findById(mix.id))?.project)).toBe(id)
@@ -289,13 +290,13 @@ describe('project contributions', () => {
     expect(await Contribution.countDocuments()).toBe(2)
   })
 
-  it('supports note-only contributions and preserves needs if omitted', async () => {
+  it('supports note-only contributions, which keep the base version’s needs when none are sent', async () => {
     const agent = await signedIn()
     const project = await agent.post('/api/projects').send(validProject).expect(201)
     const id = project.body.data.id as string
     const res = await agent.post(`/api/projects/${id}/contributions`).send({ note: 'New lyric idea', baseVersion: 1 }).expect(201)
-    expect(res.body.data).toMatchObject({ version: 2, recordingId: null })
-    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needs).toEqual(['Drums', 'Bass'])
+    expect(res.body.data).toMatchObject({ version: 2, recordingId: null, needs: ['Drums', 'Bass'] })
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needs).toEqual(['Bass', 'Drums'])
   })
 
   it('checks auth, input, ownership, upload status and closed projects', async () => {
@@ -579,8 +580,8 @@ describe('PATCH /api/projects/:id', () => {
     const agent = await signedIn()
     const created = await agent.post('/api/projects').send(validProject).expect(201)
     const id = created.body.data.id as string
-    const res = await agent.patch(`/api/projects/${id}`).send({ title: ' New title ', genres: null, bpm: null, needs: ['Keys', 'Keys'] }).expect(200)
-    expect(res.body.data).toMatchObject({ title: 'New title', genres: [], moods: ['Upbeat'], bpm: null, needs: ['Keys'], currentVersion: 1, ownerId: created.body.data.ownerId, description: validProject.description })
+    const res = await agent.patch(`/api/projects/${id}`).send({ title: ' New title ', genres: null, bpm: null }).expect(200)
+    expect(res.body.data).toMatchObject({ title: 'New title', genres: [], moods: ['Upbeat'], bpm: null, needs: ['Drums', 'Bass'], currentVersion: 1, ownerId: created.body.data.ownerId, description: validProject.description })
     expect((await Project.findById(id).lean())?.genres).toBeUndefined()
     expect(await Contribution.countDocuments({ project: id })).toBe(1)
   })
@@ -601,10 +602,10 @@ describe('PATCH /api/projects/:id', () => {
     const agent = await signedIn()
     const created = await agent.post('/api/projects').send(validProject).expect(201)
     const path = `/api/projects/${created.body.data.id}`
-    for (const invalid of [{}, { title: ' ' }, { needs: [] }, { needs: ['Triangle'] }, { status: 'archived' }, { genre: 'Rock' }, { genres: ['Polka'] }, { genres: 'Rock' }, { bpm: 0 }, { description: 123 }, { owner: '000000000000000000000000' }, { currentVersion: 99 }]) {
+    for (const invalid of [{}, { title: ' ' }, { needs: [] }, { needs: ['Triangle'] }, { needs: ['Keys'] }, { needNotes: {} }, { title: 'Ok', needs: ['Keys'] }, { status: 'archived' }, { genre: 'Rock' }, { genres: ['Polka'] }, { genres: 'Rock' }, { bpm: 0 }, { description: 123 }, { owner: '000000000000000000000000' }, { currentVersion: 99 }]) {
       await agent.patch(path).send(invalid).expect(400)
     }
-    expect((await agent.get(path).expect(200)).body.data.currentVersion).toBe(1)
+    expect((await agent.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 1, title: 'Indie Guitar Riff', needs: ['Drums', 'Bass'] })
   })
 
   it('closes and reopens projects, controlling browse and contribution access', async () => {
@@ -640,7 +641,7 @@ describe('branching history and version approvals', () => {
       { version: 5, parentVersion: 4 }, { version: 4, parentVersion: 2 },
       { version: 3, parentVersion: 1 }, { version: 2, parentVersion: 1 }, { version: 1, parentVersion: null },
     ])
-    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 5, needs: ['Drums', 'Bass'] })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 5, needs: ['Bass', 'Drums'] })
   })
 
   it('rejects malformed or nonexistent parents and invalid skills without claiming audio', async () => {
@@ -723,6 +724,7 @@ describe('GET /api/contributions?mine=true', () => {
       projectId: second, version: 2, note: 'Bass', projectTitle: 'Second song', projectOwnerDisplayName: 'Alice',
     })
     expect(res.body.data[1]).toMatchObject({ projectId: first, version: 2, note: 'Drums', projectTitle: 'First song' })
+    expect(res.body.data[0]).not.toHaveProperty('needs')
   })
 
   it('leaves out my own projects, version 1, and versions not yet published', async () => {

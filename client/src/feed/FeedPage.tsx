@@ -57,6 +57,17 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
           })}
         </ul>
       </div>
+      {project.matchedVersions?.length ? (
+        <p className="feed-versions">
+          Needs you on{' '}
+          {project.matchedVersions.map((v, i) => (
+            <span key={v}>
+              {i > 0 && ' · '}
+              <Link to={`/projects/${encodeURIComponent(project.id)}?v=${v}`}>v{v}</Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
     </article>
   )
 }

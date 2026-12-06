@@ -1,6 +1,7 @@
 // Fake data for /demo/project, so the version tree can be seen before the
 // projects API exists. Same ten versions as the design prototype.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import { remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import type { ProjectData, VersionNode } from './types.ts'
 
 export const DEMO_OWNER_ID = 'demo-maya'
@@ -65,18 +66,25 @@ const project: ProjectDto = {
   updatedAt: daysAgo(0.25),
 }
 
-export const DEMO_PROJECT: ProjectData = {
-  project,
-  versions: [
-    version(1, null, 'demo-maya', 12, 'Guitar and a scratch vocal, recorded on the porch.', ['Guitar', 'Vocals']),
-    version(2, 1, 'demo-riley', 9, 'Walking bass line, kept it under the guitar.', ['Bass'], true),
-    version(3, 2, 'demo-jordan', 7, 'Brushed drums, light on the verses.', ['Drums'], true),
-    version(4, 1, 'demo-sam', 8, 'Darker synth bass instead of upright.', ['Bass', 'Synth']),
-    version(5, 4, 'demo-theo', 5, 'Rhodes pads under the synth bass.', ['Keys']),
-    version(6, 3, 'demo-ana', 4, 'Harmony vocals on both choruses.', ['Vocals'], true),
-    version(7, 3, 'demo-leo', 3, 'Swapped the brushes for a full kit. Louder.', ['Drums']),
-    version(8, 6, 'demo-priya', 2, 'Wrote and sang a second verse.', ['Lyrics', 'Vocals']),
-    version(9, 5, 'demo-jules', 1, 'Trumpet line over the outro.', ['Brass']),
-    version(10, 1, 'demo-kai', 0.25, 'Cello under the verse, nothing else touched.', ['Strings']),
-  ],
+const versions = [
+  version(1, null, 'demo-maya', 12, 'Guitar and a scratch vocal, recorded on the porch.', ['Guitar', 'Vocals']),
+  version(2, 1, 'demo-riley', 9, 'Walking bass line, kept it under the guitar.', ['Bass'], true),
+  version(3, 2, 'demo-jordan', 7, 'Brushed drums, light on the verses.', ['Drums'], true),
+  version(4, 1, 'demo-sam', 8, 'Darker synth bass instead of upright.', ['Bass', 'Synth']),
+  version(5, 4, 'demo-theo', 5, 'Rhodes pads under the synth bass.', ['Keys']),
+  version(6, 3, 'demo-ana', 4, 'Harmony vocals on both choruses.', ['Vocals'], true),
+  version(7, 3, 'demo-leo', 3, 'Swapped the brushes for a full kit. Louder.', ['Drums']),
+  version(8, 6, 'demo-priya', 2, 'Wrote and sang a second verse.', ['Lyrics', 'Vocals']),
+  version(9, 5, 'demo-jules', 1, 'Trumpet line over the outro.', ['Brass']),
+  version(10, 1, 'demo-kai', 0.25, 'Cello under the verse, nothing else touched.', ['Strings']),
+]
+
+// The original needs what the project asks for; each later version needs
+// what its parent did, minus the parts it added.
+for (const node of versions) {
+  const parent = versions.find((v) => v.version === node.parentVersion)
+  node.needs = parent ? remainingNeeds(parent.needs!, node.skillsAdded ?? []) : [...project.needs]
+  node.needNotes = {}
 }
+
+export const DEMO_PROJECT: ProjectData = { project, versions }

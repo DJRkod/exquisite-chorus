@@ -28,6 +28,7 @@ export type {
   ProjectStatus,
   TagOptionsDto,
   UpdateProjectRequest,
+  UpdateVersionNeedsRequest,
 } from './projects.js'
 // The vocabulary's runtime lists (SKILLS, GENRES, ...) are NOT re-exported
 // here: the root entry stays types-only. Import values from

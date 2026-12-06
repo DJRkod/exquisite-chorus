@@ -3,9 +3,9 @@
 // Start a project (presign → S3 → confirm, resumable), then the contribution
 // is created with that recording. A failed send retries without re-uploading.
 // On success the page turns into the "sent" confirmation.
-import type { ContributionLevels, ProjectDto, Skill } from '@exquisite-chorus/shared'
+import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { skillsMatch } from '@exquisite-chorus/shared/vocabulary'
+import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, createContribution, getPlaybackUrl, getProject, listVersions } from '../api/client.ts'
@@ -15,10 +15,11 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import Mixer from '../components/Mixer.tsx'
+import SkillPicker from '../components/SkillPicker.tsx'
 import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { firstName, formatDuration, versionTrack } from './format.ts'
+import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
@@ -69,6 +70,12 @@ export default function ContributePage() {
   const [preparing, setPreparing] = useState(false)
   // null until the project loads; then the needs the user plays.
   const [parts, setParts] = useState<Skill[] | null>(null)
+  // The new version's needs start from the base version's minus what the
+  // parts fill. These are the contributor's own changes on top, kept when the
+  // parts change. Descriptions are null until edited, then the edited set.
+  const [addedNeeds, setAddedNeeds] = useState<Skill[]>([])
+  const [removedNeeds, setRemovedNeeds] = useState<Skill[]>([])
+  const [needNotes, setNeedNotes] = useState<SkillNotes | null>(null)
   const [note, setNote] = useState('')
   // How the mix was made; only the levels that were set.
   const [levels, setLevels] = useState<ContributionLevels>({})
@@ -196,10 +203,21 @@ export default function ContributePage() {
     )
   }
 
-  const options = [...project.needs, ...mySkills.filter((s) => !project.needs.includes(s))]
-  const chosen = parts ?? options.filter((s) => mySkills.includes(s) && project.needs.some((need) => skillsMatch(s, need)))
+  const baseNeeds = baseNode.needs ?? []
+  const options = [...baseNeeds, ...mySkills.filter((s) => !baseNeeds.includes(s))]
+  const chosen = parts ?? options.filter((s) => mySkills.includes(s) && baseNeeds.some((need) => skillsMatch(s, need)))
+  const filled = remainingNeeds(baseNeeds, chosen)
+  const newNeeds = [...filled.filter((n) => !removedNeeds.includes(n)), ...addedNeeds.filter((n) => !filled.includes(n))]
+  const newNotes = needNotes ?? baseNode.needNotes ?? {}
   const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
   const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null
+
+  function changeNeeds(next: Skill[]) {
+    const ticked = next.filter((n) => !newNeeds.includes(n))
+    const unticked = newNeeds.filter((n) => !next.includes(n))
+    setAddedNeeds((cur) => [...cur.filter((n) => !unticked.includes(n)), ...ticked])
+    setRemovedNeeds((cur) => [...cur.filter((n) => !ticked.includes(n)), ...unticked])
+  }
 
   function toggle(skill: Skill) {
     setParts(chosen.includes(skill) ? chosen.filter((s) => s !== skill) : options.filter((s) => s === skill || chosen.includes(s)))
@@ -287,6 +305,8 @@ export default function ContributePage() {
         recordingId: recording,
         baseVersion: base,
         skillsAdded: chosen,
+        needs: newNeeds,
+        needNotes: filledNotes(Object.fromEntries(Object.entries(newNotes).filter(([n]) => newNeeds.includes(n as Skill)))),
         ...(trimmed ? { note: trimmed } : {}),
         ...levels,
       })
@@ -369,6 +389,18 @@ export default function ContributePage() {
             ))}
           </div>
         </fieldset>
+
+        <SkillPicker
+          id="ct-needs"
+          legend="Your version will need"
+          hint={`What v${base} needs, minus what you added. Add or remove anything.`}
+          value={newNeeds}
+          onChange={changeNeeds}
+          notes={newNotes}
+          onNotesChange={setNeedNotes}
+          disabled={busy}
+        />
+        {newNeeds.length === 0 && <p className="hint">Your version will need nothing more.</p>}
 
         <LevelSliders id="ct-levels" value={levels} onChange={setLevels} disabled={busy} />
 

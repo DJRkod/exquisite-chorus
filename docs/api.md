@@ -32,6 +32,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | GET `/api/projects/:id/contributions` | Project ID | 200, `ContributionDto[]`, newest first |
 | GET `/api/contributions?mine=true` | `mine=true` is required | 200, `MyContributionDto[]`, newest first |
 | POST `/api/projects/:id/contributions` | `CreateContributionRequest` | 201, `ContributionDto` |
+| PUT `/api/projects/:id/contributions/:version/needs` | `UpdateVersionNeedsRequest`, the version's author only | 200, `ContributionDto` |
 | PUT `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 | DELETE `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 
@@ -71,9 +72,11 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 }
 ```
 
-Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), `genres` and `moods` (arrays of vocabulary values, any length; duplicates are removed), `genreNote` and `moodNote` (up to 40 characters, only when the matching list includes `Other`), musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history.
+Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), `genres` and `moods` (arrays of vocabulary values, any length; duplicates are removed), `genreNote` and `moodNote` (up to 40 characters, only when the matching list includes `Other`), musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history, and `needs` and `needNotes` become version 1's needs.
 
-`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
+`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`, and on the matched feed only `matchedVersions`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
+
+The project's `needs` is a summary the server keeps: everything any published version still needs, in vocabulary order, empty when no version needs anything. `needNotes` describes its Other entries as the lowest-numbered version describes them. No request sets the summary directly; it follows each version's needs (see Version needs below).
 
 ### Browse and filter projects
 
@@ -81,7 +84,7 @@ Required: title (1–140 characters) and at least one valid skill in `needs`. Op
 
 | Parameter | Meaning |
 | --- | --- |
-| `matched=true` | Open projects needing at least one of the session user's skills, excluding their own projects |
+| `matched=true` | Open projects where any version needs at least one of the session user's skills, excluding their own projects. Each project carries `matchedVersions`: the published version numbers, ascending, whose needs fit the user's skills (instrument families count), or `[]` for a project with no versions |
 | `mine=true` | The session user's own projects, including closed ones |
 | `genre` | One genre from vocabulary; matches projects whose `genres` include it |
 | `mood` | One mood from vocabulary; matches projects whose `moods` include it |
@@ -95,7 +98,7 @@ Required: title (1–140 characters) and at least one valid skill in `needs`. Op
 
 `GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.
 
-Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
+Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`, `needs` and `needNotes`. `needs` and `needNotes` (the version's own needs, see Version needs below) are present on this list and on the create and needs-edit responses, and left out of `GET /api/contributions?mine=true`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
 
 ### Submit a contribution
 
@@ -108,12 +111,13 @@ Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contr
   "baseVersion": 1,
   "skillsAdded": ["Drums"],
   "needs": ["Bass"],
+  "needNotes": {},
   "postProcessing": "Lightly Corrected",
   "effects": "Light"
 }
 ```
 
-Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. A contribution never changes the project's `needs` or their descriptions; any `needs` sent is ignored. Only the owner changes them, with `PATCH /api/projects/:id`. Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
+Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. `needs` (a possibly empty skill list) and `needNotes` set only the new version's needs and never change any other version. Omit `needs` to start from the base version's needs minus the ones `skillsAdded` fills (see Version needs); omit `needNotes` to keep the base version's descriptions of the needs that stay. Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
 
 ### Contribution levels
 
@@ -131,9 +135,17 @@ Omit a field to leave it not stated. An unknown step, a step from another scale,
 
 Send `PUT /api/projects/:id/contributions/:version/approval` to approve and `DELETE` to unapprove, with no request body. `:version` is the positive integer version number, not a contribution ID. Both return 204 with an empty body and are idempotent. Only the project owner may change approval (403 for other signed-in users). Multiple versions may be approved at once, including the original; approvals can also change on closed projects. All signed-in viewers can read approval flags in history. Approving a version does not change the currently selected version, remove other approvals, or update the highest published version number.
 
+### Version needs
+
+Every version has its own needs, set by its author, and the parts already in its mix: the `skillsAdded` of every version on its line except the original, whose parts are not itemised. Version 1 starts with the needs the owner chose when creating the project. A new version starts from its base version's needs, and each added part fills at most one of them: exact matches first across all parts, then instrument families (Saxophone fills Woodwinds), each time the first unfilled need in list order. The base version keeps its needs.
+
+`PUT /api/projects/:id/contributions/:version/needs` with `{ "needs": ["Vocals", "Keys"], "needNotes": {} }` replaces one published version's needs. Only that version's contributor may call it (version 1's is the owner), so the owner gets 403 on someone else's version and nobody can change another person's version. `needs` may be empty. Omit `needNotes` to keep the descriptions of the needs that stay. It answers 404 for a missing project or an unpublished version and 400 for invalid skills or descriptions, and it works on closed projects too. The response is the updated `ContributionDto`, and the project's summary follows.
+
+Versions saved before versions had needs have none stored. Reads derive them (version 1 takes the project's list, a later version applies the fill rule to its parent), and the first needs change on the project stores them. `npm run convert:needs` stores them for every project at once: it is a dry run by default that prints what each project would get, and writes only with `--apply`. Run it against production only with raburt3's go-ahead.
+
 ### Edit, close or reopen
 
-`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `needs`, `needNotes`, `status`. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. There is no delete endpoint.
+`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `status`. Needs belong to each version, so `needs` and `needNotes` are refused with 400 like any other field it does not accept. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. There is no delete endpoint.
 
 ## Error handling
 

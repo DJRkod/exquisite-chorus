@@ -17,6 +17,7 @@ import {
   SKILL_FAMILIES,
   SKILLS,
   matchingSkills,
+  remainingNeeds,
   skillsMatch,
 } from '@exquisite-chorus/shared/vocabulary'
 
@@ -169,6 +170,41 @@ describe('matchingSkills', () => {
     const both = matchingSkills(['Strings', 'Violin'])
     expect(new Set(both).size).toBe(both.length)
     expect(sorted(both)).toEqual(['Harp', 'Other Strings', 'Strings', 'Violin'])
+  })
+})
+
+describe('remainingNeeds', () => {
+  it('removes the need an added part fills and keeps the rest', () => {
+    expect(remainingNeeds(['Bass', 'Drums'], ['Bass'])).toEqual(['Drums'])
+  })
+
+  it('lets a family member fill a family need', () => {
+    expect(remainingNeeds(['Woodwinds'], ['Saxophone'])).toEqual([])
+  })
+
+  it('fills an exact need before a family need', () => {
+    expect(remainingNeeds(['Woodwinds', 'Saxophone'], ['Saxophone'])).toEqual(['Woodwinds'])
+  })
+
+  it('fills each need once, so a second part of the same family fills nothing', () => {
+    expect(remainingNeeds(['Woodwinds'], ['Saxophone', 'Clarinet'])).toEqual([])
+  })
+
+  it('takes exact matches across every part before any family match', () => {
+    expect(remainingNeeds(['Woodwinds', 'Flute'], ['Saxophone', 'Flute'])).toEqual([])
+  })
+
+  it('fills the first matching need in the list when a part could fill several', () => {
+    expect(remainingNeeds(['Drums', 'Tambourine'], ['Percussion'])).toEqual(['Tambourine'])
+  })
+
+  it('leaves the needs alone for a part that fills none of them', () => {
+    expect(remainingNeeds(['Bass'], ['Lyrics'])).toEqual(['Bass'])
+  })
+
+  it('returns the needs unchanged, in order, when either list is empty', () => {
+    expect(remainingNeeds(['Vocals', 'Bass'], [])).toEqual(['Vocals', 'Bass'])
+    expect(remainingNeeds([], ['Bass'])).toEqual([])
   })
 })
 

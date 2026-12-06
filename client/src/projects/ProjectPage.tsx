@@ -1,23 +1,23 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
-import type { ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
+import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
-import { SkillIcon } from '../components/Icon.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { projectTagList, versionTrack, withNote } from './format.ts'
+import { filledNotes, projectTagList, versionTrack } from './format.ts'
+import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
-import { buildTree, defaultVersion, lineage } from './versionTree.ts'
+import { allNeeds, buildTree, defaultVersion, lineage, versionElements } from './versionTree.ts'
 import './projectPage.css'
 
 type Load =
@@ -179,7 +179,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     setAnnounce(`Opened v${version} by ${node.contributorDisplayName ?? 'someone'}`)
   }
 
-  function patchVersion(version: number, approved: boolean) {
+  function patchVersion(version: number, change: Partial<VersionNode>) {
     setLoad((cur) =>
       cur.status !== 'ready'
         ? cur
@@ -187,10 +187,17 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             ...cur,
             data: {
               ...cur.data,
-              versions: cur.data.versions.map((v): VersionNode => (v.version === version ? { ...v, approved } : v)),
+              versions: cur.data.versions.map((v): VersionNode => (v.version === version ? { ...v, ...change } : v)),
             },
           },
     )
+  }
+
+  // Throws on failure so the editor keeps the draft and shows why.
+  async function saveNeeds(version: number, needs: Skill[], notes: SkillNotes) {
+    const saved = await source.setVersionNeeds!(version, needs, filledNotes(notes))
+    patchVersion(version, { needs: saved.needs ?? needs, needNotes: saved.needNotes ?? {} })
+    setAnnounce(`Saved the needs of v${version}.`)
   }
 
   function setProject(next: ProjectDto) {
@@ -212,12 +219,12 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     const verb = next ? 'approve' : 'unapprove'
     setPending((s) => new Set(s).add(version))
     setMessage(null)
-    patchVersion(version, next)
+    patchVersion(version, { approved: next })
     try {
       await source.setApproved(version, next)
       setAnnounce(`${next ? 'Approved' : 'Unapproved'} v${version}.`)
     } catch {
-      patchVersion(version, !next)
+      patchVersion(version, { approved: !next })
       const text = `Couldn't ${verb} v${version}.`
       setMessage({ version, text })
       setAnnounce(text)
@@ -310,6 +317,10 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   // A closed project takes no more contributions.
   const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
   const tags = projectTagList(project)
+  // Everything any version needs, from the loaded versions so a saved edit
+  // shows at once; the project's own list when the versions carry none.
+  const needed = load.data.versions.some((v) => v.needs) ? allNeeds(load.data.versions) : project
+  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
 
   return (
     <Shell source={source}>
@@ -344,14 +355,11 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         )}
         <div className="pp-needs">
           <span className="label">Needs</span>
-          <ul className="chips" aria-label="Needs">
-            {project.needs.map((n) => (
-              <li key={n} className="chip static need">
-                <SkillIcon skill={n} />
-                {withNote(n, project.needNotes?.[n])}
-              </li>
-            ))}
-          </ul>
+          {needed.needs.length ? (
+            <NeedChips needs={needed.needs} needNotes={needed.needNotes} aria-label="Needs" />
+          ) : (
+            <p className="pp-needs-none">Nothing needed right now</p>
+          )}
         </div>
       </header>
 
@@ -380,6 +388,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
               onDownload={() => void download(openNode)}
               onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
               onToggleApprove={() => void toggleApprove(openNode)}
+              elements={versionElements(tree, open)}
+              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
             />
           }
         />

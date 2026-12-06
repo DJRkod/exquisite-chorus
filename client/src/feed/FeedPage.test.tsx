@@ -51,6 +51,26 @@ const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
 const card = (title: string) => screen.getByRole('article', { name: title })
 
 describe('Feed', () => {
+  it('points to the versions that need you, each opening that version', async () => {
+    feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, matchedVersions: [1] }, { ...LOW_TIDE, matchedVersions: [1, 3] }]) })
+    const porch = await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(within(porch).getByText(/Needs you on/)).toHaveTextContent('Needs you on v1')
+    expect(within(porch).getByRole('link', { name: 'v1' })).toHaveAttribute('href', '/projects/p1?v=1')
+    const tide = card('Low Tide')
+    expect(within(tide).getByText(/Needs you on/)).toHaveTextContent('Needs you on v1 · v3')
+    expect(within(tide).getAllByRole('link', { name: /^v\d$/ }).map((a) => a.getAttribute('href'))).toEqual([
+      '/projects/p2?v=1',
+      '/projects/p2?v=3',
+    ])
+  })
+
+  it('shows no version line when the list is empty or absent', async () => {
+    feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, matchedVersions: [] }, LOW_TIDE]) })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(screen.queryByText(/Needs you on/)).not.toBeInTheDocument()
+    expect(within(card('Porch Chords')).getAllByRole('link')).toHaveLength(1)
+  })
+
   it('lists matched projects in server order, each linking to its project page', async () => {
     feed()
 

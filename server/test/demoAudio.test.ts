@@ -100,13 +100,15 @@ describe('runDemoAudio', () => {
     expect(projects).toHaveLength(1)
     const [project] = projects
     expect(project.currentVersion).toBe(2)
-    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+    // Kai's version needs the rest; Sam's original still needs bass.
+    expect(project.needs).toEqual(['Vocals', 'Guitar', 'Bass', 'Keys', 'Lyrics'])
     expect(project.musicalKey).toBe('D minor')
     expect(project.bpm).toBe(87)
 
     const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
     expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
     expect(versions[1].skillsAdded).toEqual(['Bass'])
+    expect(versions.map((v) => v.needs)).toEqual([['Bass'], ['Guitar', 'Keys', 'Vocals', 'Lyrics']])
     const kai = await User.findOne({ email: 'kai@example.com' })
     expect(String(versions[1].contributor)).toBe(String(kai!._id))
 

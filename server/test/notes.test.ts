@@ -145,16 +145,19 @@ describe('project descriptions', () => {
     expect(res.body.data).toMatchObject({ genres: ['Other'], genreNote: 'Shoegaze' })
   })
 
-  it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {
+  it('replaces, clears and validates need descriptions on a version needs edit, keeping those of kept needs', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
-    const kept = await agent.patch(`/api/projects/${id}`).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
+    const path = `/api/projects/${id}/contributions/1/needs`
+    const kept = await agent.put(path).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
     expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
-    const replaced = await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)
+    const replaced = await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)
     expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })
-    await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Strings': 'cello' } }).expect(400)
-    const cleared = await agent.patch(`/api/projects/${id}`).send({ needNotes: {} }).expect(200)
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })
+    await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: { 'Other Strings': 'cello' } }).expect(400)
+    const cleared = await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: {} }).expect(200)
     expect(cleared.body.data.needNotes).toEqual({})
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({})
   })
 
   it('sets, clears and checks a mood description the same way as a genre one', async () => {
@@ -173,16 +176,23 @@ describe('project descriptions', () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
     const { agent: player } = await signedIn()
-    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
-    const project = (await agent.get(`/api/projects/${id}`).expect(200)).body.data
-    expect(project).toMatchObject({ currentVersion: 2, needs: ['Other Woodwinds', 'Bass'], needNotes: { 'Other Woodwinds': 'oboe' } })
+    const v2 = await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)
+    expect(v2.body.data).toMatchObject({ needs: ['Other Woodwinds'], needNotes: { 'Other Woodwinds': 'oboe' } })
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
   })
 
-  it('drops a need description when PATCH removes the need', async () => {
+  it('drops a need description when the need goes, through a needs edit or a new version', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
-    const patched = await agent.patch(`/api/projects/${id}`).send({ needs: ['Bass'] }).expect(200)
-    expect(patched.body.data.needNotes).toEqual({})
+    const edited = await agent.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'] }).expect(200)
+    expect(edited.body.data.needNotes).toEqual({})
+    expect((await Project.findById(id).lean())!.needNotes).toBeFalsy()
+
+    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const { agent: player } = await signedIn()
+    const v2 = await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
+    expect(v2.body.data.needNotes).toEqual({})
+    expect((await Contribution.findOne({ project: other, version: 2 }).lean())!.needNotes).toBeFalsy()
   })
 
   it('loads a project saved before descriptions existed', async () => {
