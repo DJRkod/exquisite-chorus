@@ -6,6 +6,19 @@ user gets a feed of projects that need what they play.
 
 CS 409 (Fall 2026) final project. Full proposal: [docs/proposal.pdf](docs/proposal.pdf).
 
+## Try it
+
+**Live app: https://exquisite-chorus.onrender.com**
+
+Sign in as `riley@example.com` with the password `chorus-demo-2026`. Every demo account
+shares that password. The free server sleeps when idle, so the first visit can take about a
+minute while a wake-up banner shows.
+
+Riley plays bass and sings, so the feed opens on projects that need those. **Dm87** shows how
+a song grows: Sam's original (drums and a 303 synth line), then Kai's version with bass added
+on top. On a project page or while contributing, the mixer plays a version together with
+another part, with a volume slider and mute for each track.
+
 ## Team
 
 Zachary McKinney · Zed Suarez · Nalin Tiwary · Raymond Burt · Srinath Venkatesh
@@ -36,8 +49,8 @@ Decided in [the tech stack plan](docs/plans/2026-11-12-001-feat-tech-stack-plan.
   on MongoDB), `shared/` (API payload types)
 - Auth: team-built, server-side sessions
 - Audio: private S3 bucket, browser uploads and plays back via presigned URLs
-- Hosting: planned as one Render web service serving both the app and the API (not
-  deployed yet)
+- Hosting: one Render web service serving both the app and the API, with MongoDB Atlas
+  and S3 in production
 
 Team roles and the Nov 17 prototype tasks: [team-roles.md](team-roles.md).
 

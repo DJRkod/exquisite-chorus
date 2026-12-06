@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
-import { installMedia } from '../test/fakeMedia.ts'
+import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 const MAYA = { id: 'u-maya', email: 'maya@example.com', displayName: 'Maya Okafor', skills: [] }
@@ -353,6 +353,133 @@ describe('ProjectPage recordings', () => {
   })
 })
 
+describe('ProjectPage mixer', () => {
+  // v9 has a recording; v3 doesn't.
+  const WITH_RECORDING = VERSIONS.map((v) => (v.version === 9 ? { ...v, recordingId: 'r9' } : v))
+  const mine = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    ownerId: 'u-riley',
+    status: 'ready',
+    contentType: 'audio/flac',
+    size: 9,
+    durationMs: 3000,
+    inProject: false,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    ...extra,
+  })
+  const BASS = mine('rb', { name: 'Dm87 5 Bass' })
+  const KEYS = mine('rk', { name: 'Keys take' })
+  let media: ReturnType<typeof installMedia>
+
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  function mixPage(recordings: unknown[], route = '/projects/p1') {
+    return page(
+      route,
+      {
+        'GET /api/projects/p1/contributions': envelope(200, 'OK', WITH_RECORDING),
+        'GET /api/recordings?mine=true': envelope(200, 'OK', recordings),
+        'GET /api/recordings/r9/playback-url': envelope(200, 'OK', { url: 'https://s3/r9', expiresAt: 'x' }),
+        'GET /api/recordings/rb/playback-url': envelope(200, 'OK', { url: 'https://s3/rb', expiresAt: 'x' }),
+        'GET /api/recordings/rk/playback-url': envelope(200, 'OK', { url: 'https://s3/rk', expiresAt: 'x' }),
+        'GET https://s3/r9': { status: 200, body: 'v9' },
+        'GET https://s3/rb': { status: 200, body: 'bass' },
+        'GET https://s3/rk': { status: 200, body: 'keys' },
+      },
+      RILEY,
+    )
+  }
+
+  const mixer = () => screen.findByRole('region', { name: 'Mixer' })
+  const sliders = () => within(screen.getByRole('region', { name: 'Mixer' })).queryAllByRole('slider')
+  const ctx = () => FakeAudioContext.instances[0]
+
+  it('says the viewer has no recordings to add, and still plays the version alone', async () => {
+    const user = userEvent.setup()
+    mixPage([])
+    const panel = await mixer()
+    expect(await within(panel).findByText('You have no recordings to add')).toBeInTheDocument()
+    expect(sliders().map((s) => s.getAttribute('aria-label'))).toEqual(['Volume for v9 · Player 9'])
+
+    await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(1)
+  })
+
+  it('plays a ticked recording of the viewer’s with the open version', async () => {
+    const user = userEvent.setup()
+    const { fetch } = mixPage([BASS, mine('pending', { status: 'pending', name: 'Not ready' })])
+    const panel = await mixer()
+    const box = await within(panel).findByRole('checkbox', { name: 'Dm87 5 Bass' })
+    expect(within(panel).queryByRole('checkbox', { name: 'Not ready' })).not.toBeInTheDocument()
+    expect(sliders()).toHaveLength(1)
+
+    await user.click(box)
+    expect(sliders().map((s) => s.getAttribute('aria-label'))).toEqual([
+      'Volume for v9 · Player 9',
+      'Volume for Dm87 5 Bass',
+    ])
+    await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(2)
+    const fetched = fetch.mock.calls.map(([url]) => String(url))
+    expect(fetched).toContain('https://s3/r9')
+    expect(fetched).toContain('https://s3/rb')
+  })
+
+  it('labels a recording with no name by its date', async () => {
+    mixPage([mine('rx')])
+    const panel = await mixer()
+    expect(await within(panel).findByRole('checkbox', { name: /^Recording from / })).toBeInTheDocument()
+  })
+
+  it('stops the version player when the mixer starts, and the mixer when the version player starts', async () => {
+    const user = userEvent.setup()
+    mixPage([])
+    const panel = await mixer()
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
+
+    media.pause.mockClear()
+    await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(media.pause).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Play v9' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
+    expect(ctx().sources[0].stop).toHaveBeenCalled()
+    expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeEnabled()
+  })
+
+  it('stops when another recording is ticked, keeping the earlier slider positions', async () => {
+    const user = userEvent.setup()
+    mixPage([BASS, KEYS])
+    const panel = await mixer()
+    await user.click(await within(panel).findByRole('checkbox', { name: 'Dm87 5 Bass' }))
+    await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+    await within(panel).findByRole('button', { name: 'Stop mix' })
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Dm87 5 Bass' }), { target: { value: '30' } })
+
+    await user.click(within(panel).getByRole('checkbox', { name: 'Keys take' }))
+
+    expect(await within(panel).findByRole('button', { name: 'Play mix' })).toBeEnabled()
+    for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+    expect(within(panel).getByRole('slider', { name: 'Volume for Dm87 5 Bass' })).toHaveValue('30')
+  })
+
+  it('does not offer a version without a recording as a track', async () => {
+    mixPage([BASS], '/projects/p1?v=3')
+    const panel = await mixer()
+    await within(panel).findByRole('checkbox', { name: 'Dm87 5 Bass' })
+    expect(sliders()).toHaveLength(0)
+    expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeDisabled()
+  })
+})
+
 describe('demo project', () => {
   it('works with no server and no sign-in, and approves locally', async () => {
     const user = userEvent.setup()
@@ -363,6 +490,8 @@ describe('demo project', () => {
     // The demo cannot take a new part.
     expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Share link' })).not.toBeInTheDocument()
+    // The demo has no recordings, so it has no mixer.
+    expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
   })

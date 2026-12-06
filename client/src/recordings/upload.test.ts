@@ -124,6 +124,21 @@ describe('saveTake', () => {
     ])
   })
 
+  it("sends the take's file name with the presign request", async () => {
+    const { fetch } = fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
+    })
+
+    await saveTake({ ...take, name: 'Dm87 1 Drums.flac' }, { step: 'upload' }, { XHR })
+
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+      contentType: 'audio/webm',
+      size: 3,
+      name: 'Dm87 1 Drums.flac',
+    })
+  })
+
   it('resumes from confirm without presigning or uploading again', async () => {
     const { fetch } = fakeApi({ 'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY) })
     await saveTake({ ...take, durationMs: undefined }, { step: 'confirm', recordingId: 'r1' }, { XHR })

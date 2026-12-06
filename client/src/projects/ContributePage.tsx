@@ -7,14 +7,17 @@ import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
 import { skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, createContribution, getProject, listVersions } from '../api/client.ts'
+import { ApiError, createContribution, getPlaybackUrl, getProject, listVersions } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
+import Mixer from '../components/Mixer.tsx'
+import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { firstName, formatDuration } from './format.ts'
+import { firstName, formatDuration, versionTrack } from './format.ts'
+import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
 /** Mirrors the server's contribution note limit; the server still decides. */
@@ -30,7 +33,7 @@ interface Mix extends Take {
 
 type Load =
   | { status: 'loading' }
-  | { status: 'ready'; project: ProjectDto }
+  | { status: 'ready'; project: ProjectDto; baseNode: VersionNode }
   | { status: 'projectNotFound' }
   | { status: 'versionNotFound'; project: ProjectDto }
   | { status: 'error'; message: string }
@@ -67,6 +70,9 @@ export default function ContributePage() {
   const [note, setNote] = useState('')
   const [send, setSend] = useState<Send>({ phase: 'idle' })
   const [sentVersion, setSentVersion] = useState<number | null>(null)
+  // A part picked only to hear in the mixer over the base version; never uploaded.
+  const [tryPart, setTryPart] = useState<{ id: string; file: File } | null>(null)
+  const partSeq = useRef(0)
 
   // The confirmed recording for the current mix, so a retry skips the upload.
   const recordingId = useRef<string | null>(null)
@@ -87,8 +93,8 @@ export default function ContributePage() {
     Promise.all([getProject(id), listVersions(id)]).then(
       ([project, versions]) => {
         if (!live) return
-        const exists = Number.isInteger(base) && versions.some((v) => v.version === base)
-        setLoad(exists ? { status: 'ready', project } : { status: 'versionNotFound', project })
+        const baseNode = Number.isInteger(base) ? versions.find((v) => v.version === base) : undefined
+        setLoad(baseNode ? { status: 'ready', project, baseNode } : { status: 'versionNotFound', project })
       },
       (err: unknown) => {
         if (!live) return
@@ -144,7 +150,7 @@ export default function ContributePage() {
       </main>
     )
 
-  const { project } = load
+  const { project, baseNode } = load
   const owner = project.ownerDisplayName ? firstName(project.ownerDisplayName) : null
   const projectUrl = (v: number) => `/projects/${encodeURIComponent(project.id)}?v=${v}`
 
@@ -214,6 +220,24 @@ export default function ContributePage() {
     resumeFrom.current = { step: 'upload' }
     setSend({ phase: 'idle' })
     setMix({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+  }
+
+  function handleTry(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    partSeq.current += 1
+    setTryPart({ id: `part:${partSeq.current}`, file })
+  }
+
+  // The mixer: the base version (when it has a recording), then the tried part,
+  // read straight from memory (the CSP allows no fetch of a blob: URL).
+  const mixTracks: MixTrack[] = []
+  const baseTrack = versionTrack(baseNode, async (id) => (await getPlaybackUrl(id)).url)
+  if (baseTrack) mixTracks.push(baseTrack)
+  if (tryPart) {
+    const file = tryPart.file
+    mixTracks.push({ id: tryPart.id, label: file.name, load: () => file.arrayBuffer() })
   }
 
   function clearMix() {
@@ -311,6 +335,16 @@ export default function ContributePage() {
             </p>
           )}
         </div>
+
+        <Mixer tracks={mixTracks}>
+          <div className="ct-try-row">
+            <label className="btn ct-try">
+              Try a part over v{base}
+              <input type="file" accept="audio/*" className="visually-hidden" onChange={handleTry} />
+            </label>
+            <p className="hint">The preview plays here and uploads nothing. Send your whole mix above.</p>
+          </div>
+        </Mixer>
 
         <fieldset className="ct-field">
           <legend className="ct-label">What did you add?</legend>
