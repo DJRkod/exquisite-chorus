@@ -9,9 +9,9 @@ const base: ProjectDto = {
   description: null,
   bpm: 92,
   musicalKey: 'G major',
-  genre: 'Rock',
+  genres: ['Rock'],
   genreNote: null,
-  mood: 'Mellow',
+  moods: ['Mellow'],
   moodNote: null,
   needs: ['Bass'],
   needNotes: {},
@@ -38,16 +38,22 @@ describe('projectTags', () => {
     expect(projectTags(base)).toBe('92 BPM · G major · Rock · Mellow')
   })
 
+  it('lists every genre, then every mood', () => {
+    const many = { ...base, bpm: null, musicalKey: null, genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] }
+    expect(projectTags(many)).toBe('Folk · Ambient · Hopeful · Melancholy')
+  })
+
   it('shows a custom genre and mood in place of Other', () => {
-    const custom = { ...base, genre: 'Other', genreNote: 'Shoegaze', mood: 'Other', moodNote: 'Hazy' }
+    const custom = { ...base, genres: ['Other'], genreNote: 'Shoegaze', moods: ['Other'], moodNote: 'Hazy' }
     expect(projectTagList(custom)).toEqual(['92 BPM', 'G major', 'Shoegaze', 'Hazy'])
+    expect(projectTags({ ...base, genres: ['Other', 'Rock'], genreNote: 'Shoegaze', moods: [] })).toBe('92 BPM · G major · Shoegaze · Rock')
   })
 
   it('shows Other when no custom text was given', () => {
-    expect(projectTags({ ...base, genre: 'Other', mood: null })).toBe('92 BPM · G major · Other')
+    expect(projectTags({ ...base, genres: ['Other'], moods: [] })).toBe('92 BPM · G major · Other')
   })
 
   it('is null for a project with no tags', () => {
-    expect(projectTags({ ...base, bpm: null, musicalKey: null, genre: null, mood: null })).toBeNull()
+    expect(projectTags({ ...base, bpm: null, musicalKey: null, genres: [], moods: [] })).toBeNull()
   })
 })

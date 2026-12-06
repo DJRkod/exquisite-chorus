@@ -1,4 +1,5 @@
 import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { OTHER } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
 
@@ -43,18 +44,19 @@ export function filledNotes(notes: SkillNotes): SkillNotes {
   ) as SkillNotes
 }
 
-/** A genre or mood as shown: its typed text in place of "Other", or null when unset. */
-export function customTag(tag: string | null, note: string | null | undefined): string | null {
-  return tag === 'Other' && note?.trim() ? note.trim() : tag || null
+/** Genres or moods as shown: the typed text in place of "Other" when there is some. */
+export function customTags(tags: readonly string[], note: string | null | undefined): string[] {
+  const text = note?.trim()
+  return tags.map((tag) => (tag === OTHER && text ? text : tag))
 }
 
-/** BPM, key, genre and mood, with a custom genre or mood in place of "Other". */
+/** BPM, key, every genre and every mood, with a custom genre or mood in place of "Other". */
 export function projectTagList(project: ProjectDto): string[] {
   const tags = [
     project.bpm !== null ? `${project.bpm} BPM` : null,
     project.musicalKey,
-    customTag(project.genre, project.genreNote),
-    customTag(project.mood, project.moodNote),
+    ...customTags(project.genres, project.genreNote),
+    ...customTags(project.moods, project.moodNote),
   ]
   return tags.filter((tag): tag is string => !!tag)
 }
