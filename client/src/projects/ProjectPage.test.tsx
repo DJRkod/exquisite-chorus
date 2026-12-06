@@ -172,9 +172,13 @@ describe('ProjectPage', () => {
     expect(screen.queryByRole('button', { name: /^(un)?approve v/i })).not.toBeInTheDocument()
   })
 
-  it('says when the project does not exist', async () => {
-    page('/projects/p1', { 'GET /api/projects/p1': envelope(404, 'Project not found') })
+  it.each([
+    ['does not exist', envelope(404, 'Project not found')],
+    ['has a malformed id', envelope(400, 'Invalid project id')],
+  ])('says not found, without Retry, when the project %s', async (_label, reply) => {
+    page('/projects/p1', { 'GET /api/projects/p1': reply })
     expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
   it('offers Retry when loading fails', async () => {

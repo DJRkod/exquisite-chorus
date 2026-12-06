@@ -10,6 +10,7 @@ import type { ContributionDto, ContributionLevels, Skill, SkillNotes } from '@ex
 import { LEVEL_SCALES, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 import type { StoredNotes } from '../notes.js'
+import { textLimit } from '../text.js'
 
 export const NOTE_MAX = 500
 export const ORIGINAL_TRACK_NOTE = 'Original track'
@@ -59,12 +60,12 @@ const contributionSchema = new Schema<ContributionFields>(
     skillsAdded: { type: [String], enum: [...SKILLS], default: [] },
     // No default: an absent list marks a version saved before this field.
     needs: { type: [String], enum: [...SKILLS], default: undefined },
-    needNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },
+    needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
     // How the version was made, as its sender stated; absent when not stated.
     postProcessing: { type: String, enum: [...LEVEL_SCALES.postProcessing] },
     effects: { type: String, enum: [...LEVEL_SCALES.effects] },
     ai: { type: String, enum: [...LEVEL_SCALES.ai] },
-    note: { type: String, trim: true, maxlength: NOTE_MAX },
+    note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
   },
   {

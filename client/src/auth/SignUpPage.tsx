@@ -2,6 +2,7 @@
 // you play?". The account is created only after the second step, so the skills
 // travel in the same POST /api/auth/signup request.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
@@ -14,6 +15,8 @@ import { returnTo, useAuth } from './useAuth.ts'
 // caught before a round trip; the server still decides.
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
+const DISPLAY_NAME_MAX = 50
+const NAME_REQUIRED = 'Enter a display name.'
 
 type Step = 'account' | 'skills'
 
@@ -27,6 +30,7 @@ export default function SignUpPage() {
   const [skills, setSkills] = useState<Skill[]>([])
   const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
   const [error, setError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
   // A taken email belongs to step 1, so it is shown (and fixed) there.
   const [emailError, setEmailError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -51,6 +55,10 @@ export default function SignUpPage() {
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!visibleText(displayName)) {
+      setNameError(NAME_REQUIRED)
+      return
+    }
     setError(null)
     setStep('skills')
   }
@@ -122,9 +130,19 @@ export default function SignUpPage() {
           id="signup-name"
           autoComplete="nickname"
           required
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? 'signup-name-error' : undefined}
           value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
+          onChange={(e) => {
+            setDisplayName(limitText(e.target.value, displayName, DISPLAY_NAME_MAX))
+            setNameError(null)
+          }}
         />
+        {nameError && (
+          <p id="signup-name-error" className="form-error">
+            {nameError}
+          </p>
+        )}
         <label htmlFor="signup-email">Email</label>
         <input
           id="signup-email"

@@ -1,4 +1,5 @@
 import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
@@ -40,13 +41,16 @@ export function withNote(name: string, note: string | null | undefined, form: 'c
 /** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
 export function filledNotes(notes: SkillNotes): SkillNotes {
   return Object.fromEntries(
-    Object.entries(notes).flatMap(([entry, text]) => (text?.trim() ? [[entry, text.trim()]] : [])),
+    Object.entries(notes).flatMap(([entry, text]) => {
+      const shown = visibleText(text ?? '')
+      return shown ? [[entry, shown]] : []
+    }),
   ) as SkillNotes
 }
 
 /** Genres or moods as shown: the typed text in place of "Other" when there is some. */
 export function customTags(tags: readonly string[], note: string | null | undefined): string[] {
-  const text = note?.trim()
+  const text = visibleText(note ?? '')
   return tags.map((tag) => (tag === OTHER && text ? text : tag))
 }
 

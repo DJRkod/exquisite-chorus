@@ -6,7 +6,8 @@ This is the server contract for the project, feed and contribution screens. All 
 
 - Use JSON for API request bodies and the `ec.sid` session cookie (the browser handles the cookie; use same-origin credentials). Signup and login establish a session. The server rejects disallowed origins on writes.
 - Except for logout and version approval/unapproval (204 with no body), responses use `{ "message": "...", "data": ... }`. Errors use the same envelope with `data: null`. The client helper unwraps successful `data` and throws an `ApiError` for failures.
-- IDs are strings containing 24 hexadecimal characters. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
+- Text limits (titles, display names, descriptions, notes) count characters as a person sees them, using `@exquisite-chorus/shared/text`: an emoji, a flag or an accented letter is one character, however many UTF-16 units it takes. A limit of N characters also allows at most 16 × N UTF-16 units, so one letter padded out with thousands of combining marks is refused. Text is trimmed, and text with nothing visible (only spaces, zero-width or other format characters such as U+200B or U+FEFF) counts as empty: a required field refuses it and an optional one stores nothing.
+- IDs are strings containing 24 hexadecimal characters. A malformed project ID in a path returns 400 `Invalid project id`; the client shows it as a missing project, like a 404. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
 - `GET /api/health` and `GET /api/tags` are public. Project and recording routes require login.
 
 ## Endpoint reference
@@ -38,7 +39,7 @@ This is the server contract for the project, feed and contribution screens. All 
 
 ### Authentication and picker options
 
-Signup accepts `email`, `password` (8–128 characters), `displayName` and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+Signup accepts `email`, `password` (8–128 characters), `displayName` (1–50 characters) and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
 
 `PATCH /api/auth/me` replaces the signed-in user's skills with `{ "skills": [...] }`: a nonempty array of vocabulary skills, duplicates removed. An empty list, a non-array or an unknown skill returns 400; signed out returns 401. Other profile fields cannot be changed here.
 
@@ -117,7 +118,7 @@ Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contr
 }
 ```
 
-Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. `needs` (a possibly empty skill list) and `needNotes` set only the new version's needs and never change any other version. Omit `needs` to start from the base version's needs minus the ones `skillsAdded` fills (see Version needs); omit `needNotes` to keep the base version's descriptions of the needs that stay. Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
+Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. `needs` (a possibly empty skill list) and `needNotes` set only the new version's needs and never change any other version. Omit `needs` to start from the base version's needs minus the ones `skillsAdded` fills (see Version needs); omit `needNotes` to keep the base version's descriptions of the needs that stay. Successful submission increments `currentVersion`; reload the project and feed. When another version is sent at the same moment and takes the next number first, the later one gets 409 `Someone sent a version at the same moment. Send again to add yours.` and its recording is released, so sending the same request again (same `recordingId` and `baseVersion`) adds it as the next version without a new upload. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
 
 ### Contribution levels
 
@@ -155,7 +156,7 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 | 401 | Prompt for sign-in |
 | 403 | Show permission denied (owner-only edits or disallowed origin) |
 | 404 | Show missing project/recording/version; a recording not owned by the submitter also returns 404 on attachment |
-| 409 | Refresh after a concurrent write, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
+| 409 | Offer to send again after a same-moment version, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
 | 415 | Send JSON for API writes |
 | 422 | Recording upload rejected |
 | 429 | Wait before retrying signup or login |
