@@ -48,7 +48,9 @@ function parsePort(raw: string | undefined): number {
 }
 
 function parseTrustProxy(raw: string | undefined, nodeEnv: NodeEnv): number | false {
-  if (raw === undefined) return nodeEnv === 'production' ? 1 : false
+  // On Render a request passes three proxies (measured 2026-12-06, #50), so the
+  // visitor's address is three hops back. Fewer would key rate limits on a proxy.
+  if (raw === undefined) return nodeEnv === 'production' ? 3 : false
   if (raw === 'false') return false
   if (!/^\d+$/.test(raw)) {
     throw new Error(`TRUST_PROXY must be a number of proxy hops or "false" (got "${raw}")`)
