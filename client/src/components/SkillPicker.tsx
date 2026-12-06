@@ -21,11 +21,13 @@ interface Props {
   /** Typed descriptions of ticked Other entries; omit both to collect none. */
   notes?: SkillNotes
   onNotesChange?: (notes: SkillNotes) => void
+  /** Locks every choice and description, e.g. while a save is in flight. */
+  disabled?: boolean
 }
 
 const isOther = (skill: Skill) => OTHER_SKILLS.includes(skill)
 
-export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange }: Props) {
+export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange, disabled }: Props) {
   const chosen = new Set<Skill>(value)
 
   function toggle(skill: Skill) {
@@ -48,7 +50,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
 
   return (
-    <fieldset className="skill-picker" aria-describedby={describedBy || undefined} aria-invalid={error ? true : undefined}>
+    <fieldset className="skill-picker" disabled={disabled} aria-describedby={describedBy || undefined} aria-invalid={error ? true : undefined}>
       <legend>{legend}</legend>
       {hint && (
         <p id={`${id}-hint`} className="hint">

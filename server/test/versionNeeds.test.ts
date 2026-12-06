@@ -113,6 +113,17 @@ describe('writing derived needs onto versions', () => {
     expect(await stored(id)).toEqual([[1, ['Bass', 'Drums']], [2, ['Drums']], [3, ['Keys']]])
   })
 
+  it('never overwrites needs an author stores between its read and its write', async () => {
+    const id = await legacyProject(['Bass', 'Drums'], [{ version: 2, parentVersion: 1, skillsAdded: ['Bass'] }])
+    // The author of version 2 saves its needs in the window before materialization writes.
+    const original = Contribution.updateOne.bind(Contribution)
+    vi.spyOn(Contribution, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      Contribution.collection.updateMany({ project: id }, { $set: { needs: ['Keys'] } })
+        .then(() => original(...args))) as unknown as typeof Contribution.updateOne)
+    await materializeVersionNeeds(id)
+    expect(await stored(id)).toEqual([[1, ['Keys']], [2, ['Keys']]])
+  })
+
   it('changes nothing when run a second time', async () => {
     const id = await legacyProject(['Bass'], [{ version: 2, parentVersion: 1, skillsAdded: ['Bass'] }])
     await materializeVersionNeeds(id)
@@ -158,6 +169,17 @@ describe('the project summary of its versions’ needs', () => {
     const project = await Project.collection.findOne({ _id: id })
     expect(project!.needs).toEqual(['Drums'])
     expect(project!.needsRevision).toBe(1)
+  })
+
+  it('gives up quietly after losing every attempt, and when the database fails', async () => {
+    const id = await legacyProject(['Bass'], [])
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Project, 'updateOne').mockResolvedValue({ matchedCount: 0 } as never)
+    await expect(refreshNeedsSummary(id)).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not updated after 5 attempts/))
+    vi.spyOn(Project, 'findById').mockImplementation(() => { throw new Error('connection lost') })
+    await expect(refreshNeedsSummary(id)).resolves.toBeUndefined()
+    expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/was not updated/), expect.any(Error))
   })
 
   it('does not count as activity on the project', async () => {

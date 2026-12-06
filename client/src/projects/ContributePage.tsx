@@ -398,6 +398,7 @@ export default function ContributePage() {
           onChange={changeNeeds}
           notes={newNotes}
           onNotesChange={setNeedNotes}
+          disabled={busy}
         />
         {newNeeds.length === 0 && <p className="hint">Your version will need nothing more.</p>}
 

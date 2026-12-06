@@ -6,7 +6,7 @@ import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import { approvedLabel, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
-import type { Element } from './versionTree.ts'
+import type { MixPart } from './versionTree.ts'
 
 export type PlayState = 'idle' | 'loading' | 'playing'
 
@@ -28,7 +28,7 @@ export interface VersionCardProps {
   onAddPart?: () => void
   onToggleApprove: () => void
   /** The parts already in this version's mix. */
-  elements: Element[]
+  elements: MixPart[]
   /** Present only for the version's author. */
   onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
   className?: string

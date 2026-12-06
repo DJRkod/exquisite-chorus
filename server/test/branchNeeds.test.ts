@@ -245,6 +245,16 @@ describe('the matched feed', () => {
     expect(await matchedFeed(sax)).toMatchObject([{ id, matchedVersions: [1] }])
   })
 
+  it('leaves out a version that is not yet published', async () => {
+    const { agent: owner } = await signedIn()
+    const id = await startProject(owner, ['Drums'])
+    await owner.post(`/api/projects/${id}/contributions`).send({ note: 'Hidden', needs: ['Bass'] }).expect(201)
+    await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'] }).expect(200)
+    await Project.updateOne({ _id: id }, { $set: { currentVersion: 1 } })
+    const { agent: bassist } = await signedIn(['Bass'])
+    expect(await matchedFeed(bassist)).toMatchObject([{ id, matchedVersions: [1] }])
+  })
+
   it('drops a project once no version needs the viewer', async () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass', 'Drums'])

@@ -330,7 +330,11 @@ export function projectsRouter(): Router {
         { project: 1, version: 1, parentVersion: 1, skillsAdded: 1, needs: 1, needNotes: 1 },
       ).lean()
       const byProject = new Map<string, typeof versions>()
-      for (const v of versions) byProject.set(String(v.project), [...(byProject.get(String(v.project)) ?? []), v])
+      for (const v of versions) {
+        const key = String(v.project)
+        if (!byProject.has(key)) byProject.set(key, [])
+        byProject.get(key)!.push(v)
+      }
       projects.forEach((project, i) => {
         const own = (byProject.get(String(project._id)) ?? []).filter((v) => v.version <= project.currentVersion)
         dtos[i].matchedVersions = [...effectiveNeeds(project, own)]

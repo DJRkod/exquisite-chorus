@@ -86,6 +86,7 @@ export default function VersionNeedsEditor({ version, needs, needNotes, onSave }
             notes={draft.notes}
             onNotesChange={(notes) => setDraft((cur) => cur && { ...cur, notes })}
             error={error}
+            disabled={saving}
           />
           <div className="vc-row">
             <button type="button" className="btn primary" onClick={() => void save()} disabled={saving} aria-busy={saving || undefined}>

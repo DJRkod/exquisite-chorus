@@ -253,6 +253,16 @@ describe('ProjectPage version needs', () => {
     expect(screen.getByRole('button', { name: 'Edit needs' })).toHaveFocus()
   })
 
+  it('locks the choices while the save is in flight', async () => {
+    const user = userEvent.setup()
+    needsPage('/projects/p1?v=2', RILEY, { 'PUT /api/projects/p1/contributions/2/needs': () => new Promise(() => {}) })
+    await user.click(within(await card()).getByRole('button', { name: 'Edit needs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Save needs' }))
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('checkbox', { name: 'Keys' })).toBeDisabled()
+  })
+
   it('keeps the edit and shows the error when saving fails, and lets the author retry', async () => {
     const user = userEvent.setup()
     let fail = true

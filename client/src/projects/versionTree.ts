@@ -89,7 +89,7 @@ export function descendantCounts(tree: VersionTree): Map<number, number> {
 }
 
 /** A part already in a version's mix; `own` when this version added it. */
-export interface Element {
+export interface MixPart {
   skill: Skill
   own: boolean
 }
@@ -98,7 +98,7 @@ export interface Element {
  * What is in a version's mix: every part added along its line, oldest first,
  * each once. The original's own parts are not itemised, so it lists none.
  */
-export function versionElements(tree: VersionTree, version: number): Element[] {
+export function versionElements(tree: VersionTree, version: number): MixPart[] {
   const line = lineage(tree, version).reverse().slice(1)
   const own = new Set(tree.get(version)?.skillsAdded ?? [])
   const seen = new Set<Skill>()

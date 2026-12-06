@@ -65,6 +65,17 @@ describe('convertVersionNeeds', () => {
     expect(await snapshot()).toEqual(before)
   })
 
+  it('repairs a summary that drifted from versions whose needs are all stored', async () => {
+    const owner = new Types.ObjectId()
+    const project = await Project.create({ owner, title: 'Drifted', needs: ['Keys'] })
+    await Contribution.create({ project: project._id, contributor: owner, version: 1, parentVersion: null, needs: ['Bass'] })
+    const { lines, log } = collect()
+    expect(await convertVersionNeeds({ apply: false, log })).toEqual({ projects: 1, toConvert: 1 })
+    expect(lines.join('\n')).toMatch(/Drifted .*: summary Bass$/m)
+    await convertVersionNeeds({ apply: true, log: () => {} })
+    expect((await Project.findById(project._id).lean())!.needs).toEqual(['Bass'])
+  })
+
   it('leaves a project created with version needs alone', async () => {
     const owner = new Types.ObjectId()
     const project = await Project.create({ owner, title: 'New Song', needs: ['Keys'] })

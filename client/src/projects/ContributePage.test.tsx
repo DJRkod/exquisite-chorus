@@ -308,6 +308,7 @@ describe('Contribute', () => {
 
     expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
     for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Your version will need' })).getByRole('checkbox', { name: 'Drums' })).toBeDisabled()
   })
 
   it('retries only the contribution when it fails after the upload', async () => {
@@ -640,6 +641,19 @@ describe('Contribute: the new version’s needs', () => {
       needs: ['Other Strings'],
       needNotes: { 'Other Strings': 'cello' },
     })
+  })
+
+  it('sends a description edited for the new version', async () => {
+    const { fetch } = page({ ...baseNeeding(['Bass', 'Other Strings'], { 'Other Strings': 'cello' }) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    const box = within(await needsGroup()).getByRole('textbox')
+    await user.clear(box)
+    await user.type(box, 'viola')
+    await user.click(send())
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ needNotes: { 'Other Strings': 'viola' } })
   })
 
   it('sends the same needs again on Retry after a failed send', async () => {
