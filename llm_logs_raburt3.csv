@@ -364712,3 +364712,693 @@ import type { VersionNode } from './types.ts'
         details.levels[field] ?? null,
         NOT_STATED,"
 "a934e52b-803a-4ba3-9c06-9e156cc88c3f:0","2026-12-06T22:14:29.306Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && python - <<'PYEOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('projects/format.ts',[(\""  const text = note?.trim()\\n  return tags.map\"",\""  const text = visibleText(note ?? '')\\n  return tags.map\"")])\nedit('projects/NewProjectPage.tsx',[\n(\""withNote(need, details.needNotes[need]?.trim())\"",\""withNote(need, visibleText(details.needNotes[need] ?? ''))\""),\n(\""      ['Title', details.title.trim()],\"",\""      ['Title', visibleText(details.title)],\""),\n])\nPYEOF\ncd .. && npx vitest run src/projects src/components 2>&1 | grep -E \""×|Tests \"" | head -30""}"
+"e3f87630-b376-455d-80c3-4ff46013ffac:0","2026-12-06T22:14:49.979Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," create mode 100644 client/src/components/ExquisiteBadge.tsx
+MM llm_logs_raburt3.csv"
+"f6a6346e-48dc-4d04-8f48-1837995c5145:0","2026-12-06T22:14:53.543Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; cat projects/VersionCard.tsx; grep -n \""VersionCard\\|setProject\\|const node\\|losslessAudio\\|types.ts\\|project\\b\"" projects/ProjectPage.tsx | head -40; cat projects/types.ts | head -60""}"
+"01e3cb46-2fda-4ef4-9bca-e22ff0ad6e71:0","2026-12-06T22:14:53.729Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+import { forwardRef } from 'react'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import { approvedLabel, timeAgo, who } from './format.ts'
+import type { VersionNode } from './types.ts'
+import VersionNeedsEditor from './VersionNeedsEditor.tsx'
+import type { MixPart } from './versionTree.ts'
+
+export type PlayState = 'idle' | 'loading' | 'playing'
+
+export interface VersionCardProps {
+  node: VersionNode
+  isRoot: boolean
+  parentVersion: number | null
+  childCount: number
+  ownerName: string | null
+  isOwner: boolean
+  approvePending: boolean
+  playState: PlayState
+  downloading: boolean
+  /** A result or error to show on the card, e.g. ""Couldn't approve v3."" */
+  message: string | null
+  onTogglePlay: () => void
+  onDownload: () => void
+  /** Absent when this project cannot take a new part (the demo). */
+  onAddPart?: () => void
+  onToggleApprove: () => void
+  /** The parts already in this version's mix. */
+  elements: MixPart[]
+  /** Present only for the version's author. */
+  onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
+  className?: string
+  style?: React.CSSProperties
+}
+
+/** The open version in full: details, Play, Download, and the owner's Approve. */
+const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
+  const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
+  const v = `v${node.version}`
+  const noRecording = node.recordingId === null
+  const meta = [
+    timeAgo(node.createdAt),
+    parentVersion !== null ? `built on v${parentVersion}` : null,
+    childCount ? `${childCount} built on this` : null,
+  ].filter(Boolean)
+
+  return (
+    <article
+      ref={ref}
+      className={`version-card${node.approved ? ' approved' : ''}${props.className ? ` ${props.className}` : ''}`}
+      style={props.style}
+      aria-label={`Open version: ${v}`}
+    >
+      <div className=""vc-line1"">
+        <span className=""vc-num"">{v}</span>
+        {isRoot && <span className=""badge start"">Original</span>}
+        {node.approved && (
+          <span className=""badge"">{approvedLabel(ownerName)}</span>
+        )}
+      </div>
+      <h3>
+        {who(node)}
+        {isRoot ? '’s original' : ''}
+      </h3>
+      <p className=""vc-meta"">{meta.join(' · ')}</p>
+      <dl className=""vc-levels"" aria-label=""How it was made"">
+        {LEVEL_FIELDS.map((field) => (
+          <div key={field}>
+            <dt>{LEVEL_LABELS[field]}</dt>
+            <dd className={node[field] ? undefined : 'vc-unstated'}>{levelText(node[field])}</dd>
+          </div>
+        ))}
+      </dl>
+      {props.elements.length ? (
+        <div className=""vc-mix"">
+          <p className=""label"" id={`vc-mix-${node.version}`}>
+            In this mix
+          </p>
+          <ul className=""chips"" aria-labelledby={`vc-mix-${node.version}`}>
+            {props.elements.map(({ skill, own }) => (
+              <li key={skill} className=""chip static"">
+                <SkillIcon skill={skill} />
+                {own ? (
+                  <>
+                    + {skill}
+                    <span className=""visually-hidden""> (added in {v})</span>
+                  </>
+                ) : (
+                  skill
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <VersionNeedsEditor
+        key={node.version}
+        version={node.version}
+        needs={node.needs ?? []}
+        needNotes={node.needNotes ?? {}}
+        onSave={props.onSaveNeeds}
+      />
+      {node.note && <p className=""vc-note"">{node.note}</p>}
+
+      <div className=""vc-actions"">
+        {props.onAddPart && (
+          <button type=""button"" className=""btn primary"" onClick={props.onAddPart}>
+            Add your part on top of {v}
+          </button>
+        )}
+        <div className=""vc-row"">
+          <button
+            type=""button""
+            className=""btn""
+            onClick={props.onTogglePlay}
+            disabled={noRecording}
+            aria-busy={playState === 'loading' || undefined}
+            aria-describedby={noRecording ? `norec-${node.version}` : undefined}
+          >
+            {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
+            {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
+          </button>
+          <button
+            type=""button""
+            className=""btn""
+            onClick={props.onDownload}
+            disabled={noRecording || props.downloading}
+            aria-busy={props.downloading || undefined}
+            aria-describedby={noRecording ? `norec-${node.version}` : undefined}
+          >
+            {props.downloading ? 'Downloading…' : 'Download'}
+          </button>
+          {isOwner && (
+            // aria
+[... truncated, 10079 characters total]"
+"428f2eb5-cc42-402c-b5a0-1770340eee1f:0","2026-12-06T22:14:56.047Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 365,400p projects/ProjectPage.tsx; grep -n \""function ProjectCard\"" -A60 feed/FeedPage.tsx; grep -n \""feed-card-top\"" -A10 feed/*.css""}"
+"e599fabe-cab0-4799-b0a8-5fa818a372ac:0","2026-12-06T22:14:56.207Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      {openNode && open !== null ? (
+        <VersionTree
+          tree={tree}
+          layout={layout}
+          open={openNode.version}
+          lineage={openPath}
+          ownerName={ownerName}
+          onSelect={select}
+          wide={wide}
+          card={
+            <VersionCard
+              node={openNode}
+              isRoot={open === tree.root!.version}
+              parentVersion={tree.parentOf(open)}
+              childCount={tree.children(open).length}
+              ownerName={ownerName}
+              isOwner={isOwner}
+              approvePending={pending.has(open)}
+              playState={playState}
+              downloading={downloading}
+              message={message?.version === open ? message.text : null}
+              onTogglePlay={() => togglePlay(openNode)}
+              onDownload={() => void download(openNode)}
+              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
+              onToggleApprove={() => void toggleApprove(openNode)}
+              elements={versionElements(tree, open)}
+              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+            />
+          }
+        />
+      ) : (
+        <p className=""pp-empty"">No versions yet.</p>
+      )}
+
+      {showMixer && (
+21:function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonly Skill[] }) {
+22-  const titleId = `feed-${project.id}`
+23-  const tags = projectTags(project)
+24-  const owner = project.ownerDisplayName ?? 'Someone'
+25-  // Every skill that fits one of yours, so a Woodwinds need counts for a saxophonist.
+26-  const fits = matchingSkills(skills)
+27-  // The parts you play come first; each group keeps the project's own order.
+28-  const played = project.needs.filter((need) => fits.includes(need))
+29-  const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
+30-  return (
+31-    <article className=""card feed-card"" aria-labelledby={titleId}>
+32-      <div className=""feed-card-top"">
+33-        <h2 id={titleId}>
+34-          <Link to={`/projects/${encodeURIComponent(project.id)}`}>{project.title}</Link>
+35-        </h2>
+36-        <span className=""data muted"">v{project.currentVersion}</span>
+37-      </div>
+38-      <p className=""muted"">
+39-        {owner} · {timeAgo(project.updatedAt)}
+40-      </p>
+41-      {tags && <p className=""data muted"">{tags}</p>}
+42-      <div className=""feed-needs"">
+43-        <span className=""label"" id={`${titleId}-needs`}>
+44-          Needs
+45-        </span>
+46-        <ul className=""chips"" aria-labelledby={`${titleId}-needs`}>
+47-          {needs.map((need) => {
+48-            const hit = played.includes(need)
+49-            return (
+50-              <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
+51-                {hit && <span aria-hidden=""true"">✓</span>}
+52-                <SkillIcon skill={need} />
+53-                {withNote(need, project.needNotes?.[need])}
+54-                {hit && <span> · You play this</span>}
+55-              </li>
+56-            )
+57-          })}
+58-        </ul>
+59-      </div>
+60-      {project.matchedVersions?.length ? (
+61-        <p className=""feed-versions"">
+62-          Needs you on{' '}
+63-          {project.matchedVersions.map((v, i) => (
+64-            <span key={v}>
+65-              {i > 0 && ' · '}
+66-              <Link to={`/projects/${encodeURIComponent(project.id)}?v=${v}`}>v{v}</Link>
+67-            </span>
+68-          ))}
+69-        </p>
+70-      ) : null}
+71-    </article>
+72-  )
+73-}
+74-
+75-export default function FeedPage() {
+76-  const { user } = useAuth()
+77-  const skills = user?.skills ?? []
+78-  // The skills as read aloud in the summary lines, e.g. ""Other Strings (cello)"".
+79-  const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
+80-  const [genre, setGenre] = useState<string | null>(null)
+81-  const [load, setLoad] = useState<Load>({ status: 'loading' })
+47:.feed-card-top {
+48-  display: flex;
+49-  flex-wrap: wrap;
+50-  justify-content: space-between;
+51-  align-items: baseline;
+52-  gap: 12px;
+53-}
+54-
+55-.feed-card h2 {
+56-  margin: 0;
+57-  font-size: 1.05rem;"
+"20b4b1f6-8ff2-4012-abc2-8e2a1ec6c300:0","2026-12-06T22:14:58.801Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × creates Dm87 with version 1 by Sam and version 2 by Kai 166ms
+     × creates nothing on a second run and says version 2 exists 85ms
+     × finishes a run that stopped after version 1 without a second Dm87 99ms
+     × reuses uploads from a run that stopped before creating Dm87 88ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 13 passed (14)
+      Tests  4 failed | 354 passed (358)
+llm_logs_raburt3.csv: 20493 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+
+ llm_logs_raburt3.csv                     | 1320 ++++++++++++++++++++++++++++++
+ server/src/recordings/recording.model.ts |    4 +
+ server/src/recordings/routes.ts          |   15 +-
+ server/src/storage/s3.ts                 |   12 +-
+ server/test/collaboration.test.ts        |    5 +-
+ server/test/recordings.test.ts           |   70 +-
+ 6 files changed, 1419 insertions(+), 7 deletions(-)"
+"236c775d-e36a-4b57-bb79-25469b5eadda:0","2026-12-06T22:15:01.791Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && sed -n 1,110p test/demoAudio.test.ts; grep -n \""confirm\\|recordings\\|readFile\\|flac\"" src/scripts/demoAudio.ts | head -30""}"
+"cc251c26-32e1-462b-970c-b31ca85a8a26:0","2026-12-06T22:15:01.940Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 1,120p projects/ProjectPage.test.tsx; grep -n \""Edit project\\|updateProject\\|moods\"" projects/ProjectPage.test.tsx | head -20""}"
+"db393bae-ef04-4851-a3b5-f160f9d4eea9:0","2026-12-06T22:15:01.960Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { mockClient } from 'aws-sdk-client-mock'
+import bcrypt from 'bcryptjs'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Project } from '../src/models/project.model.js'
+import { DEMO_PASSWORD } from '../src/models/seed.js'
+import { Recording } from '../src/recordings/recording.model.js'
+import { DemoAudioError, FILES, flacDurationMs, runDemoAudio } from '../src/scripts/demoAudio.js'
+
+const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: 'chorus-audio', AWS_REGION: 'us-east-2' })
+
+let s3Server: http.Server
+let appServer: http.Server
+let baseUrl: string
+let folder: string
+let s3Posts = 0
+const s3Mock = mockClient(S3Client)
+
+function listen(server: http.Server): Promise<string> {
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+  })
+}
+
+async function writeFiles(dir: string, names: string[] = Object.values(FILES)) {
+  for (const name of names) await writeFile(path.join(dir, name), Buffer.from(`fake flac ${name}`))
+}
+
+async function seedUsers() {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 4)
+  await User.create([
+    { email: '[redacted-email]', displayName: 'Sam Adeyemi', passwordHash, skills: ['Drums'] },
+    { email: '[redacted-email]', displayName: 'Kai Mendes', passwordHash, skills: ['Bass'] },
+  ])
+}
+
+beforeAll(async () => {
+  // A tiny stand-in for S3: accepts the presigned form POST and counts it.
+  s3Server = http.createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      s3Posts += 1
+      res.writeHead(204).end()
+    })
+  })
+  const s3Url = await listen(s3Server)
+  // The real presigner, pointed at the local stand-in instead of amazonaws.com.
+  const s3 = new S3Client({
+    region: 'us-east-2',
+    endpoint: s3Url,
+    forcePathStyle: true,
+    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+  })
+  await Promise.all([User.init(), Recording.init(), Project.init(), Contribution.init()])
+  appServer = http.createServer(createApp(config, { clientDist: null, bcryptRounds: 4, s3 }))
+  baseUrl = await listen(appServer)
+})
+
+afterAll(async () => {
+  appServer.close()
+  s3Server.close()
+})
+
+beforeEach(async () => {
+  s3Posts = 0
+  s3Mock.reset()
+  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 100, ContentType: 'audio/flac' })
+  s3Mock.on(CopyObjectCommand).resolves({})
+  s3Mock.on(DeleteObjectCommand).resolves({})
+  folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-'))
+  await writeFiles(folder)
+  await seedUsers()
+})
+
+async function cleanup() {
+  await rm(folder, { recursive: true, force: true })
+}
+
+function collect() {
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  it('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    // Kai's version needs the rest; Sam's original still needs bass.
+    expect(project.needs).toEqual(['Vocals', 'Guitar', 'Bass', 'Keys', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+3:// confirm, then create the project or post a contribution. It decides each
+6://   npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>
+7:import { readFile, stat } from 'node:fs/promises'
+15:  drums: 'Dm87 1 Drums.flac',
+16:  synth: 'Dm87 2 303.flac',
+17:  bass: 'Dm87 5 Bass.flac',
+18:  mixOne: 'Dm87 v1 Drums + 303.flac',
+19:  mixTwo: 'Dm87 v2 Drums + 303 + Bass.flac',
+24:const CONTENT_TYPE = 'audio/flac'
+80:export function flacDurationMs(bytes: Uint8Array): number | undefined {
+96:  const mine = await session.call<RecordingDto[]>(step, 'GET', '/recordings?mine=true')
+102:  const bytes = await readFile(path.join(folder, name))
+103:  const target = await session.call<CreateUploadResponse>(step, 'POST', '/recordings', {
+112:  const durationMs = flacDurationMs(bytes)
+116:    `/recordings/${target.recordingId}/confirm`,
+140:    const rec
+[... truncated, 5272 characters total]"
+"5aec36e0-56ab-4a89-a77c-42e36b8588c5:0","2026-12-06T22:15:02.116Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
+import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const MAYA = { id: 'u-maya', email: '[redacted-email]', displayName: 'Maya Okafor', skills: [] }
+const RILEY = { id: 'u-riley', email: '[redacted-email]', displayName: 'Riley Chen', skills: [] }
+
+const PROJECT = {
+  id: 'p1',
+  ownerId: 'u-maya',
+  ownerDisplayName: 'Maya Okafor',
+  title: 'Porch Song',
+  description: null,
+  bpm: 84,
+  musicalKey: 'G major',
+  genres: [],
+  moods: ['Mellow'],
+  needs: ['Bass', 'Drums'],
+  status: 'open',
+  currentVersion: 9,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-20T00:00:00.000Z',
+}
+
+function ver(version: number, parentVersion: number | null, extra: Record<string, unknown> = {}) {
+  return {
+    id: `c${version}`,
+    projectId: 'p1',
+    contributorId: `u${version}`,
+    contributorDisplayName: `Player ${version}`,
+    version,
+    note: `Note for v${version}`,
+    recordingId: null,
+    createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
+    parentVersion,
+    ...extra,
+  }
+}
+
+// v6 and v9 approved; v9 is newer, so it opens by default.
+const VERSIONS = [
+  ver(1, null),
+  ver(2, 1),
+  ver(3, 2),
+  ver(4, 1),
+  ver(5, 4),
+  ver(6, 3, { approved: true }),
+  ver(9, 5, { approved: true }),
+]
+
+function page(route = '/projects/p1', routes: Routes = {}, user: unknown = MAYA) {
+  return renderApp(route, {
+    'GET /api/auth/me': envelope(200, 'OK', user),
+    'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
+    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+    ...routes,
+  })
+}
+
+const card = () => screen.findByRole('article', { name: /^Open version/ })
+const address = () => screen.getByTestId('address').textContent
+
+describe('ProjectPage', () => {
+  it('shows the title, the tags it has, and what it needs', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
+    expect(screen.getByText('by Maya Okafor')).toBeInTheDocument()
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
+    expect(tags.map((t) => t.textContent)).toEqual(['84 BPM', 'G major', 'Mellow'])
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Bass', 'Drums'])
+  })
+
+  it('shows a need with its description, and a custom genre in place of Other', async () => {
+    page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', {
+        ...PROJECT,
+        genres: ['Other'],
+        genreNote: 'Shoegaze',
+        needs: ['Other Woodwinds', 'Bass'],
+        needNotes: { 'Other Woodwinds': 'oboe' },
+      }),
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
+    expect(tags.map((t) => t.textContent)).toContain('Shoegaze')
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Other Woodwinds · oboe', 'Bass'])
+  })
+
+  it('opens the newest approved version by default', async () => {
+    page()
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('falls back to the default for a version that does not exist', async () => {
+    page('/projects/p1?v=42')
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('opens the version in the address and records the one you click', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3')
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    await user.click(screen.getByRole('button', { name: /^v5 by Player 5/ }))
+    expect(await card()).toHaveAccessibleName('Open version: v5')
+    expect(address()).toBe('/projects/p1?v=5')
+    expect(screen.getByText('Opened v5 by Player 5')).toBeInTheDocument()
+  })
+
+  it('keeps the open version when the owner unapproves it', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1', { 'DELETE /api/projects/p1/contributions/9/approval': { status: 204 } })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Unapprove v9' }))
+    expect(await screen.findByRole('button', { name: 'Approve v9' })).toBeEnabled()
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+20:  moods: ['Mellow'],
+704:  const editForm = () => screen.getByRole('form', { name: 'Edit project' })
+706:  const ownerControls = () => screen.queryAllByRole('button', { name: /^(Edit project|Close Porch Song|Reopen Porch Song)$/ })
+712:    await user.click(screen.getB
+[... truncated, 6199 characters total]"
+"0fcbcb2e-c188-44c0-88fb-639b601a4200:0","2026-12-06T22:15:04.797Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 700,745p projects/ProjectPage.test.tsx; grep -n \""fetchCalls\\|calls\\b\\|toHaveBeenCalledTimes\\|requests(\"" projects/ProjectPage.test.tsx | head -5; grep -n \""export\"" test/fakeApi.ts test/renderApp.tsx""}"
+"1b8f5158-5d82-47db-9c5f-f11c427fd8ae:0","2026-12-06T22:15:04.972Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const patches = (fetch: ReturnType<typeof page>['fetch']) =>
+    fetch.mock.calls
+      .filter(([input, init]) => init?.method === 'PATCH' && String(input) === '/api/projects/p1')
+      .map(([, init]) => JSON.parse(String(init?.body)))
+  const editForm = () => screen.getByRole('form', { name: 'Edit project' })
+  const tagTexts = () => within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem').map((t) => t.textContent)
+  const ownerControls = () => screen.queryAllByRole('button', { name: /^(Edit project|Close Porch Song|Reopen Porch Song)$/ })
+
+  it('saves a new title and mood and shows them at once', async () => {
+    const user = userEvent.setup()
+    const { fetch } = page('/projects/p1', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    const title = within(editForm()).getByLabelText('Title')
+    expect(title).toHaveFocus()
+    await user.clear(title)
+    await user.type(title, 'Porch Song II')
+    await user.click(within(editForm()).getByRole('checkbox', { name: 'Dreamy' }))
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porch Song II' })).toBeInTheDocument()
+    expect(patches(fetch)).toEqual([
+      {
+        title: 'Porch Song II',
+        description: null,
+        bpm: 84,
+        musicalKey: 'G major',
+        genres: [],
+        genreNote: null,
+        moods: ['Mellow', 'Dreamy'],
+        moodNote: null,
+      },
+    ])
+    expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument()
+    expect(tagTexts()).toEqual(['84 BPM', 'G major', 'Mellow', 'Dreamy'])
+    expect(screen.getByRole('button', { name: 'Edit project' })).toHaveFocus()
+  })
+
+  it('shows no owner tools to a signed-in non-owner', async () => {
+    page('/projects/p1', {}, RILEY)
+    await card()
+    expect(ownerControls()).toEqual([])
+  })
+
+  it('shows no owner tools on the demo', async () => {
+    renderApp('/demo/project', { 'GET /api/health': envelope(500, 'down') })
+149:    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/9/approval'))).toHaveLength(1)
+332:    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+519:    expect(fetch.mock.calls.map(([url]) => String(url))).toContain('https://s3/r9')
+615:    const fetched = fetch.mock.calls.map(([url]) => String(url))
+701:    fetch.mock.calls
+test/fakeApi.ts:3:export interface Reply {
+test/fakeApi.ts:10:export type Route = Reply | ((init: RequestInit) => Reply | Promise<Reply>)
+test/fakeApi.ts:13:export type Routes = Record<string, Route>
+test/fakeApi.ts:15:export function envelope(status: number, message: string, data: unknown = null): Reply {
+test/fakeApi.ts:19:export const HEALTHY = envelope(200, 'OK', { db: 'connected' })
+test/fakeApi.ts:20:export const NOT_SIGNED_IN = envelope(401, 'Not signed in')
+test/fakeApi.ts:22:export function toResponse({ status, body }: Reply): Response {
+test/fakeApi.ts:35:export function fakeApi(overrides: Routes = {}) {
+test/fakeApi.ts:56:export function sentBody(fetch: ReturnType<typeof fakeApi>['fetch'], key: string): unknown {
+test/renderApp.tsx:16:export function renderApp(route: string, routes: Routes = {}) {"
+"97e3aaed-244b-46fb-9efb-32e3c9fa7c6a:0","2026-12-06T22:15:07.195Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; sed -n 680,700p projects/ProjectPage.test.tsx; tail -5 projects/ProjectPage.test.tsx; sed -n 1,60p feed/FeedPage.test.tsx; grep -n \""^  it(\\|^describe\"" feed/FeedPage.test.tsx | head -30""}"
+"1898bccb-c593-496b-8436-1286f7fc1f5f:0","2026-12-06T22:15:07.406Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    // The demo has no recordings, so it has no mixer.
+    expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
+    expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
+  })
+
+  it('shows each version’s needs and mix, but no needs editor', async () => {
+    renderApp('/demo/project?v=3', { 'GET /api/health': envelope(500, 'down') })
+    const open = await card()
+    expect(within(within(open).getByRole('list', { name: 'Needs' })).getAllByRole('listitem').map((c) => c.textContent)).toEqual(['Strings'])
+    expect(within(within(open).getByRole('list', { name: 'In this mix' })).getAllByRole('listitem').map((c) => c.textContent))
+      .toEqual(['Bass', '+ Drums (added in v3)'])
+    expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ProjectPage owner tools', () => {
+  const stores: Routes = {
+    'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...PROJECT, ...JSON.parse(String(init.body)) }),
+  }
+  const patches = (fetch: ReturnType<typeof page>['fetch']) =>
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(address()).toBe('/projects/p1?v=3')
+  })
+})
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { envelope, type Routes } from '../test/fakeApi.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const ADA = { id: 'u1', email: '[redacted-email]', displayName: 'Ada Lovelace', skills: ['Vocals', 'Bass'] }
+
+const project = (id: string, title: string, owner: string, extra: object = {}) => ({
+  id,
+  ownerId: `owner-${id}`,
+  ownerDisplayName: owner,
+  title,
+  description: null,
+  bpm: null,
+  musicalKey: null,
+  genres: [],
+  moods: [],
+  needs: ['Bass'],
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  updatedAt: '2026-12-01T12:00:00.000Z',
+  ...extra,
+})
+
+const PORCH = project('p1', 'Porch Chords', 'Maya Okafor', {
+  bpm: 92,
+  musicalKey: 'G major',
+  genres: ['Folk', 'Ambient'],
+  moods: ['Mellow'],
+  needs: ['Bass', 'Drums'],
+  currentVersion: 2,
+})
+const LOW_TIDE = project('p2', 'Low Tide', 'Sam Adeyemi', { genres: ['R&B'], needs: ['Vocals'] })
+
+const MATCHED = 'GET /api/projects?matched=true'
+const RNB = 'GET /api/projects?matched=true&genre=R%26B'
+
+function feed(routes: Routes = {}) {
+  return renderApp('/', {
+    'GET /api/auth/me': envelope(200, 'OK', ADA),
+    [MATCHED]: envelope(200, 'OK', [PORCH, LOW_TIDE]),
+    ...routes,
+  })
+}
+
+const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key).length
+
+const card = (title: string) => screen.getByRole('article', { name: title })
+
+describe('Feed', () => {
+  it('points to the versions that need you, each opening that version', async () => {
+    feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, matchedVersions: [1] }, { ...LOW_TIDE, matchedVersions: [1, 3] }]) })
+    const porch = await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(within(porch).getByText(/Needs you on/)).toHaveTextContent('Needs you on v1')
+    expect(within(porch).getByRole('link', { name: 'v1' })).toHaveAttribute('href', '/projects/p1?v=1')
+    const tide = card('Low Tide')
+    expect(within(tide).getByText(/Needs you on/)).toHaveTextContent('Needs you on v1 · v3')
+53:describe('Feed', () => {
+54:  it('points to the versions that need you, each opening that version', async () => {
+67:  it('shows no version line when the list is empty or absent', async () => {
+74:  it('lists matched projects in server order, each linking to its project page', async () => {
+84:  it('shows each project’s owner, tags and needs, and what you play', async () => {
+94:  it('marks a need you play with ""You play this"" in text, and leaves the others plain', async () => {
+106:  it('lists the needs you play first, keeping the order of the rest', async () => {
+121:  it('puts a check mark on a need you play, hidden from screen readers', async () => {
+131:  it('marks a family need for someone who plays one of its instruments', async () => {
+144:  it('shows a need with its description, and your own described skill in the matched line', async () => {
+156:  it('shows a beatboxer that a Vocals need fits them', async () => {
+165:  it('filters by a genre chip, encoding the genre, and clears it when the chip is pressed again', async () => {
+184:  it('offers to change skills or start a project when nothing matches', async () => {
+193:  it('says when a genre has no matches, and ""Show all genres"" refetches without the filter', async () => {
+209:  it('filters to custom genres with the Other chip, showing the typed genre', 
+[... truncated, 5255 characters total]"
+"547be96f-4439-46b3-9930-baa9f7d826ca:0","2026-12-06T22:15:07.994Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/server\"" && node - <<'EOF'\nconst fs=require('fs');let p='test/demoAudio.test.ts';let s=fs.readFileSync(p,'utf8')\ns=s.replace(`import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'`,`import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'`)\ns=s.replace(`  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 100, ContentType: 'audio/flac' })\n`,`  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 100, ContentType: 'audio/flac' })\n  // Confirm reads the stored object's first bytes; a FLAC file starts with fLaC.\n  const flacHead = new TextEncoder().encode('fLaC')\n  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => flacHead } } as never)\n`)\nfs.writeFileSync(p,s)\nEOF\nnpx vitest run 2>&1 | grep -E \""×|Tests |Test Files\""""}"
+"b89fa161-8a2e-46e5-a0f8-ac5a63096d08:0","2026-12-06T22:15:08.193Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Writing the tests first."
+"1c94c0c9-154e-4893-849a-41668030d69f:0","2026-12-06T22:15:17.285Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  14 passed (14)
+      Tests  358 passed (358)"
+"e8f116b4-730a-4988-ac12-ab6e929e747c:0","2026-12-06T22:15:20.215Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client/src\""; python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a); s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='').write(s)\nedit('feed/FeedPage.test.tsx',[(\""\""\""  it('shows no version line when the list is empty or absent', async () => {\""\""\"",\""\""\""  it('shows an Exquisite badge that opens the newest Exquisite version', async () => {\n    feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, exquisiteVersions: [2, 5] }, { ...LOW_TIDE, exquisiteVersions: [] }]) })\n    const porch = await screen.findByRole('article', { name: 'Porch Chords' })\n    expect(within(porch).getByRole('link', { name: /^Exquisite/ })).toHaveAttribute('href', '/projects/p1?v=5')\n    expect(within(card('Low Tide')).queryByText('Exquisite')).not.toBeInTheDocument()\n  })\n\n  it('shows no Exquisite badge when the list is absent', async () => {\n    feed()\n    const porch = await screen.findByRole('article', { name: 'Porch Chords' })\n    expect(within(porch).queryByText('Exquisite')).not.toBeInTheDocument()\n    expect(within(porch).getByText('v2')).toBeInTheDocument()\n  })\n\n  it('shows no version line when the list is empty or absent', async () => {\""\""\"")])\nedit('projects/ProjectPage.test.tsx',[(\""\""\""describe('ProjectPage owner tools', () => {\""\""\"",\""\""\""describe('ProjectPage Exquisite badge', () => {\n  // A fully tagged project and a lossless version with every level stated, AI None.\n  const TAGGED = { ...PROJECT, genres: ['Folk'], moods: ['Hopeful'] }\n  const levels = { losslessAudio: true, postProcessing: 'Raw', effects: 'Light', ai: 'None' }\n  const badge = (open: HTMLElement) => within(open).queryByText('Exquisite')\n\n  function exquisitePage(extra: Record<string, unknown> = {}) {\n    return page('/projects/p1', {\n      'GET /api/projects/p1': envelope(200, 'OK', TAGGED),\n      'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(9, 1, { approved: true, ...levels, ...extra })]),\n      'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...TAGGED, ...JSON.parse(String(init.body)) }),\n    })\n  }\n\n  it('shows the badge on a lossless, AI-free version of a fully tagged project', async () => {\n    exquisitePage()\n    expect(badge(await card())).toBeInTheDocument()\n  })\n\n  it('shows no badge, and no warning, when the version used some AI', async () => {\n    exquisitePage({ ai: 'Minimal' })\n    const open = await card()\n    expect(badge(open)).not.toBeInTheDocument()\n    expect(within(open).queryByText(/exquisite/i)).not.toBeInTheDocument()\n  })\n\n  it('drops the badge at once when the owner removes the only mood', async () => {\n    const user = userEvent.setup()\n    const { fetch } = exquisitePage()\n    expect(badge(await card())).toBeInTheDocument()\n    const versionLoads = () => fetch.mock.calls.filter(([url]) => String(url) === '/api/projects/p1/contributions').length\n    const loadsBefore = versionLoads()\n    await user.click(screen.getByRole('button', { name: 'Edit project' }))\n    await user.click(within(screen.getByRole('form', { name: 'Edit project' })).getByRole('checkbox', { name: 'Hopeful' }))\n    await user.click(within(screen.getByRole('form', { name: 'Edit project' })).getByRole('button', { name: 'Save' }))\n    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())\n    expect(badge(await card())).not.toBeInTheDocument()\n    expect(versionLoads()).toBe(loadsBefore)\n  })\n})\n\ndescribe('ProjectPage owner tools', () => {\""\""\"")])\nEOF\ncd ..; npx vitest run src/feed/FeedPage.test.tsx src/projects/ProjectPage.test.tsx 2>&1 | grep -E \""×|Tests |Test Files\""""}"
+"91e7c47d-1f53-4c70-9a6c-3639750dddaf:0","2026-12-06T22:15:20.995Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\ntest(server): answer the first-bytes read in the demo audio test\n\nConfirm now reads a stored upload's first bytes, so the demo-audio run's S3\nmock answers that read with a FLAC header.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit add server/test/demoAudio.test.ts && git commit -q -F \""$M\"" -- server/test/demoAudio.test.ts && git log --oneline -1""}"
+"34a057ba-5039-4605-aac5-c816411e7cc0:0","2026-12-06T22:15:21.525Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  371 passed (371)"
