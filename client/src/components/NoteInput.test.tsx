@@ -1,0 +1,23 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, it } from 'vitest'
+import NoteInput from './NoteInput.tsx'
+
+function Harness() {
+  const [value, setValue] = useState('')
+  return <NoteInput id="t" entry="Other Strings" value={value} onChange={setValue} />
+}
+
+it('is labelled for its entry and marked optional', () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  expect(box).toHaveAccessibleDescription(/optional/i)
+})
+
+it('stops typing at 40 characters', async () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  await userEvent.setup().type(box, 'x'.repeat(45))
+  expect(box).toHaveValue('x'.repeat(40))
+})

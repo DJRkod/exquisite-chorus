@@ -26,10 +26,30 @@ export function formatDuration(ms: number | null | undefined): string | null {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/**
+ * A name with its typed description: "Other Strings · cello" on a chip, or
+ * "Other Strings (cello)" in running text. A name without one is unchanged.
+ */
+export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+  if (!note) return name
+  return form === 'chip' ? `${name} · ${note}` : `${name} (${note})`
+}
+
+/** BPM, key, genre and mood, with a custom genre or mood in place of "Other". */
+export function projectTagList(project: ProjectDto): string[] {
+  const custom = (tag: string | null, note: string | null) => (tag === 'Other' && note ? note : tag)
+  const tags = [
+    project.bpm !== null ? `${project.bpm} BPM` : null,
+    project.musicalKey,
+    custom(project.genre, project.genreNote),
+    custom(project.mood, project.moodNote),
+  ]
+  return tags.filter((tag): tag is string => !!tag)
+}
+
 /** e.g. "92 BPM · G major · Rock", or null when the project has no tags. */
 export function projectTags(project: ProjectDto): string | null {
-  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood]
-  return tags.filter((tag): tag is string => !!tag).join(' · ') || null
+  return projectTagList(project).join(' · ') || null
 }
 
 export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'

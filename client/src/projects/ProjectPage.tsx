@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { projectTagList } from './format.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -229,9 +230,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
 
   // A closed project takes no more contributions.
   const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
-  const tags = [project.bpm !== null ? `${project.bpm} BPM` : null, project.musicalKey, project.genre, project.mood].filter(
-    (t): t is string => !!t,
-  )
+  const tags = projectTagList(project)
 
   return (
     <Shell source={source}>
