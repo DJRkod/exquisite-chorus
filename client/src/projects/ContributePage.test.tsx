@@ -187,8 +187,9 @@ describe('Contribute', () => {
     await screen.findByRole('heading', { name: 'Upload your mix' })
 
     // Bass is preselected, so only the file is missing.
-    expect(send()).toBeDisabled()
-    expect(send()).toHaveAccessibleDescription('Choose your mix file to send it.')
+    const withoutMix = screen.getByRole('button', { name: 'Send to Maya' })
+    expect(withoutMix).toBeDisabled()
+    expect(withoutMix).toHaveAccessibleDescription('Choose your mix file to send it.')
 
     await pickMix(user)
     await screen.findByText(/my-mix\.mp3/)
@@ -212,7 +213,7 @@ describe('Contribute', () => {
     expect(await screen.findByText('Audio files up to 100 MB')).toBeInTheDocument()
     await pickMix(user, file)
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
-    expect(send()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send to Maya' })).toBeDisabled()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
@@ -508,7 +509,7 @@ describe('Contribute', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'This project is closed' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
     expect(screen.queryByLabelText(/Choose an audio file/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
@@ -529,7 +530,7 @@ describe('Contribute', () => {
   ])('shows not found for %s', async (_label, at, routes, heading) => {
     page(routes, at)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
@@ -758,5 +759,207 @@ describe('Contribute: the new version’s needs', () => {
     await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
     const sent = bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.needs)
     expect(sent).toEqual([['Drums', 'Vocals'], ['Drums', 'Vocals']])
+  })
+})
+
+describe('Contribute: MIDI and text files', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  /** A tiny Standard MIDI File: the header, then one track with a single note and the end of track. */
+  const MIDI = new Uint8Array([
+    ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0],
+    ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],
+    ...[0x00, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00],
+  ])
+  const midi = (name = 'bassline.mid') => new File([MIDI], name, { type: 'audio/midi' })
+  const lyrics = () => new File(['Verse one\nDown by the porch\n'], 'lyrics.txt', { type: 'text/plain' })
+  const sendNoMix = () => screen.getByRole('button', { name: 'Send to Maya' })
+
+  /** Presigns rec1, rec2, … in turn, one per POST /api/recordings. */
+  function presignInTurn() {
+    let n = 0
+    return () => {
+      n += 1
+      return envelope(201, 'Upload URL created', { recordingId: `rec${n}`, url: S3, fields: { key: `pending/u-jordan/${n}` } })
+    }
+  }
+  const confirmedAs = (id: string) => envelope(200, 'OK', { ...(confirmed.body as { data: object }).data, id })
+  const filePage = (routes: Routes = {}) =>
+    page({
+      'POST /api/recordings': presignInTurn(),
+      'POST /api/recordings/rec2/confirm': confirmedAs('rec2'),
+      'POST /api/recordings/rec3/confirm': confirmedAs('rec3'),
+      ...routes,
+    })
+
+  async function attach(user: User, ...files: File[]) {
+    await user.upload(await screen.findByLabelText('Choose MIDI or text files'), files)
+    for (const file of files) await screen.findByText(file.name)
+  }
+
+  it('sends MIDI files without a mix when MIDI is what you added', async () => {
+    const { fetch } = filePage({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['MIDI'] }),
+      ...baseNeeding(['MIDI', 'Drums']),
+    })
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(chip('MIDI')).toHaveAttribute('aria-pressed', 'true')
+    await attach(user, midi())
+
+    expect(sendNoMix()).toBeEnabled()
+    await user.click(sendNoMix())
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your version is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'GET /api/limits/publish')).toHaveLength(1)
+    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({
+      kind: 'midi',
+      contentType: 'audio/midi',
+      size: MIDI.length,
+      name: 'bassline.mid',
+    })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({
+      attachmentIds: ['rec1'],
+      baseVersion: 3,
+      skillsAdded: ['MIDI'],
+      needs: ['Drums'],
+      needNotes: {},
+    })
+  })
+
+  it('lets lyrics go without a mix when Lyrics is what you added', async () => {
+    page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Lyrics'] }),
+      ...baseNeeding(['Lyrics']),
+    })
+    const user = userEvent.setup()
+    await attach(user, lyrics())
+    expect(sendNoMix()).toBeEnabled()
+  })
+
+  it('asks for a mix when the files don’t match what you added', async () => {
+    page()
+    const user = userEvent.setup()
+    await screen.findByRole('group', { name: 'What did you add?' })
+    expect(chip('Bass')).toHaveAttribute('aria-pressed', 'true')
+    await attach(user, midi())
+
+    expect(sendNoMix()).toBeDisabled()
+    expect(sendNoMix()).toHaveAccessibleDescription(
+      'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files.',
+    )
+  })
+
+  it('checks the daily publish limit before uploading files sent without a mix', async () => {
+    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'
+    const { fetch } = page({
+      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['MIDI'] }),
+      ...baseNeeding(['MIDI']),
+      'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }),
+    })
+    const user = userEvent.setup()
+    await attach(user, midi())
+    await user.click(sendNoMix())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(limit)
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('uploads the mix and then each file, showing which file is uploading, and sends every id', async () => {
+    let finish!: () => void
+    const midiConfirm = new Promise<ReturnType<typeof envelope>>((resolve) => {
+      finish = () => resolve(confirmedAs('rec2'))
+    })
+    const { fetch } = filePage({ 'POST /api/recordings/rec2/confirm': () => midiConfirm })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await attach(user, midi())
+    await user.click(send())
+
+    expect(await screen.findByText('Uploading file 1 of 1… 100%')).toBeInTheDocument()
+    expect(screen.getByLabelText('Choose MIDI or text files')).toBeDisabled()
+    await act(async () => finish())
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(bodies(fetch, 'POST /api/recordings')).toEqual([
+      { contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' },
+      { kind: 'midi', contentType: 'audio/midi', size: MIDI.length, name: 'bassline.mid' },
+    ])
+    expect(FakeXHR.instances).toHaveLength(2)
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec2'] })
+  })
+
+  it('sends again on Retry without uploading any file twice when the version fails', async () => {
+    const { fetch, routes } = filePage({ 'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await attach(user, midi())
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)
+    expect(bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.attachmentIds)).toEqual([['rec2'], ['rec2']])
+  })
+
+  it('resumes at the file that failed, keeping the uploaded mix', async () => {
+    const { fetch } = filePage()
+    const user = userEvent.setup()
+    // The mix reaches S3; the MIDI file is refused.
+    FakeXHR.statuses = [204, 403]
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await attach(user, midi())
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(bodies(fetch, 'POST /api/recordings').map((body) => body.kind ?? 'audio')).toEqual(['audio', 'midi', 'midi'])
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec3'] })
+  })
+
+  it('leaves out a removed file after a failed send', async () => {
+    const { fetch, routes } = filePage({ 'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await attach(user, midi())
+    await user.click(send())
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
+
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Remove bassline.mid' }))
+    await user.click(send())
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
+    expect(bodies(fetch, 'POST /api/projects/p1/contributions')[1]).not.toHaveProperty('attachmentIds')
+  })
+
+  it('says when the base version has no audio to play', async () => {
+    page({
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [
+        ver(1, null),
+        ver(2, 1),
+        { ...ver(3, 2), recordingId: null },
+        ver(4, 2),
+      ]),
+    })
+    const mixer = await screen.findByRole('region', { name: 'Mixer' })
+    expect(within(mixer).getByText('v3 has no audio to play, so only the part you try plays here.')).toBeInTheDocument()
   })
 })

@@ -56,6 +56,34 @@ const tag = (list: 'Genres' | 'Moods', name: string) =>
   within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
 
 const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
+/** A tiny Standard MIDI File: the header, then one track with a single note and the end of track. */
+const MIDI = new Uint8Array([
+  ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0],
+  ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],
+  ...[0x00, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00],
+])
+const midi = () => new File([MIDI], 'riff.mid', { type: 'audio/midi' })
+const lyrics = () => new File(['Porch light on\nNobody home\n'], 'lyrics.txt', { type: 'text/plain' })
+
+async function attach(user: User, ...files: File[]) {
+  await user.upload(await screen.findByLabelText('Choose MIDI or text files'), files)
+  for (const file of files) await screen.findByText(file.name)
+}
+
+/** Presigns rec1, rec2, … in turn, one per POST /api/recordings, and confirms each. */
+function numberedUploads(count: number): Routes {
+  let n = 0
+  const routes: Routes = {
+    'POST /api/recordings': () => {
+      n += 1
+      return envelope(201, 'Upload URL created', { recordingId: `rec${n}`, url: S3, fields: { key: `pending/u1/${n}` } })
+    },
+  }
+  for (let i = 1; i <= count; i++) {
+    routes[`POST /api/recordings/rec${i}/confirm`] = envelope(200, 'OK', { ...(confirmed.body as { data: object }).data, id: `rec${i}` })
+  }
+  return routes
+}
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -146,6 +174,7 @@ describe('Start a project', () => {
     expect(screen.getByText('Vocals or Bass')).toBeInTheDocument()
     expect(screen.getByText('Folk, Ambient')).toBeInTheDocument()
     expect(screen.getByText('Melancholy, Hopeful')).toBeInTheDocument()
+    expect(summaryRow('Files')).toBe('None')
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: 'Publish project' }))
@@ -282,6 +311,82 @@ describe('Start a project', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT_NOT_AUDIO)
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('uploads the track and then each MIDI or text file, and publishes with every id', async () => {
+    const { fetch } = page(numberedUploads(3))
+    const user = userEvent.setup()
+
+    await pickTrack(user)
+    await attach(user, midi(), lyrics())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByRole('heading', { name: 'Check and publish' })).toBeInTheDocument()
+    expect(summaryRow('Files')).toBe('riff.mid, lyrics.txt')
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    const presigns = calls(fetch, 'POST /api/recordings').map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+    expect(presigns.map((body) => [body.kind ?? 'audio', body.name])).toEqual([
+      ['audio', 'porch.mp3'],
+      ['midi', 'riff.mid'],
+      ['text', 'lyrics.txt'],
+    ])
+    expect(FakeXHR.instances).toHaveLength(3)
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({
+      title: 'Night Bus',
+      needs: ['Keys'],
+      recordingId: 'rec1',
+      attachmentIds: ['rec2', 'rec3'],
+    })
+  })
+
+  it('resumes at the file that failed, keeping the uploaded track and files', async () => {
+    const { fetch } = page(numberedUploads(4))
+    const user = userEvent.setup()
+    // The track and the MIDI file reach S3; the lyrics are refused once.
+    FakeXHR.statuses = [204, 204, 403]
+
+    await pickTrack(user)
+    await attach(user, midi(), lyrics())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(4)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)
+    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec2', 'rec4'] })
+  })
+
+  it('shows the file upload in the status line', async () => {
+    page({ ...numberedUploads(2), 'POST /api/recordings/rec2/confirm': () => new Promise(() => {}) })
+    const user = userEvent.setup()
+
+    await pickTrack(user)
+    await attach(user, midi())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByText('Uploading file 1 of 1… 100%')).toBeInTheDocument()
+  })
+
+  it('still needs the audio file when only MIDI or text files are picked', async () => {
+    page()
+    const user = userEvent.setup()
+
+    await attach(user, midi())
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
   it('requires a title and at least one need, and checks the BPM range', async () => {
@@ -554,6 +659,7 @@ describe('Start a project across history, refresh and leaving', () => {
 
     page({}, '/projects/new?step=details')
     expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Pick the audio file and any MIDI or text files again to continue.')
     expect(screen.getByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
     await waitFor(() => expect(address()).toHaveTextContent(/^\/projects\/new$/))
 
@@ -716,6 +822,9 @@ describe('Start a project across history, refresh and leaving', () => {
     expect(unload()).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Remove' }))
     expect(unload()).toBe(false)
+    await user.upload(screen.getByLabelText('Choose MIDI or text files'), lyrics())
+    await screen.findByText('lyrics.txt')
+    expect(unload()).toBe(true)
   })
 
   it('signs out without asking, even with unsaved work', async () => {
