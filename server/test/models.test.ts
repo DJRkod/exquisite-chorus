@@ -2,6 +2,9 @@
 // schemas, user skills, and the demo seed data. Everything runs against the
 // in-memory MongoDB from test/setup.ts; seeding is exercised directly through
 // seedDatabase() the way the routes will use it.
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -19,7 +22,7 @@ import { User, toPublicUser } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
 import { Contribution, ORIGINAL_TRACK_NOTE, toContributionDto } from '../src/models/contribution.model.js'
 import { Project, toProjectDto } from '../src/models/project.model.js'
-import { DEMO_PASSWORD, seedDatabase } from '../src/models/seed.js'
+import { DEMO_PASSWORD, loadSeedEnvFile, seedDatabase } from '../src/models/seed.js'
 import { Recording } from '../src/recordings/recording.model.js'
 
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' })
@@ -374,14 +377,14 @@ describe('demo seed data', () => {
     expect(kept?.owner.displayName).toBe('Sam Adeyemi')
   })
 
-  it('releases recordings used by the demo versions it deletes, so their owners can delete them', async () => {
+  it('releases recordings used by the seed projects it replaces, so their owners can delete them', async () => {
     await seedDatabase()
     const sam = await User.findOne({ email: 'sam@example.com' })
     const real = await User.create({ email: 'guest@uiuc.test', displayName: 'Guest', passwordHash: 'x' })
-    const demoProject = await Project.findOne({ owner: sam!._id })
+    const demoProject = await Project.findOne({ owner: sam!._id, title: 'Low Tide' })
     const realProject = await Project.create({ owner: real._id, title: 'Guest Song', needs: ['Bass'] })
-    // Sam's original on his own project, a guest's mix on Sam's project, and
-    // Sam's mix on the guest's project: every link the seed's reset removes.
+    // Sam's original and a guest's mix on a seed project are released; Sam's
+    // mix on the guest's project is not on seed content and stays attached.
     const samOriginal = await readyRecording(sam!._id, 'original')
     const guestMix = await readyRecording(real._id, 'mix')
     const samMix = await readyRecording(sam!._id, 'guest-mix')
@@ -398,10 +401,36 @@ describe('demo seed data', () => {
 
     await seedDatabase()
 
-    for (const released of [samOriginal, guestMix, samMix]) {
+    for (const released of [samOriginal, guestMix]) {
       expect((await Recording.findById(released._id).lean())?.project).toBeUndefined()
     }
-    expect((await Recording.findById(keptRealOriginal._id).lean())?.project).toEqual(realProject._id)
+    for (const kept of [samMix, keptRealOriginal]) {
+      expect((await Recording.findById(kept._id).lean())?.project).toEqual(realProject._id)
+    }
+  })
+
+  it('leaves a project made through the app, its contribution and its recording unchanged', async () => {
+    await seedDatabase()
+    const sam = await User.findOne({ email: 'sam@example.com' })
+    const kai = await User.findOne({ email: 'kai@example.com' })
+    const appProject = await Project.create({ owner: sam!._id, title: 'Dm87', needs: ['Bass'] })
+    const recording = await readyRecording(kai!._id, 'dm87-v2')
+    await Recording.updateOne({ _id: recording._id }, { project: appProject._id })
+    const contribution = await Contribution.create({
+      project: appProject._id,
+      contributor: kai!._id,
+      version: 2,
+      parentVersion: 1,
+      recording: recording._id,
+    })
+
+    await seedDatabase()
+
+    expect(await Project.findById(appProject._id).lean()).toMatchObject({ title: 'Dm87', owner: sam!._id })
+    expect(await Contribution.findById(contribution._id).lean()).toMatchObject({ version: 2, recording: recording._id })
+    expect((await Recording.findById(recording._id).lean())?.project).toEqual(appProject._id)
+    expect(await Project.countDocuments({ title: { $ne: 'Dm87' } })).toBe(7)
+    expect(await Contribution.countDocuments({ project: { $ne: appProject._id } })).toBe(11)
   })
 
   it("leaves a real user's account, project and recording alone", async () => {
@@ -440,5 +469,47 @@ describe('demo seed data', () => {
     expect(summary.users).toBe(12)
     expect(await User.countDocuments()).toBe(12)
     expect(String((await User.findOne({ email: 'kai@example.com' }))!._id)).toBe(String(kai._id))
+  })
+})
+
+describe('seed env file', () => {
+  function tempEnvFile(contents: string) {
+    const dir = mkdtempSync(join(tmpdir(), 'seed-env-'))
+    writeFileSync(join(dir, 'custom.env'), contents)
+    return dir
+  }
+
+  it('fails with a clear message for a file that does not exist, without touching process env', () => {
+    const env: NodeJS.ProcessEnv = {}
+    const dir = mkdtempSync(join(tmpdir(), 'seed-env-'))
+    expect(() => loadSeedEnvFile(['--env-file', 'missing.env'], { ...env, INIT_CWD: dir }, env)).toThrow(
+      /Env file not found: .*missing\.env/,
+    )
+    expect(env).toEqual({})
+  })
+
+  it('loads a relative path from INIT_CWD', () => {
+    const dir = tempEnvFile('MONGODB_URI=mongodb://example.invalid/demo\n')
+    const env: NodeJS.ProcessEnv = {}
+    loadSeedEnvFile(['--env-file', 'custom.env'], { INIT_CWD: dir }, env)
+    expect(env.MONGODB_URI).toBe('mongodb://example.invalid/demo')
+  })
+
+  it('loads an absolute path', () => {
+    const dir = tempEnvFile('MONGODB_URI=mongodb://example.invalid/abs\n')
+    const env: NodeJS.ProcessEnv = {}
+    loadSeedEnvFile(['--env-file', join(dir, 'custom.env')], {}, env)
+    expect(env.MONGODB_URI).toBe('mongodb://example.invalid/abs')
+  })
+
+  it('lets the named file win over a database URI already set in the shell', () => {
+    const dir = tempEnvFile('MONGODB_URI=mongodb://example.invalid/from-file\n')
+    const env: NodeJS.ProcessEnv = { MONGODB_URI: 'mongodb://example.invalid/from-shell' }
+    loadSeedEnvFile(['--env-file', join(dir, 'custom.env')], {}, env)
+    expect(env.MONGODB_URI).toBe('mongodb://example.invalid/from-file')
+  })
+
+  it('rejects the flag with no path after it', () => {
+    expect(() => loadSeedEnvFile(['--env-file'], {}, {})).toThrow(/--env-file needs a path/)
   })
 })

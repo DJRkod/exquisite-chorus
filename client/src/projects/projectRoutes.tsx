@@ -2,7 +2,14 @@
 // demo, which needs no server or sign-in.
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { approveVersion, getPlaybackUrl, getProject, listVersions, unapproveVersion } from '../api/client.ts'
+import {
+  approveVersion,
+  getPlaybackUrl,
+  getProject,
+  listRecordings,
+  listVersions,
+  unapproveVersion,
+} from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import CreditsFooter from '../components/CreditsFooter.tsx'
 import { DEMO_OWNER_ID, DEMO_PROJECT } from './demoProject.ts'
@@ -22,6 +29,7 @@ export function ApiProjectRoute() {
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
+      myRecordings: () => listRecordings({ mine: true }),
       contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,
     }),
     [id, viewerId],

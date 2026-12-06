@@ -1,9 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
-import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 // Jordan plays Bass and Keys; the project needs Bass and Drums.
@@ -192,7 +192,7 @@ describe('Contribute', () => {
     expect(heading).toHaveFocus()
     expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
-    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9 })
+    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' })
     expect(FakeXHR.instances).toHaveLength(1)
     expect(FakeXHR.instances[0].url).toBe(S3)
     expect(sentBody(fetch, 'POST /api/recordings/rec1/confirm')).toEqual({ durationMs: 3200 })
@@ -365,5 +365,97 @@ describe('Contribute', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Version not found' })).toBeInTheDocument()
     expect(screen.getByText('Pick a version on Porch Song to add your part to.')).toBeInTheDocument()
     expect(screen.queryByText(/has no v/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Contribute mixer', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  const flac = (name: string) => new File(['flac-bytes'], name, { type: 'audio/flac' })
+  const mixer = () => screen.findByRole('region', { name: 'Mixer' })
+  const trackLabels = () =>
+    within(screen.getByRole('region', { name: 'Mixer' }))
+      .queryAllByRole('slider')
+      .map((s) => s.getAttribute('aria-label'))
+  const ctx = () => FakeAudioContext.instances[0]
+
+  function mixPage(base: number) {
+    return page(
+      {
+        [`GET /api/recordings/r${base}/playback-url`]: envelope(200, 'OK', { url: `https://s3/r${base}`, expiresAt: 'x' }),
+        [`GET https://s3/r${base}`]: { status: 200, body: 'base' },
+      },
+      `/projects/p1/contribute?base=${base}`,
+    )
+  }
+
+  async function tryPart(user: User, file: File, base: number) {
+    await user.upload(within(await mixer()).getByLabelText(`Try a part over v${base}`), file)
+  }
+
+  const uploads = (fetch: ReturnType<typeof renderApp>['fetch']) => [
+    ...calls(fetch, 'POST /api/recordings'),
+    ...FakeXHR.instances,
+  ]
+
+  it('plays the base version alone until a part is picked, and says the preview uploads nothing', async () => {
+    mixPage(1)
+    const panel = await mixer()
+    expect(trackLabels()).toEqual(['Volume for v1 · Player 1'])
+    expect(within(panel).getByText(/The preview plays here and uploads nothing\./)).toBeInTheDocument()
+  })
+
+  it('adds a picked part as a track, and lowering it changes only its volume', async () => {
+    const user = userEvent.setup()
+    mixPage(1)
+    await tryPart(user, flac('Dm87 5 Bass.flac'), 1)
+    expect(trackLabels()).toEqual(['Volume for v1 · Player 1', 'Volume for Dm87 5 Bass.flac'])
+
+    await user.click(within(await mixer()).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Stop mix' })
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume for Dm87 5 Bass.flac' }), { target: { value: '20' } })
+    expect(ctx().gains.map((g) => g.gain.value)).toEqual([1, 0.2])
+  })
+
+  it('never makes the Your mix file a mixer track', async () => {
+    const user = userEvent.setup()
+    mixPage(3)
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    expect(trackLabels()).toEqual(['Volume for v3 · Player 3'])
+  })
+
+  it('plays v2 and the picked demo part together without uploading or fetching the part', async () => {
+    const user = userEvent.setup()
+    const { fetch } = mixPage(2)
+    await tryPart(user, flac('demo part.flac'), 2)
+    expect(trackLabels()).toEqual(['Volume for v2 · Player 2', 'Volume for demo part.flac'])
+
+    await user.click(within(await mixer()).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Stop mix' })
+
+    expect(ctx().sources).toHaveLength(2)
+    expect(uploads(fetch)).toHaveLength(0)
+    const fetched = fetch.mock.calls.map(([url]) => String(url))
+    expect(fetched.filter((url) => !url.startsWith('/api/') && url !== 'https://s3/r2')).toEqual([])
+  })
+
+  it('replaces the part when another is picked, stopping playback', async () => {
+    const user = userEvent.setup()
+    const { fetch } = mixPage(1)
+    await tryPart(user, flac('first.flac'), 1)
+    await user.click(within(await mixer()).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Stop mix' })
+
+    await tryPart(user, flac('second.flac'), 1)
+
+    expect(trackLabels()).toEqual(['Volume for v1 · Player 1', 'Volume for second.flac'])
+    expect(await screen.findByRole('button', { name: 'Play mix' })).toBeEnabled()
+    for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+    expect(uploads(fetch)).toHaveLength(0)
   })
 })
