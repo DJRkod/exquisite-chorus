@@ -48,15 +48,22 @@ export interface ProjectDetailErrors {
   bpm?: string
 }
 
+/**
+ * The BPM as it will be saved: undefined when left blank, NaN when the text is
+ * not a number (`1e`, `-`), so validation reports it instead of dropping it.
+ */
+export function bpmOf(d: ProjectDetails): number | undefined {
+  const text = d.bpm.trim()
+  return text ? Number(text) : undefined
+}
+
 export function validateDetails(d: ProjectDetails): ProjectDetailErrors {
   const errors: ProjectDetailErrors = {}
   const title = d.title.trim()
   if (!title) errors.title = TITLE_REQUIRED
   else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
-  if (d.bpm.trim()) {
-    const bpm = Number(d.bpm)
-    if (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX) errors.bpm = BPM_INVALID
-  }
+  const bpm = bpmOf(d)
+  if (bpm !== undefined && (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) errors.bpm = BPM_INVALID
   return errors
 }
 
@@ -94,11 +101,10 @@ export function detailsFromProject(p: ProjectDto): ProjectDetails {
  * one, so the saved project matches the form exactly.
  */
 export function updateFromDetails(d: ProjectDetails): UpdateProjectRequest {
-  const bpm = d.bpm.trim()
   return {
     title: d.title.trim(),
     description: d.description.trim() || null,
-    bpm: bpm ? Number(bpm) : null,
+    bpm: bpmOf(d) ?? null,
     musicalKey: musicalKey(d),
     genres: d.genres,
     genreNote: otherNote(d.genres, d.genreNote) || null,

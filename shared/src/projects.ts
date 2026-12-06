@@ -110,8 +110,6 @@ export interface CreateContributionRequest extends ContributionLevels {
   /** Existing version to branch from; omit to use the highest published version. */
   baseVersion?: number
   skillsAdded?: Skill[]
-  /** Skills requested for the next version; omit to keep the existing needs. */
-  needs?: Skill[]
 }
 
 /** PATCH /api/projects/:id: omit unchanged fields; null clears optional tags. */

@@ -169,24 +169,20 @@ describe('project descriptions', () => {
     expect(cleared.body.data).toMatchObject({ moods: [], moodNote: null })
   })
 
-  it('keeps the descriptions of needs a contribution keeps', async () => {
+  it('leaves needs and their descriptions alone when a contribution sends needs', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
     const { agent: player } = await signedIn()
-    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)
-    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
+    const project = (await agent.get(`/api/projects/${id}`).expect(200)).body.data
+    expect(project).toMatchObject({ currentVersion: 2, needs: ['Other Woodwinds', 'Bass'], needNotes: { 'Other Woodwinds': 'oboe' } })
   })
 
-  it('drops a need description when the need goes, through PATCH or a contribution', async () => {
+  it('drops a need description when PATCH removes the need', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
     const patched = await agent.patch(`/api/projects/${id}`).send({ needs: ['Bass'] }).expect(200)
     expect(patched.body.data.needNotes).toEqual({})
-
-    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
-    const { agent: player } = await signedIn()
-    await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
-    expect((await Project.findById(other).lean())!.needNotes).toBeFalsy()
   })
 
   it('loads a project saved before descriptions existed', async () => {

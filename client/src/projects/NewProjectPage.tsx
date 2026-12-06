@@ -4,14 +4,19 @@
 // recordings flow) and then creates the project with that recording attached.
 // A failed step retries from where it stopped: a confirmed recording is never
 // uploaded twice.
+//
+// Each step is its own history entry (?step=details, ?step=review), so browser
+// Back and Forward walk the steps. Typed details are kept for the tab (see
+// newProjectDraft) and leaving with unsaved work asks first.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
 import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
@@ -21,18 +26,35 @@ import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
   EMPTY_PROJECT_DETAILS,
+  bpmOf,
   musicalKey,
   otherNote,
   validateDetails,
   type ProjectDetailErrors,
   type ProjectDetails,
 } from './projectDetails.ts'
+import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
 import './newProjectPage.css'
 
 export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
 export const NEEDS_REQUIRED = 'Pick at least one part it needs.'
+export const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'
+export const LEAVE_PROMPT =
+  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'
 
 type Step = 'track' | 'details' | 'review' | 'published'
+
+/** The step the address asks for; the first step has no ?step. */
+function requestedStep(step: string | null): Step {
+  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'
+}
+
+const stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)
+
+/** Marks a history entry this page pushed, so its own Back can go back to it. */
+interface StepState {
+  pushedByPage?: boolean
+}
 
 interface Track extends Take {
   name: string
@@ -58,6 +80,11 @@ type Publish =
   | { phase: 'creating' }
   | { phase: 'error'; message: string; sessionExpired: boolean }
 
+// Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
+// or by readDraft in its field order), so their keys serialize in the same order.
+const EMPTY_JSON = JSON.stringify(EMPTY_DETAILS)
+const isEmpty = (d: Details) => JSON.stringify(d) === EMPTY_JSON
+
 function validate(d: Details): DetailErrors {
   const errors: DetailErrors = validateDetails(d)
   if (d.needs.length === 0) errors.needs = NEEDS_REQUIRED
@@ -71,13 +98,14 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
   const key = musicalKey(d)
   const genreNote = otherNote(d.genres, d.genreNote)
   const moodNote = otherNote(d.moods, d.moodNote)
+  const bpm = bpmOf(d)
   return {
     title: d.title.trim(),
     needs: d.needs,
     ...(Object.keys(needNotes).length ? { needNotes } : {}),
     ...(recordingId ? { recordingId } : {}),
     ...(description ? { description } : {}),
-    ...(d.bpm.trim() ? { bpm: Number(d.bpm) } : {}),
+    ...(bpm === undefined ? {} : { bpm }),
     ...(key ? { musicalKey: key } : {}),
     ...(d.genres.length ? { genres: d.genres } : {}),
     ...(genreNote ? { genreNote } : {}),
@@ -90,11 +118,20 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
 const orList = (skills: readonly string[]) => skills.join(' or ')
 
 export default function NewProjectPage() {
-  const [step, setStep] = useState<Step>('track')
+  const { user } = useAuth()
+  // RequireAuth renders this page only for a signed-in user.
+  const userId = user?.id ?? ''
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+
+  const [restored] = useState(() => readDraft(userId, EMPTY_DETAILS))
   const [track, setTrack] = useState<Track | null>(null)
   const [trackNotice, setTrackNotice] = useState<string | null>(null)
+  // A draft came back but its file could not, so the file must be picked again.
+  const [repick, setRepick] = useState(restored !== null)
   const [preparing, setPreparing] = useState(false)
-  const [details, setDetails] = useState<Details>(EMPTY_DETAILS)
+  const [details, setDetails] = useState<Details>(restored ?? EMPTY_DETAILS)
   const [errors, setErrors] = useState<DetailErrors>({})
   const [publish, setPublish] = useState<Publish>({ phase: 'idle' })
   const [published, setPublished] = useState<ProjectDto | null>(null)
@@ -104,9 +141,34 @@ export default function NewProjectPage() {
   const recordingId = useRef<string | null>(null)
   // Where the upload resumes after a failure (see saveTake).
   const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
+  // Set before the first await of a publish, so a second click in the same
+  // frame (before `busy` re-renders) can't start a second upload and project.
+  const publishing = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const mounted = useRef(true)
   const firstRender = useRef(true)
+
+  const requested = requestedStep(searchParams.get('step'))
+  const invalid = validate(details)
+  const [lastRequested, setLastRequested] = useState(requested)
+  if (requested !== lastRequested) {
+    setLastRequested(requested)
+    // Leaving the published screen (Start another project, or browser Back)
+    // lets go of the project, so the page is a fresh, empty first step.
+    if (lastRequested === 'published') setPublished(null)
+    // Forward to a review the details no longer pass shows why.
+    if (requested === 'review') setErrors(invalid)
+  }
+
+  // The step to show: the project just published, else what the address asks
+  // for, unless the page can't show it: a later step needs the file, and the
+  // review needs valid details.
+  let step: Step = requested
+  if (published) step = 'published'
+  else if (requested === 'published' || (requested !== 'track' && !track)) step = 'track'
+  else if (requested === 'review' && Object.keys(invalid).length > 0) step = 'details'
+
+  const unsaved = track !== null || !isEmpty(details)
 
   useEffect(() => {
     mounted.current = true
@@ -114,6 +176,12 @@ export default function NewProjectPage() {
       mounted.current = false
     }
   }, [])
+
+  // Bring the address in line with the step shown, in place, so Back doesn't
+  // return to a step the page can't show.
+  useEffect(() => {
+    if (step !== requested) navigate({ search: stepSearch(step) }, { replace: true })
+  }, [step, requested, navigate])
 
   // Move focus to each new step's heading so screen readers announce it.
   useEffect(() => {
@@ -124,7 +192,49 @@ export default function NewProjectPage() {
     heading.current?.focus()
   }, [step])
 
+  // Keep the details for this tab, so a refresh doesn't lose them.
+  useEffect(() => {
+    if (isEmpty(details)) clearDraft(userId)
+    else saveDraft(userId, details)
+  }, [details, userId])
+
+  // Ask before leaving the page with unsaved work. Moving between the steps
+  // stays on the page, and the redirect after signing out is never held up
+  // (the draft is still there on signing back in).
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      unsaved && nextLocation.pathname !== currentLocation.pathname && nextLocation.pathname !== '/signin',
+  )
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm(LEAVE_PROMPT)) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+
+  // A refresh, closing the tab or a typed address: the browser asks in its own words.
+  useEffect(() => {
+    if (!unsaved) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [unsaved])
+
   const busy = publish.phase === 'uploading' || publish.phase === 'finalizing' || publish.phase === 'creating'
+
+  function goTo(next: Step) {
+    navigate({ search: stepSearch(next) }, { state: { pushedByPage: true } satisfies StepState })
+  }
+
+  /** Shows a step in place of the current history entry. */
+  function replaceWith(step: Step) {
+    navigate({ search: stepSearch(step) }, { replace: true })
+  }
+
+  /** The on-page Back and Edit: undo this page's own step, or replace it. */
+  function goBackTo(previous: Step) {
+    if ((location.state as StepState | null)?.pushedByPage) navigate(-1)
+    else replaceWith(previous)
+  }
 
   function update<K extends keyof Details>(key: K, value: Details[K]) {
     setDetails((d) => ({ ...d, [key]: value }))
@@ -146,6 +256,7 @@ export default function NewProjectPage() {
     const durationMs = await measureDuration(file)
     if (!mounted.current) return
     setPreparing(false)
+    setRepick(false)
     // A new file needs a new upload.
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
@@ -156,6 +267,8 @@ export default function NewProjectPage() {
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
     setTrack(null)
+    // A failure belonged to the old file; the next one starts fresh.
+    if (!publishing.current) setPublish({ phase: 'idle' })
   }
 
   // ---- step 2: details ----
@@ -165,21 +278,30 @@ export default function NewProjectPage() {
     const found = validate(details)
     setErrors(found)
     if (Object.keys(found).length > 0) return
-    setPublish({ phase: 'idle' })
-    setStep('review')
+    // The publish state is left alone: an attempt still running, or one that
+    // failed while the user was on this step, shows on the review.
+    goTo('review')
   }
 
   // ---- step 3: publish ----
 
   async function handlePublish() {
-    if (!track || busy) return
+    if (!track || publishing.current) return
+    publishing.current = true
+    try {
+      await publishOnce(track)
+    } finally {
+      publishing.current = false
+    }
+  }
 
+  async function publishOnce(picked: Track) {
     let id = recordingId.current
     if (!id) {
       const from = resumeFrom.current
       setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
       try {
-        const saved = await saveTake(track, from, {
+        const saved = await saveTake(picked, from, {
           onProgress: (percent) => mounted.current && setPublish({ phase: 'uploading', percent }),
           onFinalizing: () => mounted.current && setPublish({ phase: 'finalizing' }),
         })
@@ -202,10 +324,16 @@ export default function NewProjectPage() {
     setPublish({ phase: 'creating' })
     try {
       const project = await createProject(toRequest(details, id))
+      // Forget the draft even if the user has already left the page, so it
+      // can't come back and be published a second time.
+      clearDraft(userId)
       if (!mounted.current) return
+      // Nothing is left unsaved, so leaving afterwards doesn't ask. The
+      // address follows to ?step=published.
+      clearTrack()
+      setDetails(EMPTY_DETAILS)
       setPublished(project)
       setPublish({ phase: 'idle' })
-      setStep('published')
     } catch (err) {
       if (!mounted.current) return
       const expired = err instanceof ApiError && err.status === 401
@@ -217,14 +345,9 @@ export default function NewProjectPage() {
     }
   }
 
+  /** Leaves the published screen for an empty first step. */
   function startOver() {
-    clearTrack()
-    setDetails(EMPTY_DETAILS)
-    setErrors({})
-    setPublish({ phase: 'idle' })
-    setPublished(null)
-    setTrackNotice(null)
-    setStep('track')
+    replaceWith('track')
   }
 
   // ---- render ----
@@ -256,7 +379,7 @@ export default function NewProjectPage() {
     const rows: [string, string | null, string?][] = [
       ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
       ['Title', details.title.trim()],
-      ['BPM', details.bpm.trim() || null],
+      ['BPM', bpmOf(details)?.toString() ?? null],
       ['Key', key],
       ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
       ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
@@ -299,7 +422,7 @@ export default function NewProjectPage() {
           </div>
         )}
         <div className="np-actions">
-          <button type="button" className="btn" disabled={busy} onClick={() => setStep('details')}>
+          <button type="button" className="btn" disabled={busy} onClick={() => goBackTo('details')}>
             Edit
           </button>
           {!(publish.phase === 'error' && publish.sessionExpired) && (
@@ -320,29 +443,33 @@ export default function NewProjectPage() {
           Describe it
         </h1>
         <p className="hint">Only the title and what it needs are required. Tags help the right people find it.</p>
+        {busy && <p role="status">Your project is being published, so the details can't change right now.</p>}
         <form onSubmit={handleReview} noValidate>
-          <ProjectDetailsFields
-            id="np"
-            value={details}
-            onChange={(change) => setDetails((d) => ({ ...d, ...change }))}
-            errors={errors}
-          >
-            <SkillPicker
-              id="np-needs"
-              legend="What does it need?"
-              hint="Musicians who play these see your project in their feed."
-              value={details.needs}
-              onChange={(needs) => update('needs', needs)}
-              notes={details.needNotes}
-              onNotesChange={(notes) => update('needNotes', notes)}
-              error={errors.needs}
-            />
-
-            <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
-          </ProjectDetailsFields>
+          {/* While publishing, what was sent is what gets saved, so edits wait. */}
+          <fieldset className="np-fields" disabled={busy}>
+            <ProjectDetailsFields
+              id="np"
+              value={details}
+              onChange={(change) => setDetails((d) => ({ ...d, ...change }))}
+              errors={errors}
+            >
+              <SkillPicker
+                id="np-needs"
+                legend="What does it need?"
+                hint="Musicians who play these see your project in their feed."
+                value={details.needs}
+                onChange={(needs) => update('needs', needs)}
+                notes={details.needNotes}
+                onNotesChange={(notes) => update('needNotes', notes)}
+                error={errors.needs}
+              />
+  
+              <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
+            </ProjectDetailsFields>
+          </fieldset>
 
           <div className="np-actions">
-            <button type="button" className="btn" onClick={() => setStep('track')}>
+            <button type="button" className="btn" onClick={() => goBackTo('track')}>
               Back
             </button>
             <button type="submit" className="btn primary">
@@ -361,13 +488,14 @@ export default function NewProjectPage() {
         Start a project
       </h1>
       <p className="hint">Upload the unfinished track. It can be rough: a voice memo, a loop, a demo.</p>
+      {repick && !track && <p role="status">{REPICK_NOTICE}</p>}
       {track ? (
         <div className="np-track">
           <span>
             {track.name}
             {formatDuration(track.durationMs) && ` · ${formatDuration(track.durationMs)}`}
           </span>
-          <button type="button" className="btn" onClick={clearTrack}>
+          <button type="button" className="btn" disabled={busy} onClick={clearTrack}>
             Remove
           </button>
         </div>
@@ -385,7 +513,7 @@ export default function NewProjectPage() {
         </p>
       )}
       <div className="np-actions">
-        <button type="button" className="btn primary" disabled={!track} onClick={() => setStep('details')}>
+        <button type="button" className="btn primary" disabled={!track} onClick={() => goTo('details')}>
           Continue
         </button>
       </div>

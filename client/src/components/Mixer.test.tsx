@@ -42,6 +42,14 @@ describe('Mixer', () => {
     expect(screen.getByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
   })
 
+  it('reads each volume as a percentage', () => {
+    render(<Mixer tracks={[V1]} />)
+    const slider = screen.getByRole('slider', { name: `Volume for ${V1.label}` })
+    expect(slider).toHaveAttribute('aria-valuetext', '100%')
+    fireEvent.change(slider, { target: { value: '80' } })
+    expect(slider).toHaveAttribute('aria-valuetext', '80%')
+  })
+
   it('names every slider and mute button after its track', () => {
     render(<Mixer tracks={[V1, BASS]} />)
     for (const label of [V1.label, BASS.label]) {

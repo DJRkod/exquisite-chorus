@@ -6,8 +6,6 @@ import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shar
 import type { ReactNode } from 'react'
 import TagPicker from '../components/TagPicker.tsx'
 import {
-  BPM_MAX,
-  BPM_MIN,
   DESCRIPTION_MAX,
   TITLE_MAX,
   type KeyMode,
@@ -48,11 +46,9 @@ export default function ProjectDetailsFields({ id, value, onChange, errors, chil
           <label htmlFor={`${id}-bpm`}>BPM</label>
           <input
             id={`${id}-bpm`}
-            type="number"
+            // Text, not type="number": a number input hides text it can't
+            // read (1e, -) as an empty value, so the error would be skipped.
             inputMode="numeric"
-            min={BPM_MIN}
-            max={BPM_MAX}
-            step={1}
             value={value.bpm}
             aria-invalid={errors.bpm ? true : undefined}
             aria-describedby={errors.bpm ? `${id}-bpm-error` : undefined}

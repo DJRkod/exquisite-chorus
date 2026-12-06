@@ -269,7 +269,7 @@ describe('original audio attachment', () => {
 })
 
 describe('project contributions', () => {
-  it('publishes the next mix and updates requested skills and history', async () => {
+  it('publishes the next mix and history, leaving the project needs as they were', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
     const original = await recordingFor(alice.email)
@@ -279,7 +279,7 @@ describe('project contributions', () => {
     const mix = await recordingFor(bob.email)
     const submitted = await contributor.post(path).send({ recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }).expect(201)
     expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob' })
-    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Vocals'] })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Drums', 'Bass'] })
     const history = await owner.get(path).expect(200)
     expect(history.body.data.map((v: {version: number}) => v.version)).toEqual([2, 1])
     expect(history.body.data.map((v: {recordingId: string}) => v.recordingId)).toEqual([mix.id, original.id])
@@ -311,7 +311,6 @@ describe('project contributions', () => {
     await contributor.post(path).send({ note: '  ' }).expect(400)
     await contributor.post(path).send({ note: 'x'.repeat(501) }).expect(400)
     await contributor.post(path).send({ note: 'Lyrics', baseVersion: 0 }).expect(400)
-    await contributor.post(path).send({ note: 'Lyrics', needs: ['Triangle'] }).expect(400)
     await contributor.post(path).send({ recordingId: foreign.id }).expect(404)
     await contributor.post(path).send({ recordingId: pending.id }).expect(409)
     await contributor.get('/api/projects/bad/contributions').expect(400)
@@ -641,7 +640,7 @@ describe('branching history and version approvals', () => {
       { version: 5, parentVersion: 4 }, { version: 4, parentVersion: 2 },
       { version: 3, parentVersion: 1 }, { version: 2, parentVersion: 1 }, { version: 1, parentVersion: null },
     ])
-    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 5, needs: ['Bass'] })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 5, needs: ['Drums', 'Bass'] })
   })
 
   it('rejects malformed or nonexistent parents and invalid skills without claiming audio', async () => {
