@@ -1,8 +1,23 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import CreditsFooter from './CreditsFooter.tsx'
+
+const MAIN_ID = 'main-content'
+
+/**
+ * Moves focus past the header to the page's <main>. Each page renders its own
+ * <main>, so the link gives it the id and tabIndex it needs when used.
+ */
+function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  const main = document.querySelector('main')
+  if (!main) return
+  main.id = MAIN_ID
+  main.tabIndex = -1
+  main.focus()
+}
 
 /** The signed-in shell: header with the main navigation, the user's name (to edit skills), and Sign out. */
 export default function Layout() {
@@ -20,6 +35,9 @@ export default function Layout() {
 
   return (
     <>
+      <a className="skip-link" href={`#${MAIN_ID}`} onClick={skipToContent}>
+        Skip to content
+      </a>
       <header className="app-header">
         <div className="app-header-inner">
           <span className="app-name">

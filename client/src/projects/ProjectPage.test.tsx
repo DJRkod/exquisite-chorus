@@ -121,6 +121,34 @@ describe('ProjectPage', () => {
     expect(screen.getByRole('button', { name: /^v9 by Player 9$/ })).toBeInTheDocument()
   })
 
+  it('keeps keyboard focus on the approve button through the toggle', async () => {
+    const user = userEvent.setup()
+    let settle = () => {}
+    const reply = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    const { fetch } = page('/projects/p1', {
+      'DELETE /api/projects/p1/contributions/9/approval': async () => {
+        await reply
+        return { status: 204 }
+      },
+    })
+    await card()
+    screen.getByRole('button', { name: 'Unapprove v9' }).focus()
+    await user.keyboard('{Enter}')
+    // While the request is out, the button stays focused and ignores presses.
+    const pending = screen.getByRole('button', { name: 'Approve v9' })
+    expect(pending).toHaveFocus()
+    expect(pending).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Enter}')
+    settle()
+    const done = await screen.findByRole('button', { name: 'Approve v9' })
+    await waitFor(() => expect(done).not.toHaveAttribute('aria-disabled'))
+    expect(done).toHaveFocus()
+    expect(done).toHaveAttribute('aria-pressed', 'false')
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/9/approval'))).toHaveLength(1)
+  })
+
   it('undoes an approval the server refuses', async () => {
     const user = userEvent.setup()
     page('/projects/p1?v=3', { 'PUT /api/projects/p1/contributions/3/approval': envelope(500, 'Server error') })

@@ -37,6 +37,26 @@ it('lists exactly Feed, Start a project, My projects and Friends in the header',
   expect(within(nav).getByRole('link', { name: 'My projects' })).toHaveAttribute('aria-current', 'page')
 })
 
+it('starts the tab order with a skip link that moves focus to the page content', async () => {
+  const user = userEvent.setup()
+  renderApp('/friends', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
+    'GET /api/friends': envelope(200, 'OK', []),
+  })
+  await screen.findByRole('banner')
+  await user.tab()
+  const skip = screen.getByRole('link', { name: 'Skip to content' })
+  expect(skip).toHaveFocus()
+  await user.keyboard('{Enter}')
+  const main = screen.getByRole('main')
+  expect(main).toHaveFocus()
+  expect(main).toHaveAttribute('id', 'main-content')
+  expect(skip).toHaveAttribute('href', '#main-content')
+  // The next Tab lands in the page, not back in the header.
+  await user.tab()
+  expect(main).toContainElement(document.activeElement as HTMLElement)
+})
+
 it('goes back through browser history to the previous page', async () => {
   const { router } = renderApp('/', {
     'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
