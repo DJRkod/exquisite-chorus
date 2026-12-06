@@ -24,6 +24,9 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
   const owner = project.ownerDisplayName ?? 'Someone'
   // Every skill that fits one of yours, so a Woodwinds need counts for a saxophonist.
   const fits = matchingSkills(skills)
+  // The parts you play come first; each group keeps the project's own order.
+  const played = project.needs.filter((need) => fits.includes(need))
+  const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
   return (
     <article className="card feed-card" aria-labelledby={titleId}>
       <div className="feed-card-top">
@@ -41,10 +44,11 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
           Needs
         </span>
         <ul className="chips" aria-labelledby={`${titleId}-needs`}>
-          {project.needs.map((need) => {
-            const hit = fits.includes(need)
+          {needs.map((need) => {
+            const hit = played.includes(need)
             return (
               <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
+                {hit && <span aria-hidden="true">✓</span>}
                 <SkillIcon skill={need} />
                 {withNote(need, project.needNotes?.[need])}
                 {hit && <span> · You play this</span>}
