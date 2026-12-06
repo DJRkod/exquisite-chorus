@@ -9,6 +9,7 @@ import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
+import { withMix } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
 beforeEach(() => {
@@ -103,7 +104,7 @@ const shoegaze = {
 describe('project descriptions', () => {
   it('saves need, genre and mood descriptions and returns them in detail and list', async () => {
     const { agent } = await signedIn()
-    const created = await agent.post('/api/projects').send(shoegaze).expect(201)
+    const created = await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)
     expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genres: ['Other'], genreNote: 'Shoegaze', moods: ['Other'], moodNote: 'Hazy' })
     const detail = await agent.get(`/api/projects/${created.body.data.id}`).expect(200)
     expect(detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
@@ -113,21 +114,21 @@ describe('project descriptions', () => {
 
   it('rejects a genre or mood description without the Other choice', async () => {
     const { agent } = await signedIn()
-    await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock'] }).expect(400)
-    await agent.post('/api/projects').send({ ...shoegaze, moods: undefined }).expect(400)
-    await agent.post('/api/projects').send({ ...shoegaze, moods: [] }).expect(400)
-    await agent.post('/api/projects').send({ ...shoegaze, genreNote: 'x'.repeat(41) }).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...shoegaze, genres: ['Rock'] })).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...shoegaze, moods: undefined })).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...shoegaze, moods: [] })).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...shoegaze, genreNote: 'x'.repeat(41) })).expect(400)
   })
 
   it('accepts a genre description alongside Other and other genres', async () => {
     const { agent } = await signedIn()
-    const created = await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock', 'Other'] }).expect(201)
+    const created = await agent.post('/api/projects').send(await withMix(agent, { ...shoegaze, genres: ['Rock', 'Other'] })).expect(201)
     expect(created.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
   })
 
   it('clears a genre description when Other leaves the genres, and judges a lone description against the stored genres', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)).body.data.id
     const kept = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock', 'Other'] }).expect(200)
     expect(kept.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
     const changed = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock'] }).expect(200)
@@ -147,7 +148,7 @@ describe('project descriptions', () => {
 
   it('replaces, clears and validates need descriptions on a version needs edit, keeping those of kept needs', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)).body.data.id
     const path = `/api/projects/${id}/contributions/1/needs`
     const kept = await agent.put(path).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
     expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
@@ -162,7 +163,7 @@ describe('project descriptions', () => {
 
   it('sets, clears and checks a mood description the same way as a genre one', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send({ title: 'Mood', needs: ['Bass'] }).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withMix(agent, { title: 'Mood', needs: ['Bass'] })).expect(201)).body.data.id
     const set = await agent.patch(`/api/projects/${id}`).send({ moods: ['Other'], moodNote: 'Hazy' }).expect(200)
     expect(set.body.data).toMatchObject({ moods: ['Other'], moodNote: 'Hazy' })
     const blank = await agent.patch(`/api/projects/${id}`).send({ moodNote: '' }).expect(200)
@@ -174,23 +175,23 @@ describe('project descriptions', () => {
 
   it('leaves needs and their descriptions alone when a contribution sends needs', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)).body.data.id
     const { agent: player } = await signedIn()
-    const v2 = await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)
+    const v2 = await player.post(`/api/projects/${id}/contributions`).send(await withMix(player, { note: 'Bass line', needs: ['Other Woodwinds'] })).expect(201)
     expect(v2.body.data).toMatchObject({ needs: ['Other Woodwinds'], needNotes: { 'Other Woodwinds': 'oboe' } })
     expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
   })
 
   it('drops a need description when the need goes, through a needs edit or a new version', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)).body.data.id
     const edited = await agent.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'] }).expect(200)
     expect(edited.body.data.needNotes).toEqual({})
     expect((await Project.findById(id).lean())!.needNotes).toBeFalsy()
 
-    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const other = (await agent.post('/api/projects').send(await withMix(agent, shoegaze)).expect(201)).body.data.id
     const { agent: player } = await signedIn()
-    const v2 = await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)
+    const v2 = await player.post(`/api/projects/${other}/contributions`).send(await withMix(player, { note: 'Bass line', needs: ['Drums'] })).expect(201)
     expect(v2.body.data.needNotes).toEqual({})
     expect((await Contribution.findOne({ project: other, version: 2 }).lean())!.needNotes).toBeFalsy()
   })
@@ -207,8 +208,8 @@ describe('project descriptions', () => {
 describe('descriptions never change matching', () => {
   it('shows a cellist a project needing Other Strings described as viola', async () => {
     const { agent: owner } = await signedIn()
-    await owner.post('/api/projects').send({ title: 'Viola wanted', needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } }).expect(201)
-    await owner.post('/api/projects').send({ title: 'Violin wanted', needs: ['Violin'] }).expect(201)
+    await owner.post('/api/projects').send(await withMix(owner, { title: 'Viola wanted', needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } })).expect(201)
+    await owner.post('/api/projects').send(await withMix(owner, { title: 'Violin wanted', needs: ['Violin'] })).expect(201)
     const { agent: cellist } = await signedIn(cello)
     const feed = await cellist.get('/api/projects?matched=true').expect(200)
     expect(feed.body.data.map((p: { title: string }) => p.title)).toEqual(['Viola wanted'])
@@ -216,9 +217,9 @@ describe('descriptions never change matching', () => {
 
   it('records the entry without its description when a cellist contributes', async () => {
     const { agent: owner } = await signedIn()
-    const id = (await owner.post('/api/projects').send({ title: 'Strings', needs: ['Other Strings'] }).expect(201)).body.data.id
+    const id = (await owner.post('/api/projects').send(await withMix(owner, { title: 'Strings', needs: ['Other Strings'] })).expect(201)).body.data.id
     const { agent: cellist } = await signedIn(cello)
-    const res = await cellist.post(`/api/projects/${id}/contributions`).send({ note: 'Cello part', skillsAdded: ['Other Strings'] }).expect(201)
+    const res = await cellist.post(`/api/projects/${id}/contributions`).send(await withMix(cellist, { note: 'Cello part', skillsAdded: ['Other Strings'] })).expect(201)
     expect(res.body.data.skillsAdded).toEqual(['Other Strings'])
     expect(JSON.stringify(res.body.data)).not.toMatch(/cello"/)
   })

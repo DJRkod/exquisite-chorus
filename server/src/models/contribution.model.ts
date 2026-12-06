@@ -34,8 +34,10 @@ export interface ContributionFields extends ContributionLevels {
   needNotes?: StoredNotes
   /** What changed in this version, e.g. 'Added brushed drums'. */
   note?: string
-  /** The Recording behind this version, once an upload is attached. */
+  /** The audio mix behind this version; absent on versions that carry only MIDI or text files. */
   recording?: Types.ObjectId
+  /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */
+  attachments?: Types.ObjectId[]
   createdAt: Date
   updatedAt: Date
 }
@@ -67,6 +69,7 @@ const contributionSchema = new Schema<ContributionFields>(
     ai: { type: String, enum: [...LEVEL_SCALES.ai] },
     note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
+    attachments: { type: [{ type: Schema.Types.ObjectId, ref: 'Recording' }], default: undefined },
   },
   {
     timestamps: true,
@@ -84,6 +87,9 @@ contributionSchema.index({ project: 1, version: 1 }, { unique: true })
 
 // Backs the My projects list of a user's versions on other projects.
 contributionSchema.index({ contributor: 1, createdAt: -1 })
+
+// Finds the version that links an attachment, to decide who may open it.
+contributionSchema.index({ attachments: 1 }, { sparse: true })
 
 export const Contribution = model<ContributionFields>('Contribution', contributionSchema)
 

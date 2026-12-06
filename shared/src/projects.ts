@@ -1,6 +1,7 @@
 // Project and contribution request/response shapes for the
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
+import type { AttachmentKind } from './recordings.js'
 import type { AiLevel, EffectsLevel, PostProcessingLevel, Skill, SkillNotes } from './vocabulary.js'
 
 export type ProjectStatus = 'open' | 'closed'
@@ -89,8 +90,13 @@ export interface ContributionDto {
   ai?: AiLevel | null
   /** What changed, e.g. 'Added brushed drums'. */
   note: string | null
-  /** The recording behind this version, once the upload is confirmed. */
+  /** The version's audio mix; null on versions that carry only MIDI or text files, and on older note-only versions. */
   recordingId: string | null
+  /**
+   * MIDI and text files sent with this version, in the order sent. Present on
+   * a project's version list and on create responses; empty when there are none.
+   */
+  attachments?: AttachmentDto[]
   /**
    * Only on a project's version list: whether the recording's declared type is
    * lossless. False when there is no recording.
@@ -98,6 +104,16 @@ export interface ContributionDto {
   losslessAudio?: boolean
   /** ISO 8601. */
   createdAt: string
+}
+
+/** A MIDI or text file on a version. Its name is shown to everyone, unlike an audio mix's. */
+export interface AttachmentDto {
+  /** A recording id: fetch the file through GET /api/recordings/:id/playback-url. */
+  id: string
+  kind: AttachmentKind
+  name: string | null
+  /** Bytes. */
+  size: number | null
 }
 
 /** A version the signed-in user added to someone else's project (GET /api/contributions?mine=true). */
@@ -112,8 +128,10 @@ export interface MyContributionDto extends ContributionDto {
  */
 export interface CreateProjectRequest extends ContributionLevels {
   title: string
-  /** ID returned by the recording upload and confirmation flow. */
-  recordingId?: string
+  /** The original track: an audio recording from the upload and confirmation flow. */
+  recordingId: string
+  /** MIDI and text recordings to attach to version 1. */
+  attachmentIds?: string[]
   description?: string
   bpm?: number
   musicalKey?: string
@@ -132,7 +150,10 @@ export interface CreateProjectRequest extends ContributionLevels {
 /** POST /api/projects/:id/contributions body. Omit a level to leave it not stated. */
 export interface CreateContributionRequest extends ContributionLevels {
   note?: string
+  /** The audio mix. Required unless every attachment's kind matches an added part (see mayOmitMix). */
   recordingId?: string
+  /** MIDI and text recordings to attach, in display order. */
+  attachmentIds?: string[]
   /** Existing version to branch from; omit to use the highest published version. */
   baseVersion?: number
   skillsAdded?: Skill[]

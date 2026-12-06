@@ -26,13 +26,14 @@ it('shows the groups in order, each named by its heading, with its skills in ord
   }
 })
 
-it('lists Samples in the Electronic group, after Synth and Turntables', () => {
+it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables', () => {
   render(<SkillPicker id="t" legend="Your skills" value={[]} onChange={() => {}} />)
   const electronic = screen.getByRole('group', { name: 'Electronic' })
   expect(within(electronic).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual([
     'Synth',
     'Turntables',
     'Samples',
+    'MIDI',
   ])
 })
 

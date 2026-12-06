@@ -20,6 +20,7 @@ import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
 import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
+import { withMix } from './fixtures.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
@@ -173,6 +174,7 @@ describe('POST /api/recordings/:id/confirm', () => {
     expect(res.body.data).toEqual({
       id,
       ownerId: userId,
+      kind: 'audio',
       status: 'ready',
       contentType: 'audio/mp4',
       size: 5 * 1024 * 1024,
@@ -655,7 +657,7 @@ describe('GET /api/recordings/:id/playback-url', () => {
     const app = makeApp()
     const { agent: owner } = await signedIn(app, alice)
     const { agent: other } = await signedIn(app, bob)
-    const created = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'] }).expect(201)
+    const created = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
     const project = new mongoose.Types.ObjectId(created.body.data.id as string)
     const id = await readyRecording(other)
     // Mid-submission: the version is saved and the recording claimed, but the
@@ -1008,5 +1010,148 @@ describe('the leftover sweep', () => {
     const sweepAt = (await Recording.findById(id))!.sweepAt!.getTime()
     expect(sweepAt - Date.now()).toBeGreaterThan(48 * HOUR - 60_000)
     expect(sweepAt - Date.now()).toBeLessThanOrEqual(48 * HOUR)
+  })
+})
+
+describe('MIDI and text files', () => {
+  /** A minimal hand-built Standard MIDI File: header, then one track with middle C on and off. */
+  const MIDI_HEAD = Uint8Array.from([
+    ...Buffer.from('MThd'), 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0,
+    ...Buffer.from('MTrk'), 0, 0, 0, 13, 0x00, 0x90, 0x3c, 0x64, 0x83, 0x60, 0x80, 0x3c, 0x00, 0x00, 0xff, 0x2f, 0x00,
+  ])
+  const PNG_HEAD = Uint8Array.from([0x89, ...Buffer.from('PNG'), 0x0d, 0x0a, 0x1a, 0x0a])
+  const TEXT_TYPE = 'text/plain; charset=utf-8'
+
+  async function presignKind(agent: request.Agent, kind: string, size = 2000, contentType?: string) {
+    const res = await agent.post('/api/recordings').send({ kind, size, ...(contentType ? { contentType } : {}) }).expect(201)
+    return res.body.data as { recordingId: string; fields: Record<string, string> }
+  }
+
+  /** Uploads and confirms a file of `kind` whose stored bytes are `head`; returns its id. */
+  async function readyFile(agent: request.Agent, kind: 'midi' | 'text', head: Uint8Array | string) {
+    const { recordingId } = await presignKind(agent, kind)
+    mockStoredObject(2000, kind === 'midi' ? 'audio/midi' : TEXT_TYPE, head)
+    await agent.post(`/api/recordings/${recordingId}/confirm`).send({}).expect(200)
+    return recordingId
+  }
+
+  it('signs a MIDI upload for audio/midi up to 1 MiB, whatever type the browser sent', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { recordingId, fields } = await presignKind(agent, 'midi', 3000, 'audio/x-midi')
+    expect(fields['Content-Type']).toBe('audio/midi')
+    const policy = decodePolicy(fields)
+    expect(policy.conditions).toContainEqual(['content-length-range', 1, 1024 * 1024])
+    expect(policy.conditions).toContainEqual(['eq', '$Content-Type', 'audio/midi'])
+    expect(await Recording.findById(recordingId).lean()).toMatchObject({ kind: 'midi', contentType: 'audio/midi' })
+  })
+
+  it('signs a text upload for UTF-8 plain text up to 100 KiB', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { fields } = await presignKind(agent, 'text', 100 * 1024)
+    expect(fields['Content-Type']).toBe(TEXT_TYPE)
+    expect(decodePolicy(fields).conditions).toContainEqual(['content-length-range', 1, 100 * 1024])
+  })
+
+  it.each([
+    ['a text file of 100 KiB and 1 byte', { kind: 'text', size: 100 * 1024 + 1 }],
+    ['a MIDI file over 1 MiB', { kind: 'midi', size: 1024 * 1024 + 1 }],
+    ['an unknown kind', { kind: 'pdf', size: 1000, contentType: 'audio/mp4' }],
+  ])('refuses %s with 400', async (_name, body) => {
+    const { agent } = await signedIn(makeApp())
+    expect((await agent.post('/api/recordings').send(body)).status).toBe(400)
+    expect(await Recording.countDocuments()).toBe(0)
+  })
+
+  it('confirms a MIDI upload whose bytes are MIDI', async () => {
+    const { agent } = await signedIn(makeApp())
+    const id = await readyFile(agent, 'midi', MIDI_HEAD)
+    const doc = await Recording.findById(id).lean()
+    expect(doc).toMatchObject({ status: 'ready', kind: 'midi', format: 'midi' })
+  })
+
+  it('confirms a text upload whose bytes are UTF-8 text, and returns its kind', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { recordingId } = await presignKind(agent, 'text')
+    mockStoredObject(2000, TEXT_TYPE, 'Verse 1\nla la la\n')
+    const res = await agent.post(`/api/recordings/${recordingId}/confirm`).send({}).expect(200)
+    expect(res.body.data).toMatchObject({ kind: 'text', status: 'ready', contentType: TEXT_TYPE })
+  })
+
+  it.each([
+    ['a "MIDI" upload whose bytes are a PNG', 'midi', 'audio/midi', PNG_HEAD, /MIDI/],
+    ['a "text" upload containing NUL bytes', 'text', TEXT_TYPE, 'lyrics\u0000\u0000binary', /text/],
+    ['a "text" upload whose bytes are MIDI', 'text', TEXT_TYPE, MIDI_HEAD, /text/],
+    ['a MIDI upload stored with another content type', 'midi', 'text/plain', MIDI_HEAD, /MIDI/],
+  ])('rejects %s with 422 and deletes the pending object', async (_name, kind, storedType, head, message) => {
+    const { agent } = await signedIn(makeApp())
+    const { recordingId } = await presignKind(agent, kind)
+    const pendingKey = (await Recording.findById(recordingId))!.pendingKey
+    mockStoredObject(2000, storedType, head)
+    const res = await agent.post(`/api/recordings/${recordingId}/confirm`).send({})
+    expect(res.status).toBe(422)
+    expect(res.body.message).toMatch(message)
+    expect((await Recording.findById(recordingId))?.status).toBe('rejected')
+    expect(s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)).toEqual([pendingKey])
+    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)
+  })
+
+  it('rejects a text file that grew past 100 KiB before confirm', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { recordingId } = await presignKind(agent, 'text')
+    mockStoredObject(100 * 1024 + 1, TEXT_TYPE, 'lyrics')
+    expect((await agent.post(`/api/recordings/${recordingId}/confirm`).send({})).status).toBe(422)
+  })
+
+  it('still refuses a MIDI file sent as audio', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent, 'audio/midi', 2000)
+    mockStoredObject(2000, 'audio/midi', MIDI_HEAD)
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(422)
+    expect(res.body.message).toMatch(/audio/)
+  })
+
+  it('lists only audio: MIDI and text files never appear in the recordings list', async () => {
+    const { agent } = await signedIn(makeApp())
+    await readyFile(agent, 'midi', MIDI_HEAD)
+    await readyFile(agent, 'text', 'lyrics')
+    mockStoredObject(1000, 'audio/mp4')
+    const { id: audio } = await presign(agent)
+    await agent.post(`/api/recordings/${audio}/confirm`).send({}).expect(200)
+
+    const res = await agent.get('/api/recordings').expect(200)
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual([audio])
+    expect(res.body.data[0].kind).toBe('audio')
+  })
+
+  it('treats a recording stored before kinds existed as audio', async () => {
+    const { agent } = await signedIn(makeApp())
+    mockStoredObject(1000, 'audio/mp4')
+    const { id } = await presign(agent)
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    await Recording.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $unset: { kind: '' } })
+
+    const res = await agent.get('/api/recordings').expect(200)
+    expect(res.body.data.map((r: { id: string; kind: string }) => [r.id, r.kind])).toEqual([[id, 'audio']])
+  })
+
+  it("plays another user's attachment once a published version links it, and 404 before", async () => {
+    const app = makeApp()
+    const { agent: owner } = await signedIn(app, alice)
+    const { agent: other } = await signedIn(app, bob)
+    const midi = await readyFile(owner, 'midi', MIDI_HEAD)
+    expect((await other.get(`/api/recordings/${midi}/playback-url`)).status).toBe(404)
+
+    const project = new mongoose.Types.ObjectId()
+    await Recording.updateOne({ _id: midi }, { $set: { project } })
+    await mongoose.connection.collection('projects').insertOne({ _id: project, currentVersion: 2 })
+    await Contribution.create({
+      project,
+      contributor: new mongoose.Types.ObjectId(),
+      version: 2,
+      parentVersion: 1,
+      attachments: [new mongoose.Types.ObjectId(midi)],
+    })
+    expect((await other.get(`/api/recordings/${midi}/playback-url`)).status).toBe(200)
   })
 })

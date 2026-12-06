@@ -1,9 +1,10 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { AttachmentDto, ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
 import { INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { mayOmitMix, MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
@@ -12,7 +13,7 @@ import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
 import { field, flag, HttpError, isRecord, respond } from '../http.js'
 import { releaseDaily, reserveDaily } from '../limits/dailyLimit.js'
-import { Contribution, NOTE_MAX, ORIGINAL_TRACK_NOTE, toContributionDto } from '../models/contribution.model.js'
+import { Contribution, NOTE_MAX, ORIGINAL_TRACK_NOTE, toContributionDto, type ContributionFields } from '../models/contribution.model.js'
 import {
   BPM_MAX,
   BPM_MIN,
@@ -23,7 +24,7 @@ import {
   tagList,
   toProjectDto,
 } from '../models/project.model.js'
-import { Recording } from '../recordings/recording.model.js'
+import { ATTACHMENT_KIND, AUDIO_KIND, Recording } from '../recordings/recording.model.js'
 import { sweepIn, SWEEP_UNUSED_MS } from '../recordings/sweep.js'
 import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
@@ -77,11 +78,13 @@ function optionalTagList(body: unknown, name: string, allowed: readonly string[]
   return [...new Set(value as string[])]
 }
 
-function parseCreateProject(body: unknown): CreateProjectRequest {
+function parseCreateProject(body: unknown): CreateProjectRequest & { attachmentIds: string[] } {
   const title = parseTitle(field(body, 'title'))
 
   const needs = parseNeeds(field(body, 'needs'))
   const recordingId = optionalRecordingId(body)
+  if (recordingId === undefined) throw new HttpError(400, 'A new project needs its original track: upload it first')
+  const attachmentIds = parseAttachmentIds(body)
   const description = optionalText(body, 'description', DESCRIPTION_MAX)
   const musicalKey = optionalTag(body, 'musicalKey', MUSICAL_KEYS)
   const genres = optionalTagList(body, 'genres', GENRES) ?? []
@@ -99,7 +102,8 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
   return {
     title,
     needs,
-    ...(recordingId === undefined ? {} : { recordingId }),
+    recordingId,
+    attachmentIds,
     ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm: bpm as number }),
     ...(musicalKey === undefined ? {} : { musicalKey }),
@@ -125,19 +129,34 @@ function parseNeedList(value: unknown): Skill[] {
   return [...new Set(value)] as Skill[]
 }
 
+const isRecordingId = (value: unknown): value is string => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value)
+
 function optionalRecordingId(body: unknown): string | undefined {
   const value = field(body, 'recordingId')
   if (value === undefined) return undefined
-  if (typeof value !== 'string' || !/^[a-f\d]{24}$/i.test(value)) {
-    throw new HttpError(400, 'Invalid recording id')
-  }
+  if (!isRecordingId(value)) throw new HttpError(400, 'Invalid recording id')
   return value
 }
 
-function parseContribution(body: unknown): CreateContributionRequest {
+/**
+ * MIDI and text recording ids, each once, in the order sent. No count limit of
+ * its own: each must be the caller's own unused upload, which the daily upload
+ * limit already bounds.
+ */
+function parseAttachmentIds(body: unknown): string[] {
+  const value = field(body, 'attachmentIds')
+  if (value === undefined) return []
+  if (!Array.isArray(value) || !value.every(isRecordingId)) {
+    throw new HttpError(400, 'attachmentIds must be a list of recording ids')
+  }
+  return [...new Set(value.map((id) => id.toLowerCase()))]
+}
+
+function parseContribution(body: unknown): CreateContributionRequest & { attachmentIds: string[] } {
   const note = optionalText(body, 'note', NOTE_MAX)
   const recordingId = optionalRecordingId(body)
-  if (!note && !recordingId) throw new HttpError(400, 'Upload a recording or provide a contribution note')
+  const attachmentIds = parseAttachmentIds(body)
+  if (!recordingId && attachmentIds.length === 0) throw new HttpError(400, MIX_REQUIRED)
   const baseVersion = field(body, 'baseVersion')
   if (baseVersion !== undefined && (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 1)) {
     throw new HttpError(400, 'baseVersion must be a positive whole number')
@@ -154,6 +173,7 @@ function parseContribution(body: unknown): CreateContributionRequest {
   return {
     ...(note ? { note } : {}),
     ...(recordingId === undefined ? {} : { recordingId }),
+    attachmentIds,
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
     ...(rawNeeds === undefined ? {} : { needs: parseNeedList(rawNeeds) }),
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
@@ -161,18 +181,72 @@ function parseContribution(body: unknown): CreateContributionRequest {
 }
 
 // Atomically claim a ready recording. A user can only attach their own
-// confirmed audio, and a recording can belong to only one submitted version.
-async function claimRecording(id: string, owner: Types.ObjectId, project: Types.ObjectId): Promise<Types.ObjectId> {
+// confirmed files, and a recording can belong to only one submitted version.
+// `as` says which slot it fills: the audio mix, or a MIDI or text attachment.
+async function claimRecording(id: string, owner: Types.ObjectId, project: Types.ObjectId, as: 'mix' | 'attachment'): Promise<Types.ObjectId> {
   const owned = await Recording.findOne({ _id: id, owner }).lean()
   if (!owned) throw new HttpError(404, 'Recording not found')
-  if (owned.status !== 'ready' || !owned.key) throw new HttpError(409, 'Confirm the audio upload before submitting it')
+  const isAudio = (owned.kind ?? 'audio') === 'audio'
+  if (as === 'mix' && !isAudio) throw new HttpError(409, 'The mix must be an audio recording; send MIDI and text files as attachments')
+  if (as === 'attachment' && isAudio) throw new HttpError(409, 'Only MIDI and text files can be attached; send audio as the mix')
+  if (owned.status !== 'ready' || !owned.key) throw new HttpError(409, 'Confirm the upload before submitting it')
   const claimed = await Recording.findOneAndUpdate(
-    { _id: id, owner, status: 'ready', project: { $exists: false } },
+    { _id: id, owner, status: 'ready', project: { $exists: false }, kind: as === 'mix' ? AUDIO_KIND : ATTACHMENT_KIND },
     { $set: { project } },
     { returnDocument: 'after' },
   )
   if (!claimed) throw new HttpError(409, 'Recording already attached to a project')
   return claimed._id
+}
+
+/**
+ * Claims the mix, then each attachment in order, into `claimed` as it goes, so
+ * a failure part way leaves exactly what this request holds for the caller to
+ * release. Never a blanket release by project: another version of the same
+ * project holds its own files under the same project.
+ */
+async function claimFiles(
+  input: { recordingId?: string; attachmentIds: string[] },
+  owner: Types.ObjectId,
+  project: Types.ObjectId,
+  claimed: Types.ObjectId[],
+): Promise<{ recording?: Types.ObjectId; attachments: Types.ObjectId[] }> {
+  let recording: Types.ObjectId | undefined
+  if (input.recordingId) {
+    recording = await claimRecording(input.recordingId, owner, project, 'mix')
+    claimed.push(recording)
+  }
+  const attachments: Types.ObjectId[] = []
+  for (const id of input.attachmentIds) {
+    const attachment = await claimRecording(id, owner, project, 'attachment')
+    claimed.push(attachment)
+    attachments.push(attachment)
+  }
+  return { recording, attachments }
+}
+
+/**
+ * The kinds of the caller's own attachments, for the mix rule; 404 when one
+ * is not theirs. Claiming checks the rest (ready, unused, right kind).
+ */
+async function attachmentKinds(ids: string[], owner: Types.ObjectId): Promise<string[]> {
+  if (ids.length === 0) return []
+  const found = await Recording.find({ _id: { $in: ids }, owner }, { kind: 1 }).lean()
+  if (found.length !== ids.length) throw new HttpError(404, 'Recording not found')
+  return found.map((rec) => rec.kind ?? 'audio')
+}
+
+/** Each version's attachments in the order sent, from one query. */
+async function attachmentsByVersion(versions: Pick<ContributionFields, 'attachments'>[]): Promise<(version: Pick<ContributionFields, 'attachments'>) => AttachmentDto[]> {
+  const ids = versions.flatMap((version) => version.attachments ?? [])
+  const recs = ids.length ? await Recording.find({ _id: { $in: ids } }, { kind: 1, name: 1, size: 1 }).lean() : []
+  const byId = new Map(recs.map((rec) => [String(rec._id), rec]))
+  return (version) =>
+    (version.attachments ?? []).flatMap((id) => {
+      const rec = byId.get(String(id))
+      if (!rec || (rec.kind !== 'midi' && rec.kind !== 'text')) return []
+      return [{ id: String(rec._id), kind: rec.kind, name: rec.name ?? null, size: rec.size ?? null }]
+    })
 }
 
 async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
@@ -182,6 +256,19 @@ async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<
 
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 }, $set: { sweepAt: sweepIn(SWEEP_UNUSED_MS) } })
+}
+
+/**
+ * Lets go of every file a failed send claimed. Each release runs whatever
+ * happens to the others, so one database error cannot leave the rest
+ * attached to a version that does not exist, and the send's own error is
+ * the one the caller sees.
+ */
+async function releaseClaimed(claimed: Types.ObjectId[], project: Types.ObjectId): Promise<void> {
+  const results = await Promise.allSettled(claimed.map((id) => releaseRecording(id, project)))
+  for (const [i, result] of results.entries()) {
+    if (result.status === 'rejected') console.error(`Could not release recording ${String(claimed[i])}.`, result.reason)
+  }
 }
 
 // PATCH accepts only editable fields. Null clears optional metadata, while
@@ -259,14 +346,14 @@ export function projectsRouter(): Router {
   })
 
   router.post('/projects', async (req, res) => {
-    const { recordingId, ...input } = parseCreateProject(req.body)
+    const { recordingId, attachmentIds, ...input } = parseCreateProject(req.body)
     const levels = parseLevels(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })
     const usage = await reserveDaily(owner, 'publish')
-    let recording: Types.ObjectId | undefined
+    const claimed: Types.ObjectId[] = []
     try {
-      if (recordingId) recording = await claimRecording(recordingId, owner, project._id)
+      const { recording, attachments } = await claimFiles({ recordingId, attachmentIds }, owner, project._id, claimed)
       await Contribution.create({
         project: project._id,
         contributor: owner,
@@ -278,14 +365,15 @@ export function projectsRouter(): Router {
         ...(input.needNotes ? { needNotes: input.needNotes } : {}),
         note: ORIGINAL_TRACK_NOTE,
         ...levels,
-        ...(recording ? { recording } : {}),
+        recording,
+        ...(attachments.length ? { attachments } : {}),
       })
       await project.save()
     } catch (err) {
       // Compensate if any write fails; the current test DB is standalone.
       await Project.deleteOne({ _id: project._id })
       await Contribution.deleteMany({ project: project._id })
-      if (recording) await releaseRecording(recording, project._id)
+      await releaseClaimed(claimed, project._id)
       await releaseDaily(usage)
       throw err
     }
@@ -461,10 +549,14 @@ export function projectsRouter(): Router {
     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
     const needs = effectiveNeeds(project, versions)
-    const lossless = await losslessRecordings(versions.map((version) => version.recording))
+    const [lossless, attachmentsOf] = await Promise.all([
+      losslessRecordings(versions.map((version) => version.recording)),
+      attachmentsByVersion(versions),
+    ])
     respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
       ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
       losslessAudio: lossless.has(String(version.recording)),
+      attachments: attachmentsOf(version),
     })))
   })
 
@@ -488,6 +580,9 @@ export function projectsRouter(): Router {
     // version changes, beyond storing the needs older versions derive.
     const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!
     const skillsAdded = input.skillsAdded ?? []
+    if (!input.recordingId && !mayOmitMix(skillsAdded, await attachmentKinds(input.attachmentIds, contributor))) {
+      throw new HttpError(400, MIX_REQUIRED)
+    }
     const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)
     const needs: VersionNeeds = {
       needs: needList,
@@ -510,13 +605,12 @@ export function projectsRouter(): Router {
       ...(input.note ? { note: input.note } : {}),
     })
     const usage = await reserveDaily(contributor, 'publish')
-    let recording: Types.ObjectId | undefined
+    const claimed: Types.ObjectId[] = []
     let saved = false
     try {
-      if (input.recordingId) {
-        recording = await claimRecording(input.recordingId, contributor, id)
-        contribution.recording = recording
-      }
+      const { recording, attachments } = await claimFiles(input, contributor, id, claimed)
+      contribution.recording = recording
+      if (attachments.length) contribution.attachments = attachments
       try {
         await contribution.save()
       } catch (err) {
@@ -535,12 +629,16 @@ export function projectsRouter(): Router {
       }
     } catch (err) {
       if (saved) await Contribution.deleteOne({ _id: contribution._id })
-      if (recording) await releaseRecording(recording, id)
+      await releaseClaimed(claimed, id)
       await releaseDaily(usage)
       throw err
     }
     await refreshNeedsSummary(id)
-    respond<ContributionDto>(res, 201, 'Contribution created', toContributionDto(contribution, req.user!.displayName, needs))
+    const attachmentsOf = await attachmentsByVersion([contribution])
+    respond<ContributionDto>(res, 201, 'Contribution created', {
+      ...toContributionDto(contribution, req.user!.displayName, needs),
+      attachments: attachmentsOf(contribution),
+    })
   })
 
   // A version's needs belong to its author (version 1's is the owner), so

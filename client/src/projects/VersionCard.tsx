@@ -4,8 +4,9 @@ import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
-import { approvedLabel, timeAgo, who } from './format.ts'
+import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
+import VersionAttachments from './VersionAttachments.tsx'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
 import type { MixPart } from './versionTree.ts'
 
@@ -26,6 +27,8 @@ export interface VersionCardProps {
   message: string | null
   onTogglePlay: () => void
   onDownload: () => void
+  /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
+  recordingUrl: (recordingId: string) => Promise<string>
   /** Absent when this project cannot take a new part (the demo). */
   onAddPart?: () => void
   onToggleApprove: () => void
@@ -37,11 +40,16 @@ export interface VersionCardProps {
   style?: React.CSSProperties
 }
 
-/** The open version in full: details, Play, Download, and the owner's Approve. */
+/**
+ * The open version in full: details, its MIDI and text files, Play and
+ * Download for its mix, and the owner's Approve. A version without a mix has
+ * no Play or Download, and says what it carries instead.
+ */
 const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
   const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
   const v = `v${node.version}`
   const noRecording = node.recordingId === null
+  const attachments = node.attachments ?? []
   const meta = [
     timeAgo(node.createdAt),
     parentVersion !== null ? `built on v${parentVersion}` : null,
@@ -106,6 +114,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         onSave={props.onSaveNeeds}
       />
       {node.note && <p className="vc-note">{node.note}</p>}
+      <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
 
       <div className="vc-actions">
         {props.onAddPart && (
@@ -114,27 +123,28 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </button>
         )}
         <div className="vc-row">
-          <button
-            type="button"
-            className="btn"
-            onClick={props.onTogglePlay}
-            disabled={noRecording}
-            aria-busy={playState === 'loading' || undefined}
-            aria-describedby={noRecording ? `norec-${node.version}` : undefined}
-          >
-            {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
-            {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={props.onDownload}
-            disabled={noRecording || props.downloading}
-            aria-busy={props.downloading || undefined}
-            aria-describedby={noRecording ? `norec-${node.version}` : undefined}
-          >
-            {props.downloading ? 'Downloading…' : 'Download'}
-          </button>
+          {!noRecording && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={props.onTogglePlay}
+                aria-busy={playState === 'loading' || undefined}
+              >
+                {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
+                {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={props.onDownload}
+                disabled={props.downloading}
+                aria-busy={props.downloading || undefined}
+              >
+                {props.downloading ? 'Downloading…' : 'Download'}
+              </button>
+            </>
+          )}
           {isOwner && (
             // aria-disabled, not disabled: a disabled button drops keyboard
             // focus to the page, and this one changes label as it toggles.
@@ -150,11 +160,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
             </button>
           )}
         </div>
-        {noRecording && (
-          <p className="vc-hint" id={`norec-${node.version}`}>
-            No recording yet
-          </p>
-        )}
+        {noRecording && <p className="vc-hint">{noAudioNote(attachments)}</p>}
         {props.message && <p className="vc-message">{props.message}</p>}
       </div>
     </article>

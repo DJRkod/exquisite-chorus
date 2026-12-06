@@ -147,11 +147,9 @@ export const unapproveVersion = (id: string, version: number) => request<void>('
 export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
   request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)
 
-// Projects (contract: docs/api.md, added with the projects API). The server attaches a
-// confirmed recording as version 1 when `recordingId` is sent.
-export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
-
-export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+// Projects (contract: docs/api.md, added with the projects API). The server attaches the
+// confirmed recording `recordingId` as version 1.
+export const createProject = (input: CreateProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
 /** Owner only: changes the sent fields (null clears a tag) and replies with the updated project. */
 export const updateProject = (id: string, input: UpdateProjectRequest) =>
   request<ProjectDto>('PATCH', projectPath(id), input)

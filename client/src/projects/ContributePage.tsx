@@ -1,10 +1,12 @@
 // "Upload your mix": a musician sends the whole song with their part added,
-// built on the version they chose on the project page. The upload follows
-// Start a project (presign → S3 → confirm, resumable), then the contribution
-// is created with that recording. A failed send retries without re-uploading.
-// On success the page turns into the "sent" confirmation.
+// built on the version they chose on the project page, and any MIDI or text
+// files. A version that adds MIDI or Lyrics may carry only those files and no
+// mix (see mayOmitMix). The uploads follow Start a project (presign → S3 →
+// confirm, resumable), mix first, then each file; then the contribution is
+// created with them. A failed send retries without re-uploading anything
+// confirmed. On success the page turns into the "sent" confirmation.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { MAX_UPLOAD_MB, MIX_REQUIRED, mayOmitMix } from '@exquisite-chorus/shared/recordings'
 import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
@@ -14,6 +16,7 @@ import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProj
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import AttachmentPicker from '../components/AttachmentPicker.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import Mixer from '../components/Mixer.tsx'
@@ -27,8 +30,10 @@ import {
   SaveError,
   saveTake,
   SESSION_EXPIRED,
+  type PickedAttachment,
   type SaveFrom,
 } from '../recordings/upload.ts'
+import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { uploadType } from '../recordings/uploadType.ts'
 import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
@@ -38,6 +43,8 @@ import './contributePage.css'
 export const NOTE_MAX = 500
 export const NEED_FILE = 'Choose your mix file to send it.'
 export const NEED_SKILL = 'Pick what you added.'
+export const NEED_MIX = `${MIX_REQUIRED}.`
+
 
 interface Mix extends Take {
   name: string
@@ -54,6 +61,8 @@ type Send =
   | { phase: 'idle' }
   | { phase: 'uploading'; percent: number }
   | { phase: 'finalizing' }
+  /** A MIDI or text file; index counts from 0. */
+  | { phase: 'uploadingFile'; index: number; count: number; percent: number }
   | { phase: 'sending' }
   | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
 
@@ -75,6 +84,8 @@ export default function ContributePage() {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [mix, setMix] = useState<Mix | null>(null)
+  const uploads = useAttachmentUploads()
+  const { files } = uploads
   const [fileNotice, setFileNotice] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   // null until the project loads; then the needs the user plays.
@@ -197,7 +208,7 @@ export default function ContributePage() {
           <Icon name="check" />
         </span>
         <h1 ref={sentHeading} tabIndex={-1}>
-          Your mix is on its way to {owner ?? 'the owner'}
+          Your {mix ? 'mix' : 'version'} is on its way to {owner ?? 'the owner'}
         </h1>
         <p className="muted">
           {owner ?? 'The owner'} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
@@ -221,8 +232,16 @@ export default function ContributePage() {
   const filled = remainingNeeds(baseNeeds, chosen)
   const newNeeds = [...filled.filter((n) => !removedNeeds.includes(n)), ...addedNeeds.filter((n) => !filled.includes(n))]
   const newNotes = needNotes ?? baseNode.needNotes ?? {}
-  const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
-  const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null
+  const busy =
+    send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'uploadingFile' || send.phase === 'sending'
+  const missing =
+    !mix && files.length === 0
+      ? NEED_FILE
+      : chosen.length === 0
+        ? NEED_SKILL
+        : !mix && !mayOmitMix(chosen, files.map((f) => f.kind))
+          ? NEED_MIX
+          : null
 
   function changeNeeds(next: Skill[]) {
     const ticked = next.filter((n) => !newNeeds.includes(n))
@@ -274,6 +293,12 @@ export default function ContributePage() {
     mixTracks.push({ id: tryPart.id, label: file.name, load: () => file.arrayBuffer() })
   }
 
+  function changeFiles(next: PickedAttachment[]) {
+    // Changed files need a new upload; a confirmed mix is kept.
+    uploads.change(next)
+    setSend({ phase: 'idle' })
+  }
+
   function clearMix() {
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
@@ -282,26 +307,34 @@ export default function ContributePage() {
   }
 
   async function handleSend() {
-    if (!mix || chosen.length === 0 || busy || sending.current) return
+    if (missing !== null || busy || sending.current) return
     sending.current = true
     try {
-      await sendOnce(mix)
+      await sendOnce(mix, files)
     } finally {
       sending.current = false
     }
   }
 
-  async function sendOnce(picked: Mix) {
-    let recording = recordingId.current
-    if (!recording) {
-      const from = resumeFrom.current
-      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
-      const limit = from.step === 'upload' ? await publishLimitMessage() : null
+  async function sendOnce(picked: Mix | null, attached: PickedAttachment[]) {
+    const mixLeft = picked !== null && !recordingId.current
+    // Ask about the daily limit before an upload that starts from scratch,
+    // not before one that only has a confirm left.
+    const firstStep = mixLeft ? resumeFrom.current.step : uploads.nextStep(attached)
+    if (firstStep === 'upload') {
+      setSend(mixLeft ? { phase: 'uploading', percent: 0 } : { phase: 'uploadingFile', index: 0, count: attached.length, percent: 0 })
+      const limit = await publishLimitMessage()
       if (!mounted.current) return
       if (limit) {
         setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })
         return
       }
+    }
+
+    let recording = recordingId.current
+    if (picked && !recording) {
+      const from = resumeFrom.current
+      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
       try {
         const saved = await saveTake(picked, from, {
           onProgress: (percent) => mounted.current && setSend({ phase: 'uploading', percent }),
@@ -324,11 +357,22 @@ export default function ContributePage() {
       if (!mounted.current) return
     }
 
+    const uploaded = await uploads.upload(attached, ({ index, count, percent }) =>
+      mounted.current && setSend({ phase: 'uploadingFile', index, count, percent }),
+    )
+    if (!mounted.current) return
+    if ('message' in uploaded) {
+      setSend({ phase: 'error', message: uploaded.message, sessionExpired: uploaded.sessionExpired, retry: true })
+      return
+    }
+    const fileIds = uploaded.ids
+
     setSend({ phase: 'sending' })
     const trimmed = visibleText(note)
     try {
       const created = await createContribution(project.id, {
-        recordingId: recording,
+        ...(recording ? { recordingId: recording } : {}),
+        ...(fileIds.length > 0 ? { attachmentIds: fileIds } : {}),
         baseVersion: base,
         skillsAdded: chosen,
         needs: newNeeds,
@@ -387,7 +431,20 @@ export default function ContributePage() {
           )}
         </div>
 
+        <AttachmentPicker
+          id="ct-files"
+          label={
+            <>
+              MIDI and text files <span className="muted">(optional)</span>
+            </>
+          }
+          files={files}
+          onChange={changeFiles}
+          disabled={busy}
+        />
+
         <Mixer tracks={mixTracks}>
+          {!baseTrack && <p className="hint">v{base} has no audio to play, so only the part you try plays here.</p>}
           <div className="ct-try-row">
             <label className="btn ct-try">
               Try a part over v{base}
@@ -447,7 +504,8 @@ export default function ContributePage() {
         <p role="status">
           {send.phase === 'uploading' && `Uploading your mix… ${send.percent}%`}
           {send.phase === 'finalizing' && 'Finishing the upload…'}
-          {send.phase === 'sending' && `Sending your mix to ${owner ?? 'the owner'}…`}
+          {send.phase === 'uploadingFile' && `Uploading file ${send.index + 1} of ${send.count}… ${send.percent}%`}
+          {send.phase === 'sending' && `Sending your ${mix ? 'mix' : 'version'} to ${owner ?? 'the owner'}…`}
         </p>
         {send.phase === 'error' && (
           <div>
@@ -471,7 +529,7 @@ export default function ContributePage() {
               aria-describedby={missing ? 'ct-send-hint' : undefined}
               onClick={handleSend}
             >
-              Send mix to {owner ?? 'the owner'}
+              {mix ? 'Send mix' : 'Send'} to {owner ?? 'the owner'}
             </button>
           )
         )}

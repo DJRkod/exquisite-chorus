@@ -64,6 +64,11 @@
   font-weight: 600;
 }
 
+/* The optional MIDI and text files, below the track on step 1. */
+.new-project .attachment-picker {
+  margin-top: 16px;
+}
+
 .np-actions {
   display: flex;
   flex-wrap: wrap;

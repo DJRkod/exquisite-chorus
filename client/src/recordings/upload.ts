@@ -1,9 +1,9 @@
 // Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
 // straight to S3 with progress, then confirm with the measured duration.
 // Each step can be resumed: a failed confirm retries confirm alone.
-import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+import type { AttachmentKind, CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
 import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { audioContextClass } from './playback.ts'
@@ -16,6 +16,12 @@ export const EMPTY_FILE = 'That file is empty. Pick another one.'
 export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
 export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
 export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
+export const MIDI_NOT_AUDIO = 'That’s a MIDI file. Add it under MIDI and text files instead.'
+export const TEXT_NOT_AUDIO = 'That’s a text file. Add it under MIDI and text files instead.'
+export const NOT_MIDI = 'That isn’t a MIDI file.'
+export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMITS.text.label}.`
+export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
+export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
 const METADATA_TIMEOUT_MS = 4_000
 /** S3 upload timeout: 120 s plus 30 s per MB, so a stalled upload fails instead of hanging. */
 const UPLOAD_BASE_TIMEOUT_MS = 120_000
@@ -25,24 +31,59 @@ function uploadTimeoutMs(bytes: number): number {
   return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
 }
 
+/** The first bytes to sniff, or null when the file can't be read. */
+async function readHead(file: Blob): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  } catch {
+    // For example a file moved or deleted after it was picked.
+    return null
+  }
+}
+
 /**
  * A message to show, or null when the file may be uploaded. The contents are
  * checked too, so a text file renamed `.wav` is refused; the server checks
- * the stored file the same way.
+ * the stored file the same way. A MIDI or text file is pointed to the MIDI
+ * and text picker.
  */
 export async function checkAudioFile(file: Blob): Promise<string | null> {
-  if (!file.type.startsWith('audio/')) return NOT_AUDIO
-  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
+  const audioType = file.type.startsWith('audio/')
+  // Other types are refused unread, except text and untyped files, which may be lyrics or MIDI.
+  if (!audioType && file.type !== '' && !file.type.startsWith('text/')) return NOT_AUDIO
+  if (file.size > MAX_UPLOAD_BYTES) return audioType ? TOO_LARGE : NOT_AUDIO
   if (file.size < 1) return EMPTY_FILE
-  let head: Uint8Array
-  try {
-    head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
-  } catch {
-    // For example a file moved or deleted after it was picked.
-    return UNREADABLE
+  const head = await readHead(file)
+  if (!head) return UNREADABLE
+  const kind = sniffFile(head)?.kind
+  if (kind === 'midi') return MIDI_NOT_AUDIO
+  if (kind === 'text') return TEXT_NOT_AUDIO
+  return audioType && kind === 'audio' ? null : NOT_AUDIO
+}
+
+/** A MIDI or text file picked to attach to a version beside its mix. */
+export interface PickedAttachment {
+  file: File
+  kind: AttachmentKind
+}
+
+/**
+ * The file's kind when it may be attached, else a message to show. The
+ * contents decide the kind; the name only words the message, so lyrics
+ * saved as `.mid` pass as text and an image renamed `.mid` is refused.
+ */
+export async function checkAttachmentFile(file: File): Promise<{ kind: AttachmentKind } | { error: string }> {
+  if (file.size < 1) return { error: EMPTY_FILE }
+  const head = await readHead(file)
+  if (!head) return { error: UNREADABLE }
+  const kind = sniffFile(head)?.kind
+  if (kind === 'midi' || kind === 'text') {
+    if (file.size <= UPLOAD_LIMITS[kind].bytes) return { kind }
+    return { error: kind === 'midi' ? MIDI_TOO_LARGE : NOT_TEXT }
   }
-  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
-  return null
+  if (/\.midi?$/i.test(file.name)) return { error: NOT_MIDI }
+  if (/\.txt$/i.test(file.name)) return { error: NOT_TEXT }
+  return { error: NOT_ATTACHMENT }
 }
 
 export interface MeasureDeps {
@@ -201,13 +242,23 @@ export interface SaveDeps extends PostDeps {
  * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
  * A picked file's name goes with the presign request; a recorded take has none.
  */
-export async function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+  return uploadRecording(take, from, deps)
+}
+
+/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */
+async function uploadRecording(
+  take: Take & { name?: string; kind?: AttachmentKind },
+  from: SaveFrom,
+  deps: SaveDeps,
+): Promise<RecordingDto> {
   let recordingId: string
   if (from.step === 'confirm') {
     recordingId = from.recordingId
   } else {
     try {
       const target = await createUpload({
+        ...(take.kind ? { kind: take.kind } : {}),
         contentType: take.contentType,
         size: take.blob.size,
         ...(take.name ? { name: take.name } : {}),
@@ -235,4 +286,71 @@ export async function saveTake(take: Take & { name?: string }, from: SaveFrom, d
     }
     throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
   }
+}
+
+/** Where uploadAttachments starts: the files already confirmed, then the next file's step. */
+export interface AttachmentsFrom {
+  confirmed: readonly string[]
+  next: SaveFrom
+}
+
+/** A fresh start: no file confirmed yet. */
+export const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
+
+export class AttachmentUploadError extends Error {
+  /** Pass back to uploadAttachments, with the same files, to carry on from the file that failed. */
+  readonly resume: AttachmentsFrom
+  readonly sessionExpired: boolean
+
+  constructor(message: string, resume: AttachmentsFrom, sessionExpired = false) {
+    super(message)
+    this.resume = resume
+    this.sessionExpired = sessionExpired
+    this.name = 'AttachmentUploadError'
+  }
+}
+
+export interface AttachmentProgress {
+  /** The file being uploaded, counted from 0. */
+  index: number
+  count: number
+  /** Percent of that file's bytes sent, 0–100. */
+  percent: number
+}
+
+export interface AttachmentDeps {
+  onProgress?: (progress: AttachmentProgress) => void
+  XHR?: typeof XMLHttpRequest
+}
+
+/**
+ * Uploads and confirms the files one at a time, in order, and returns their
+ * recording ids in the same order. Rejects with an AttachmentUploadError
+ * whose `resume` skips the files already confirmed, and the failed file's
+ * upload too once its bytes are in S3.
+ */
+export async function uploadAttachments(
+  files: readonly PickedAttachment[],
+  from: AttachmentsFrom = NO_FILES_CONFIRMED,
+  { onProgress, XHR }: AttachmentDeps = {},
+): Promise<string[]> {
+  const confirmed = [...from.confirmed]
+  let next = from.next
+  for (let index = confirmed.length; index < files.length; index++) {
+    const { file, kind } = files[index]
+    // A file resumed at confirm sends no bytes; say which file it is all the same.
+    if (next.step === 'confirm') onProgress?.({ index, count: files.length, percent: 100 })
+    try {
+      const saved = await uploadRecording({ blob: file, kind, contentType: ATTACHMENT_CONTENT_TYPES[kind], name: file.name }, next, {
+        XHR,
+        onProgress: (percent) => onProgress?.({ index, count: files.length, percent }),
+      })
+      confirmed.push(saved.id)
+    } catch (err) {
+      if (!(err instanceof SaveError)) throw err
+      throw new AttachmentUploadError(err.message, { confirmed: [...confirmed], next: err.resume }, err.sessionExpired)
+    }
+    next = { step: 'upload' }
+  }
+  return confirmed
 }

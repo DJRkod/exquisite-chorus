@@ -142,6 +142,7 @@ function renderCard(props: Partial<VersionCardProps> = {}) {
     message: null,
     onTogglePlay: vi.fn(),
     onDownload: vi.fn(),
+    recordingUrl: vi.fn(),
     onAddPart: vi.fn(),
     onToggleApprove: vi.fn(),
     elements: [],
@@ -177,11 +178,11 @@ describe('VersionCard', () => {
     expect(screen.getByText('Approved by Maya')).toBeInTheDocument()
   })
 
-  it('disables Play and Download without a recording', () => {
+  it('has no Play or Download without a recording, and says so', () => {
     renderCard()
-    expect(screen.getByRole('button', { name: 'Play v3' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Play v3' })).toHaveAccessibleDescription('No recording yet')
+    expect(screen.queryByRole('button', { name: 'Play v3' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
+    expect(screen.getByText('No recording yet')).toBeInTheDocument()
   })
 
   it('shows loading and playing states', () => {

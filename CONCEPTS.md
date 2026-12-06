@@ -5,9 +5,9 @@
 ## Recordings and projects
 
 ### Recording
-One audio file a musician uploaded, owned by that musician and stored outside the database.
+One file a musician uploaded, owned by that musician and stored outside the database. Its kind is audio (a mix), MIDI or text (such as lyrics); recordings from before kinds existed are audio.
 
-A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable audio, judged by its contents as well as its declared type. Only a ready recording is listed, played, or usable in a project. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can be the audio of at most one version; while it is, it is *attached* and its owner cannot delete it, so no version tree loses its sound. Leftovers are removed without anyone asking: an upload never confirmed after an hour, and a ready recording no version uses 48 hours after it was confirmed or last let go by a failed send.
+A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable for its kind, judged by its contents as well as its declared type. Each kind has its own size limit. Only a ready recording is listed, played, or usable in a project, and only audio is listed among a musician's recordings. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can belong to at most one version, as its audio mix or as one of its MIDI and text attachments; while it does, it is *attached* and its owner cannot delete it, so no version tree loses its sound. Leftovers are removed without anyone asking: an upload never confirmed after an hour, and a ready recording no version uses 48 hours after it was confirmed or last let go by a failed send.
 
 ### Project
 An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood). What a project needs is everything any of its versions still needs; each version's author controls its own needs.
@@ -15,7 +15,7 @@ An unfinished musical idea an owner shares so other musicians can add to it, wit
 A project is either open or closed, and its owner can switch it either way. A closed project takes no new versions and drops out of other musicians' listings, but its owner still sees it among their own projects, and its existing versions stay viewable.
 
 ### Version
-One mix of a project, built on an earlier version of the same project, and usually carrying a recording.
+One mix of a project, built on an earlier version of the same project. It carries an audio mix and any number of MIDI and text attachments. A version whose added parts are MIDI or Lyrics may carry only those files and no audio; every other new version needs a mix, and version 1 always does. Older versions may carry only a note.
 *Avoid:* using "contribution" for all versions (see Flagged ambiguities)
 
 Version 1 is the owner's original track and has no parent. Every later version names the version it was built on, so a project's versions form a branching tree rather than a line, and anyone can branch from any version. There is no canonical version: the owner may approve any number of versions and withdraw approval later.

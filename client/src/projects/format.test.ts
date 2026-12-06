@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
-import { projectTagList, projectTags, withNote } from './format.ts'
+import { noAudioNote, projectTagList, projectTags, withNote } from './format.ts'
 
 const base: ProjectDto = {
   id: 'p1',
@@ -55,5 +55,19 @@ describe('projectTags', () => {
 
   it('is null for a project with no tags', () => {
     expect(projectTags({ ...base, bpm: null, musicalKey: null, genres: [], moods: [] })).toBeNull()
+  })
+})
+
+describe('noAudioNote', () => {
+  const file = (kind: 'midi' | 'text') => ({ id: kind, kind, name: null, size: null })
+
+  it.each([
+    [[file('midi')], 'MIDI only'],
+    [[file('midi'), file('midi')], 'MIDI only'],
+    [[file('text')], 'Lyrics only'],
+    [[file('text'), file('midi')], 'MIDI and lyrics'],
+    [[], 'No recording yet'],
+  ])('says why a version with %j has no Play', (attachments, note) => {
+    expect(noAudioNote(attachments)).toBe(note)
   })
 })

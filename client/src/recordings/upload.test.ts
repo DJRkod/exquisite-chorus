@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { envelope, fakeApi } from '../test/fakeApi.ts'
+import { envelope, fakeApi, type Reply, type Routes } from '../test/fakeApi.ts'
 import { FakeXHR } from '../test/fakeMedia.ts'
 import {
+  AttachmentUploadError,
+  checkAttachmentFile,
   checkAudioFile,
   EMPTY_FILE,
   measureDuration,
@@ -13,6 +15,7 @@ import {
   TOO_LARGE,
   UNREADABLE,
   UPLOAD_FAILED,
+  uploadAttachments,
 } from './upload.ts'
 
 const XHR = FakeXHR as unknown as typeof XMLHttpRequest
@@ -38,6 +41,16 @@ beforeEach(() => {
 /** A minimal hand-built WAV header with no samples: enough for the format check. */
 const WAV_HEAD = new TextEncoder().encode('RIFF$\u0000\u0000\u0000WAVEfmt ')
 
+/** A Standard MIDI File: the MThd header, then one MTrk with a middle C on and off and the end of track. */
+const MIDI = new Uint8Array([
+  ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60],
+  ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],
+  ...[0, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0, 0xff, 0x2f, 0],
+])
+/** The first bytes of a PNG image. */
+const PNG_HEAD = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
+const LYRICS = 'Verse one\nLa la la, the night is young\n'
+
 /** A picked file; `size` makes it report that many bytes without allocating them. */
 function picked(contents: BlobPart, name: string, type: string, size?: number): File {
   const file = new File([contents], name, { type })
@@ -50,7 +63,6 @@ describe('checkAudioFile', () => {
     const video = picked(WAV_HEAD, 'clip.mp4', 'video/mp4')
     const slice = vi.spyOn(video, 'slice')
     expect(await checkAudioFile(video)).toBe(NOT_AUDIO)
-    expect(await checkAudioFile(picked('hello', 'notes.txt', 'text/plain'))).toBe(NOT_AUDIO)
     expect(await checkAudioFile(picked(WAV_HEAD, 'untyped', ''))).toBe(NOT_AUDIO)
     expect(slice).not.toHaveBeenCalled()
   })
@@ -62,7 +74,17 @@ describe('checkAudioFile', () => {
   })
 
   it('refuses an audio-typed file whose contents are not audio', async () => {
-    expect(await checkAudioFile(picked('hello, this is not audio', 'notaudio.wav', 'audio/wav'))).toBe(NOT_AUDIO)
+    expect(await checkAudioFile(picked(PNG_HEAD, 'notaudio.wav', 'audio/wav'))).toBe(NOT_AUDIO)
+  })
+
+  it('points MIDI and text files to the MIDI and text picker', async () => {
+    expect(await checkAudioFile(picked(MIDI, 'bass.mid', 'audio/midi'))).toBe(
+      'That’s a MIDI file. Add it under MIDI and text files instead.',
+    )
+    expect(await checkAudioFile(picked(MIDI, 'bass.mid', ''))).toBe('That’s a MIDI file. Add it under MIDI and text files instead.')
+    const textPointer = 'That’s a text file. Add it under MIDI and text files instead.'
+    expect(await checkAudioFile(picked(LYRICS, 'lyrics.txt', 'text/plain'))).toBe(textPointer)
+    expect(await checkAudioFile(picked('hello, this is not audio', 'notaudio.wav', 'audio/wav'))).toBe(textPointer)
   })
 
   it('says so when the picked file can no longer be read', async () => {
@@ -74,6 +96,44 @@ describe('checkAudioFile', () => {
   it('accepts an audio header up to 100 MB', async () => {
     expect(await checkAudioFile(picked(WAV_HEAD, 'take.wav', 'audio/wav'))).toBeNull()
     expect(await checkAudioFile(picked(WAV_HEAD, 'max.wav', 'audio/wav', 100 * 1024 * 1024))).toBeNull()
+  })
+})
+
+describe('checkAttachmentFile', () => {
+  it('accepts a MIDI file and a plain text file by their contents', async () => {
+    expect(await checkAttachmentFile(picked(MIDI, 'bass.mid', 'audio/midi'))).toEqual({ kind: 'midi' })
+    expect(await checkAttachmentFile(picked(MIDI, 'Bass Line.MIDI', ''))).toEqual({ kind: 'midi' })
+    expect(await checkAttachmentFile(picked(LYRICS, 'lyrics.txt', 'text/plain'))).toEqual({ kind: 'text' })
+  })
+
+  it('refuses a file whose name and contents disagree, naming what was expected', async () => {
+    expect(await checkAttachmentFile(picked(PNG_HEAD, 'photo.mid', 'audio/midi'))).toEqual({ error: 'That isn’t a MIDI file.' })
+    expect(await checkAttachmentFile(picked(new Uint8Array([0, 1, 2, 0xff, 0xfe]), 'data.txt', 'text/plain'))).toEqual({
+      error: 'Text files must be plain UTF-8 text up to 100 KB.',
+    })
+  })
+
+  it('refuses other files with the kinds it takes', async () => {
+    expect(await checkAttachmentFile(picked(WAV_HEAD, 'take.wav', 'audio/wav'))).toEqual({
+      error: 'Pick a MIDI (.mid) or text (.txt) file.',
+    })
+  })
+
+  it('refuses files over the limit for their kind', async () => {
+    expect(await checkAttachmentFile(picked(MIDI, 'long.mid', 'audio/midi', 2 * 1024 * 1024))).toEqual({
+      error: 'That MIDI file is over 1 MB.',
+    })
+    expect(await checkAttachmentFile(picked(MIDI, 'max.mid', 'audio/midi', 1024 * 1024))).toEqual({ kind: 'midi' })
+    expect(await checkAttachmentFile(picked(LYRICS, 'long.txt', 'text/plain', 100 * 1024 + 1))).toEqual({
+      error: 'Text files must be plain UTF-8 text up to 100 KB.',
+    })
+  })
+
+  it('refuses empty and unreadable files', async () => {
+    expect(await checkAttachmentFile(picked('', 'empty.txt', 'text/plain'))).toEqual({ error: EMPTY_FILE })
+    const gone = picked(MIDI, 'moved.mid', 'audio/midi')
+    vi.spyOn(gone, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotReadableError')) } as unknown as Blob)
+    expect(await checkAttachmentFile(gone)).toEqual({ error: UNREADABLE })
   })
 })
 
@@ -223,6 +283,108 @@ describe('saveTake', () => {
     const err = await saveTake(take, { step: 'confirm', recordingId: 'r1' }, { XHR }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(SaveError)
     expect((err as SaveError).resume).toEqual({ step: 'upload' })
+  })
+})
+
+describe('uploadAttachments', () => {
+  const files = [
+    { file: picked(MIDI, 'bass.mid', 'audio/midi'), kind: 'midi' as const },
+    { file: picked(LYRICS, 'lyrics.txt', 'text/plain'), kind: 'text' as const },
+    { file: picked(MIDI, 'keys.mid', ''), kind: 'midi' as const },
+  ]
+
+  /** Presigns a1, a2, … in turn; each confirm answers from `confirms`, else 200. */
+  function attachmentApi(confirms: Record<string, Reply[]> = {}) {
+    let created = 0
+    const routes: Routes = {
+      'POST /api/recordings': () => envelope(201, 'Upload URL created', { recordingId: `a${++created}`, ...TARGET }),
+    }
+    for (const id of ['a1', 'a2', 'a3', 'a4']) {
+      const replies = [...(confirms[id] ?? [])]
+      routes[`POST /api/recordings/${id}/confirm`] = () => replies.shift() ?? envelope(200, 'OK', { ...READY, id })
+    }
+    return fakeApi(routes)
+  }
+  const created = (fetch: ReturnType<typeof fakeApi>['fetch']) =>
+    fetch.mock.calls.filter(([input]) => String(input) === '/api/recordings').map(([, init]) => JSON.parse(String(init?.body)))
+
+  it('uploads each file in order with its kind, reporting which file and how far', async () => {
+    const { fetch } = attachmentApi()
+    const onProgress = vi.fn()
+
+    expect(await uploadAttachments(files, undefined, { XHR, onProgress })).toEqual(['a1', 'a2', 'a3'])
+
+    expect(created(fetch)).toEqual([
+      expect.objectContaining({ kind: 'midi', name: 'bass.mid', size: MIDI.length }),
+      expect.objectContaining({ kind: 'text', name: 'lyrics.txt', size: new TextEncoder().encode(LYRICS).length }),
+      expect.objectContaining({ kind: 'midi', name: 'keys.mid', size: MIDI.length }),
+    ])
+    const confirmBodies = fetch.mock.calls.filter(([input]) => String(input).endsWith('/confirm')).map(([, init]) => JSON.parse(String(init?.body)))
+    expect(confirmBodies).toEqual([{}, {}, {}])
+    expect(onProgress).toHaveBeenCalledWith({ index: 1, count: 3, percent: 50 })
+    expect(onProgress.mock.calls.map(([p]) => `${p.index + 1}/${p.count} ${p.percent}%`)).toEqual([
+      '1/3 0%',
+      '1/3 50%',
+      '1/3 100%',
+      '2/3 0%',
+      '2/3 50%',
+      '2/3 100%',
+      '3/3 0%',
+      '3/3 50%',
+      '3/3 100%',
+    ])
+  })
+
+  it('resumes a failed confirm at that file without uploading earlier files again', async () => {
+    const { fetch } = attachmentApi({ a2: [envelope(500, 'Saving failed on the server')] })
+
+    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(AttachmentUploadError)
+    expect((err as AttachmentUploadError).message).toBe('Saving failed on the server')
+    expect((err as AttachmentUploadError).sessionExpired).toBe(false)
+    expect(created(fetch)).toHaveLength(2)
+    expect(FakeXHR.instances).toHaveLength(2)
+
+    fetch.mockClear()
+    FakeXHR.instances = []
+    const onProgress = vi.fn()
+    const ids = await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR, onProgress })
+
+    expect(ids).toEqual(['a1', 'a2', 'a3'])
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      '/api/recordings/a2/confirm',
+      '/api/recordings',
+      '/api/recordings/a3/confirm',
+    ])
+    expect(FakeXHR.instances).toHaveLength(1)
+    expect(onProgress.mock.calls[0][0]).toEqual({ index: 1, count: 3, percent: 100 })
+  })
+
+  it('keeps the resume point when the session expires mid-upload', async () => {
+    const { fetch, routes } = attachmentApi()
+    routes['POST /api/recordings/a2/confirm'] = envelope(401, 'Not signed in')
+
+    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(AttachmentUploadError)
+    expect((err as AttachmentUploadError).message).toBe(SESSION_EXPIRED)
+    expect((err as AttachmentUploadError).sessionExpired).toBe(true)
+
+    routes['POST /api/recordings/a2/confirm'] = envelope(200, 'OK', { ...READY, id: 'a2' })
+    fetch.mockClear()
+    expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a2', 'a3'])
+    expect(created(fetch)).toHaveLength(1)
+  })
+
+  it('uploads a file again when its S3 upload failed', async () => {
+    const { fetch } = attachmentApi()
+    FakeXHR.statuses = [204, 500]
+
+    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect((err as AttachmentUploadError).message).toBe(UPLOAD_FAILED)
+
+    fetch.mockClear()
+    expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a3', 'a4'])
+    expect(created(fetch).map((body) => body.name)).toEqual(['lyrics.txt', 'keys.mid'])
   })
 })
 

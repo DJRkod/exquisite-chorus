@@ -9,6 +9,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import { saveFromUrl } from '../recordings/download.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, versionTrack } from './format.ts'
 import NeedChips from './NeedChips.tsx'
@@ -276,21 +277,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       setMessage({ version: node.version, text: `Couldn't download v${node.version}.` })
       return
     }
-    try {
-      // A cross-origin link ignores `download`, so fetch the file and save it locally.
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const blob = URL.createObjectURL(await response.blob())
-      const a = document.createElement('a')
-      a.href = blob
-      a.download = `${project.title} v${node.version}`
-      a.click()
-      URL.revokeObjectURL(blob)
-    } catch {
-      window.open(url, '_blank', 'noopener')
-    } finally {
-      setDownloading(false)
-    }
+    await saveFromUrl(url, `${project.title} v${node.version}`)
+    setDownloading(false)
   }
 
 
@@ -388,6 +376,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
+              recordingUrl={source.recordingUrl}
               onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
               onToggleApprove={() => void toggleApprove(openNode)}
               elements={versionElements(tree, open)}
@@ -402,6 +391,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       {showMixer && (
         <div className="pp-mixer">
           <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
+            {!openTrack && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
             {mine && (
               <fieldset className="mx-sources">
                 <legend>Add your recordings</legend>

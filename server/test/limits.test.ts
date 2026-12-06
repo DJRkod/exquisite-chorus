@@ -15,6 +15,7 @@ import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { withMix } from './fixtures.js'
 
 const HOUR = 60 * 60 * 1000
 const s3 = new S3Client({
@@ -70,8 +71,8 @@ async function readyRecording(owner: Types.ObjectId) {
 }
 
 const presign = (agent: request.Agent) => agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 1000 })
-const newProject = (agent: request.Agent, extra: Record<string, unknown> = {}) =>
-  agent.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], ...extra })
+const newProject = async (agent: request.Agent, extra: Record<string, unknown> = {}) =>
+  agent.post('/api/projects').send(await withMix(agent, { title: 'Porch Song', needs: ['Bass'], ...extra }))
 
 describe('upload limit', () => {
   it('refuses a 51st upload request in 24 hours with a wait, creating nothing', async () => {
@@ -176,7 +177,7 @@ describe('publish limit', () => {
         .updateOne({ _id: new Types.ObjectId(project.id as string) }, { $inc: { currentVersion: 1 } })
         .then(() => original(...args))) as unknown as typeof Project.updateOne)
 
-    const res = await agent.post(`/api/projects/${project.id}/contributions`).send({ note: 'Bass line' })
+    const res = await agent.post(`/api/projects/${project.id}/contributions`).send(await withMix(agent, { note: 'Bass line' }))
     expect(res.status).toBe(409)
     expect(res.body.message).toBe(SENT_AT_SAME_MOMENT)
     expect(await Usage.countDocuments({ owner: userId, kind: 'publish' })).toBe(before)
@@ -187,10 +188,10 @@ describe('publish limit', () => {
     const project = (await newProject(agent)).body.data
     const before = await Usage.countDocuments({ owner: userId, kind: 'publish' })
 
-    const missing = await agent.post(`/api/projects/${project.id}/contributions`).send({ note: 'x', baseVersion: 9 })
+    const missing = await agent.post(`/api/projects/${project.id}/contributions`).send(await withMix(agent, { note: 'x', baseVersion: 9 }))
     expect(missing.status).toBe(404)
     await agent.patch(`/api/projects/${project.id}`).send({ status: 'closed' }).expect(200)
-    const closed = await agent.post(`/api/projects/${project.id}/contributions`).send({ note: 'x' })
+    const closed = await agent.post(`/api/projects/${project.id}/contributions`).send(await withMix(agent, { note: 'x' }))
     expect(closed.status).toBe(409)
     expect(await Usage.countDocuments({ owner: userId, kind: 'publish' })).toBe(before)
   })
@@ -198,7 +199,7 @@ describe('publish limit', () => {
   it('does not count a project whose recording is already attached elsewhere', async () => {
     const { agent, userId } = await signedIn()
     const rec = await readyRecording(userId)
-    await newProject(agent, { recordingId: rec.id }).expect(201)
+    expect((await newProject(agent, { recordingId: rec.id })).status).toBe(201)
 
     const res = await newProject(agent, { recordingId: rec.id })
     expect(res.status).toBe(409)

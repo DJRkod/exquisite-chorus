@@ -31,7 +31,7 @@ export const SKILL_CATEGORIES = {
   Folk: ['Banjo', 'Mandolin', 'Harmonica'],
   'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
   Keys: ['Keys', 'Organ', 'Accordion', 'Other Keys'],
-  Electronic: ['Synth', 'Turntables', 'Samples'],
+  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],
   Strings: ['Strings', 'Violin', 'Harp', 'Other Strings'],
   Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
   Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
