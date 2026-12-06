@@ -19,6 +19,10 @@
     "./recordings": {
       "types": "./src/recordings.ts",
       "default": "./src/recordings.ts"
+    },
+    "./text": {
+      "types": "./src/text.ts",
+      "default": "./src/text.ts"
     }
   },
   "scripts": {
