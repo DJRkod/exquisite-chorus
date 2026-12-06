@@ -20,6 +20,7 @@ import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
 import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
+import { withMix } from './fixtures.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
@@ -656,7 +657,7 @@ describe('GET /api/recordings/:id/playback-url', () => {
     const app = makeApp()
     const { agent: owner } = await signedIn(app, alice)
     const { agent: other } = await signedIn(app, bob)
-    const created = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'] }).expect(201)
+    const created = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
     const project = new mongoose.Types.ObjectId(created.body.data.id as string)
     const id = await readyRecording(other)
     // Mid-submission: the version is saved and the recording claimed, but the

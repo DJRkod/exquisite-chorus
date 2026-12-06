@@ -12,6 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { withMix } from './fixtures.js'
 
 const ZWSP = '​'
 const INVISIBLE = ` ${ZWSP}⁠﻿‍ `
@@ -71,32 +72,32 @@ describe('musician search', () => {
 describe('project title and description', () => {
   it('refuses a title of only a zero-width space, on create and on edit', async () => {
     const { agent } = await signedIn()
-    const created = await agent.post('/api/projects').send({ ...project, title: ZWSP })
+    const created = await agent.post('/api/projects').send(await withMix(agent, { ...project, title: ZWSP }))
     expect(created.status).toBe(400)
     expect(created.body.message).toBe('Title must be 1 to 140 characters')
-    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withMix(agent, project)).expect(201)).body.data.id as string
     await agent.patch(`/api/projects/${id}`).send({ title: INVISIBLE }).expect(400)
     expect((await Project.findById(id).orFail()).title).toBe('Night Drive')
   })
 
   it('refuses a title of one letter padded out with combining marks', async () => {
     const { agent } = await signedIn()
-    await agent.post('/api/projects').send({ ...project, title: `a${'́'.repeat(3000)}` }).expect(400)
-    await agent.post('/api/projects').send({ ...project, description: `a${'́'.repeat(40000)}` }).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...project, title: `a${'́'.repeat(3000)}` })).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...project, description: `a${'́'.repeat(40000)}` })).expect(400)
     await expect(Project.create({ owner: (await User.findOne().orFail())._id, title: `a${'́'.repeat(3000)}`, needs: ['Bass'] })).rejects.toThrow()
   })
 
   it('takes 140 emoji as a title, and refuses 141', async () => {
     const { agent } = await signedIn()
-    const saved = await agent.post('/api/projects').send({ ...project, title: EMOJI.repeat(140) }).expect(201)
+    const saved = await agent.post('/api/projects').send(await withMix(agent, { ...project, title: EMOJI.repeat(140) })).expect(201)
     expect(saved.body.data.title).toBe(EMOJI.repeat(140))
     await agent.patch(`/api/projects/${saved.body.data.id}`).send({ title: FAMILY.repeat(140) }).expect(200)
-    await agent.post('/api/projects').send({ ...project, title: EMOJI.repeat(141) }).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...project, title: EMOJI.repeat(141) })).expect(400)
   })
 
   it('stores no description when it has nothing visible, and counts emoji as one', async () => {
     const { agent } = await signedIn()
-    const blank = await agent.post('/api/projects').send({ ...project, description: INVISIBLE }).expect(201)
+    const blank = await agent.post('/api/projects').send(await withMix(agent, { ...project, description: INVISIBLE })).expect(201)
     expect(blank.body.data.description).toBeNull()
     const id = blank.body.data.id as string
     await agent.patch(`/api/projects/${id}`).send({ description: EMOJI.repeat(2000) }).expect(200)
@@ -122,17 +123,17 @@ describe('Other descriptions', () => {
       moods: ['Other'],
       moodNote: forty,
     }
-    const saved = await agent.post('/api/projects').send(described).expect(201)
+    const saved = await agent.post('/api/projects').send(await withMix(agent, described)).expect(201)
     expect(saved.body.data).toMatchObject({ needNotes: { 'Other Strings': forty }, genreNote: forty, moodNote: forty })
-    await agent.post('/api/projects').send({ ...described, genreNote: `${forty}x` }).expect(400)
-    await agent.post('/api/projects').send({ ...described, needNotes: { 'Other Strings': `${forty}x` } }).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...described, genreNote: `${forty}x` })).expect(400)
+    await agent.post('/api/projects').send(await withMix(agent, { ...described, needNotes: { 'Other Strings': `${forty}x` } })).expect(400)
   })
 
   it('store nothing for a description with nothing visible', async () => {
     const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': INVISIBLE } })
     expect(res.body.data.skillNotes).toEqual({})
     const { agent } = await signedIn()
-    const saved = await agent.post('/api/projects').send({ ...project, genres: ['Other'], genreNote: ZWSP }).expect(201)
+    const saved = await agent.post('/api/projects').send(await withMix(agent, { ...project, genres: ['Other'], genreNote: ZWSP })).expect(201)
     expect(saved.body.data.genreNote).toBeNull()
   })
 })
@@ -140,13 +141,12 @@ describe('Other descriptions', () => {
 describe('contribution note', () => {
   it('counts a note with nothing visible as no note, and an emoji as one character', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withMix(agent, project)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    const blank = await agent.post(path).send({ note: INVISIBLE })
-    expect(blank.status).toBe(400)
-    expect(blank.body.message).toBe('Upload a recording or provide a contribution note')
-    await agent.post(path).send({ note: EMOJI.repeat(501) }).expect(400)
-    const sent = await agent.post(path).send({ note: EMOJI.repeat(500) }).expect(201)
+    const blank = await agent.post(path).send(await withMix(agent, { note: INVISIBLE })).expect(201)
+    expect(blank.body.data.note).toBeNull()
+    await agent.post(path).send(await withMix(agent, { note: EMOJI.repeat(501) })).expect(400)
+    const sent = await agent.post(path).send(await withMix(agent, { note: EMOJI.repeat(500) })).expect(201)
     expect(sent.body.data.note).toBe(EMOJI.repeat(500))
   })
 })
@@ -201,7 +201,7 @@ describe('two versions sent at the same moment', () => {
 
   it('tells the later sender to send again, and the resend works with the same recording', async () => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withMix(agent, project)).expect(201)).body.data.id as string
     const recording = await readyRecording()
     // The other sender's v2 is saved but the project has not counted it yet.
     const rival = await Contribution.create({ project: id, contributor: recording.owner, version: 2, parentVersion: 1, note: 'Rival' })
@@ -223,7 +223,7 @@ describe('two versions sent at the same moment', () => {
     ['the owner closes the project', { $set: { status: 'closed' } }, 'This project is closed'],
   ])('says so and undoes the send when %s in the meantime', async (_label, change, message) => {
     const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withMix(agent, project)).expect(201)).body.data.id as string
     const recording = await readyRecording()
     interleaveBeforeCount(() => Project.collection.updateOne({ _id: new Types.ObjectId(id) }, change))
 

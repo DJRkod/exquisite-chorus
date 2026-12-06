@@ -10,6 +10,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { readyFile, withMix } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
 beforeEach(() => {
@@ -75,7 +76,8 @@ describe('lossless flag on the version list', () => {
   it('marks versions without a recording, or with Opus audio, as not lossless', async () => {
     const agent = await signedIn()
     const id = await qualifyingProject(agent)
-    await agent.post(`/api/projects/${id}/contributions`).send({ note: 'Lyric idea', ...levels }).expect(201)
+    const lyrics = await readyFile(agent, 'text')
+    await agent.post(`/api/projects/${id}/contributions`).send({ skillsAdded: ['Lyrics'], attachmentIds: [lyrics], ...levels }).expect(201)
     const opus = await recording(alice.email, 'audio/webm;codecs=opus')
     await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: opus.id, ...levels }).expect(201)
     const history = await agent.get(`/api/projects/${id}/contributions`).expect(200)
@@ -118,7 +120,7 @@ describe('Exquisite versions on project lists', () => {
     const owner = await signedIn()
     const viewer = await signedIn(bob)
     const id = await qualifyingProject(owner)
-    const untagged = await owner.post('/api/projects').send({ title: 'Sketch', needs: ['Drums'], ...levels }).expect(201)
+    const untagged = await owner.post('/api/projects').send(await withMix(owner, { title: 'Sketch', needs: ['Drums'], ...levels })).expect(201)
     expect((await feedCard(viewer, id, '?matched=true')).exquisiteVersions).toEqual([1])
     expect((await feedCard(viewer, untagged.body.data.id, '?matched=true')).exquisiteVersions).toEqual([])
     expect((await feedCard(viewer, untagged.body.data.id)).exquisiteVersions).toEqual([])

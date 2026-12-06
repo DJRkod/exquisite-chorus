@@ -22,6 +22,7 @@ export type {
   RecordingStatus,
 } from './recordings.js'
 export type {
+  AttachmentDto,
   ContributionDto,
   ContributionLevels,
   CreateContributionRequest,

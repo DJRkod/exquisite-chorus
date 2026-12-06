@@ -9,6 +9,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { withMix } from './fixtures.js'
 
 const bucket = 'chorus-audio'
 const region = 'us-east-2'
@@ -103,7 +104,7 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
   await guitarist.patch(path).send({ status: 'closed' }).expect(200)
   expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
   expect((await guitarist.get('/api/projects?mine=true').expect(200)).body.data).toMatchObject([{ id, status: 'closed' }])
-  await bassist.post(`${path}/contributions`).send({ note: 'Bass idea', baseVersion: 2 }).expect(409)
+  await bassist.post(`${path}/contributions`).send(await withMix(bassist, { note: 'Bass idea', baseVersion: 2 })).expect(409)
   await guitarist.post('/api/auth/logout').expect(204)
   await guitarist.get(path).expect(401)
 })

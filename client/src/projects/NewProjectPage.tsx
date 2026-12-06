@@ -8,13 +8,13 @@
 // Each step is its own history entry (?step=details, ?step=review), so browser
 // Back and Forward walk the steps. Typed details are kept for the tab (see
 // newProjectDraft) and leaving with unsaved work asks first.
-import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { visibleText } from '@exquisite-chorus/shared/text'
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
+import { ApiError, createProject } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
@@ -102,7 +102,7 @@ function validate(d: Details): DetailErrors {
 }
 
 /** The request body: blank optional fields are left out, as the API expects. */
-function toRequest(d: Details, recordingId?: string): NewProjectRequest {
+function toRequest(d: Details, recordingId: string): CreateProjectRequest {
   const description = visibleText(d.description)
   const needNotes = filledNotes(d.needNotes)
   const key = musicalKey(d)
@@ -113,7 +113,7 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     title: visibleText(d.title),
     needs: d.needs,
     ...(Object.keys(needNotes).length ? { needNotes } : {}),
-    ...(recordingId ? { recordingId } : {}),
+    recordingId,
     ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm }),
     ...(key ? { musicalKey: key } : {}),
