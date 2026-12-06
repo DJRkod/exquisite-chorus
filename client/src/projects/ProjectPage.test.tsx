@@ -529,3 +529,166 @@ describe('demo project', () => {
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
   })
 })
+
+describe('ProjectPage owner tools', () => {
+  /** A PATCH that stores whatever was sent. */
+  const stores: Routes = {
+    'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...PROJECT, ...JSON.parse(String(init.body)) }),
+  }
+  const patches = (fetch: ReturnType<typeof page>['fetch']) =>
+    fetch.mock.calls
+      .filter(([input, init]) => init?.method === 'PATCH' && String(input) === '/api/projects/p1')
+      .map(([, init]) => JSON.parse(String(init?.body)))
+  const editForm = () => screen.getByRole('form', { name: 'Edit project' })
+  const tagTexts = () => within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem').map((t) => t.textContent)
+  const ownerControls = () => screen.queryAllByRole('button', { name: /^(Edit project|Close Porch Song|Reopen Porch Song)$/ })
+
+  it('saves a new title and mood and shows them at once', async () => {
+    const user = userEvent.setup()
+    const { fetch } = page('/projects/p1', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    const title = within(editForm()).getByLabelText('Title')
+    expect(title).toHaveFocus()
+    await user.clear(title)
+    await user.type(title, 'Porch Song II')
+    await user.click(within(editForm()).getByRole('checkbox', { name: 'Dreamy' }))
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porch Song II' })).toBeInTheDocument()
+    expect(patches(fetch)).toEqual([
+      {
+        title: 'Porch Song II',
+        description: null,
+        bpm: 84,
+        musicalKey: 'G major',
+        genres: [],
+        genreNote: null,
+        moods: ['Mellow', 'Dreamy'],
+        moodNote: null,
+      },
+    ])
+    expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument()
+    expect(tagTexts()).toEqual(['84 BPM', 'G major', 'Mellow', 'Dreamy'])
+    expect(screen.getByRole('button', { name: 'Edit project' })).toHaveFocus()
+  })
+
+  it('shows no owner tools to a signed-in non-owner', async () => {
+    page('/projects/p1', {}, RILEY)
+    await card()
+    expect(ownerControls()).toEqual([])
+  })
+
+  it('shows no owner tools on the demo', async () => {
+    renderApp('/demo/project', { 'GET /api/health': envelope(500, 'down') })
+    await card()
+    expect(screen.queryByRole('button', { name: /^(Edit project|Close|Reopen)/ })).not.toBeInTheDocument()
+  })
+
+  it('closes after confirmation and reopens without asking', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { fetch } = page('/projects/p1?v=3', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Close Porch Song' }))
+
+    expect(await screen.findByRole('button', { name: 'Reopen Porch Song' })).toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Closed to new parts.', { selector: '.pp-owner' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reopen Porch Song' }))
+    expect(await screen.findByRole('button', { name: 'Add your part on top of v3' })).toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(patches(fetch)).toEqual([{ status: 'closed' }, { status: 'open' }])
+  })
+
+  it('refuses a blank title and sends nothing', async () => {
+    const user = userEvent.setup()
+    const { fetch } = page('/projects/p1', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    await user.clear(within(editForm()).getByLabelText('Title'))
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+    expect(within(editForm()).getByText('Give your project a title.')).toBeInTheDocument()
+    expect(patches(fetch)).toEqual([])
+  })
+
+  it('keeps the draft when saving fails, and saves on the next try', async () => {
+    const user = userEvent.setup()
+    const { routes } = page('/projects/p1', { 'PATCH /api/projects/p1': envelope(500, 'Server error') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    const title = within(editForm()).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Front Porch')
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+
+    expect(await within(editForm()).findByRole('alert')).toHaveTextContent('Server error')
+    expect(within(editForm()).getByLabelText('Title')).toHaveValue('Front Porch')
+    routes['PATCH /api/projects/p1'] = stores['PATCH /api/projects/p1']
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Front Porch' })).toBeInTheDocument()
+  })
+
+  it('offers sign-in when the session expired, keeping the draft', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1', { 'PATCH /api/projects/p1': envelope(401, 'Not signed in') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    const title = within(editForm()).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Front Porch')
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('button', { name: 'Sign in and save' })).toBeInTheDocument()
+    expect(within(editForm()).getByLabelText('Title')).toHaveValue('Front Porch')
+  })
+
+  it('discards the draft on Cancel', async () => {
+    const user = userEvent.setup()
+    const { fetch } = page('/projects/p1', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    await user.type(within(editForm()).getByLabelText('Title'), ' (draft)')
+    await user.click(within(editForm()).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit project' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    expect(within(editForm()).getByLabelText('Title')).toHaveValue('Porch Song')
+    expect(patches(fetch)).toEqual([])
+  })
+
+  it('sends a typed genre with Other, and clears it once Other is unticked', async () => {
+    const user = userEvent.setup()
+    const { fetch } = page('/projects/p1', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    const genres = within(editForm()).getByRole('group', { name: 'Genres' })
+    await user.click(within(genres).getByRole('checkbox', { name: 'Other' }))
+    await user.type(within(genres).getByRole('textbox'), 'Shoegaze')
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Shoegaze')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    await user.click(within(within(editForm()).getByRole('group', { name: 'Genres' })).getByRole('checkbox', { name: 'Other' }))
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(fetch)).toHaveLength(2))
+    expect(patches(fetch).map((body) => [body.genres, body.genreNote])).toEqual([
+      [['Other'], 'Shoegaze'],
+      [[], null],
+    ])
+  })
+
+  it('leaves the open version as it was', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3', stores)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(address()).toBe('/projects/p1?v=3')
+  })
+})
