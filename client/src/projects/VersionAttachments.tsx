@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import PianoRoll from '../midi/PianoRoll.tsx'
 import { parseMidi, type ParsedMidi } from '../midi/parseMidi.ts'
 import { saveFromUrl } from '../recordings/download.ts'
+import { bytesFromUrl } from '../recordings/mixer.ts'
 
 /** Longer lyrics start collapsed to this many lines. */
 export const COLLAPSED_LINES = 12
@@ -42,13 +43,7 @@ function Attachment({ attachment, recordingUrl }: { attachment: AttachmentDto; r
 
   useEffect(() => {
     let live = true
-    recordingUrl(id)
-      .then((url) => fetch(url))
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.arrayBuffer()
-      })
-      .then(
+    bytesFromUrl(() => recordingUrl(id))().then(
         (bytes) => {
           if (!live) return
           if (kind === 'text') setContent({ status: 'text', text: new TextDecoder().decode(bytes) })

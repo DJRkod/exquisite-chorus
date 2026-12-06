@@ -27,6 +27,7 @@ import {
   AttachmentUploadError,
   checkAudioFile,
   measureDuration,
+  NO_FILES_CONFIRMED,
   publishLimitMessage,
   SaveError,
   saveTake,
@@ -47,7 +48,6 @@ export const NEED_FILE = 'Choose your mix file to send it.'
 export const NEED_SKILL = 'Pick what you added.'
 export const NEED_MIX = `${MIX_REQUIRED}.`
 
-const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
 
 interface Mix extends Take {
   name: string
@@ -367,7 +367,7 @@ export default function ContributePage() {
     }
 
     let fileIds = attachmentIds.current ?? []
-    if (attached.length > 0 && !attachmentIds.current) {
+    if (filesLeft) {
       try {
         fileIds = await uploadAttachments(attached, filesFrom.current, {
           onProgress: ({ index, count, percent }) =>

@@ -27,6 +27,7 @@ import {
   AttachmentUploadError,
   checkAudioFile,
   measureDuration,
+  NO_FILES_CONFIRMED,
   publishLimitMessage,
   SaveError,
   saveTake,
@@ -57,7 +58,6 @@ export const REPICK_NOTICE = 'Your details are kept. Pick the audio file and any
 export const LEAVE_PROMPT =
   'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file and any MIDI or text files again.'
 
-const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
 
 type Step = 'track' | 'details' | 'review' | 'published'
 

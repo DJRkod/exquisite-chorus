@@ -115,7 +115,8 @@ export function parseMidi(input: Uint8Array | ArrayBuffer): ParsedMidi {
       tick += r.vlq()
       const lead = r.u8()
 
-      // Meta and sysex events leave the running status of channel events alone.
+      // Meta and sysex events don't end running status here: the standard says
+      // they should, but many sequencers write files that rely on it.
       if (lead === 0xff) {
         const type = r.u8()
         const len = r.vlq()

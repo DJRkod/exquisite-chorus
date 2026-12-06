@@ -1,4 +1,4 @@
-// Recording metadata (R3): the file itself lives only in S3. Most recordings
+// Recording metadata: the file itself lives only in S3. Most recordings
 // are audio mixes; MIDI and text files are recordings too, attached to a
 // version beside its mix. A recording is
 // `pending` from presign until confirm promotes its object to `audio/` (KTD8).
@@ -67,6 +67,9 @@ export type RecordingDocument = HydratedDocument<RecordingFields>
 
 /** Matches audio in a query, including older recordings that have no `kind` at all. */
 export const AUDIO_KIND = { $nin: RECORDING_KINDS.filter((kind) => kind !== 'audio') }
+
+/** Matches the kinds a version may attach beside its mix. */
+export const ATTACHMENT_KIND = { $in: RECORDING_KINDS.filter((kind) => kind !== 'audio') }
 
 /**
  * The client-facing shape, from a document or a lean object. The name is

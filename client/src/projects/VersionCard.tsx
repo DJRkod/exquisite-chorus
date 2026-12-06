@@ -49,6 +49,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
   const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
   const v = `v${node.version}`
   const noRecording = node.recordingId === null
+  const attachments = node.attachments ?? []
   const meta = [
     timeAgo(node.createdAt),
     parentVersion !== null ? `built on v${parentVersion}` : null,
@@ -113,7 +114,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         onSave={props.onSaveNeeds}
       />
       {node.note && <p className="vc-note">{node.note}</p>}
-      <VersionAttachments attachments={node.attachments ?? []} recordingUrl={props.recordingUrl} />
+      <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
 
       <div className="vc-actions">
         {props.onAddPart && (
@@ -159,7 +160,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
             </button>
           )}
         </div>
-        {noRecording && <p className="vc-hint">{noAudioNote(node.attachments ?? [])}</p>}
+        {noRecording && <p className="vc-hint">{noAudioNote(attachments)}</p>}
         {props.message && <p className="vc-message">{props.message}</p>}
       </div>
     </article>

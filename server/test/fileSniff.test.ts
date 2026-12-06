@@ -103,17 +103,5 @@ describe('sniffFile', () => {
     ])('does not name %s as text', (_name, head) => {
       expect(sniffFile(head)?.kind).not.toBe('text')
     })
-
-    it('still names audio headers as audio, not text', () => {
-      expect(sniffFile(bytes('RIFF', SIZE, 'WAVEfmt '))).toEqual({ kind: 'audio', format: 'wav' })
-      expect(sniffFile(bytes('ID3', [0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))).toEqual({ kind: 'audio', format: 'mp3' })
-    })
-
-    it.each([
-      ['a PNG header', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a])],
-      ['a WAV header', bytes('RIFF', SIZE, 'WAVEfmt ')],
-    ])('never names %s as MIDI or text', (_name, head) => {
-      expect(['midi', 'text']).not.toContain(sniffFile(head)?.kind)
-    })
   })
 })

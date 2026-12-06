@@ -1,8 +1,8 @@
 // A read-only piano roll: notes as bars on a bar-line grid. MIDI is shown,
 // never played.
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { ParsedMidi } from './parseMidi.ts'
-import { MAX_DRAWN_NOTES, pianoRollLayout, type PianoRollLayout } from './pianoRollLayout.ts'
+import { pianoRollLayout, type PianoRollLayout } from './pianoRollLayout.ts'
 import './pianoRoll.css'
 
 export interface PianoRollProps {
@@ -17,7 +17,8 @@ function summaryText({ summary }: PianoRollLayout) {
   return `${noteCount} ${noteCount === 1 ? 'note' : 'notes'} · ${barCount} ${barCount === 1 ? 'bar' : 'bars'} · ${range}`
 }
 
-export default function PianoRoll({ data, fileName }: PianoRollProps) {
+// Memoized: up to 10,000 rectangles, and the version card re-renders on every play and approve.
+export default memo(function PianoRoll({ data, fileName }: PianoRollProps) {
   const layout = useMemo(() => pianoRollLayout(data), [data])
   const summary = summaryText(layout)
 
@@ -45,9 +46,9 @@ export default function PianoRoll({ data, fileName }: PianoRollProps) {
       </div>
       {layout.truncated && (
         <p className="piano-roll-truncated">
-          Showing the first {MAX_DRAWN_NOTES.toLocaleString('en-US')} notes. Use Download for the whole file.
+          Showing only the start of this file. Use Download for the whole file.
         </p>
       )}
     </div>
   )
-}
+})

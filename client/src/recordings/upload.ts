@@ -294,6 +294,9 @@ export interface AttachmentsFrom {
   next: SaveFrom
 }
 
+/** A fresh start: no file confirmed yet. */
+export const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
+
 export class AttachmentUploadError extends Error {
   /** Pass back to uploadAttachments, with the same files, to carry on from the file that failed. */
   readonly resume: AttachmentsFrom
@@ -328,7 +331,7 @@ export interface AttachmentDeps {
  */
 export async function uploadAttachments(
   files: readonly PickedAttachment[],
-  from: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } },
+  from: AttachmentsFrom = NO_FILES_CONFIRMED,
   { onProgress, XHR }: AttachmentDeps = {},
 ): Promise<string[]> {
   const confirmed = [...from.confirmed]

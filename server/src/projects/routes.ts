@@ -24,7 +24,7 @@ import {
   tagList,
   toProjectDto,
 } from '../models/project.model.js'
-import { AUDIO_KIND, Recording } from '../recordings/recording.model.js'
+import { ATTACHMENT_KIND, AUDIO_KIND, Recording } from '../recordings/recording.model.js'
 import { sweepIn, SWEEP_UNUSED_MS } from '../recordings/sweep.js'
 import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
@@ -78,7 +78,7 @@ function optionalTagList(body: unknown, name: string, allowed: readonly string[]
   return [...new Set(value as string[])]
 }
 
-function parseCreateProject(body: unknown): CreateProjectRequest {
+function parseCreateProject(body: unknown): CreateProjectRequest & { attachmentIds: string[] } {
   const title = parseTitle(field(body, 'title'))
 
   const needs = parseNeeds(field(body, 'needs'))
@@ -179,9 +179,6 @@ function parseContribution(body: unknown): CreateContributionRequest & { attachm
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
   }
 }
-
-/** The kinds a version may attach beside its mix. */
-const ATTACHMENT_KIND = { $in: ['midi' as const, 'text' as const] }
 
 // Atomically claim a ready recording. A user can only attach their own
 // confirmed files, and a recording can belong to only one submitted version.
@@ -336,7 +333,7 @@ export function projectsRouter(): Router {
   })
 
   router.post('/projects', async (req, res) => {
-    const { recordingId, attachmentIds = [], ...input } = parseCreateProject(req.body)
+    const { recordingId, attachmentIds, ...input } = parseCreateProject(req.body)
     const levels = parseLevels(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })

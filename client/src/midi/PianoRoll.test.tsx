@@ -41,15 +41,15 @@ describe('PianoRoll', () => {
     expect(screen.getByText('No notes')).toBeInTheDocument()
   })
 
-  it('tells the reader when only the first 10,000 notes are drawn', () => {
+  it('tells the reader when only the start of a file is drawn', () => {
     const notes = Array.from({ length: 10_001 }, (_, i) => note(60 + (i % 12), i * 10, 10))
     const { container } = render(<PianoRoll data={midi(notes)} fileName="big.mid" />)
     expect(container.querySelectorAll('rect')).toHaveLength(10_000)
-    expect(screen.getByText(/first 10,000 notes/)).toHaveTextContent(/Download for the whole file/)
+    expect(screen.getByText(/only the start of this file/)).toHaveTextContent(/Download for the whole file/)
   })
 
   it('says nothing about truncation for a normal file', () => {
     render(<PianoRoll data={three} fileName="riff.mid" />)
-    expect(screen.queryByText(/first 10,000/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/only the start/)).not.toBeInTheDocument()
   })
 })
