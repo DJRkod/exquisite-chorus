@@ -19,7 +19,8 @@
     "build": "npm run build -w client -w server",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server --",
-    "demo:audio": "npm run demo:audio -w server --"
+    "demo:audio": "npm run demo:audio -w server --",
+    "convert:needs": "npm run convert:needs -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
