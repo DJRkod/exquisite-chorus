@@ -129,6 +129,11 @@ export function listProjects({ matched, genre }: { matched?: boolean; genre?: st
   return request<ProjectDto[]>('GET', query ? `/api/projects?${query}` : '/api/projects')
 }
 export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
+
+/** The project is not there: no such project, or an id that could never be one. */
+export function isMissingProject(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message === 'Invalid project id'))
+}
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))

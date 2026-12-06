@@ -3,6 +3,7 @@
 // to and from the API. New Project and Edit project both use these, so the two
 // forms keep the same rules.
 import type { ProjectDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { charCount, visibleText } from '@exquisite-chorus/shared/text'
 import { KEY_MODES, OTHER } from '@exquisite-chorus/shared/vocabulary'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -59,9 +60,9 @@ export function bpmOf(d: ProjectDetails): number | undefined {
 
 export function validateDetails(d: ProjectDetails): ProjectDetailErrors {
   const errors: ProjectDetailErrors = {}
-  const title = d.title.trim()
+  const title = visibleText(d.title)
   if (!title) errors.title = TITLE_REQUIRED
-  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
+  else if (charCount(title) > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
   const bpm = bpmOf(d)
   if (bpm !== undefined && (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) errors.bpm = BPM_INVALID
   return errors
@@ -72,9 +73,9 @@ export function musicalKey(d: ProjectDetails): string | null {
   return d.keyNote ? `${d.keyNote} ${d.keyMode}` : null
 }
 
-/** The typed Other description, trimmed; empty unless the tags include Other. */
+/** The typed Other description, trimmed; empty unless the tags include Other and it shows something. */
 export function otherNote(tags: readonly string[], note: string): string {
-  return tags.includes(OTHER) ? note.trim() : ''
+  return tags.includes(OTHER) ? visibleText(note) : ''
 }
 
 export function detailsFromProject(p: ProjectDto): ProjectDetails {
@@ -102,8 +103,8 @@ export function detailsFromProject(p: ProjectDto): ProjectDetails {
  */
 export function updateFromDetails(d: ProjectDetails): UpdateProjectRequest {
   return {
-    title: d.title.trim(),
-    description: d.description.trim() || null,
+    title: visibleText(d.title),
+    description: visibleText(d.description) || null,
     bpm: bpmOf(d) ?? null,
     musicalKey: musicalKey(d),
     genres: d.genres,

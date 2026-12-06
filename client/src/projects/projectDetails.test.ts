@@ -31,8 +31,13 @@ const PROJECT: ProjectDto = {
 const details = (extra: Partial<typeof EMPTY_PROJECT_DETAILS>) => ({ ...EMPTY_PROJECT_DETAILS, title: 'Song', ...extra })
 
 describe('validateDetails', () => {
-  it.each(['', '   '])('asks for a title when it is %j', (title) => {
+  it.each(['', '   ', '\u200B', ' \u200C\u200D\u2060\uFEFF '])('asks for a title when it is %j', (title) => {
     expect(validateDetails(details({ title })).title).toBe(TITLE_REQUIRED)
+  })
+
+  it('counts an emoji as one character of the title', () => {
+    expect(validateDetails(details({ title: '🎸'.repeat(140) }))).toEqual({})
+    expect(validateDetails(details({ title: '🎸'.repeat(141) })).title).toBe('Keep the title under 141 characters.')
   })
 
   it.each(['19', '401', '92.5'])('refuses BPM %s', (bpm) => {
@@ -62,7 +67,7 @@ describe('detailsFromProject', () => {
 
 describe('updateFromDetails', () => {
   it('sends blank details as null and no tags as empty lists, and never sends needs', () => {
-    const update = updateFromDetails(details({ title: '  Song  ', description: '  ' }))
+    const update = updateFromDetails(details({ title: '  Song  ', description: ' ​ ' }))
     expect(update).toEqual({
       title: 'Song',
       description: null,

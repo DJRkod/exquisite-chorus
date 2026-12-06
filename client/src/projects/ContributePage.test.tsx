@@ -10,6 +10,8 @@ import { renderApp } from '../test/renderApp.tsx'
 // Jordan plays Bass and Keys; every version needs Bass and Drums.
 const JORDAN = { id: 'u-jordan', email: 'jordan@example.com', displayName: 'Jordan Hale', skills: ['Bass', 'Keys'] }
 const S3 = 'https://bucket.s3.example.com/'
+/** The server's reply to the later of two versions sent at once. */
+const SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
 
 const PROJECT = {
   id: 'p1',
@@ -313,14 +315,14 @@ describe('Contribute', () => {
 
   it('retries only the contribution when it fails after the upload', async () => {
     const { fetch, routes } = page({
-      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+      'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT),
     })
     const user = userEvent.setup()
     await pickMix(user)
     await screen.findByText(/my-mix\.mp3/)
     await user.click(send())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed; refresh before contributing')
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
@@ -346,7 +348,7 @@ describe('Contribute', () => {
 
   it('sends the same levels again on Retry after a failed send', async () => {
     const { fetch, routes } = page({
-      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+      'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT),
     })
     const user = userEvent.setup()
     await pickMix(user)
@@ -354,7 +356,7 @@ describe('Contribute', () => {
     setLevel('Effects', 3)
     await user.click(send())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
@@ -454,10 +456,31 @@ describe('Contribute', () => {
       { 'GET /api/projects/p1': envelope(404, 'Project not found') },
       'Project not found',
     ],
+    [
+      'a malformed project id',
+      '/projects/p1/contribute?base=3',
+      { 'GET /api/projects/p1': envelope(400, 'Invalid project id') },
+      'Project not found',
+    ],
   ])('shows not found for %s', async (_label, at, routes, heading) => {
     page(routes, at)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Send mix/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('counts an emoji as one character of the note, and sends no note with nothing visible', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    const note = screen.getByLabelText(/Note to Maya/)
+    fireEvent.change(note, { target: { value: '🎸'.repeat(501) } })
+    expect(note).toHaveValue('🎸'.repeat(500))
+    fireEvent.change(note, { target: { value: ' \u200B\u2060 ' } })
+    await user.click(send())
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).not.toHaveProperty('note')
   })
 
   it('names the missing version only when the link gives a real version number', async () => {
@@ -658,14 +681,14 @@ describe('Contribute: the new version’s needs', () => {
 
   it('sends the same needs again on Retry after a failed send', async () => {
     const { fetch, routes } = page({
-      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+      'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT),
     })
     const user = userEvent.setup()
     await pickMix(user)
     await screen.findByText(/my-mix\.mp3/)
     await tick(user, 'Vocals')
     await user.click(send())
-    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })

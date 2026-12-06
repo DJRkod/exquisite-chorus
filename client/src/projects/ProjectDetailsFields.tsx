@@ -2,6 +2,7 @@
 // title, BPM, key, genres, moods and the note to contributors. Anything a form
 // adds of its own (New Project's needs and levels) goes in `children`, which
 // renders just before the note.
+import { clipText } from '@exquisite-chorus/shared/text'
 import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
 import TagPicker from '../components/TagPicker.tsx'
@@ -30,10 +31,9 @@ export default function ProjectDetailsFields({ id, value, onChange, errors, chil
       <input
         id={`${id}-title`}
         value={value.title}
-        maxLength={TITLE_MAX}
         aria-invalid={errors.title ? true : undefined}
         aria-describedby={errors.title ? `${id}-title-error` : undefined}
-        onChange={(e) => onChange({ title: e.target.value })}
+        onChange={(e) => onChange({ title: clipText(e.target.value, TITLE_MAX) })}
       />
       {errors.title && (
         <p id={`${id}-title-error`} className="form-error">
@@ -112,10 +112,9 @@ export default function ProjectDetailsFields({ id, value, onChange, errors, chil
       <textarea
         id={`${id}-description`}
         rows={4}
-        maxLength={DESCRIPTION_MAX}
         placeholder="What you’re hearing for it, what to leave alone"
         value={value.description}
-        onChange={(e) => onChange({ description: e.target.value })}
+        onChange={(e) => onChange({ description: clipText(e.target.value, DESCRIPTION_MAX) })}
       />
     </>
   )

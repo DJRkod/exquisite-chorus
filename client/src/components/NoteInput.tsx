@@ -1,5 +1,6 @@
 // The optional description typed next to an Other entry, genre or mood
 // ("cello", "Shoegaze"). It is a label only: matching ignores it.
+import { clipText } from '@exquisite-chorus/shared/text'
 import { SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'
 import './noteInput.css'
 
@@ -19,10 +20,10 @@ export default function NoteInput({ id, entry, value, onChange }: Props) {
       <input
         id={id}
         type="text"
-        maxLength={SKILL_NOTE_MAX}
         value={value}
         aria-describedby={`${id}-hint`}
-        onChange={(event) => onChange(event.target.value)}
+        // Not maxLength, which counts UTF-16 units: an emoji is one character here.
+        onChange={(event) => onChange(clipText(event.target.value, SKILL_NOTE_MAX))}
       />
       <span id={`${id}-hint`} className="hint">
         Optional, up to {SKILL_NOTE_MAX} characters.

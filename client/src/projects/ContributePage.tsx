@@ -5,10 +5,11 @@
 // On success the page turns into the "sent" confirmation.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { clipText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, createContribution, getPlaybackUrl, getProject, listVersions } from '../api/client.ts'
+import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
@@ -28,7 +29,7 @@ export const NOTE_MAX = 500
 export const NEED_FILE = 'Choose your mix file to send it.'
 export const NEED_SKILL = 'Pick what you added.'
 /** The server's reply when another version landed first; sending again is safe. */
-const PROJECT_CHANGED = 'Project changed; refresh before contributing'
+const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
 
 interface Mix extends Take {
   name: string
@@ -52,7 +53,7 @@ type Send =
 function canRetry(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.kind !== 'http') return true
   if (err.status === 404) return false
-  if (err.status === 409) return err.message === PROJECT_CHANGED
+  if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
   return true
 }
 
@@ -109,7 +110,7 @@ export default function ContributePage() {
       },
       (err: unknown) => {
         if (!live) return
-        if (err instanceof ApiError && err.status === 404) setLoad({ status: 'projectNotFound' })
+        if (isMissingProject(err)) setLoad({ status: 'projectNotFound' })
         else setLoad({ status: 'error', message: errorMessage(err) })
       },
     )
@@ -299,7 +300,7 @@ export default function ContributePage() {
     }
 
     setSend({ phase: 'sending' })
-    const trimmed = note.trim()
+    const trimmed = visibleText(note)
     try {
       const created = await createContribution(project.id, {
         recordingId: recording,
@@ -411,11 +412,10 @@ export default function ContributePage() {
           <textarea
             id="ct-note"
             rows={3}
-            maxLength={NOTE_MAX}
             placeholder="What you played, anything you changed in the mix"
             value={note}
             disabled={busy}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => setNote(clipText(e.target.value, NOTE_MAX))}
           />
         </div>
 
