@@ -2,6 +2,7 @@
 // straight to S3 with progress, then confirm with the measured duration.
 // Each step can be resumed: a failed confirm retries confirm alone.
 import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { ApiError, confirmUpload, createUpload } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
@@ -23,11 +24,17 @@ function uploadTimeoutMs(bytes: number): number {
   return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
 }
 
-/** A message to show, or null when the file may be uploaded. */
-export function checkAudioFile(file: { type: string; size: number }): string | null {
+/**
+ * A message to show, or null when the file may be uploaded. The contents are
+ * checked too, so a text file renamed `.wav` is refused; the server checks
+ * the stored file the same way.
+ */
+export async function checkAudioFile(file: Blob): Promise<string | null> {
   if (!file.type.startsWith('audio/')) return NOT_AUDIO
   if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
   if (file.size < 1) return EMPTY_FILE
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
   return null
 }
 

@@ -227,7 +227,7 @@ export default function ContributePage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const problem = checkAudioFile(file)
+    const problem = await checkAudioFile(file)
     if (problem) {
       setFileNotice(problem)
       return

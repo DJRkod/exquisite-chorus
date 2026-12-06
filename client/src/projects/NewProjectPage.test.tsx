@@ -54,7 +54,7 @@ function page(routes: Routes = {}, at = '/projects/new') {
 const tag = (list: 'Genres' | 'Moods', name: string) =>
   within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
 
-const mp3 = () => new File(['mp3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
+const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
 
 type User = ReturnType<typeof userEvent.setup>
 

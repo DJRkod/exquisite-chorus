@@ -362731,6 +362731,7 @@ AssertionError: expected undefined to deeply equal [ 1, 2 ]
  FAIL  test/exquisiteBadge.test.ts > Exquisite versions on project lists > carries the list on the matched feed, and an empty list for incomplete tags
 AssertionError: expected undefined to deeply equal [ 1 ]
       Tests  6 failed (6)"
+"cfd44935-87e4-45e5-bad0-8b2260a43504:0","2026-12-06T22:10:17.860Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red for the right reasons. Now implement."
 "86896c5e-2853-46ce-938c-268fa11d0146:0","2026-12-06T22:10:18.056Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","File normalizes type to lowercase; adjust the test expectation."
 "77d0cb07-bfaf-407c-a4f4-b629639cfc0a:0","2026-12-06T22:10:20.255Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client\"" && sed -i \""s/'compares the base type case-insensitively and finds moov before mdat'/'finds moov before mdat, for the x-m4a type too'/; s/'Audio\\/X-M4A'))).toBe('Audio\\/X-M4A;codecs=alac')/'audio\\/x-m4a'))).toBe('audio\\/x-m4a;codecs=alac')/\"" src/recordings/uploadType.test.ts\nsed -n 1,80p src/test/fakeMedia.ts | head -5; grep -n \""recordings'\"" src/projects/ContributePage.test.tsx | head; grep -n \""page(\"" src/projects/ContributePage.test.tsx | head -3""}"
 "ef61b66f-407c-4344-b9a7-800061e48ce5:0","2026-12-06T22:10:20.541Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\nfeat(shared): sniff a file's format from its first bytes\n\nOne signature table names audio by its header (WAV, AIFF, FLAC, CAF, Ogg,\nWebM, MP4, MP3), so the browser and the server can refuse a renamed text\nfile the same way. New kinds of file are new rows.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit add shared/src/fileSniff.ts shared/package.json server/test/fileSniff.test.ts docs/plans/2026-12-06-0654-fix-upload-hardening-plan.md && git commit -q -F \""$M\"" -- shared/src/fileSniff.ts shared/package.json server/test/fileSniff.test.ts docs/plans/2026-12-06-0654-fix-upload-hardening-plan.md && git log --stat -1 | tail -8""}"
@@ -362752,3 +362753,642 @@ export class FakeXHR extends EventTarget {
 75:function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
 121:    page()
 130:    page()"
+"1edf43c4-f362-4c11-84ab-d54039acb2ce:0","2026-12-06T22:10:21.257Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","Add a page test after the ""uploads the mix"" test."
+"f8bf18f7-51b5-432f-8375-9d16b13027a8:0","2026-12-06T22:10:25.271Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client\"" && python - <<'EOF'\nf='src/projects/ContributePage.test.tsx'\ns=open(f,encoding='utf8').read()\nmarker=\""  it('leaves the note out when it is blank, and opens the new version\""\nnew=\""\""\""  it('declares ALAC in the content type when the picked MP4 file holds ALAC', async () => {\n    const { fetch } = page()\n    const user = userEvent.setup()\n    const box = (type: string, ...body: number[][]) => {\n      const bytes = body.flat()\n      return [0, 0, 0, 8 + bytes.length, ...[...type].map((c) => c.charCodeAt(0)), ...bytes]\n    }\n    const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))\n    const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))\n    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))\n    await screen.findByText(/lossless\\\\.m4a/)\n    await user.click(send())\n\n    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })\n    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })\n  })\n\n\""\""\""\nassert marker in s\ns=s.replace(marker,new+marker,1)\nopen(f,'w',encoding='utf8',newline='').write(s)\nEOF\nnpx vitest run src/recordings/uploadType.test.ts src/projects/ContributePage.test.tsx src/projects/NewProjectPage.test.tsx 2>&1 | grep -v \""^$\"" | tail -20; npx tsc --noEmit -p . 2>&1 | tail""}"
+"e8beba4c-e488-4825-8a21-7a9f28780300:0","2026-12-06T22:10:27.203Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/server\""; python - <<'EOF'\np='src/projects/routes.ts'\ns=open(p,encoding='utf-8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""\""\""import { GENRES, LEVEL_FIELDS\""\""\"",\""\""\""import { isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'\nimport { GENRES, LEVEL_FIELDS\""\""\"")\nrep(\""\""\""async function releaseRecording(\""\""\"",\""\""\""/** Which of these recordings have a lossless declared type, by id. */\nasync function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {\n  const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()\n  return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))\n}\n\nasync function releaseRecording(\""\""\"")\nrep(\""\""\""          .sort((a, b) => a - b)\n      })\n    }\n    respond<ProjectDto[]>(res, 200, 'OK', dtos)\""\""\"",\""\""\""          .sort((a, b) => a - b)\n      })\n    }\n    // Worked out from current facts on every read, never stored. A project\n    // whose tags fail the rule can have no Exquisite version, so only the\n    // fully tagged ones need their versions loaded.\n    const tagged = dtos.filter((dto) => isExquisite({ losslessAudio: true, postProcessing: 'Raw', effects: 'Raw', ai: 'None' }, dto))\n    const candidates = tagged.length\n      ? await Contribution.find(\n        { project: { $in: tagged.map((dto) => dto.id) }, ai: 'None', recording: { $exists: true } },\n        { project: 1, version: 1, recording: 1, postProcessing: 1, effects: 1, ai: 1 },\n      ).sort({ version: 1 }).lean()\n      : []\n    const lossless = await losslessRecordings(candidates.map((v) => v.recording))\n    for (const dto of dtos) {\n      dto.exquisiteVersions = candidates\n        .filter((v) => String(v.project) === dto.id && v.version <= dto.currentVersion)\n        .filter((v) => isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))\n        .map((v) => v.version)\n    }\n    respond<ProjectDto[]>(res, 200, 'OK', dtos)\""\""\"")\nrep(\""\""\""    const needs = effectiveNeeds(project, versions)\n    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>\n      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))\""\""\"",\""\""\""    const needs = effectiveNeeds(project, versions)\n    const lossless = await losslessRecordings(versions.map((version) => version.recording))\n    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({\n      ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),\n      losslessAudio: version.recording !== undefined && lossless.has(String(version.recording)),\n    })))\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run test/exquisiteBadge.test.ts 2>&1 | grep -E \""✓|×|AssertionError|Error|Tests\"" | head -20""}"
+"53f0aa15-b539-4daa-ac92-69bb86c376ab:0","2026-12-06T22:10:30.671Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  6 passed (6)"
+"d96d3eaf-bc44-4063-b13e-b6b119683ddb:0","2026-12-06T22:10:35.328Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-edges\\server\\test\\inputEdgeCases.test.ts"", ""content"": ""// Text limits count characters as a person sees them (an emoji is one), text\n// with nothing visible is empty, and a version that loses a same-moment race\n// gets a reply that says to send again.\nimport { randomUUID } from 'node:crypto'\nimport session from 'express-session'\nimport request from 'supertest'\nimport { beforeAll, beforeEach, describe, expect, it } from 'vitest'\nimport { createApp } from '../src/app.js'\nimport { User } from '../src/auth/user.model.js'\nimport { loadConfig } from '../src/config.js'\nimport { Contribution } from '../src/models/contribution.model.js'\nimport { Project } from '../src/models/project.model.js'\nimport { Recording } from '../src/recordings/recording.model.js'\n\nconst ZWSP = '​'\nconst INVISIBLE = ` ${ZWSP}⁠﻿‍ `\nconst EMOJI = '🎸' // two UTF-16 units\nconst FAMILY = '👨‍👩‍👧‍👦' // eleven UTF-16 units, one character\n\nlet app: ReturnType<typeof createApp>\nbeforeEach(() => {\n  app = createApp(loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' }), {\n    clientDist: null,\n    bcryptRounds: 4,\n    sessionStore: new session.MemoryStore(),\n  })\n})\n\nbeforeAll(async () => {\n  await User.init()\n  await Project.init()\n  await Contribution.init()\n  await Recording.init()\n})\n\nlet signups = 0\nasync function signedIn(body: Record<string, unknown> = {}) {\n  signups += 1\n  const agent = request.agent(app)\n  const res = await agent\n    .post('/api/auth/signup')\n    .send({ email: `user${signups}@example.com`, password: 'correct horse', displayName: `User ${signups}`, skills: ['Bass'], ...body })\n  return { agent, res }\n}\n\nconst project = { title: 'Night Drive', needs: ['Drums'] }\n\ndescribe('display name at sign-up', () => {\n  it('refuses a name with nothing visible', async () => {\n    const { res } = await signedIn({ displayName: INVISIBLE })\n    expect(res.status).toBe(400)\n    expect(res.body.message).toBe('Display name must be 1 to 50 characters')\n  })\n\n  it('counts an emoji as one character', async () => {\n    expect((await signedIn({ displayName: FAMILY.repeat(50) })).res.status).toBe(201)\n    expect((await signedIn({ displayName: FAMILY.repeat(51) })).res.status).toBe(400)\n  })\n})\n\ndescribe('project title and description', () => {\n  it('refuses a title of only a zero-width space, on create and on edit', async () => {\n    const { agent } = await signedIn()\n    const created = await agent.post('/api/projects').send({ ...project, title: ZWSP })\n    expect(created.status).toBe(400)\n    expect(created.body.message).toBe('Title must be 1 to 140 characters')\n    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string\n    await agent.patch(`/api/projects/${id}`).send({ title: INVISIBLE }).expect(400)\n    expect((await Project.findById(id).orFail()).title).toBe('Night Drive')\n  })\n\n  it('takes 140 emoji as a title, and refuses 141', async () => {\n    const { agent } = await signedIn()\n    const saved = await agent.post('/api/projects').send({ ...project, title: EMOJI.repeat(140) }).expect(201)\n    expect(saved.body.data.title).toBe(EMOJI.repeat(140))\n    await agent.patch(`/api/projects/${saved.body.data.id}`).send({ title: FAMILY.repeat(140) }).expect(200)\n    await agent.post('/api/projects').send({ ...project, title: EMOJI.repeat(141) }).expect(400)\n  })\n\n  it('stores no description when it has nothing visible, and counts emoji as one', async () => {\n    const { agent } = await signedIn()\n    const blank = await agent.post('/api/projects').send({ ...project, description: INVISIBLE }).expect(201)\n    expect(blank.body.data.description).toBeNull()\n    const id = blank.body.data.id as string\n    await agent.patch(`/api/projects/${id}`).send({ description: EMOJI.repeat(2000) }).expect(200)\n    await agent.patch(`/api/projects/${id}`).send({ description: EMOJI.repeat(2001) }).expect(400)\n    const cleared = await agent.patch(`/api/projects/${id}`).send({ description: ZWSP }).expect(200)\n    expect(cleared.body.data.description).toBeNull()\n  })\n})\n\ndescribe('Other descriptions', () => {\n  it('take 40 emoji and refuse 41, on skills, needs, genres and moods', async () => {\n    const forty = FAMILY.repeat(40)\n    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': forty } })\n    expect(res.status).toBe(201)\n    expect(res.body.data.skillNotes).toEqual({ 'Other Strings': forty })\n    const { agent } = await signedIn()\n    const described = {\n      ...project,\n      needs: ['Other Strings'],\n      needNotes: { 'Other Strings': forty },\n      genres: ['Other'],\n      genreNote: forty,\n      moods: ['Other'],\n      moodNote: forty,\n    }\n    const saved = await agent.post('/api/projects').send(described).expect(201)\n    expect(saved.body.data).toMatchObject({ needNotes: { 'Other Strings': forty }, genreNote: forty, moodNote: forty })\n    await agent.post('/api/projects').send({ ...described, genreNote: `${forty}x` }).expect(400)\n    await agent.post('/api/projects').send({ ...described, needNotes: { 'Other Strings': `${forty}x` } }).expect(400)\n  })\n\n  it('store nothing for a description with nothing visible', async () => {\n    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': INVISIBLE } })\n    expect(res.body.data.skillNotes).toEqual({})\n    const { agent } = await signedIn()\n    const saved = await agent.post('/api/projects').send({ ...project, genres: ['Other'], genreNote: ZWSP }).expect(201)\n    expect(saved.body.data.genreNote).toBeNull()\n  })\n})\n\ndescribe('contribution note', () => {\n  it('counts a note with nothing visible as no note, and an emoji as one character', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string\n    const path = `/api/projects/${id}/contributions`\n    const blank = await agent.post(path).send({ note: INVISIBLE })\n    expect(blank.status).toBe(400)\n    expect(blank.body.message).toBe('Upload a recording or provide a contribution note')\n    await agent.post(path).send({ note: EMOJI.repeat(501) }).expect(400)\n    const sent = await agent.post(path).send({ note: EMOJI.repeat(500) }).expect(201)\n    expect(sent.body.data.note).toBe(EMOJI.repeat(500))\n  })\n})\n\ndescribe('the schemas count characters too', () => {\n  it('accept what the routes accept and refuse what has nothing visible', async () => {\n    const owner = await User.create({ email: '[redacted-email]', displayName: FAMILY.repeat(50), passwordHash: 'x' })\n    await expect(User.create({ email: '[redacted-email]', displayName: ZWSP, passwordHash: 'x' })).rejects.toThrow()\n    const saved = await Project.create({\n      owner: owner._id,\n      title: FAMILY.repeat(140),\n      description: FAMILY.repeat(2000),\n      needs: ['Other Strings'],\n      needNotes: { 'Other Strings': FAMILY.repeat(40) },\n      genres: ['Other'],\n      genreNote: FAMILY.repeat(40),\n    })\n    await Contribution.create({ project: saved._id, contributor: owner._id, version: 1, note: FAMILY.repeat(500), needNotes: { 'Other Strings': FAMILY.repeat(40) } })\n    await expect(Project.create({ owner: owner._id, title: INVISIBLE, needs: ['Bass'] })).rejects.toThrow()\n    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()\n  })\n})\n\ndescribe('two versions sent at the same moment', () => {\n  it('tells the later sender to send again, and the resend works with the same recording', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string\n    const user = await User.findOne({ email: `user${signups}@example.com` }).orFail()\n    const uuid = randomUUID()\n    const recording = await Recording.create({\n      owner: user._id,\n      status: 'ready',\n      pendingKey: `pending/${user._id}/${uuid}`,\n      key: `audio/${user._id}/${uuid}`,\n      contentType: 'audio/wav',\n    })\n    // The other sender's v2 is saved but the project has not counted it yet.\n    const rival = await Contribution.create({ project: id, contributor: user._id, version: 2, parentVersion: 1, note: 'Rival' })\n\n    const lost = await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: String(recording._id), baseVersion: 1 })\n    expect(lost.status).toBe(409)\n    expect(lost.body.message).toBe('Someone sent a version at the same moment. Send again to add yours.')\n    expect((await Recording.findById(recording._id).orFail()).project).toBeUndefined()\n\n    // The rival finishes: the project now counts v2, and the resend becomes v3.\n    await Project.updateOne({ _id: id }, { $inc: { currentVersion: 1 } })\n    const resent = await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: String(recording._id), baseVersion: 1 }).expect(201)\n    expect(resent.body.data).toMatchObject({ version: 3, parentVersion: 1 })\n    expect(await Contribution.exists({ _id: rival._id })).toBeTruthy()\n  })\n})\n""}"
+"62797be8-c943-4bb2-a4ed-ed73209f3da5:0","2026-12-06T22:10:35.351Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-edges\server\test\inputEdgeCases.test.ts (file state is current in your context — no need to Read it back)"
+"317a8feb-05a7-4671-ae81-3bb9d41ca8f6:0","2026-12-06T22:10:36.678Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && npx vitest run test/inputEdgeCases.test.ts 2>&1 | grep -E \""✓|×|FAIL|Tests|AssertionError|Expected|Received\"" | head -40""}"
+"5723c39d-5861-4607-b045-e70d36940669:0","2026-12-06T22:10:39.920Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × refuses a name with nothing visible 54ms
+     × counts an emoji as one character 6ms
+     × refuses a title of only a zero-width space, on create and on edit 18ms
+     × takes 140 emoji as a title, and refuses 141 11ms
+     × stores no description when it has nothing visible, and counts emoji as one 11ms
+     × take 40 emoji and refuse 41, on skills, needs, genres and moods 5ms
+     × store nothing for a description with nothing visible 8ms
+     × counts a note with nothing visible as no note, and an emoji as one character 24ms
+     × accept what the routes accept and refuse what has nothing visible 4ms
+     × tells the later sender to send again, and the resend works with the same recording 26ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/inputEdgeCases.test.ts > display name at sign-up > refuses a name with nothing visible
+AssertionError: expected 201 to be 400 // Object.is equality
+- Expected
++ Received
+ FAIL  test/inputEdgeCases.test.ts > display name at sign-up > counts an emoji as one character
+AssertionError: expected 400 to be 201 // Object.is equality
+- Expected
++ Received
+ FAIL  test/inputEdgeCases.test.ts > project title and description > refuses a title of only a zero-width space, on create and on edit
+AssertionError: expected 201 to be 400 // Object.is equality
+- Expected
++ Received
+ FAIL  test/inputEdgeCases.test.ts > project title and description > takes 140 emoji as a title, and refuses 141
+ FAIL  test/inputEdgeCases.test.ts > project title and description > stores no description when it has nothing visible, and counts emoji as one
+AssertionError: expected '​\u2060\ufeff\u200d' to be null
+- Expected:
++ Received:
+ FAIL  test/inputEdgeCases.test.ts > Other descriptions > take 40 emoji and refuse 41, on skills, needs, genres and moods
+AssertionError: expected 400 to be 201 // Object.is equality
+- Expected
++ Received
+ FAIL  test/inputEdgeCases.test.ts > Other descriptions > store nothing for a description with nothing visible
+AssertionError: expected { Object (Other Strings) } to deeply equal {}
+- Expected
++ Received
+ FAIL  test/inputEdgeCases.test.ts > contribution note > counts a note with nothing visible as no note, and an emoji as one character
+AssertionError: expected 201 to be 400 // Object.is equality
+- Expected
++ Received"
+"0ab0292f-cac6-427e-b0e1-b98a0789fa4d:0","2026-12-06T22:10:40.735Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; python - <<'EOF'\np='server/src/projects/routes.ts'\ns=open(p,encoding='utf-8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""isExquisite, isLosslessType }\"",\""hasExquisiteTags, isExquisite, isLosslessType }\"")\nrep(\""const tagged = dtos.filter((dto) => isExquisite({ losslessAudio: true, postProcessing: 'Raw', effects: 'Raw', ai: 'None' }, dto))\"",\""const tagged = dtos.filter(hasExquisiteTags)\"")\nrep(\""losslessAudio: version.recording !== undefined && lossless.has(String(version.recording)),\"",\""losslessAudio: lossless.has(String(version.recording)),\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\np='shared/src/exquisite.ts'\ns=open(p,encoding='utf-8').read()\nrep(\""\""\""/** Whether a version is Exquisite on its project right now. */\nexport function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {\n  return (\n    version.losslessAudio &&\n    version.postProcessing != null &&\n    version.effects != null &&\n    version.ai === 'None' &&\n    project.musicalKey != null &&\n    project.bpm != null &&\n    project.genres.length > 0 &&\n    project.moods.length > 0\n  )\n}\""\""\"",\""\""\""/** Whether the project has the key, BPM, genre and mood every Exquisite version needs. */\nexport function hasExquisiteTags(project: ExquisiteProject): boolean {\n  return project.musicalKey != null && project.bpm != null && project.genres.length > 0 && project.moods.length > 0\n}\n\n/** Whether a version is Exquisite on its project right now. */\nexport function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {\n  return (\n    version.losslessAudio &&\n    version.postProcessing != null &&\n    version.effects != null &&\n    version.ai === 'None' &&\n    hasExquisiteTags(project)\n  )\n}\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd server; npx vitest run test/exquisiteBadge.test.ts test/exquisite.test.ts test/projects.test.ts 2>&1 | grep -E \""×|Tests|Test Files\""; npx tsc --noEmit -p . && echo tsc ok; git diff src/projects/routes.ts | head -80""}"
+"2669704a-5257-49fc-a23d-615c8304581e:0","2026-12-06T22:10:42.494Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","warning: in the working copy of 'shared/package.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'shared/package.json', CRLF will be replaced by LF the next time Git touches it
+llm_logs_raburt3.csv: 20348 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ .../2026-12-06-0654-fix-upload-hardening-plan.md   |   380 +
+ llm_logs_raburt3.csv                               | 31577 +++++++++++++++++++
+ server/test/fileSniff.test.ts                      |    57 +
+ shared/package.json                                |     4 +
+ shared/src/fileSniff.ts                            |    75 +
+ 5 files changed, 32093 insertions(+)"
+"358f7305-7a10-40ee-ac0b-7200026e3601:0","2026-12-06T22:10:46.084Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && sed -n 1,35p recordings/upload.test.ts; sed -n 190,230p projects/ContributePage.test.tsx; sed -n 245,270p projects/NewProjectPage.test.tsx""}"
+"3ee837cd-cf0a-440a-a4f6-9e642d8c3ef0:0","2026-12-06T22:10:46.243Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { envelope, fakeApi } from '../test/fakeApi.ts'
+import { FakeXHR } from '../test/fakeMedia.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  NOT_AUDIO,
+  postToS3,
+  saveTake,
+  SaveError,
+  SESSION_EXPIRED,
+  TOO_LARGE,
+  UPLOAD_FAILED,
+} from './upload.ts'
+
+const XHR = FakeXHR as unknown as typeof XMLHttpRequest
+const TARGET = {
+  url: 'https://bucket.s3.example.com/',
+  fields: { key: 'pending/u1/abc', 'Content-Type': 'audio/webm', Policy: 'p', 'X-Amz-Signature': 's' },
+}
+const READY = {
+  id: 'r1',
+  ownerId: 'u1',
+  status: 'ready',
+  contentType: 'audio/webm',
+  size: 10,
+  durationMs: 3200,
+  createdAt: '2026-11-14T12:00:00.000Z',
+}
+
+beforeEach(() => {
+  FakeXHR.instances = []
+  FakeXHR.statuses = []
+})
+
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(chip('Bass'))
+    expect(send()).toBeDisabled()
+    expect(send()).toHaveAccessibleDescription('Pick what you added.')
+
+    await user.click(chip('Drums'))
+    expect(send()).toBeEnabled()
+    expect(screen.queryByText('Pick what you added.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+    ['a file over 100 MB', oversized(), TOO_LARGE],
+  ])('refuses %s before uploading', async (_label, file, message) => {
+    const { fetch } = page()
+    const user = userEvent.setup({ applyAccept: false })
+    expect(await screen.findByText('Audio files up to 100 MB')).toBeInTheDocument()
+    await pickMix(user, file)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(send()).toBeDisabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('uploads the mix, then sends the contribution on the chosen version', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText('my-mix.mp3 · 0:03')
+    await user.click(chip('Keys'))
+    await user.type(screen.getByLabelText(/Note to Maya/), '  Walking bass in the verses ')
+    await user.click(send())
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
+    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' })
+    expect(FakeXHR.instances).toHaveLength(1)
+    expect(FakeXHR.instances[0].url).toBe(S3)
+    expect(sentBody(fetch, 'POST /api/recordings/rec1/confirm')).toEqual({ durationMs: 3200 })
+    expect(confirm).toHaveBeenCalledWith('Users may see a large number of genres as spam rather than accuracy. Pick anyway?')
+    expect(tag('Genres', 'Rock')).not.toBeChecked()
+    confirm.mockRestore()
+  })
+
+  it('needs an audio file before continuing', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup({ applyAccept: false })
+
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(screen.getByText('Audio files up to 100 MB.')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_AUDIO)
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('requires a title and at least one need, and checks the BPM range', async () => {
+    page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('BPM'), '500')
+    await user.click(screen.getByRole('button', { name: 'Review' }))"
+"06db2e6c-0eee-4bef-a525-9d11d32efea9:0","2026-12-06T22:10:48.620Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && grep -n \""EMPTY_FILE\\|size: 0\\|checkAudioFile\"" recordings/upload.test.ts projects/*.test.tsx""}"
+"d5ccc780-7bf2-4f68-8a68-2687128d89bd:0","2026-12-06T22:10:48.731Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","recordings/upload.test.ts:5:  checkAudioFile,
+recordings/upload.test.ts:36:describe('checkAudioFile', () => {
+recordings/upload.test.ts:38:    expect(checkAudioFile({ type: 'video/mp4', size: 100 })).toBe(NOT_AUDIO)
+recordings/upload.test.ts:39:    expect(checkAudioFile({ type: '', size: 100 })).toBe(NOT_AUDIO)
+recordings/upload.test.ts:40:    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 + 1 })).toBe(TOO_LARGE)
+recordings/upload.test.ts:42:    expect(checkAudioFile({ type: 'audio/mpeg', size: 0 })).not.toBeNull()
+recordings/upload.test.ts:43:    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 })).toBeNull()
+recordings/upload.test.ts:44:    expect(checkAudioFile({ type: 'audio/wav', size: 25 * 1024 * 1024 })).toBeNull()"
+"5711e7c2-afff-469d-b58f-6e3ed7a26b53:0","2026-12-06T22:10:49.103Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  3 passed (3)
+      Tests  102 passed (102)
+test/exquisiteBadge.test.ts(113,31): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type '{ postProcessing: string; effects: string; ai: string; project: Types.ObjectId; contributor: Types.ObjectId; version: number; parentVersion: number; recording: Types.ObjectId; }' is not assignable to parameter of type '{ project?: ObjectIdQueryTypeCasting | undefined; contributor?: ObjectIdQueryTypeCasting | undefined; version?: number | undefined; ... 12 more ...; _id?: ObjectIdQueryTypeCasting | undefined; }'.
+      Types of property 'postProcessing' are incompatible.
+        Type 'string' is not assignable to type 'RegExp | ""Raw"" | ""Minimal"" | ""Lightly Corrected"" | ""Heavily Corrected"" | ""Fully Processed"" | undefined'.
+diff --git a/server/src/projects/routes.ts b/server/src/projects/routes.ts
+index a2a4349..0679c54 100644
+--- a/server/src/projects/routes.ts
++++ b/server/src/projects/routes.ts
+@@ -2,6 +2,7 @@
+ // Every route requires a signed-in user. Recordings are uploaded and confirmed
+ // through /api/recordings before they can be attached to a version.
+ import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
++import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
+ import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
+ import { Router } from 'express'
+ import { Types, type QueryFilter } from 'mongoose'
+@@ -165,6 +166,12 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
+   return claimed._id
+ }
+ 
++/** Which of these recordings have a lossless declared type, by id. */
++async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
++  const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()
++  return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
++}
++
+ async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
+   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 } })
+ }
+@@ -343,6 +350,23 @@ export function projectsRouter(): Router {
+           .sort((a, b) => a - b)
+       })
+     }
++    // Worked out from current facts on every read, never stored. A project
++    // whose tags fail the rule can have no Exquisite version, so only the
++    // fully tagged ones need their versions loaded.
++    const tagged = dtos.filter(hasExquisiteTags)
++    const candidates = tagged.length
++      ? await Contribution.find(
++        { project: { $in: tagged.map((dto) => dto.id) }, ai: 'None', recording: { $exists: true } },
++        { project: 1, version: 1, recording: 1, postProcessing: 1, effects: 1, ai: 1 },
++      ).sort({ version: 1 }).lean()
++      : []
++    const lossless = await losslessRecordings(candidates.map((v) => v.recording))
++    for (const dto of dtos) {
++      dto.exquisiteVersions = candidates
++        .filter((v) => String(v.project) === dto.id && v.version <= dto.currentVersion)
++        .filter((v) => isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
++        .map((v) => v.version)
++    }
+     respond<ProjectDto[]>(res, 200, 'OK', dtos)
+   })
+ 
+@@ -429,8 +453,11 @@ export function projectsRouter(): Router {
+     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
+     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
+     const needs = effectiveNeeds(project, versions)
+-    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>
+-      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))
++    const lossless = await losslessRecordings(versions.map((version) => version.recording))
++    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
++      ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
++      losslessAudio: lossless.has(String(version.recording)),
++    })))
+   })
+ 
+   router.post('/projects/:id/contributions', async (req, res) => {"
+"e95fcdf3-e29e-4ce7-9fba-7ec5873ee409:0","2026-12-06T22:10:49.484Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","All 10 fail for the expected reasons. Implementing the server side."
+"56bce9bb-4126-4224-a9a0-213f99f9c103:0","2026-12-06T22:10:52.195Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/server\""; sed -i \""s/^const levels = { postProcessing: 'Raw', effects: 'Light', ai: 'None' }$/const levels = { postProcessing: 'Raw', effects: 'Light', ai: 'None' } as const/\"" test/exquisiteBadge.test.ts && npx tsc --noEmit -p . && echo tsc ok && npx vitest run test/exquisiteBadge.test.ts 2>&1 | grep Tests""}"
+"6117811c-1bf0-409a-b252-76c61cbbe643:0","2026-12-06T22:10:52.784Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-edges\\server\\src\\text.ts"", ""content"": ""// Schema checks for typed text, counted the way the routes count it\n// (@exquisite-chorus/shared/text): an emoji is one character, and required\n// text needs something visible. Mongoose's own minlength/maxlength count\n// UTF-16 units, which would refuse text the routes accept.\nimport { charCount, hasVisibleText } from '@exquisite-chorus/shared/text'\n\n/** A validator for text of at most `max` characters; `required` text must show something. */\nexport function textLimit(max: number, { required = false } = {}) {\n  return {\n    validator: (value: unknown) =>\n      typeof value !== 'string' || ((!required || hasVisibleText(value)) && charCount(value) <= max),\n    message: required ? `Must be 1 to ${max} characters` : `Must be at most ${max} characters`,\n  }\n}\n""}"
+"124342eb-cfe5-475d-9b26-b1a01c762278:0","2026-12-06T22:10:52.805Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-edges\server\src\text.ts (file state is current in your context — no need to Read it back)"
+"8ca7f54b-722d-40a6-9a5c-0f22f0499381:0","2026-12-06T22:10:54.035Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && grep -n \""description\"" src/models/project.model.ts | head; sed -n 1,12p src/models/project.model.ts""}"
+"7a2e52f0-6ee6-418b-aa20-e36b335675ff:0","2026-12-06T22:10:54.173Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","23:  description?: string
+42:  /** Typed descriptions of Other entries in `needs`, keyed by entry. */
+57:    description: { type: String, trim: true, maxlength: DESCRIPTION_MAX },
+108:    | 'description'
+131:    description: project.description ?? null,
+// A project: an unfinished musical idea the owner wants others to add to.
+// Structure follows the clickable prototype's demo content (prototype/README.md):
+// an owner, optional tags (BPM, key, genres, moods), and the kinds of
+// contribution it needs, matched against the shared vocabulary.
+//
+// The feed lists open projects a signed-in user's skills match, most recently
+// active first, so the compound index below sorts on updatedAt.
+import type { ProjectDto, ProjectStatus, Skill } from '@exquisite-chorus/shared'
+import { GENRES, MOODS, MUSICAL_KEYS, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+import { plainNotes, type StoredNotes } from '../notes.js'"
+"d5969efd-752c-42d7-9cd0-827223b58fb3:0","2026-12-06T22:10:54.756Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the model edits."
+"e5ab99f9-fe7c-43ea-872f-1b36474a1bd0:0","2026-12-06T22:10:58.499Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && cat > /tmp/new_block.ts <<'EOF'\n/** A minimal WAV header (no samples), enough for the format check. */\nconst WAV_HEAD = new Uint8Array([\n  ...[...'RIFF'].map((c) => c.charCodeAt(0)), 0x24, 0x00, 0x00, 0x00,\n  ...[...'WAVEfmt '].map((c) => c.charCodeAt(0)),\n])\n\n/** A file with the given contents that reports `size` bytes without allocating them. */\nfunction fileOf(contents: BlobPart, name: string, type: string, size?: number): File {\n  const file = new File([contents], name, { type })\n  if (size !== undefined) Object.defineProperty(file, 'size', { value: size })\n  return file\n}\n\ndescribe('checkAudioFile', () => {\n  it('refuses non-audio types without reading the file', async () => {\n    const video = fileOf(WAV_HEAD, 'clip.mp4', 'video/mp4')\n    const slice = vi.spyOn(video, 'slice')\n    expect(await checkAudioFile(video)).toBe(NOT_AUDIO)\n    expect(await checkAudioFile(fileOf('hello', 'notes.txt', 'text/plain'))).toBe(NOT_AUDIO)\n    expect(await checkAudioFile(fileOf(WAV_HEAD, 'untyped', ''))).toBe(NOT_AUDIO)\n    expect(slice).not.toHaveBeenCalled()\n  })\n\n  it('refuses files over 100 MB and empty files', async () => {\n    expect(await checkAudioFile(fileOf(WAV_HEAD, 'huge.wav', 'audio/wav', 100 * 1024 * 1024 + 1))).toBe(TOO_LARGE)\n    expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')\n    expect(await checkAudioFile(fileOf('', 'empty.wav', 'audio/wav'))).toBe(EMPTY_FILE)\n  })\n\n  it('refuses an audio-typed file whose contents are not audio', async () => {\n    const renamed = fileOf('hello, this is not audio', 'notaudio.wav', 'audio/wav')\n    expect(await checkAudioFile(renamed)).toBe(NOT_AUDIO)\n  })\n\n  it('accepts a real audio header up to 100 MB', async () => {\n    expect(await checkAudioFile(fileOf(WAV_HEAD, 'take.wav', 'audio/wav'))).toBeNull()\n    expect(await checkAudioFile(fileOf(WAV_HEAD, 'max.wav', 'audio/wav', 100 * 1024 * 1024))).toBeNull()\n  })\n})\nEOF\npython - <<'EOF'\np='recordings/upload.test.ts'\ns=open(p,newline='').read()\nstart=s.index(\""describe('checkAudioFile'\"")\nend=s.index(\""describe('postToS3'\"")\nnew=open('C:/tmp/new_block.ts' if False else '/tmp/new_block.ts'.replace('/tmp','C:/Users/User/AppData/Local/Temp') ,newline='').read() if False else None\nEOF\necho""}"
+"33cb3907-8311-4f9e-8ca0-6cabaa46b793:0","2026-12-06T22:10:58.741Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"5a469b5b-38af-4d08-9252-8613d3bfc9b6:0","2026-12-06T22:10:59.203Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","tsc ok
+      Tests  6 passed (6)
+[This command modified 1 file you've previously read: ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-badge\server\test\exquisiteBadge.test.ts. Call Read before editing.]"
+"bd0314c8-abe6-4bec-b14a-7b672564bfa0:0","2026-12-06T22:11:01.065Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.test.ts"", ""limit"": 48}"
+"ecad9c77-cded-4c03-bc3d-5a32c42f0ad8:0","2026-12-06T22:11:01.083Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+2	import { envelope, fakeApi } from '../test/fakeApi.ts'
+3	import { FakeXHR } from '../test/fakeMedia.ts'
+4	import {
+5	  checkAudioFile,
+6	  measureDuration,
+7	  NOT_AUDIO,
+8	  postToS3,
+9	  saveTake,
+10	  SaveError,
+11	  SESSION_EXPIRED,
+12	  TOO_LARGE,
+13	  UPLOAD_FAILED,
+14	} from './upload.ts'
+15	
+16	const XHR = FakeXHR as unknown as typeof XMLHttpRequest
+17	const TARGET = {
+18	  url: 'https://bucket.s3.example.com/',
+19	  fields: { key: 'pending/u1/abc', 'Content-Type': 'audio/webm', Policy: 'p', 'X-Amz-Signature': 's' },
+20	}
+21	const READY = {
+22	  id: 'r1',
+23	  ownerId: 'u1',
+24	  status: 'ready',
+25	  contentType: 'audio/webm',
+26	  size: 10,
+27	  durationMs: 3200,
+28	  createdAt: '2026-11-14T12:00:00.000Z',
+29	}
+30	
+31	beforeEach(() => {
+32	  FakeXHR.instances = []
+33	  FakeXHR.statuses = []
+34	})
+35	
+36	describe('checkAudioFile', () => {
+37	  it('rejects non-audio types and files over 100 MB', () => {
+38	    expect(checkAudioFile({ type: 'video/mp4', size: 100 })).toBe(NOT_AUDIO)
+39	    expect(checkAudioFile({ type: '', size: 100 })).toBe(NOT_AUDIO)
+40	    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 + 1 })).toBe(TOO_LARGE)
+41	    expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')
+42	    expect(checkAudioFile({ type: 'audio/mpeg', size: 0 })).not.toBeNull()
+43	    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 })).toBeNull()
+44	    expect(checkAudioFile({ type: 'audio/wav', size: 25 * 1024 * 1024 })).toBeNull()
+45	  })
+46	})
+47	
+48	describe('postToS3', () => {"
+"384006d2-73ac-4086-8ced-4a2c3f1bfad0:0","2026-12-06T22:11:03.737Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/server\""; sed -i \""s/{ project: { \\$in: tagged.map((dto) => dto.id) }, ai: 'None', recording: { \\$exists: true } },/{ project: { \\$in: tagged.map((dto) => dto.id) } },/\"" src/projects/routes.ts; grep -n \""tagged.map\"" src/projects/routes.ts; npx tsc --noEmit -p . && npx vitest run 2>&1 | grep -E \""×|Tests|Test Files\""""}"
+"106eaad0-4bdd-42be-aa10-edd7c82f2d32:0","2026-12-06T22:11:11.029Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.test.ts"", ""old_string"": ""describe('checkAudioFile', () => {\n  it('rejects non-audio types and files over 100 MB', () => {\n    expect(checkAudioFile({ type: 'video/mp4', size: 100 })).toBe(NOT_AUDIO)\n    expect(checkAudioFile({ type: '', size: 100 })).toBe(NOT_AUDIO)\n    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 + 1 })).toBe(TOO_LARGE)\n    expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')\n    expect(checkAudioFile({ type: 'audio/mpeg', size: 0 })).not.toBeNull()\n    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 })).toBeNull()\n    expect(checkAudioFile({ type: 'audio/wav', size: 25 * 1024 * 1024 })).toBeNull()\n  })\n})"", ""new_string"": ""/** A minimal hand-built WAV header with no samples: enough for the format check. */\nconst WAV_HEAD = new TextEncoder().encode('RIFF$\\u0000\\u0000\\u0000WAVEfmt ')\n\n/** A picked file; `size` makes it report that many bytes without allocating them. */\nfunction picked(contents: BlobPart, name: string, type: string, size?: number): File {\n  const file = new File([contents], name, { type })\n  if (size !== undefined) Object.defineProperty(file, 'size', { value: size })\n  return file\n}\n\ndescribe('checkAudioFile', () => {\n  it('refuses non-audio types without reading the file', async () => {\n    const video = picked(WAV_HEAD, 'clip.mp4', 'video/mp4')\n    const slice = vi.spyOn(video, 'slice')\n    expect(await checkAudioFile(video)).toBe(NOT_AUDIO)\n    expect(await checkAudioFile(picked('hello', 'notes.txt', 'text/plain'))).toBe(NOT_AUDIO)\n    expect(await checkAudioFile(picked(WAV_HEAD, 'untyped', ''))).toBe(NOT_AUDIO)\n    expect(slice).not.toHaveBeenCalled()\n  })\n\n  it('refuses files over 100 MB and empty files', async () => {\n    expect(await checkAudioFile(picked(WAV_HEAD, 'huge.wav', 'audio/wav', 100 * 1024 * 1024 + 1))).toBe(TOO_LARGE)\n    expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')\n    expect(await checkAudioFile(picked('', 'empty.wav', 'audio/wav'))).toBe(EMPTY_FILE)\n  })\n\n  it('refuses an audio-typed file whose contents are not audio', async () => {\n    expect(await checkAudioFile(picked('hello, this is not audio', 'notaudio.wav', 'audio/wav'))).toBe(NOT_AUDIO)\n  })\n\n  it('accepts an audio header up to 100 MB', async () => {\n    expect(await checkAudioFile(picked(WAV_HEAD, 'take.wav', 'audio/wav'))).toBeNull()\n    expect(await checkAudioFile(picked(WAV_HEAD, 'max.wav', 'audio/wav', 100 * 1024 * 1024))).toBeNull()\n  })\n})""}"
+"fab6e2dd-a0e5-4571-ad06-6779d07fd741:0","2026-12-06T22:11:11.143Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.test.ts has been updated successfully."
+"4465b570-5eed-4200-af2e-9064819ed0ff:0","2026-12-06T22:11:12.565Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.test.ts"", ""old_string"": ""  checkAudioFile,\n  measureDuration,"", ""new_string"": ""  checkAudioFile,\n  EMPTY_FILE,\n  measureDuration,""}"
+"4b674f2c-785d-48d0-ac6f-eea457d3e23f:0","2026-12-06T22:11:12.593Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.test.ts has been updated successfully."
+"7a2c1352-ff5f-457f-8ec5-85f5346e25cc:0","2026-12-06T22:11:13.304Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the page tests: switch fake audio contents to real headers and add the renamed-text case."
+"986af04f-79f1-40fd-b33e-38648f50170e:0","2026-12-06T22:11:13.801Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && python - <<'EOF'\nimport re\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\nedit('src/models/project.model.ts',[\n(\""import { plainNotes, type StoredNotes } from '../notes.js'\\n\"",\""import { plainNotes, type StoredNotes } from '../notes.js'\\nimport { textLimit } from '../text.js'\\n\""),\n(\""title: { type: String, required: true, trim: true, minlength: 1, maxlength: TITLE_MAX },\"",\""title: { type: String, required: true, trim: true, validate: textLimit(TITLE_MAX, { required: true }) },\""),\n(\""description: { type: String, trim: true, maxlength: DESCRIPTION_MAX },\"",\""description: { type: String, trim: true, validate: textLimit(DESCRIPTION_MAX) },\""),\n(\""genreNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },\"",\""genreNote: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) },\""),\n(\""moodNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },\"",\""moodNote: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) },\""),\n(\""needNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },\"",\""needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },\""),\n])\nedit('src/models/contribution.model.ts',[\n(\""import type { StoredNotes } from '../notes.js'\\n\"",\""import type { StoredNotes } from '../notes.js'\\nimport { textLimit } from '../text.js'\\n\""),\n(\""needNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },\"",\""needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },\""),\n(\""note: { type: String, trim: true, maxlength: NOTE_MAX },\"",\""note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },\""),\n])\nedit('src/auth/user.model.ts',[\n(\""import { plainNotes } from '../notes.js'\\n\"",\""import { plainNotes } from '../notes.js'\\nimport { textLimit } from '../text.js'\\n\""),\n(\""displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: DISPLAY_NAME_MAX },\"",\""displayName: { type: String, required: true, trim: true, validate: textLimit(DISPLAY_NAME_MAX, { required: true }) },\""),\n(\""skillNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },\"",\""skillNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },\""),\n])\n\n# notes.ts\nedit('src/notes.ts',[\n(\""import { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { charCount, visibleText } from '@exquisite-chorus/shared/text'\\nimport { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""\""\""function noteText(raw: unknown, label: string): string {\n  if (typeof raw !== 'string' || raw.trim().length > SKILL_NOTE_MAX) {\n    throw new HttpError(400, `${label} must be text of at most ${SKILL_NOTE_MAX} characters`)\n  }\n  return raw.trim()\n}\""\""\"",\""\""\""/** The trimmed description, '' when nothing in it is visible. */\nfunction noteText(raw: unknown, label: string): string {\n  const text = typeof raw === 'string' ? visibleText(raw) : ''\n  if (typeof raw !== 'string' || charCount(text) > SKILL_NOTE_MAX) {\n    throw new HttpError(400, `${label} must be text of at most ${SKILL_NOTE_MAX} characters`)\n  }\n  return text\n}\""\""\""),\n])\n\nedit('src/auth/routes.ts',[\n(\""import { SKILLS } from '@exquisite-chorus/shared/vocabulary'\\n\"",\""import { charCount, visibleText } from '@exquisite-chorus/shared/text'\\nimport { SKILLS } from '@exquisite-chorus/shared/vocabulary'\\n\""),\n(\""const displayName = typeof rawName === 'string' ? rawName.trim() : ''\"",\""const displayName = typeof rawName === 'string' ? visibleText(rawName) : ''\""),\n(\""if (displayName.length === 0 || displayName.length > DISPLAY_NAME_MAX) {\"",\""if (!displayName || charCount(displayName) > DISPLAY_NAME_MAX) {\""),\n])\n\nedit('src/projects/routes.ts',[\n(\""import { GENRES, LEVEL_FIELDS,\"",\""import { charCount, visibleText } from '@exquisite-chorus/shared/text'\\nimport { GENRES, LEVEL_FIELDS,\""),\n(\""\""\""function optionalText(body: unknown, name: string, max: number): string | undefined {\n  const value = field(body, name)\n  if (value === undefined) return undefined\n  if (typeof value !== 'string' || value.trim().length > max) {\n    throw new HttpError(400, `${name} must be text of at most ${max} characters`)\n  }\n  return value.trim()\n}\""\""\"",\""\""\""/** Trimmed text, '' when nothing in it is visible, or undefined when not sent. */\nfunction optionalText(body: unknown, name: string, max: number): string | undefined {\n  const value = field(body, name)\n  if (value === undefined) return undefined\n  const text = typeof value === 'string' ? visibleText(value) : ''\n  if (typeof value !== 'string' || charCount(text) > max) {\n    throw new HttpError(400, `${name} must be text of at most ${max} characters`)\n  }\n  return text\n}\n\n/** A title with something visible, of at most TITLE_MAX characters. */\nfunction parseTitle(raw: unknown): string {\n  const title = typeof raw === 'string' ? visibleText(raw) : ''\n  if (!title || charCount(title) > TITLE_MAX) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)\n  return title\n}\""\""\""),\n(\""\""\""  const rawTitle = field(body, 'title')\n  const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''\n  if (title.length < 1 || title.length > TITLE_MAX) {\n    throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)\n  }\n\""\""\"",\""\""\""  const title = parseTitle(field(body, 'title'))\n\""\""\""),\n(\""...(description === undefined ? {} : { description }),\"",\""...(description ? { description } : {}),\""),\n(\""\""\""  if (body.title !== undefined) {\n    const title = typeof body.title === 'string' ? body.title.trim() : ''\n    if (title.length < 1 || title.length > TITLE_MAX) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)\n    input.title = title\n  }\n  if (body.description !== undefined) input.description = body.description === null ? null : optionalText(body, 'description', DESCRIPTION_MAX)!\""\""\"",\""\""\""  if (body.title !== undefined) input.title = parseTitle(body.title)\n  if (body.description !== undefined) input.description = body.description === null ? null : optionalText(body, 'description', DESCRIPTION_MAX) || null\""\""\""),\n])\nEOF\nnpx vitest run test/inputEdgeCases.test.ts 2>&1 | grep -E \""✓|×|FAIL|Tests |AssertionError|Expected|Received|Error\"" | head -30""}"
+"63214dfc-5322-45f9-bdac-349b92b23577:0","2026-12-06T22:11:15.645Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src/projects\"" && sed -i \""s/new File(\\['mp3-bytes'\\]/new File(['ID3-bytes']/; s/new File(\\['other-bytes'\\]/new File(['ID3-other']/; s/new File(\\['flac-bytes'\\]/new File(['fLaC-bytes']/\"" ContributePage.test.tsx NewProjectPage.test.tsx && grep -n \""new File(\"" ContributePage.test.tsx NewProjectPage.test.tsx; git diff --stat; file ContributePage.test.tsx""}"
+"e9bdbbf4-e5b1-4ceb-9ec4-09df02eaff98:0","2026-12-06T22:11:16.293Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ContributePage.test.tsx:87:const mp3 = () => new File(['ID3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+ContributePage.test.tsx:91:  const file = new File(['x'], 'huge.wav', { type: 'audio/wav' })
+ContributePage.test.tsx:202:    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+ContributePage.test.tsx:405:    await pickMix(user, new File(['ID3-other'], 'second-take.mp3', { type: 'audio/mpeg' }))
+ContributePage.test.tsx:486:  const flac = (name: string) => new File(['fLaC-bytes'], name, { type: 'audio/flac' })
+NewProjectPage.test.tsx:57:const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
+NewProjectPage.test.tsx:256:    await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+ client/src/projects/ContributePage.test.tsx |     6 +-
+ client/src/projects/NewProjectPage.test.tsx |     2 +-
+ client/src/recordings/upload.test.ts        |    39 +-
+ llm_logs_raburt3.csv                        | 31577 ++++++++++++++++++++++++++
+ 4 files changed, 31613 insertions(+), 11 deletions(-)
+ContributePage.test.tsx: JavaScript source, Unicode text, UTF-8 text"
+"09bb4f48-621f-4334-8543-efacca5c6f95:0","2026-12-06T22:11:16.999Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","359:        { project: { $in: tagged.map((dto) => dto.id) } },
+ Test Files  15 passed (15)
+      Tests  368 passed (368)"
+"7061e5fa-d4ce-4610-bad8-edfdb6bbabcf:0","2026-12-06T22:11:17.186Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × tells the later sender to send again, and the resend works with the same recording 26ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/inputEdgeCases.test.ts > two versions sent at the same moment > tells the later sender to send again, and the resend works with the same recording
+AssertionError: expected 'A record with that value already exis…' to be 'Someone sent a version at the same mo…' // Object.is equality
+Expected: ""Someone sent a version at the same moment. Send again to add yours.""
+Received: ""A record with that value already exists""
+      Tests  1 failed | 9 passed (10)"
+"60bf1f7b-63b7-44e1-8357-a15919af59ef:0","2026-12-06T22:11:19.340Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the race path in the contributions handler."
+"6603ae9b-fdf4-40f0-8b04-d644d67cd372:0","2026-12-06T22:11:20.465Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","<stdin>:14: SyntaxWarning: invalid escape sequence '\.'
+ RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client
+ Test Files  3 passed (3)
+      Tests  93 passed (93)
+   Start at  16:10:26
+   Duration  50.20s (tests 92%, environment 5%, transform 2%, setup 1%, import 1%)"
+"1b25878d-bb95-45e4-abb2-886a3a667488:0","2026-12-06T22:11:21.114Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; git status --short; M=../ec-badge-msg.txt; cat > $M <<'EOF'\nfeat(server): supply the Exquisite badge's facts without storing it\n\nThe version list now says whether each version's recording has a\nlossless declared type, and every project list says which published\nversions are Exquisite right now. Both are worked out on each read from\nthe recordings, the versions' levels and the project's resolved tags, so\nclearing a tag drops the badge with no extra step. Projects whose tags\nfail the rule skip the version lookup.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""server/src/projects/routes.ts server/test/exquisiteBadge.test.ts shared/src/exquisite.ts\""; git add $F && git commit -F $M -- $F 2>&1 | tail -2""}"
+"6c4ca226-26fd-479f-86c9-a4fca4694280:0","2026-12-06T22:11:21.653Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\projects\\ContributePage.test.tsx"", ""old_string"": ""    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],"", ""new_string"": ""    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],\n    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],""}"
+"422997b1-ad41-4b77-9e3a-467207685718:0","2026-12-06T22:11:21.683Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\projects\ContributePage.test.tsx has been updated successfully."
+"354a24e9-2348-4dff-93f1-869d8ace02c0:0","2026-12-06T22:11:23.001Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client\"" && grep -n \""lossless\"" src/projects/ContributePage.test.tsx""}"
+"a06f5156-de79-48a3-b1c1-e09653ec2809:0","2026-12-06T22:11:23.100Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","251:    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))
+252:    await screen.findByText(/lossless\.m4a/)
+256:    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })"
+"799f731b-8797-44f1-9114-6026ec60c243:0","2026-12-06T22:11:23.207Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client\"" && npx vitest run src/recordings/upload.test.ts src/projects/ContributePage.test.tsx 2>&1 | grep -E \""✓|✗|×|FAIL|Tests|passed|failed\"" | head -20""}"
+"eb02adb9-0473-43ef-ae23-65ff009f6938:0","2026-12-06T22:11:23.948Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('src/projects/routes.ts',[\n(\""const LIST_LIMIT = 50\\n\"",\""\""\""const LIST_LIMIT = 50\n/** Another version took the next number first; the client offers to send again. */\nexport const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'\n\""\""\""),\n(\""\""\""      await contribution.save()\n      saved = true\""\""\"",\""\""\""      try {\n        await contribution.save()\n      } catch (err) {\n        // The unique project/version index: another version took this number.\n        if (isRecord(err) && err.code === 11000) throw new HttpError(409, SENT_AT_SAME_MOMENT)\n        throw err\n      }\n      saved = true\""\""\""),\n(\""\""\""      if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')\""\""\"",\""\""\""      if (updated.modifiedCount !== 1) {\n        const closed = !(await Project.exists({ _id: id, status: 'open' }))\n        throw new HttpError(409, closed ? 'This project is closed' : SENT_AT_SAME_MOMENT)\n      }\""\""\""),\n])\nEOF\nnpx vitest run test/inputEdgeCases.test.ts 2>&1 | grep -E \""Tests \""""}"
+"96e9032a-2389-4eb7-9f7c-18b3901e9d1c:0","2026-12-06T22:11:27.354Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  10 passed (10)"
+"53501455-de72-4a21-9477-cdc3f6609482:0","2026-12-06T22:11:30.915Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && sed -n 1,12p src/friends/routes.ts; sed -n 64,80p src/friends/routes.ts""}"
+"fab8eba9-de13-480a-8f73-d0ae9905bf0b:0","2026-12-06T22:11:31.043Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Friends are one-way bookmarks, not mutual requests. All routes need a session.
+import type { MusicianDto, Skill } from '@exquisite-chorus/shared'
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
+import { Router } from 'express'
+import { Types } from 'mongoose'
+import { requireAuth } from '../auth/guards.js'
+import { DISPLAY_NAME_MAX, User } from '../auth/user.model.js'
+import { HttpError, respond } from '../http.js'
+import { plainNotes, type StoredNotes } from '../notes.js'
+
+function musician(user: { _id: unknown; displayName: string; skills?: Skill[]; skillNotes?: StoredNotes }): MusicianDto {
+  return { id: String(user._id), displayName: user.displayName, skills: user.skills ?? [], skillNotes: plainNotes(user.skillNotes) }
+}
+
+export function friendsRouter(): Router {
+  const router = Router()
+
+  router.get('/users', requireAuth, async (req, res) => {
+    const raw = req.query.search
+    if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > DISPLAY_NAME_MAX) {
+      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)
+    }
+    const users = await User.find({
+      _id: { $ne: req.user!._id },
+      displayName: { $regex: searchPattern(raw.trim()), $options: 'i' },
+    }).select('displayName skills skillNotes').sort({ displayName: 1, _id: 1 }).limit(MUSICIAN_SEARCH_LIMIT).lean()
+    respond<MusicianDto[]>(res, 200, 'OK', users.map(musician))
+  })"
+"1b6c9ad5-1970-434c-92f6-ed784804d188:0","2026-12-06T22:11:31.570Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","An ALAC file now uploads with `audio/mp4;codecs=alac` (or `audio/x-m4a;codecs=alac`) from both the Contribute and New Project pages. The focused tests and the typecheck pass.
+
+**(a) Files changed**
+- New: `client/src/recordings/uploadType.ts` and `client/src/recordings/uploadType.test.ts`.
+- Edited: `client/src/projects/ContributePage.tsx`, `client/src/projects/NewProjectPage.tsx` and `client/src/projects/ContributePage.test.tsx`.
+- Under `client/src/projects/`, only the two page files and `ContributePage.test.tsx` changed. In `client/src/recordings/`, `uploadType.ts` and its test are new. Nothing else in the worktree was touched.
+
+**How it works**
+- `uploadType(blob)` returns `blob.type` unchanged unless the base type is in `MP4_AUDIO_TYPES`. The check is case-insensitive.
+- For MP4 types it reads each top-level box header with `Blob.slice`. It handles 64-bit sizes and skips `mdat` and other boxes by size. Only the `moov` box is read, with a 32 MB cap.
+- It then walks `trak`, `mdia`, `minf`, `stbl`, `stsd` and checks the first sample entry. Any parse failure or missing box falls back to `blob.type` without throwing.
+- Both `handlePick` functions now run it alongside `measureDuration` with `Promise.all`. The `mounted.current` check still comes after the await. Recorded takes and `handleTry` are untouched.
+
+**(b) Evidence**
+- **Tests written first:** `uploadType.test.ts` has 7 tests built from hand-made byte arrays. They covered `alac`, `mp4a`, `x-m4a`, `moov` after a large `mdat`, a 64-bit box size, truncated or malformed files, and flac/wav returned unread.
+- **Red run:** before the helper existed, the run failed because the module could not be resolved.
+- **Skipped `mdat`:** the large-`mdat` test spies on `Blob.prototype.slice` and asserts no slice overlaps the 5000-byte `mdat` body.
+- **No reads for other types:** flac and wav are asserted to make no slice calls.
+- **Contribute page:** I added a test in `ContributePage.test.tsx` that picks an ALAC `.m4a`, sends the mix, and checks `POST /api/recordings` carries `audio/mp4;codecs=alac`.
+- **Results:** `npx vitest run` on `uploadType.test.ts`, `ContributePage.test.tsx` and `NewProjectPage.test.tsx` gave 3 files and 93 tests passing. `npx tsc --noEmit -p .` printed nothing.
+
+**(c) Deviations and things not built**
+- My first draft read 16 bytes at each box start, which pulled 8 `mdat` body bytes into the read. I changed it to read an 8-byte header, with a second 8-byte read only for a 64-bit size.
+- `File` lowercases its type in jsdom, so my first mixed-case test expected the wrong string. I rewrote it to use the `x-m4a` type. Case-insensitive matching is in the code but not tested separately.
+- It only checks the first `trak` that has a complete `stsd`. It does not scan later tracks, to keep it simple.
+- I did not add a New Project page test, because it shares the same helper. Say if you want one.
+- `git diff --stat` also shows `llm_logs_raburt3.csv` as changed. That was already modified before I started, and I didn't touch it."
+"ea62b750-4051-4d21-94e4-c215c23685ac:0","2026-12-06T22:11:33.768Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," ❯ src/recordings/upload.test.ts (16 tests | 1 failed) 20ms
+     × refuses an audio-typed file whose contents are not audio 3ms
+ ❯ src/projects/ContributePage.test.tsx (41 tests | 1 failed) 6971ms
+     × refuses a text file renamed .wav before uploading 1083ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses a text file renamed .wav before uploading
+ FAIL  src/recordings/upload.test.ts > checkAudioFile > refuses an audio-typed file whose contents are not audio
+ Test Files  2 failed (2)
+      Tests  2 failed | 55 passed (57)"
+"885a8522-f77e-4428-8db9-b22c61aeeffa:0","2026-12-06T22:11:34.449Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red as expected. Implement."
+"110d9a49-fa15-4f9f-909d-12a1cab891fc:0","2026-12-06T22:11:34.478Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Also applying it to the friend search (a display-name max), for consistency with sign-up."
+"ec3610b8-a82c-47ed-b5d0-47e99fd46c2f:0","2026-12-06T22:11:38.457Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.ts"", ""old_string"": ""/** A message to show, or null when the file may be uploaded. */\nexport function checkAudioFile(file: { type: string; size: number }): string | null {\n  if (!file.type.startsWith('audio/')) return NOT_AUDIO\n  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE\n  if (file.size < 1) return EMPTY_FILE\n  return null\n}"", ""new_string"": ""/**\n * A message to show, or null when the file may be uploaded. The contents are\n * checked too, so a text file renamed `.wav` is refused; the server checks\n * the stored file the same way.\n */\nexport async function checkAudioFile(file: Blob): Promise<string | null> {\n  if (!file.type.startsWith('audio/')) return NOT_AUDIO\n  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE\n  if (file.size < 1) return EMPTY_FILE\n  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())\n  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO\n  return null\n}""}"
+"43c91639-a2c3-4983-99a4-48422e3c292b:0","2026-12-06T22:11:38.485Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.ts has been updated successfully."
+"d1a5ed6c-5e0f-40b7-9dda-441639030eaf:0","2026-12-06T22:11:40.706Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.ts"", ""old_string"": ""import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'"", ""new_string"": ""import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'\nimport { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'""}"
+"011ae699-4c4c-48ee-b55f-5ddeddea7200:0","2026-12-06T22:11:40.728Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.ts has been updated successfully."
+"ecd405c5-67a3-4b00-9c31-6acbfddccfab:0","2026-12-06T22:11:42.041Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('src/friends/routes.ts',[\n(\""import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'\\n\"",\""import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'\\nimport { charCount, visibleText } from '@exquisite-chorus/shared/text'\\n\""),\n(\""\""\""    const raw = req.query.search\n    if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > DISPLAY_NAME_MAX) {\n      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)\n    }\""\""\"",\""\""\""    const raw = req.query.search\n    const search = typeof raw === 'string' ? visibleText(raw) : ''\n    if (!search || charCount(search) > DISPLAY_NAME_MAX) {\n      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)\n    }\""\""\""),\n(\""displayName: { $regex: searchPattern(raw.trim()), $options: 'i' },\"",\""displayName: { $regex: searchPattern(search), $options: 'i' },\""),\n])\nedit('test/inputEdgeCases.test.ts',[\n(\""\""\""    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()\n\""\""\"",\""\""\""    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()\n    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Other Strings'], needNotes: { 'Other Strings': 'x'.repeat(41) } })).rejects.toThrow()\n\""\""\""),\n(\""\""\""describe('project title and description', () => {\""\""\"",\""\""\""describe('musician search', () => {\n  it('counts an emoji as one character and refuses a search with nothing visible', async () => {\n    const { agent } = await signedIn()\n    await agent.get('/api/users').query({ search: FAMILY.repeat(50) }).expect(200)\n    await agent.get('/api/users').query({ search: FAMILY.repeat(51) }).expect(400)\n    await agent.get('/api/users').query({ search: ZWSP }).expect(400)\n  })\n})\n\ndescribe('project title and description', () => {\""\""\""),\n])\nEOF\nnpx vitest run 2>&1 | grep -E \""×|FAIL|Test Files|Tests \"" | head -30""}"
+"70914746-7241-4700-ba01-f7362e28ea57:0","2026-12-06T22:11:42.765Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src/projects\"" && sed -i 's/    const problem = checkAudioFile(file)/    const problem = await checkAudioFile(file)/' ContributePage.tsx NewProjectPage.tsx && grep -n \""checkAudioFile(file)\"" ContributePage.tsx NewProjectPage.tsx && cd ../.. && npx vitest run 2>&1 | grep -E \""×|FAIL|Tests |Test Files\"" | head -20""}"
+"be80a8b5-1cfb-43c9-a4d9-6dc096204ced:0","2026-12-06T22:11:42.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/NewProjectPage.tsx
+MM llm_logs_raburt3.csv
+ M server/src/projects/routes.ts
+ M shared/src/exquisite.ts
+?? client/src/recordings/uploadType.test.ts
+?? client/src/recordings/uploadType.ts
+?? server/test/exquisiteBadge.test.ts
+ 4 files changed, 2753 insertions(+), 6 deletions(-)
+ create mode 100644 server/test/exquisiteBadge.test.ts"
+"a6140094-963f-4495-ba9f-96975629e97b:0","2026-12-06T22:11:44.871Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; cat client/src/recordings/uploadType.ts; git diff client/src/projects/""}"
+"b7ef993d-b9d0-4639-a5eb-2f7cad2a0792:0","2026-12-06T22:11:45.617Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { MP4_AUDIO_TYPES } from '@exquisite-chorus/shared/exquisite'
+
+/** The largest moov box read; real ones are far smaller. */
+const MAX_MOOV_BYTES = 32 * 1024 * 1024
+
+const decoder = new TextDecoder('latin1')
+
+async function read(blob: Blob, start: number, end: number): Promise<DataView> {
+  return new DataView(await blob.slice(start, end).arrayBuffer())
+}
+
+const fourcc = (view: DataView, at: number) => decoder.decode(new Uint8Array(view.buffer, view.byteOffset + at, 4))
+
+/** The body range of the first child box of this type inside [start, end), or null. */
+function child(view: DataView, start: number, end: number, type: string): [number, number] | null {
+  let at = start
+  while (at + 8 <= end) {
+    const size = view.getUint32(at)
+    if (size < 8 || at + size > end) return null
+    if (fourcc(view, at + 4) === type) return [at + 8, at + size]
+    at += size
+  }
+  return null
+}
+
+/** The first sample entry type in the moov box, found through trak/mdia/minf/stbl/stsd. */
+function firstSampleEntry(moov: DataView): string | null {
+  let range: [number, number] | null = [8, moov.byteLength]
+  let from = 8
+  for (const type of ['trak', 'mdia', 'minf', 'stbl', 'stsd']) {
+    range = child(moov, from, range[1], type)
+    if (!range) return null
+    from = range[0]
+  }
+  // stsd body: version and flags, entry count, then the first entry's size and type.
+  return range[0] + 16 <= range[1] ? fourcc(moov, range[0] + 12) : null
+}
+
+/** Reads the top-level boxes by header only, returning the moov box's bytes. */
+async function readMoov(blob: Blob): Promise<DataView | null> {
+  let at = 0
+  while (at + 8 <= blob.size) {
+    const header = await read(blob, at, at + 8)
+    let size = header.getUint32(0)
+    if (size === 1) {
+      if (at + 16 > blob.size) return null
+      const large = await read(blob, at + 8, at + 16)
+      size = large.getUint32(0) * 2 ** 32 + large.getUint32(4)
+    } else if (size === 0) {
+      size = blob.size - at
+    }
+    if (size < 8 || at + size > blob.size) return null
+    if (fourcc(header, 4) === 'moov') {
+      return size <= MAX_MOOV_BYTES ? read(blob, at, at + size) : null
+    }
+    at += size
+  }
+  return null
+}
+
+/**
+ * The content type to upload a picked file with. ALAC and AAC share the MP4
+ * types, so an MP4 file whose first sample entry is alac is declared as
+ * `;codecs=alac`. Anything unreadable keeps the file's own type.
+ */
+export async function uploadType(blob: Blob): Promise<string> {
+  const base = blob.type.split(';')[0].trim().toLowerCase()
+  if (!MP4_AUDIO_TYPES.includes(base)) return blob.type
+  try {
+    const moov = await readMoov(blob)
+    if (moov && firstSampleEntry(moov) === 'alac') return `${blob.type};codecs=alac`
+  } catch {
+    // Not a readable MP4: keep the declared type.
+  }
+  return blob.type
+}
+diff --git a/client/src/projects/ContributePage.test.tsx b/client/src/projects/ContributePage.test.tsx
+index ce873ff..e8e91d1 100644
+--- a/client/src/projects/ContributePage.test.tsx
++++ b/client/src/projects/ContributePage.test.tsx
+@@ -239,6 +239,23 @@ describe('Contribute', () => {
+     expect(screen.getByRole('link', { name: 'Find another project' })).toHaveAttribute('href', '/')
+   })
+ 
++  it('declares ALAC in the content type when the picked MP4 file holds ALAC', async () => {
++    const { fetch } = page()
++    const user = userEvent.setup()
++    const box = (type: string, ...body: number[][]) => {
++      const bytes = body.flat()
++      return [0, 0, 0, 8 + bytes.length, ...[...type].map((c) => c.charCodeAt(0)), ...bytes]
++    }
++    const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
++    const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
++    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))
++    await screen.findByText(/lossless\.m4a/)
++    await user.click(send())
++
++    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
++    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })
++  })
++
+   it('leaves the note out when it is blank, and opens the new version from the confirmation', async () => {
+     const { fetch } = page()
+     const user = userEvent.setup()
+diff --git a/client/src/projects/ContributePage.tsx b/client/src/projects/ContributePage.tsx
+index 3fb75d8..9db77c3 100644
+--- a/client/src/projects/ContributePage.tsx
++++ b/client/src/projects/ContributePage.tsx
+@@ -19,6 +19,7 @@ import SkillPicker from '../components/SkillPicker.tsx'
+ import type { MixTrack } from '../recordings/mixer.ts'
+ import type { Take } from '../recordings/recorder.ts'
+ import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
++import { uploadType } from '../recordings/uploadType.ts'
+ import { filledNotes, firstName
+[... truncated, 7403 characters total]"
+"c81ca94f-bdc6-4369-81d0-9e576ed407be:0","2026-12-06T22:11:51.189Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; grep -n \""contentType\\|audio/\"" server/src/recordings/routes.ts | head -20; grep -n \""type\\b\\|audio/\"" client/src/recordings/upload.ts | grep -in \""check\\|startsWith\\|audio\"" | head""}"
+"ffdc0b3e-b2d2-45c9-bcf8-40a141500de8:0","2026-12-06T22:11:51.487Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","30:  return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
+38:  const contentType = field(body, 'contentType')
+40:  if (!isAudioType(contentType)) {
+41:    throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)
+47:  return { contentType, size, ...(name === undefined ? {} : { name }) }
+76:  return isValidSize(info.size) && isAudioType(info.contentType)
+121:      contentType: input.contentType,
+124:    const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })
+138:    const key = `audio/${String(owner)}/${pendingKey.split('/').pop()}`
+180:        contentType: info.contentType,
+3:27:export function checkAudioFile(file: { type: string; size: number }): string | null {
+4:28:  if (!file.type.startsWith('audio/')) return NOT_AUDIO"
+"190790d0-531c-4fc7-8b0d-bb62cc8bfd5c:0","2026-12-06T22:11:53.802Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client\""; npx vitest run src/recordings src/projects/ContributePage.test.tsx src/projects/NewProjectPage.test.tsx 2>&1 | grep -E \""×|Tests|Test Files\""; npx tsc --noEmit -p . && echo ok""}"
+"34b05865-ed1d-41f8-b22f-9b12b9274938:0","2026-12-06T22:11:53.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  15 passed (15)
+      Tests  358 passed (358)"
+"eed77537-9bf1-4ff8-be0a-6698fa3c501f:0","2026-12-06T22:11:56.550Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Server suite green (358). Typecheck and lint before committing this unit."
+"dfe6c99a-251b-4c6a-b18f-eabeb4b34575:0","2026-12-06T22:11:57.700Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && npm run typecheck 2>&1 | grep -E \""error|ERR\"" | head; npx oxlint 2>&1 | tail -3""}"
+"8c6468f0-928c-4a15-a8d5-4a9e02832964:0","2026-12-06T22:12:05.426Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"2b18198d-aac6-43bb-844b-d1d9522be193:0","2026-12-06T22:12:07.864Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && npm run typecheck 2>&1 | tail -5; npm run lint 2>&1 | tail -3; git log --format='%s%n%b' -5 | head -30; ls .husky .githooks 2>/dev/null; git config core.hooksPath""}"
+"68b06981-658d-4215-992f-fc7398fe3089:0","2026-12-06T22:12:15.023Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+
+> [redacted-email] lint
+> oxlint
+
+Merge pull request #63 from DJRkod/chore/remove-proxy-diagnostic
+fix: trust Render's three proxy hops and remove the proxy diagnostic
+fix: trust Render's three proxy hops and remove the proxy diagnostic
+Login and signup rate limits counted requests by a rotating Render/Cloudflare
+proxy address, because production trusted one proxy hop and requests pass
+three. Measured on production with the temporary diagnostic: only three hops
+gives a visitor address that is stable across requests and that a made-up
+X-Forwarded-For cannot change. TRUST_PROXY=3 is now set on Render and
+verified (one rate-limit key per visitor, counting down, spoofing ignored).
+
+This makes 3 the production default everywhere it was 1 (the config
+fallback, the Render deploy helper and its test, and the setup guide), so a
+later deploy can't quietly put it back, and removes GET /api/debug/proxy.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/[redacted]
+
+Merge pull request #62 from DJRkod/feat/branch-needs
+feat: give each version its own needs, controlled by its author
+Merge main into feat/branch-needs
+Resolved against the privacy (#59), sign-up/accessibility (#58), owner
+tools (#60) and New Project (#61) changes now on main:
+- Contributions: this branch's per-version needs replace #59's interim
+  ""ignore needs"" fix (routes, shared request type, API docs, and the
+  collaboration/notes/projects tests that described the interim rule). The
+  needs read in parseContribution, dropped by the automatic merge, is back.
+- Demo audio script: Kai's version 2 states its own needs again, replacing
+  #59's owner PATCH, which this branch refuses.
+- ProjectPage: both sides' imports and handlers kept, so the header has
+  #60's Edit project and Close/Reopen next to this branch's combined needs,
+.githooks:
+pre-commit*
+.githooks"
+"8cd3cb3c-41d8-4ece-88fa-c65a13746bb6:0","2026-12-06T22:12:15.606Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Commit the server unit."
+"0368e1b7-46d9-4826-a8b6-890d37d25490:0","2026-12-06T22:12:20.997Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && cat > ../ec-msg1.txt <<'EOF'\nfix(server): count characters as people see them and treat invisible text as empty\n\nTitles, display names, descriptions, contribution notes, Other descriptions\nand the musician search now share one rule from @exquisite-chorus/shared/text:\nan emoji counts as one character, and text with nothing visible (only spaces,\nzero-width or other format characters) is empty. A title of only U+200B is\nrefused; a description or note of only invisible characters is stored as\nnone. The Mongoose schemas use the same count instead of minlength/maxlength,\nwhich counted UTF-16 units and refused emoji text the routes accepted.\n\nA version that loses the race for the next version number now gets 409\n\""Someone sent a version at the same moment. Send again to add yours.\"" instead\nof the generic duplicate-key reply, and its recording is released so a resend\nneeds no new upload.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""shared/package.json shared/src/text.ts server/src/text.ts server/src/notes.ts server/src/auth/routes.ts server/src/auth/user.model.ts server/src/friends/routes.ts server/src/models/project.model.ts server/src/models/contribution.model.ts server/src/projects/routes.ts server/test/text.test.ts server/test/inputEdgeCases.test.ts\""\ngit add $F && git commit -F ../ec-msg1.txt -- $F 2>&1 | tail -5; git status --short""}"
+"2e9a57cc-dcb7-42a7-b8c1-7a4bcd611d9c:0","2026-12-06T22:12:36.328Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ContributePage.tsx:230:    const problem = await checkAudioFile(file)
+NewProjectPage.tsx:249:    const problem = await checkAudioFile(file)
+ Test Files  31 passed (31)
+      Tests  517 passed (517)"
+"a62e7d19-9bdd-47cf-b81b-51e16fc5e081:0","2026-12-06T22:12:42.202Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && npm run typecheck -w client 2>&1 | tail -3 && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\nfix(client): refuse a picked file whose contents aren't audio\n\nA text file renamed .wav passed the old type-only check and was published\nas a version nobody could play. Picking it now shows \""That isn't an audio\nfile\"" on New Project and Contribute, before any upload.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/recordings/upload.ts client/src/recordings/upload.test.ts client/src/projects/ContributePage.tsx client/src/projects/NewProjectPage.tsx client/src/projects/ContributePage.test.tsx client/src/projects/NewProjectPage.test.tsx\""; git add $F && git commit -q -F \""$M\"" -- $F && git log --stat -1 --format=%s | tail -9""}"
+"b4d1ab30-817a-401a-8896-d3f37250fa9f:0","2026-12-06T22:12:43.082Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," 13 files changed, 32565 insertions(+), 31 deletions(-)
+ create mode 100644 server/src/text.ts
+ create mode 100644 server/test/inputEdgeCases.test.ts
+ create mode 100644 server/test/text.test.ts
+ create mode 100644 shared/src/text.ts
+MM llm_logs_raburt3.csv"
+"fdbf073e-7cdd-44d5-8e03-6175c9bec695:0","2026-12-06T22:12:47.060Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  6 passed (6)
+      Tests  132 passed (132)
+ok"

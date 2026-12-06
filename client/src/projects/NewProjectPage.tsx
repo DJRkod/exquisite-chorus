@@ -246,7 +246,7 @@ export default function NewProjectPage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const problem = checkAudioFile(file)
+    const problem = await checkAudioFile(file)
     if (problem) {
       setTrackNotice(problem)
       return

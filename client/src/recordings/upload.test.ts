@@ -3,6 +3,7 @@ import { envelope, fakeApi } from '../test/fakeApi.ts'
 import { FakeXHR } from '../test/fakeMedia.ts'
 import {
   checkAudioFile,
+  EMPTY_FILE,
   measureDuration,
   NOT_AUDIO,
   postToS3,
@@ -33,15 +34,39 @@ beforeEach(() => {
   FakeXHR.statuses = []
 })
 
+/** A minimal hand-built WAV header with no samples: enough for the format check. */
+const WAV_HEAD = new TextEncoder().encode('RIFF$\u0000\u0000\u0000WAVEfmt ')
+
+/** A picked file; `size` makes it report that many bytes without allocating them. */
+function picked(contents: BlobPart, name: string, type: string, size?: number): File {
+  const file = new File([contents], name, { type })
+  if (size !== undefined) Object.defineProperty(file, 'size', { value: size })
+  return file
+}
+
 describe('checkAudioFile', () => {
-  it('rejects non-audio types and files over 100 MB', () => {
-    expect(checkAudioFile({ type: 'video/mp4', size: 100 })).toBe(NOT_AUDIO)
-    expect(checkAudioFile({ type: '', size: 100 })).toBe(NOT_AUDIO)
-    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 + 1 })).toBe(TOO_LARGE)
+  it('refuses non-audio types without reading the file', async () => {
+    const video = picked(WAV_HEAD, 'clip.mp4', 'video/mp4')
+    const slice = vi.spyOn(video, 'slice')
+    expect(await checkAudioFile(video)).toBe(NOT_AUDIO)
+    expect(await checkAudioFile(picked('hello', 'notes.txt', 'text/plain'))).toBe(NOT_AUDIO)
+    expect(await checkAudioFile(picked(WAV_HEAD, 'untyped', ''))).toBe(NOT_AUDIO)
+    expect(slice).not.toHaveBeenCalled()
+  })
+
+  it('refuses files over 100 MB and empty files', async () => {
+    expect(await checkAudioFile(picked(WAV_HEAD, 'huge.wav', 'audio/wav', 100 * 1024 * 1024 + 1))).toBe(TOO_LARGE)
     expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')
-    expect(checkAudioFile({ type: 'audio/mpeg', size: 0 })).not.toBeNull()
-    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 })).toBeNull()
-    expect(checkAudioFile({ type: 'audio/wav', size: 25 * 1024 * 1024 })).toBeNull()
+    expect(await checkAudioFile(picked('', 'empty.wav', 'audio/wav'))).toBe(EMPTY_FILE)
+  })
+
+  it('refuses an audio-typed file whose contents are not audio', async () => {
+    expect(await checkAudioFile(picked('hello, this is not audio', 'notaudio.wav', 'audio/wav'))).toBe(NOT_AUDIO)
+  })
+
+  it('accepts an audio header up to 100 MB', async () => {
+    expect(await checkAudioFile(picked(WAV_HEAD, 'take.wav', 'audio/wav'))).toBeNull()
+    expect(await checkAudioFile(picked(WAV_HEAD, 'max.wav', 'audio/wav', 100 * 1024 * 1024))).toBeNull()
   })
 })
 

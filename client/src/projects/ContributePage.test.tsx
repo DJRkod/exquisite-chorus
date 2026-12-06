@@ -84,7 +84,7 @@ function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
   })
 }
 
-const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+const mp3 = () => new File(['ID3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
 
 /** A WAV that reports one byte over 100 MB without allocating it. */
 function oversized() {
@@ -200,6 +200,7 @@ describe('Contribute', () => {
 
   it.each([
     ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],
     ['a file over 100 MB', oversized(), TOO_LARGE],
   ])('refuses %s before uploading', async (_label, file, message) => {
     const { fetch } = page()
@@ -402,7 +403,7 @@ describe('Contribute', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
 
     await user.click(screen.getByRole('button', { name: 'Remove' }))
-    await pickMix(user, new File(['other-bytes'], 'second-take.mp3', { type: 'audio/mpeg' }))
+    await pickMix(user, new File(['ID3-other'], 'second-take.mp3', { type: 'audio/mpeg' }))
     await screen.findByText(/second-take\.mp3/)
     await user.click(send())
 
@@ -483,7 +484,7 @@ describe('Contribute mixer', () => {
   })
   afterEach(() => media.restore())
 
-  const flac = (name: string) => new File(['flac-bytes'], name, { type: 'audio/flac' })
+  const flac = (name: string) => new File(['fLaC-bytes'], name, { type: 'audio/flac' })
   const mixer = () => screen.findByRole('region', { name: 'Mixer' })
   const trackLabels = () =>
     within(screen.getByRole('region', { name: 'Mixer' }))
