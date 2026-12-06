@@ -8,7 +8,7 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
 
   const items = within(footer).getAllByRole('listitem')
-  expect(items).toHaveLength(41)
+  expect(items).toHaveLength(42)
   for (const item of items) {
     const link = within(item).getByRole('link')
     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
@@ -23,6 +23,9 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   const organ = within(footer).getByRole('link', { name: 'organ' })
   expect(organ).toHaveAttribute('href', 'https://thenounproject.com/icon/organ-8495923/')
   expect(organ.closest('li')).toHaveTextContent('organ by Side Project')
+  const samples = within(footer).getByRole('link', { name: 'Multitrack Recording' })
+  expect(samples).toHaveAttribute('href', 'https://thenounproject.com/icon/multitrack-recording-3158991/')
+  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')
 })
 
 it('links the Noun Project and the CC BY 3.0 license', () => {
