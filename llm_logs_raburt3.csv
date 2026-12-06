@@ -397374,3 +397374,1511 @@ await (async (page) => {
 "d4872902-00f9-4a55-a177-acba4d8dcdb9:0","2026-12-06T22:59:46.818Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""$ids = (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'scratchpad\\\\ec-harden\\\\' -or $_.CommandLine -match 'mongod') }).ProcessId\nforeach ($id in $ids) { try { Stop-Process -Id $id -Force -Confirm:$false -ErrorAction Stop } catch {} }\n$P = \""C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\\.playwright-mcp\""\nRemove-Item -LiteralPath \""$P\\chimes.wav\"",\""$P\\notaudio.wav\"" -ErrorAction SilentlyContinue\n\""stopped $($ids.Count)\"""", ""description"": ""Stop servers and remove the test files""}"
 "850f1fce-ba75-4bb6-9b67-ee56c6250ba6:0","2026-12-06T22:59:47.294Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","stopped 5"
 "9c274c57-5a9b-433d-a6be-7915fc2433d1:0","2026-12-06T22:59:54.519Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-merge66.txt\"" <<'EOF'\nMerge main into fix/upload-hardening; keep 5-minute upload links for now\n\nConflicts with the badge (#64) and input edge cases (#65) kept both sides:\nshared/package.json exports, the upload-page imports (this branch's\npublishLimitMessage plus #64's uploadType), and the API doc's upload steps\n(this branch's content check and cleanup, plus #64's ALAC note).\n\nTwo tests broke only in combination and are fixed:\n- The ALAC upload tests from #64 used an MP4 with no ftyp box, which this\n  branch's content check rightly refuses; they now start with ftyp like a\n  real .m4a.\n- The limits test expected the old race message that #65 reworded; it now\n  uses the shared message.\n\nUpload links stay at 5 minutes, as production has used all along, until a\nthrottled upload on the dev bucket confirms S3 lets a started POST finish\nafter its link expires. Shortening to 2 minutes is a follow-up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-harden\"" && git add -- server/src/storage/s3.ts server/test/recordings.test.ts docs/api.md client/src/projects/NewProjectPage.test.tsx client/src/projects/ContributePage.test.tsx server/test/limits.test.ts && git status --short | grep -v \""^M \\|^A \\|^D \"" | head; git commit -q -F \""$S/msg-merge66.txt\"" 2>&1 | tail -1; git push -q 2>&1 | tail -1; cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && for i in 1 2 3 4 5 6 7 8; do s=$(gh pr view 66 --json mergeable -q .mergeable); [ \""$s\"" != \""UNKNOWN\"" ] && break; sleep 3; done; echo \""66: $s\""; gh pr merge 66 --merge && git fetch -q && git log --oneline -1 origin/main && gh issue view 51 --json state -q .state"", ""description"": ""Commit the merge, push, and merge PR 66"", ""timeout"": 300000}"
+"2431e492-30ec-4a8e-9b13-1d508ec00c99:0","2026-12-06T23:00:31.449Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","llm_logs_raburt3.csv: 22377 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+66: CONFLICTING
+ea0caab Merge pull request #66 from DJRkod/fix/upload-hardening
+CLOSED"
+"7bd20094-1561-4af1-accd-da2e8b9c95d2:0","2026-12-06T23:00:35.377Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The merge went through, but GitHub reported ""conflicting"" a moment before, so I'm making sure main has my resolved commit and not an earlier state of the branch."
+"d5a5ecc9-6190-4bd7-bde3-d27a093c80fe:0","2026-12-06T23:00:37.795Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git fetch -q; git log --oneline -4 origin/main; git show origin/main:server/src/storage/s3.ts | grep -n \""UPLOAD_POLICY_SECONDS =\""; git show origin/main:server/test/limits.test.ts | grep -c \""SENT_AT_SAME_MOMENT\""; git show origin/main:shared/package.json | grep -c '\""./'; git grep -c \""<<<<<<<\\|>>>>>>>\"" origin/main -- client server shared docs | head; git merge-base --is-ancestor origin/fix/upload-hardening origin/main && echo \""branch head is in main\"""", ""description"": ""Verify main has the resolved merge""}"
+"57c7f56f-6b4e-42ff-8d6b-94801640ee03:0","2026-12-06T23:00:38.555Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","ea0caab Merge pull request #66 from DJRkod/fix/upload-hardening
+1697d16 Merge main into fix/upload-hardening; keep 5-minute upload links for now
+f2bb5f5 Merge pull request #64 from DJRkod/feat/exquisite-badge
+5734976 Merge main into feat/exquisite-badge
+22:export const UPLOAD_POLICY_SECONDS = 5 * 60
+2
+22
+branch head is in main"
+"6b94c02d-6aaa-46f0-9023-54c145bf3880:0","2026-12-06T23:00:51.949Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && D=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$D/i-links.md\"" <<'EOF'\nFollow-up from #51 / PR #66. Upload hardening shipped with upload links still lasting **5 minutes**. The planned **2 minutes** waits on one check that needs a real bucket.\n\n**What's unverified:** S3 documents that a presigned GET already in progress can finish after its link expires, but it doesn't say whether a presigned **POST** can. If S3 checks expiry when the POST finishes rather than when it starts, uploads taking longer than the link lifetime would fail. Production has used 5 minutes all along.\n\n**Check (dev bucket, raburt3's local `.env`):**\n1. Run the app locally against the dev bucket.\n2. In Chrome DevTools, throttle the network so a 50–100 MB audio upload takes more than 5 minutes.\n3. Upload it through New Project. If it completes, S3 checks expiry at the start of the POST.\n\n**If it completes:** set `UPLOAD_POLICY_SECONDS` in `server/src/storage/s3.ts` to `2 * 60`, update the test in `server/test/recordings.test.ts` and the \""expires after five minutes\"" line in `docs/api.md`.\n\n**If it fails:** keep 5 minutes. Large uploads on slow connections are then already at risk, and a longer lifetime or multipart uploads would need a separate decision.\n\nPR #66's body also lists real-file checks (WAV, MP3, M4A, FLAC, Ogg, WebM) that are worth running on the dev bucket at the same time.\nEOF\ngh issue create --title \""Shorten upload links to 2 minutes after a dev-bucket check\"" --label enhancement --body-file \""$D/i-links.md\""; printf '%s\\n' \""**Merged with one change:** upload links stay at **5 minutes**, not 2, because the dev-bucket check that would confirm a slow POST survives expiry couldn't be run without a bucket. Everything else in this PR is as reviewed.\"" \""\"" \""Merging with #64 and #65 also needed two test fixes for combinations of the three PRs (details in the merge commit). With all three combined: 465 server and 548 client tests pass, and a local browser check of all three passed.\"" \""\"" \""The 2-minute follow-up is tracked in a new issue.\"" > \""$D/pr66-c.md\"" && gh pr comment 66 --body-file \""$D/pr66-c.md\"""", ""description"": ""File the 2-minute follow-up and note it on PR 66""}"
+"1b45892e-9e4a-4e27-a38e-1e64f829e582:0","2026-12-06T23:00:54.701Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","https://github.com/DJRkod/exquisite-chorus/issues/67
+https://github.com/DJRkod/exquisite-chorus/pull/66#issuecomment-7466631514"
+"79c3d923-4c84-40da-8531-d0cea3f41e56:0","2026-12-06T23:00:56.749Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""$S = \""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\""\nSet-Location \""C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\""\ngit fetch -q --prune\nforeach ($pair in @(@('ec-badge','feat/exquisite-badge'), @('ec-harden','fix/upload-hardening'), @('ec-edges','fix/input-edge-cases'))) {\n  $w = $pair[0]; $b = $pair[1]; $p = Join-Path $S $w\n  git merge-base --is-ancestor \""origin/$b\"" origin/main\n  if ($LASTEXITCODE -ne 0) { \""SKIP $b (not in main)\""; continue }\n  $dirty = git -C $p status --short | Where-Object { $_ -notmatch 'llm_logs_raburt3.csv' }\n  if ($dirty) { \""SKIP $w (dirty)\""; continue }\n  try { Remove-Item -LiteralPath (\""\\\\?\\\"" + $p) -Recurse -Force -Confirm:$false -ErrorAction Stop } catch { \""error $w : $($_.Exception.Message)\"" }\n  git worktree prune\n  git branch -D $b | Out-Null\n  git push -q origin --delete $b 2>$null\n  \""cleaned $w / $b\""\n}\ngit worktree list"", ""description"": ""Remove merged worktrees and branches"", ""timeout"": 300000}"
+"e51a49a8-cfce-452d-aab6-03a078dc8a51:0","2026-12-06T23:01:11.336Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","cleaned ec-badge / feat/exquisite-badge
+cleaned ec-harden / fix/upload-hardening
+cleaned ec-edges / fix/input-edge-cases
+C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project                                        0134316 [feat/project-version-tree]
+C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi  3a6d08b [feat/midi-and-text-files]
+C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-purge fc88b77 (detached HEAD)"
+"1ed80519-31fb-4135-aa40-b92f5220cbdb:0","2026-12-06T23:01:13.905Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Branches and worktrees for #64–#66 are cleaned up. Now #41 (MIDI and text): moving its worktree to the new main and starting its build agent."
+"e0ed2e7f-2496-4ac6-892d-1007ba3a2e0b:0","2026-12-06T23:01:15.902Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && git status --short | head -3; git fetch -q && git merge --ff-only -q origin/main && git log --oneline -1 && grep -c \""fileSniff\"" shared/package.json"", ""description"": ""Fast-forward the MIDI worktree to the new main""}"
+"aad87411-4ef1-46f2-9089-e1b53b4fc902:0","2026-12-06T23:01:16.786Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","ea0caab Merge pull request #66 from DJRkod/fix/upload-hardening
+3
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"2cbf77eb-69b9-41f7-9b50-649aae4e302d:0","2026-12-06T23:01:29.855Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Agent {""description"": ""Build #41 MIDI and text files"", ""subagent_type"": ""general-purpose"", ""prompt"": ""You are building the \""Exquisite Chorus\"" repo's next lane (CS 409; owner raburt3). Invoke the Skill tool with skill \""compound-engineering:ce-work\"" and args:\n\nC:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\\docs\\plans\\2026-12-06-0655-feat-midi-and-text-files-plan.md\n\nContext and decisions:\n- #51 upload hardening (PR #66) is now merged on main: shared/src/fileSniff.ts (signature table, ./fileSniff export), confirm-time sniffing, per-account daily limits (Usage collection, GET /api/limits/publish, 50 uploads / 20 publishes), and the recording sweep (sweepAt). One deviation from the #51 plan: upload links stay at 5 minutes (UPLOAD_POLICY_SECONDS = 5 * 60), not 2. The Exquisite badge (#64) and input edge cases (#65, shared/src/text.ts grapheme helpers and shared/src/messages.ts) are also merged; reuse them (e.g. text-file content checks, lengths). Build on these rather than duplicating.\n- raburt3's decision: note-only versions end (every new version needs a file: audio, or MIDI/text for those parts; existing note-only versions keep displaying). Accept the plan's defaults: MIDI/text file names visible to everyone; MIDI 1 MiB and text 100 KiB limits.\n- The MIDI icon page says \""Royalty-Free\"": before using it, open https://thenounproject.com/icon/midi-5620393/ and confirm the license/credit terms; if it is not usable with a credit like the others, stop and report instead of substituting a different icon. Download the preview into a NEW empty directory under C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ (not in the repo), resize to 128x128 RGBA with Pillow matching the existing icons, then copy in. Never generate or redraw images.\n- Test fixtures for MIDI must be minimal hand-built SMF byte sequences (header + one track with a few note events); never synthesized audio.\n\nFollow ce-work through implementation, verification, simplification, code review (ce-code-review, in-process only; full depth is appropriate) and shipping via ce-commit-push-pr with `branding:on babysit:off`. Open the PR against main with \""Closes #41\"". NEVER merge.\n\nWorkspace: work ONLY in the existing worktree C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi (branch feat/midi-and-text-files, now at the latest origin/main); run `npm ci` there first. NEVER run git, edit code or commit in the Dropbox checkout C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project; you may read the plan there and copy it into the worktree's docs/plans/ so it ships in the PR.\n\nCommits: the pre-commit hook regenerates llm_logs_raburt3.csv and stages it; that is expected. Never hand-edit llm_logs_raburt3.csv and never open .llm_log_redact.txt. Stage files by name (never `git add -A`/`.`); never force-push or rebase. End commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEnd the PR body with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/[redacted]\n\nHard rules: never open .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt; never run anything against production or any real S3 bucket; no external model providers; no AI-generated images or sounds. Do NOT use the Playwright MCP browser tools; note in the PR body that the browser check is pending with the orchestrator. Plan IDs (R/U/AE/KTD) must not appear in code, comments or test names.\n\nReturn: PR URL, test/typecheck/lint/build counts, code-review verdict and run id, unapplied findings, the MIDI icon license finding, and anything the user must decide."", ""run_in_background"": ""true""}"
+"6dafdf18-135e-4eb3-a338-7f8f8ff05f6c:0","2026-12-06T23:01:29.861Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are building the ""Exquisite Chorus"" repo's next lane (CS 409; owner raburt3). Invoke the Skill tool with skill ""compound-engineering:ce-work"" and args:
+
+C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project\docs\plans\2026-12-06-0655-feat-midi-and-text-files-plan.md
+
+Context and decisions:
+- #51 upload hardening (PR #66) is now merged on main: shared/src/fileSniff.ts (signature table, ./fileSniff export), confirm-time sniffing, per-account daily limits (Usage collection, GET /api/limits/publish, 50 uploads / 20 publishes), and the recording sweep (sweepAt). One deviation from the #51 plan: upload links stay at 5 minutes (UPLOAD_POLICY_SECONDS = 5 * 60), not 2. The Exquisite badge (#64) and input edge cases (#65, shared/src/text.ts grapheme helpers and shared/src/messages.ts) are also merged; reuse them (e.g. text-file content checks, lengths). Build on these rather than duplicating.
+- raburt3's decision: note-only versions end (every new version needs a file: audio, or MIDI/text for those parts; existing note-only versions keep displaying). Accept the plan's defaults: MIDI/text file names visible to everyone; MIDI 1 MiB and text 100 KiB limits.
+- The MIDI icon page says ""Royalty-Free"": before using it, open https://thenounproject.com/icon/midi-5620393/ and confirm the license/credit terms; if it is not usable with a credit like the others, stop and report instead of substituting a different icon. Download the preview into a NEW empty directory under C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ (not in the repo), resize to 128x128 RGBA with Pillow matching the existing icons, then copy in. Never generate or redraw images.
+- Test fixtures for MIDI must be minimal hand-built SMF byte sequences (header + one track with a few note events); never synthesized audio.
+
+Follow ce-work through implementation, verification, simplification, code review (ce-code-review, in-process only; full depth is appropriate) and shipping via ce-commit-push-pr with `branding:on babysit:off`. Open the PR against main with ""Closes #41"". NEVER merge.
+
+Workspace: work ONLY in the existing worktree C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi (branch feat/midi-and-text-files, now at the latest origin/main); run `npm ci` there first. NEVER run git, edit code or commit in the Dropbox checkout C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project; you may read the plan there and copy it into the worktree's docs/plans/ so it ships in the PR.
+
+Commits: the pre-commit hook regenerates llm_logs_raburt3.csv and stages it; that is expected. Never hand-edit llm_logs_raburt3.csv and never open .llm_log_redact.txt. Stage files by name (never `git add -A`/`.`); never force-push or rebase. End commit messages with:
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/[redacted]
+End the PR body with:
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/[redacted]
+
+Hard rules: never open .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt; never run anything against production or any real S3 bucket; no external model providers; no AI-generated images or sounds. Do NOT use the Playwright MCP browser tools; note in the PR body that the browser check is pending with the orchestrator. Plan IDs (R/U/AE/KTD) must not appear in code, comments or test names.
+
+Return: PR URL, test/typecheck/lint/build counts, code-review verdict and run id, unapplied findings, the MIDI icon license finding, and anything the user must decide."
+"60ef7d09-ee4f-48c8-a40c-bf8a624ce2e0:0","2026-12-06T23:01:29.875Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)
+agentId: a6e6d5e4a927e8cca (internal ID - do not mention to user. Use SendMessage with to: 'a6e6d5e4a927e8cca', summary: '<5-10 word recap>' to continue this agent.)
+The agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.
+Do not duplicate this agent's work — avoid working with the same files or topics it is using.
+output_file: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\95e8a043-6935-4b45-a747-3c6aa3ee1e71\tasks\a6e6d5e4a927e8cca.output
+Do NOT Read or tail this file via the shell tool — it is the full subagent JSONL transcript and reading it will overflow your context. If the user asks for progress, say the agent is still running; you'll get a completion notification."
+"abca6e27-db5b-4229-b920-b15d7ece5c29:0","2026-12-06T23:01:31.721Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Skill {""skill"": ""compound-engineering:ce-work"", ""args"": ""C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\\docs\\plans\\2026-12-06-0655-feat-midi-and-text-files-plan.md""}"
+"a837c39a-6cb1-4334-bb0d-f19b97070abf:0","2026-12-06T23:01:31.741Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_skill_context","Base directory for this skill: C:\Users\User\.claude\plugins\cache\compound-engineering-plugin\compound-engineering\3.38.1\skills\ce-work
+
+# Work Execution Command
+
+## Outcome
+
+- **Result:** A fully implemented, locally verified change set from a plan, specification, or concrete work prompt.
+- **Next consumer:** In standalone use, the shipping workflow takes the verified change through review and delivery. In Return-to-Caller Mode, the invoking workflow receives the structured implementation and verification result and owns its remaining gates.
+- **Done:** Every in-scope task is complete, required verification evidence is recorded, relevant checks pass, and the run reaches either its owned shipping handoff (with a code-review receipt or explicit skip phrase — see Phase 3-4), a complete return result, or an explicit blocker.
+- **Intent:** Finish the requested feature without renegotiating the plan or transferring canonical integration authority. Workers receive bounded units; the host orchestrator inspects actual changes and owns authoritative verification and canonical commits.
+
+## Execution Workflow
+
+**Bundled references must be read, never approximated.** Resolve each reference or script path named below from this skill's loaded `SKILL.md` directory, using the full skill path the harness supplied, and never glob the target repository to find a bundled file. Read each reference when you enter the phase it governs; a read made before that phase does not satisfy it. A reference this file says to read again is read again at its step only when its full text is no longer in context, as after a compaction. If the harness does not expose the skill directory, or a required file cannot be read, stop before the action it governs and report which file is missing. Do not reconstruct its rules from memory; report the missing reference instead of continuing natively.
+
+### Phase 0: Input Triage
+
+**Recovery activation comes first.** Before classifying the input as a plan, a path, a blank, or a bare prompt, recognize requests to resume, inspect, reap, or clean up an existing run. Recovery never dispatches a new worker, selects a new route, discovers another plan, reruns completed verification, or enters either shipping path. If the run id is missing, ask for it; never guess one.
+
+Before any other input decision, read `references/input-triage.md`. It decides the source, control tokens, recovery, read-only discovery, plan readiness, and bare-prompt sizing. Three rules from it hold here:
+
+- A bare prompt that is Trivial — one or two files, no behavioral change — skips the task list but still resolves its execution engine before writing. A purely mechanical diff also ships without a post-PR watch. When either is uncertain, take the fuller route.
+- A bare prompt that `ce-plan` already sized in this session is executed, not planned again. A decision the user would weigh is asked as a question, never as a route back to `ce-plan` or `ce-brainstorm`.
+- If that reference cannot be read, stop; never treat control tokens or a non-executable artifact as code work.
+
+When triage selects Return-to-Caller Mode, read `references/return-to-caller.md` immediately and record that it governs how this run ends. If it cannot be read, stop before any mutation; do not fall back to standalone behavior.
+
+### Phase 1: Quick Start
+
+1. **Establish the workspace.** Before moving branches, editing, dispatching, or committing, read `references/workspace-setup.md`. It decides the checkout, branch, dirty files, and task setup. Never write without a writable canonical checkout, and never write on the real default branch unless the user explicitly directed that in this session.
+
+   **Do not commit or publish anything the user did not offer.** When a unit needs a file that was already dirty, standalone mode asks once whether to include or exclude that file. Return-to-Caller Mode neither asks nor edits it; it returns blocked, naming the collision and how to recover.
+
+2. **Resolve the engine, then strategy.** After bounded plan intake and task derivation, but before selecting a unit for execution, writing, dispatching, or committing, read `references/execution-engines.md` and complete its route selection. It applies with or without a typed binding; native execution is eligible only when that reference selects it or exhausts an allowed fallback. The engine choice never changes which reference governs how the run ends.
+
+   If cross-model execution is selected, read `references/cross-model-execution.md` before any content or authority crosses to the other model. It defines controller initialization, the post-init engine lock, bounded egress, transactions, recovery, and receipts.
+
+   On native execution, work that is one unit, or units that each depend on the one before, runs inline in this context without that reference. Otherwise, before choosing inline, serial, or parallel execution, and before dispatching any worker, read `refer
+[... truncated, 7631 characters total]"
+"3681f723-7d94-4fc8-bc32-e1fc549d881a:0","2026-12-06T23:01:31.742Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Launching skill: compound-engineering:ce-work"
+"9306b2bc-1b92-454e-93fa-f618a0e6cb07:0","2026-12-06T23:01:31.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","While #41 builds, a quick signed-out check of whether Render has deployed the three merges."
+"d5a7c003-2a51-44b6-9fe0-b96f37b57423:0","2026-12-06T23:01:33.466Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; ls \""$D\""; cat \""$D/input-triage.md\""""}"
+"2f318c4b-a105-4e2c-9b6b-37262b9a99dd:0","2026-12-06T23:01:33.665Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","agents/
+cross-model-execution.md
+execution-engines.md
+execution-strategy.md
+implementation-loop.md
+implementation-result-schema.json
+input-triage.md
+multi-pr-delivery.md
+non-code-execution.md
+return-to-caller.md
+review-findings-followup.md
+shipping-workflow.md
+tracker-defer.md
+work-intake.md
+worker-model.md
+workspace-setup.md
+# Input Triage
+
+Read this before classifying the invocation, discovering a plan, or deciding whether normal implementation may begin. It covers resolving the source, parsing the mode token and its optional carriers, recognizing a recovery request, classifying plan readiness, discovering the latest plan, and deciding how a bare prompt enters. Return to the main `SKILL.md` flow: the resolved source, the execution class, which side runs the shipping steps (this skill standalone, or the caller), and any typed engine or recovery binding. Do not perform implementation writes here.
+
+## Input Document
+
+The **input document** for this run is the input this skill was invoked with — present in the current prompt or conversation, whether the user provided it directly or a calling skill passed it (e.g. `lfg` in `mode:return-to-caller`, which passes a plan path or a work statement). It may be a plan or spec path, a `mode:` token followed by a path, or a bare work prompt. This reference calls it `<input_document>`; if nothing was provided, treat `<input_document>` as blank.
+
+Invocation origin is not observable or relevant: apply the same source-resolution rules whether the user invoked `ce-work` explicitly or the host selected it automatically.
+
+## Artifact Root
+
+This skill discovers plans under `<root>/plans/`. Resolve `<root>` when you first compose a `<root>/` path (per the block below), never before you need it. A write to `<root>/...` and a read of `<root>/solutions/` both count as composing a `<root>/` path, so either one triggers resolution; only a run that touches no `<root>/` path at all -- a scratch-only or no-repo flow -- skips it; pass the resolved path to any subagent, not the config.
+
+<!-- ce-docs-root:start -->
+**Resolve the CE artifact root `<root>` before composing any artifact path.**
+
+- **Read** `docs_root` from `<repo-root>/.compound-engineering/config.yaml` only (`<repo-root>` = `git rev-parse --show-toplevel`). Do not read it from `config.local.yaml`. Unset -> `<root>` is `docs`, exactly as before.
+- **Validate** a set value: a repo-relative directory whose real, symlink-resolved path stays inside the repo and is neither the repo root nor under `.git/`. Otherwise stop with an error naming `docs_root` and the value -- never fall back to `docs`.
+- **Use** `<root>` as the sole artifact location: create it if absent, compose each path as `<root>/<subdir>` with this skill's own subdirectory, and never also read `docs`.
+<!-- ce-docs-root:end -->
+
+## Recovery and Control Grammar
+
+**Recovery activation comes first.** Before normal plan, path, blank-input, or bare-prompt classification, interpret whether the user is semantically asking to resume, inspect status, reap, or clean up an existing external implementation run and has supplied its run id. This is intent recognition, not verb-only matching. Validate the id with the controller's safe-id contract: `^[A-Za-z0-9._-]{1,128}$` and at least one non-period character. When this direct recovery intent is present, read `references/cross-model-execution.md`, use that run id as authoritative for the requested controller operation, and return the observed state or blocker. Recovery must not dispatch a new worker, select a new route, fall through to latest-plan discovery, or run the shipping steps of either mode. When every unit is already cleaned, **completed recovery is read-only reconciliation**: Do not rerun test, build, format, install, generation, or `verify-run`; report the stored unit and plan-wide verification receipts. If recovery intent is clear but the run id is missing, request the id instead of guessing or classifying the text as new work.
+
+**Otherwise, parse a leading mode token.** If `<input_document>` begins with `mode:return-to-caller` (or the legacy aliases `mode:caller-owned-tail` / `caller:lfg`), strip that token before anything else and enter **Return-to-Caller Mode**: implement and locally verify only, then return the structured summary defined in `references/return-to-caller.md` instead of running the standalone shipping tail (final simplify, review, PR, CI). Before the plan path, accept up to two optional carriers (extra tokens that carry a binding or a run id) in this fixed order: first one compact JSON object prefixed exactly `implementation_engine:`, then one run id prefixed exactly `implementation_run:`. Fully validate and normalize both before any workspace action. The engine object must contain exactly four fields: `mode` is `prefer` or `require`; `target` is `codex`, `claude`, `grok`, `cursor`, `composer`, `opencode`, `antigravity`, or `pi`; `model` is a string pin or `null`; and `source
+[... truncated, 11273 characters total]"
+"6ed8287d-7e15-4efe-975c-f9e0c71521d0:0","2026-12-06T23:01:34.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cat \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project/docs/plans/2026-12-06-0655-feat-midi-and-text-files-plan.md\""""}"
+"5ec334a0-2131-41af-95de-ceab6c2e5054:0","2026-12-06T23:01:34.275Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","<persisted-output>
+Output too large (38.6KB). Full output saved to: C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project\e98c1602-5de1-48cb-b5cf-ad09189e70d7\tool-results\b3u9hyu9p.txt
+
+Preview (first 2KB):
+---
+title: MIDI and text files alongside audio - Plan
+type: feat
+date: 2026-12-06
+artifact_contract: ce-unified-plan/v1
+product_contract_source: ce-brainstorm
+execution: code
+---
+
+# MIDI and text files alongside audio - Plan
+
+## Goal Capsule
+
+- **Objective:** Musicians can share the parts that aren't audio (a MIDI part, a lyrics sheet) with the version they belong to, and MIDI players and lyricists can contribute in their own medium.
+- **Means:** MIDI and text files go through the existing recordings upload pipeline as recordings of a new kind, and a version links them as attachments (KTD1, KTD2).
+- **Product authority:** raburt3, 2026-12-06 session staging the next round (issue #41). Builds after #51 (upload hardening), which changes the same upload code. #16 and #56 are not active scope.
+- **Open blockers:** #51 must merge first. Work starts from `main` after that merge, on branch `feat/midi-and-text-files`.
+- **Execution profile:** one PR for all units. Work on the feature branch and open a PR; merge only when raburt3 asks (`CLAUDE.md`).
+- **Stop conditions:** stop and ask if #51 merges without its shared sniffer, its confirm-time head read or its per-account upload count (Assumption A1), or if a teammate's open PR changes the recordings or contributions routes.
+- **Who finishes:** `ce-work` builds and verifies; raburt3 reviews and merges.
+
+---
+
+## Product Contract
+
+### Summary
+
+Versions can carry MIDI files and plain-text files (lyrics) alongside their audio mix. A new skill, MIDI, joins the Electronic group: a version whose added part is MIDI may be just a MIDI file, and a version whose added part is Lyrics may be just a text file; every other version still needs audio. MIDI shows as a read-only piano roll, text shows on the version card, and both can be downloaded.
+
+### Problem Frame
+
+...
+</persisted-output>"
+"0ee66aae-eb7a-4d7f-82bb-ad6b238133c6:0","2026-12-06T23:01:34.437Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""B=https://exquisite-chorus.onrender.com; for i in 1 2 3 4 5 6 7 8 9 10; do c=$(curl -s -m 60 -o /dev/null -w \""%{http_code}\"" $B/api/limits/publish); [ \""$c\"" = \""401\"" ] && break; sleep 30; done; echo \""limits endpoint (401 = deployed and sign-in required): $c\""; curl -s -m 60 $B/api/health -o /dev/null -w \""health %{http_code}\\n\""; curl -s -m 60 $B/api/tags | python -c \""import json,sys;d=json.load(sys.stdin)['data'];print('skills include Samples:', 'Samples' in d['skills'])\"""", ""description"": ""Check whether production has deployed the merges"", ""timeout"": 400000}"
+"43833c88-dca0-45d6-bd03-5ea16ad83438:0","2026-12-06T23:01:36.124Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\.claude\\projects\\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\tool-results\\b3u9hyu9p.txt""}"
+"16116de6-853c-4133-98ae-5f3da35410fc:0","2026-12-06T23:01:36.152Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	---
+2	title: MIDI and text files alongside audio - Plan
+3	type: feat
+4	date: 2026-12-06
+5	artifact_contract: ce-unified-plan/v1
+6	product_contract_source: ce-brainstorm
+7	execution: code
+8	---
+9	
+10	# MIDI and text files alongside audio - Plan
+11	
+12	## Goal Capsule
+13	
+14	- **Objective:** Musicians can share the parts that aren't audio (a MIDI part, a lyrics sheet) with the version they belong to, and MIDI players and lyricists can contribute in their own medium.
+15	- **Means:** MIDI and text files go through the existing recordings upload pipeline as recordings of a new kind, and a version links them as attachments (KTD1, KTD2).
+16	- **Product authority:** raburt3, 2026-12-06 session staging the next round (issue #41). Builds after #51 (upload hardening), which changes the same upload code. #16 and #56 are not active scope.
+17	- **Open blockers:** #51 must merge first. Work starts from `main` after that merge, on branch `feat/midi-and-text-files`.
+18	- **Execution profile:** one PR for all units. Work on the feature branch and open a PR; merge only when raburt3 asks (`CLAUDE.md`).
+19	- **Stop conditions:** stop and ask if #51 merges without its shared sniffer, its confirm-time head read or its per-account upload count (Assumption A1), or if a teammate's open PR changes the recordings or contributions routes.
+20	- **Who finishes:** `ce-work` builds and verifies; raburt3 reviews and merges.
+21	
+22	---
+23	
+24	## Product Contract
+25	
+26	### Summary
+27	
+28	Versions can carry MIDI files and plain-text files (lyrics) alongside their audio mix. A new skill, MIDI, joins the Electronic group: a version whose added part is MIDI may be just a MIDI file, and a version whose added part is Lyrics may be just a text file; every other version still needs audio. MIDI shows as a read-only piano roll, text shows on the version card, and both can be downloaded.
+29	
+30	### Problem Frame
+31	
+32	Only audio can be uploaded today, so a MIDI part or a lyrics sheet has nowhere to live, and a musician whose contribution is a MIDI line or lyrics has to fake an audio mix or leave a note. Issue #41 also asks that the change leave room for later file types such as sheet music and guitar tab.
+33	
+34	### Key Decisions
+35	
+36	- **MIDI is shown as a piano roll, not played.** Governs R7. (session-settled: user-directed — chosen over download only and over an in-browser synth)
+37	- **A new ""MIDI"" skill in Electronic; only a MIDI part may be MIDI without audio.** Governs R1, R4. (session-settled: user-directed — ""A solo midi should be a new type of upload -- in the electronic category. Only this should allow a midi file without audio."")
+38	- **A Lyrics part may be text without audio.** Governs R5. (session-settled: user-directed — chosen over text always needing audio)
+39	- **The MIDI icon is the 5-pin MIDI connector** (Noun Project `midi-5620393` by D. Das, credited like the others). Governs R1. (session-settled: user-directed — picked from rendered candidates)
+40	
+41	### Requirements
+42	
+43	**The MIDI skill**
+44	
+45	- R1. ""MIDI"" is a new skill in the Electronic group (after Samples), with the 5-pin connector icon, usable everywhere skills are (sign-up, Skills page, needs, ""What did you add?"").
+46	
+47	**What a version may carry**
+48	
+49	- R2. A version may carry, besides its audio mix, any number of MIDI files (`.mid`/`.midi`) and plain-text files (`.txt`).
+50	- R3. Every version needs an audio mix, except as R4 and R5 allow. Version 1 (starting a project) always needs audio.
+51	- R4. A version whose added parts include MIDI may have MIDI files and no audio.
+52	- R5. A version whose added parts include Lyrics may have text files and no audio.
+53	- R6. Files are checked by their contents as #51 does for audio, and have their own sensible size limits.
+54	
+55	**Showing them**
+56	
+57	- R7. Each MIDI file on a version is shown as a read-only piano roll (notes over time, readable at phone width) with a Download button and its file name.
+58	- R8. Each text file is shown as readable text on the version card (collapsed when long) with a Download button.
+59	- R9. A version with no audio shows no Play button and is skipped by the mixer, with a short note saying why.
+60	
+61	**Uploading them**
+62	
+63	- R10. New Project (attachments only, since v1 needs audio) and Contribute let the sender add MIDI and text files, with the same progress, retry and limits as audio uploads.
+64	
+65	### Acceptance Examples
+66	
+67	- AE1. Covers R2, R7. A contributor sends a mix plus the MIDI of their bass line; the version card shows Play for the mix and a piano roll with Download for the MIDI.
+68	- AE2. Covers R4, R9. A contributor whose added part is MIDI sends only a `.mid` file; the version shows a piano roll, no Play button, and the mixer skips it.
+69	- AE3. Covers R5, R8. A lyricist adding Lyrics sends only a `.txt`; the card shows the lyrics and a Download button.
+70	- AE4. Covers R3. A contributor adding Bass without audio is told a mix is required.
+71	- AE5. Covers R6
+[... truncated, 41099 characters total]"
+"d4765fe0-36a4-4013-84b8-36afbb793214:0","2026-12-06T23:01:38.270Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; cat \""$D/work-intake.md\""; echo ======; cat \""$D/workspace-setup.md\""""}"
+"af480e7a-8d7c-47aa-86d9-50d959855682:0","2026-12-06T23:01:38.473Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Work Intake
+
+Read this when Phase 0 classifies a bare prompt, and again at Phase 1 before reading a plan or building the task list. Phase 0 (Input Triage) classifies the input, and `SKILL.md` resolves the engine before the first write; this file supplies what those steps read.
+
+## Bare-prompt scan and routing
+
+**Scan the work area**
+
+- Identify files likely to change based on the prompt
+- Find existing test files for those areas (search for test/spec files that import, reference, or share names with the implementation files)
+- Note local patterns and conventions in the affected areas
+
+**Assess complexity and route**
+
+| Complexity | Signals | Action |
+|-----------|---------|--------|
+| **Trivial** | 1-2 files, no behavioral change (typo, config, rename) | Proceed to Phase 1 step 2 (environment setup) and implement directly under the body's Trivial rule. Apply Test Discovery if the change touches behavior-bearing code |
+| **Small / Medium** | Clear scope, under ~10 files | Build a task list from discovery. Proceed to Phase 1 step 2 |
+| **Large** | Cross-cutting, architectural decisions, 10+ files, touches auth/payments/migrations | Unless `ce-plan` already sized this prompt in this session, inform the user this would benefit from `ce-brainstorm` or `ce-plan` to settle scope and decisions, and honor their choice. When proceeding, build a task list and continue to Phase 1 step 2. When implementation reveals a decision the user would weigh, stop before the write and ask, or return the finding |
+
+## Read the plan and clarify
+
+- For unified plans, size your read. A short plan (lightweight or requirements-only, a screen or two) can be read in full. For a long implementation-ready plan, do **not** read the whole document first; it is expensive and unnecessary. Build a section map, then read only what the active unit needs: metadata, then `Goal Capsule`, `Verification Contract`, `Definition of Done`, the `Implementation Units` heading list, and only the active U-ID section plus referenced R/F/AE/KTD excerpts and any Product Contract Key Decision whose `Governs R…` links name those Rs (that reverse link is how a product decision's `session-settled:` label reaches you). Also read any `Deferred / Open Questions` section: its entries are review items left open for the author, context for the work, and never a launch blocker. Read appendices or unrelated U-IDs only when the active unit cites them. To build the map: in **markdown** scan headings (`rg -n '^#{1,3} ' <plan>` — top-level sections plus `### U<N>.` units); in **HTML** scan the `<h1>`–`<h3>` heading elements and their anchor ids. Match on the stable section names and unit IDs (`Goal Capsule`, `Verification Contract`, `### U<N>.`, …) and ignore HTML wrapper tags; do not match on a format-specific pattern.
+- For legacy plans, read the work document completely. Both formats (`.md`, `.html`) carry the same section names and IDs; HTML just wraps them in semantic elements (`<section>`, `<article>`, etc.).
+- If the plan includes sections such as `Implementation Units`, `Work Breakdown`, `Requirements` (or legacy `Requirements Trace`), `Files`, `Test Scenarios`, or `Verification`, use those as the primary source material for execution
+- Check for `Execution note` on each implementation unit — these carry the plan's natural-language execution direction for that unit (for example, start from failing proof, characterize legacy behavior, or prefer smoke/runtime verification). Note them when creating tasks, but do not reduce them to keyword matching.
+- Check for a `Deferred to Implementation` or `Implementation-Time Unknowns` section — these are questions the planner intentionally left for you to resolve during execution. Note them before starting so they inform your approach rather than surprising you mid-task
+- Check for a `Scope Boundaries` section — these are explicit non-goals. Refer back to them if implementation starts pulling you toward adjacent work
+- Review any references or links provided in the plan
+- Check Sources for prototype citations relevant to the active work. When accessible, inspect the cited decisions and selected screens or states before implementing the affected behavior. Follow the citation's qualifications about locality, availability, and the authority of requirements; an unavailable optional prototype does not block execution.
+- If the user explicitly asks for TDD, test-first, characterization-first execution, or a specific verification style in this session, honor that direction even if the plan has no `Execution note`
+- If anything is unclear or ambiguous, ask clarifying questions now
+- If clarifying questions were needed above, get user approval on the resolved answers. If no clarifications were needed, proceed without a separate approval step — plan scope is the plan's authority, not something to renegotiate
+- **Do not skip this** - better to ask questions now than build the wrong thing
+
+## Compound Pack rul
+[... truncated, 14758 characters total]"
+"8cbd466c-e7db-4ae5-9706-01d8c318c943:0","2026-12-06T23:01:39.997Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; cat \""$D/execution-engines.md\""""}"
+"e1b60cb5-2f56-4bce-b81c-489d503820ca:0","2026-12-06T23:01:40.189Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Execution Engines
+
+`ce-work` has two implementation engines: native execution (inline or subagents, scheduled by `references/execution-strategy.md`) and cross-model execution. The engine decides who authors the code. It never changes who runs the finishing steps (final simplify, review, PR, and CI; see ""Resume the correct tail"" below). Native execution is the default: it stays selected unless applicable live intent, a caller binding, or an enabled standing preference selects cross-model execution.
+
+Engine selection applies only to code execution. Knowledge-work keeps its carve-out. Legacy plans and bare code prompts may select cross-model execution; otherwise they use the inline/subagent flow in `references/execution-strategy.md`.
+
+Invocation origin supplies no routing authority and may not be detectable. Resolve the same inputs whether `ce-work` was explicitly invoked or selected by the host: current-task intent, still-active session intent, typed caller binding, active project instructions, enabled checkout configuration, then native execution.
+
+## Decide whether an external route applies
+
+Resolve one implementation binding from applicable authority and scope; do not reduce routing to keyword matching or a closed state machine. Obey the host's instruction hierarchy first. Within the same authority, prefer narrower and more current intent, using these sources:
+
+1. an explicit assignment or constraint in the current task;
+2. a still-active session preference or constraint;
+3. a typed caller binding at its recorded provenance (for example, an LFG current-task assignment keeps current-task authority when it reaches `ce-work`);
+4. the project's active instructions and conventions already in context;
+5. enabled per-checkout configuration; then
+6. native execution.
+
+Lower sources may fill an unspecified detail but cannot contradict or broaden a higher source. Incidental mentions in feature prose, quoted material, examples, comparisons, filenames, or discussion do not activate routing. If two applicable instructions of equal authority genuinely conflict on which external worker receives the work, or on whether work leaves the host at all, tell the user about the conflict instead of guessing.
+
+For example, current-task strict Composer resolves to Composer with `require` even when a caller Codex binding and config Cursor preference are both present. Without that task instruction, a caller Codex binding sourced from the current LFG task keeps that provenance. Without applicable live or caller intent, the ordered config candidates apply only when standing mode is enabled.
+
+### Typed caller binding
+
+Input triage passes only a fully validated and normalized typed caller binding. Treat it as one already-selected candidate; preserve its caller-visible provenance in the durable run record and never send its fields into planning or review input. Downstream consumers and workers may narrow its authority or restrictions but never broaden them.
+
+A validated recovery run id selects durable state. It never authorizes a fresh dispatch or a different route.
+
+### Standing configuration
+
+<!-- ce-config-layers:start -->
+**Resolve ordinary CE yaml keys from the two repo files.**
+
+- **Read** `<repo-root>/.compound-engineering/config.local.yaml`, then `config.yaml` (`<repo-root>` = `git rev-parse --show-toplevel`). Missing files are skipped. Gitignore does not change resolution.
+- **Win** with the first active (non-commented) value. For scalars, empty is unset; an invalid value continues to the next layer, then the skill default. For lists and maps, a present key — including an empty list or map — replaces the whole key.
+- **Do not** use this rule for `docs_root` — that key is `config.yaml` only.
+<!-- ce-config-layers:end -->
+
+
+
+Standing configuration selects cross-model execution only when `work_engine_mode` resolves to `prefer` or `require` (`off | prefer | require`) from the two repo files, `config.local.yaml` then `config.yaml`. `off` disables only the standing preference. It does not cancel applicable live intent or a typed caller binding.
+
+When no source applies, run native execution and do not load the cross-model reference. When one does, read `references/cross-model-execution.md` and resolve the route there before any content or authority leaves the host. It owns route strength, the target vocabulary, the `work_engine_preferences` and `work_engine_effort` schema, candidate traversal, and preflight. If no candidate qualifies there, continue natively as that reference directs.
+
+For a bare prompt, cross-model execution is eligible only after Phase 0 has established a concrete goal, bounded scope, and authoritative verification. The cross-model reference turns that discovery into a private prompt brief and conservative P-unit packet. An unclear bare prompt returns to clarification or planning before any work is sent to an external worker; it does not fall through to a smarter external
+[... truncated, 6786 characters total]"
+"35dd4407-3121-4e3a-bbdb-3fa72625a744:0","2026-12-06T23:01:42.956Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && git fetch -q origin && git status --short --untracked-files=all && git branch --show-current && git log --oneline -5 && git log --oneline origin/main -1 && ls && cat .compound-engineering/config*.yaml 2>/dev/null; gh pr list; git branch -r | head -40""}"
+"0bcef13e-f131-4c70-818f-50b1d03fa5ac:0","2026-12-06T23:01:44.246Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","feat/midi-and-text-files
+ea0caab Merge pull request #66 from DJRkod/fix/upload-hardening
+1697d16 Merge main into fix/upload-hardening; keep 5-minute upload links for now
+f2bb5f5 Merge pull request #64 from DJRkod/feat/exquisite-badge
+5734976 Merge main into feat/exquisite-badge
+7517776 Merge pull request #65 from DJRkod/fix/input-edge-cases
+ea0caab Merge pull request #66 from DJRkod/fix/upload-hardening
+AGENTS.md
+CLAUDE.md
+CONCEPTS.md
+README.md
+client/
+docs/
+llm_logs_raburt3.csv
+llm_logs_zm22.csv
+llm_logs_zsuarez2.csv
+package-lock.json
+package.json
+prototype/
+scripts/
+server/
+shared/
+team-roles.md
+tsconfig.base.json
+  origin/HEAD -> origin/main
+  origin/feat/friends-list
+  origin/feat/project-api
+  origin/feat/project-sharing
+  origin/feat/project-version-tree
+  origin/feat/signup-skills-start-project
+  origin/main"
+"e21a7098-1bb0-4aff-a1f5-c541c2eb523e:0","2026-12-06T23:01:46.847Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && npm ci > ../npmci-midi.log 2>&1; echo exit $?; tail -5 ../npmci-midi.log"", ""run_in_background"": true}"
+"3db53469-645a-4442-a1ae-1302440799bf:0","2026-12-06T23:01:46.866Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Command running in background with ID: bzecsfnzb. Output is being written to: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\95e8a043-6935-4b45-a747-3c6aa3ee1e71\tasks\bzecsfnzb.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+Session cwd remains C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project; directory changes made by the backgrounded command do not apply to subsequent commands."
+"ade3e688-a3f5-4b69-8aa4-c225bb1584ff:0","2026-12-06T23:01:47.509Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; cat \""$D/implementation-loop.md\""""}"
+"52b9c687-fc3b-4865-b114-d75eec4dbe6a:0","2026-12-06T23:01:47.682Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Implementation Loop
+
+1. **Task Execution Loop**
+
+Work the tasks in dependency order. Mark a task completed only after each of these holds, in this order:
+
+- **Completion signal checked first.** If any part of the unit's completion depends on out-of-repo state (a console setting, DNS record, CMS object, live-system rows), that part has no git-derived completion signal: decide it from the observed state of the deliverable, never from a clean tree or a tracker write. Mark it complete only when that state is already satisfied; execute only when it is observably unsatisfied and re-applying is safe or the user has authorized it; otherwise ask or block. If the unit's entire completion signal is repository-derived and that work is already present and matches the plan's intent (files exist with the expected capability, or the unit's `Verification` criteria are already satisfied by the current code), the work has likely shipped on a prior branch or session. Verify it matches, mark the task complete, and move on. Do not silently reimplement.
+- **Evidence chosen before behavior changes.** Find the existing tests for the files you will change (Test Discovery, below). Choose the evidence strategy for this task before changing behavior: use an existing failing test, update or strengthen an existing test, add a new failing test, add characterization coverage, or record a deliberate no-test exception with replacement verification. For behavior-bearing changes, default to test-first or characterization-first when the current code and its tests make that practical, even if the plan has no `Execution note`. When the evidence strategy calls for pre-implementation proof, create/update/strengthen the test or characterization coverage now and verify the expected failure or baseline capture before changing production code.
+- **Built to the plan.** Implement following existing conventions and the unit's `Patterns to follow`. Add, update, or remove any remaining tests needed to match implementation changes.
+- **Nothing that worked is broken.** Run System-Wide Test Check (below). Run tests after changes. If two fixes for the same failing check have not worked, stop patching: name the assumption both fixes relied on and check it, so the next change targets the root cause. When that assumption came from the plan and correcting it stays within the agreed scope, correct it and note what changed; report a blocker only when correcting it would change a settled decision, need authority the run lacks, or need input only the user can give.
+- **Evidence recorded.** Assess testing coverage: did this task change behavior? If yes, were existing tests inspected and were tests written, updated, strengthened, or deliberately left unchanged with a reason? If no tests were added or changed, is the justification deliberate (e.g., pure config, no behavioral change, manual-only surface) and paired with replacement verification? Record verification evidence for the task: behavior-change signal, existing tests inspected, tests added/changed/used unchanged, red failure or characterization observed when applicable, verification run, and any exception reason.
+
+Then mark the task completed in the task tracker and decide whether to commit it (Incremental Commits, below).
+
+When the selected engine is cross-model execution, this loop still decides unit order, the evidence strategy, inspection of what actually changed, authoritative verification, and incremental canonical commits; the worker's authoring follows the serial external-unit protocol in `references/cross-model-execution.md`. A detached worker process finishing proves only that authoring finished; do not mark the task complete until the controller records the host-owned canonical commit. A unit whose workspace was preserved, or whose restoration is blocked, stops this loop before any fallback, retry, or next unit.
+
+**Build what was asked.** The plan's units and scope, or the request itself when there is no plan, define what gets built. Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or one of these holds:
+
+- Leaving it out lets harm land before anyone catches it. Trace that the failure can actually happen here; something that notices the failure counts, while an instruction asking a person to avoid it, or to clean up by hand afterward, does not.
+- Adding it later would be expensive, because it concerns stored data or its format, a public or shared interface, money, or security.
+
+Give a mechanism that passes its smallest form. One that fails is not built: report it with the task's outcome as considered and not built, with one line on why. When you cannot tell, build it. An item the plan already lists as a non-goal stays unbuilt unless implementation turns up evidence the plan did not have; then build it and say what that evidence was. Never nar
+[... truncated, 17849 characters total]"
+"17b56a91-aae8-4c6f-8e14-553c0b781533:0","2026-12-06T23:01:50.309Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; cat \""$D/execution-strategy.md\""""}"
+"8310cdab-a14b-40e8-b945-6b3edda71e5e:0","2026-12-06T23:01:50.535Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Execution Strategy and Native Dispatch
+
+Read this after the engine is resolved and before dispatching any worker or scheduling a parallel wave. `SKILL.md` resolves the route and enforces the checks on in-progress files and writes; the reference for the selected engine holds any engine-specific lock. This file describes how native work is scheduled, packaged, dispatched, and integrated.
+
+A spawned worker or peer starts a new context and does not continue the parent conversation.
+
+For the inline/subagent engine, **run each dependency layer's independent units together as a parallel wave of fresh workers.** This is the default, not an optimization to opt into: a wave spends more tokens than inline work in exchange for finishing sooner, and that is the intended trade. Serialize writes only where the dependency graph actually demands it, and only for the specific units that demand it. Let the plan's `Dependencies` and `Files` drive batching: run an independent dependency layer together, then the next. Serializing a whole plan is justified only by a genuinely linear dependency chain, or by units that can neither meet the shared-workspace wave contract below nor obtain an isolated workspace. Blanket caution never justifies it.
+
+A unit that must run in sequence gains no time from a worker, so run it inline in this context. Give a sequential unit a fresh worker only when this context is crowded enough that a clean window would materially help that unit.
+
+| Strategy | When to use |
+|----------|-------------|
+| **Inline** | Trivial work (1-2 files, no real decomposition), units the dependency graph chains, work needing user interaction mid-flight, or bare prompts that lack structured units |
+| **Parallel subagents** | The default for structured multi-unit plans: dispatch each dependency layer's independent units (per the Parallel Safety Check) together, then the next layer — in harness-isolated workspaces, or in the shared workspace under the wave contract below |
+| **Serial subagents** | A chained unit when this context is crowded enough that a fresh window would materially help it. Fresh context per unit, executed in dependency order |
+
+**Parallel Safety Check**: scheduling is separate from engine and workspace selection. Apply this check to native and cross-model candidates before dispatching a wave:
+
+1. Start only with units whose dependencies are already committed and whose peers in the same readiness layer do not depend on one another.
+2. Map declared files to units from each candidate's `Files:` section, then reason beyond those declarations. File overlap is necessary but not sufficient: shared types/APIs/interfaces, migrations, lockfiles, generated artifacts/clients, registry or config/schema surfaces, and an environment singleton (one dev server/port, shared database, browser session, package install, or rate limit) all create contention.
+3. Estimate expected merge and verification cost. Even isolated workers serialize when they share a contract or when reconciling their likely outputs is not obviously smaller and safer than serial authoring.
+4. Dispatch together only when dependencies, declared files, semantic surfaces, runtime resources, and expected merge cost all support independence. Resolve uncertainty by inspection, not by default: read the actual files and contracts in question; minutes of reading is cheaper than hours of serial waiting. When contention survives inspection, **decline parallelism** for exactly the contending units and dispatch the rest of the layer in parallel. Uncertainty about one unit never serializes its whole layer. Safety still beats speed for the units that genuinely contend.
+5. Give every concurrent worker either an isolated workspace or membership in a shared-workspace wave that meets the wave contract below. A synchronous native unit stays in the active checkout.
+6. Cap concurrency at a bounded batch (~3-5 workers), even when more units appear independent.
+7. Weigh the cold-start cost before decomposing: every dispatched worker pays a context ramp-up before its first write. A unit too small to outweigh its own ramp-up belongs batched with related small units into one worker's packet, or done inline, rather than dispatched alone.
+8. Abort criteria: broad unplanned edits, semantic overlap, out-of-scope failures, or repeated collision disables further waves; preserve or finish affected work serially.
+
+Isolation for native workers is the harness's job, within the boundary `SKILL.md` sets. Probe what your native subagent mechanism provides and pick the parallel path:
+- **Harness-native isolated workers**: each worker edits an isolated workspace the harness manages, for example Claude Code `Agent` with worktree isolation, or a harness worker capability whose result confirms an isolated workspace. Being already inside a worktree does not block this route (harness-managed worktrees are peers, not nested). But a harness-supplied workspace is not automatic
+[... truncated, 18607 characters total]"
+"7414eaf1-b2cc-4ff4-8270-32881b4cce3b:0","2026-12-06T23:01:55.136Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","ToolSearch {""query"": ""select:WebFetch,TaskStop""}"
+"e7c3b7fc-4ad1-409e-b999-801cb85b800a:0","2026-12-06T23:01:55.142Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","[tool_reference]
+[tool_reference]"
+"7e5adfc6-17c2-428b-89b7-109a870f20e0:0","2026-12-06T23:01:56.923Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","WebFetch {""url"": ""https://thenounproject.com/icon/midi-5620393/"", ""prompt"": ""What license applies to this icon? Quote exactly any text about \""Royalty-Free\"", \""Creative Commons\"", \""CC BY\"", attribution/credit requirements, free download terms, and the creator name. Also the icon title and collection.""}"
+"bece9d2a-f332-4c63-8086-5bc487884c1b:0","2026-12-06T23:02:00.480Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","**License:** The page labels the icon as ""Royalty-Free Icon"" in ""PNG & SVG icon formats."" It doesn't mention Creative Commons, CC BY, or any attribution or credit requirement, and it doesn't describe specific download terms beyond a ""Get This Icon"" button.
+
+**Creator:** D. Das
+
+**Title:** ""MIDI Icon - Free PNG & SVG 5620393 - Noun Project"" (the on-page heading is ""MIDI"")
+
+**Collection:** ""From icon set: PC Hardware"""
+"dd8017a5-7fed-44f1-b5c9-cd8de4f0e681:0","2026-12-06T23:02:03.738Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && head -c 1500 client/src/assets/icons/credits.json; echo; grep -n \""Samples\"" -A12 client/src/assets/icons/credits.json | head -30; git show 7a8bc22 --stat""}"
+"a403f02f-b51b-4619-b75d-c95544a0bf74:0","2026-12-06T23:02:04.015Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","[
+  {
+    ""used_for"": [
+      ""Vocals""
+    ],
+    ""icon_title"": ""Microphone"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/microphone-2610161/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-and-multimedia-glyph-77183/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Guitar""
+    ],
+    ""icon_title"": ""Acoustic"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/acoustic-3089124/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Bass""
+    ],
+    ""icon_title"": ""Bass Guitar"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/bass-guitar-2266767/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/rock-and-roll-glyph-68256/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Drums""
+    ],
+    ""icon_title"": ""drum kit"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/drum-kit-2266769/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/rock-and-roll-glyph-68256/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Keys""
+    ],
+    ""icon_title"": ""Keyboard"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/keyboard-3089130/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/
+298:      ""Samples""
+299-    ],
+300-    ""icon_title"": ""Multitrack Recording"",
+301-    ""creator"": ""Eucalyp"",
+302-    ""icon_url"": ""https://thenounproject.com/icon/multitrack-recording-3158991/"",
+303-    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/"",
+304-    ""license"": ""CC BY 3.0""
+305-  },
+306-  {
+307-    ""used_for"": [
+308-      ""Choir""
+309-    ],
+310-    ""icon_title"": ""choir"",
+commit 7a8bc2230ff473391184f2e26bfeb1ee2bd93a23
+Author: Raymond Burt <[redacted-email]>
+Date:   Sat Dec 5 23:11:22 2026 -0600
+
+    feat: add Samples to the Electronic skills
+    
+    Musicians can now say they work with samples, and a project can ask for
+    them. Samples sits in the Electronic picker group after Synth and
+    Turntables and joins no instrument family, so it matches only itself.
+    
+    Its icon is Eucalyp's ""Multitrack Recording"" glyph from the Noun Project
+    (CC BY 3.0), resized to the set's 128px RGBA format and credited in the
+    footer like the others.
+    
+    Closes #39
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ client/src/assets/icons/credits.json         |  10 ++++++++++
+ client/src/assets/icons/samples.png          | Bin 0 -> 4641 bytes
+ client/src/components/CreditsFooter.test.tsx |   5 ++++-
+ client/src/components/Icon.tsx               |   2 ++
+ client/src/components/SkillPicker.test.tsx   |  10 ++++++++++
+ server/test/vocabulary.test.ts               |  13 +++++++++----
+ shared/src/vocabulary.ts                     |   2 +-
+ 7 files changed, 36 insertions(+), 6 deletions(-)"
+"c5dd0475-2ca9-4624-8f63-820ff9fa46db:0","2026-12-06T23:02:05.278Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Let me compare with an existing credited icon's page to see whether it shows the same ""Royalty-Free"" label."
+"7b50c167-5082-4ca0-93a1-61faf1dbb20d:0","2026-12-06T23:02:05.704Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","limits endpoint (401 = deployed and sign-in required): 401
+health 200
+skills include Samples: True"
+"bdfbc30f-1afd-416e-8ca2-4746766341f6:0","2026-12-06T23:02:06.182Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","WebFetch {""url"": ""https://thenounproject.com/icon/multitrack-recording-3158991/"", ""prompt"": ""What license label does this page show? Quote exactly any text about \""Royalty-Free\"", \""Creative Commons\"", \""CC BY\"", attribution/credit, or free download terms.""}"
+"aad8112d-20c2-4756-8624-81a014ee6922:0","2026-12-06T23:02:08.577Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The page labels the icon **""Royalty-Free Icon""**, listed alongside **""PNG & SVG icon formats""**.
+
+The page doesn't mention Creative Commons, CC BY, or any attribution requirement. It shows a ""Get This Icon"" button and credits the creator, Eucalyp, but doesn't state whether credit is required. The full license terms aren't included in this content."
+"797fa3df-4389-4fc5-8c9c-ccbd8b1c4186:0","2026-12-06T23:02:08.752Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The three merges are live: the new limits endpoint answers on production. I'll do a signed-out smoke test of the live site, which creates no accounts or data."
+"a5ced12b-9c53-4a07-97ab-bc02db88d3cf:0","2026-12-06T23:02:11.023Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","WebFetch {""url"": ""https://thenounproject.com/legal/terms-of-use/"", ""prompt"": ""Does the Noun Project's free tier let you use icons under Creative Commons Attribution (CC BY 3.0) with credit to the creator, and what does \""Royalty-Free\"" mean (paid license, no attribution)? Quote the relevant sentences.""}"
+"f5185344-5211-41ba-ab46-870c938d1e57:0","2026-12-06T23:02:12.065Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","mcp__playwright__browser_run_code_unsafe {""code"": ""async (page) => {\n  const errors = [];\n  page.on('console', (m) => { if (m.type() === 'error' && !/401/.test(m.text())) errors.push(m.text().slice(0, 120)); });\n  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 120)));\n  await page.setViewportSize({ width: 1100, height: 850 });\n  const out = {};\n  for (const p of ['/', '/signin', '/signup', '/projects/not-an-id', '/demo/project']) {\n    await page.goto('https://exquisite-chorus.onrender.com' + p, { waitUntil: 'networkidle' });\n    await page.waitForTimeout(800);\n    out[p] = { url: page.url().replace('https://exquisite-chorus.onrender.com', ''), h1: await page.locator('h1').first().textContent().catch(() => null) };\n  }\n  await page.goto('https://exquisite-chorus.onrender.com/signup', { waitUntil: 'networkidle' });\n  out.signupHasSkipLink = await page.getByRole('link', { name: 'Skip to content' }).count();\n  out.footerCredits = await page.getByText('Icon credits').count();\n  out.consoleErrors = errors;\n  return out;\n}""}"
+"af0633c7-60ac-495c-905d-cd67ce46d5d1:0","2026-12-06T23:02:18.499Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Partly. The page doesn't use the term ""free tier,"" but it does say CC BY 3.0 icons can be used at no cost if you give credit.
+
+**CC BY 3.0 (Section 3A):** ""This license allows you to use the Icon for free through the Services,"" as long as you credit the creator.
+
+**Royalty-Free (Section 3A):** ""you may pay a License Fee and use the Icon without providing attribution to the Icon creator.""
+
+In short, the free option requires crediting the creator, and paying the License Fee removes that requirement. The page doesn't describe what the free tier includes beyond this. Pricing details are on the Pricing Page, which isn't part of the text provided."
+"65846e65-b3da-47aa-99de-78cb93ee38f0:0","2026-12-06T23:02:21.151Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","### Result
+{""/"":{""url"":""/"",""h1"":""Finish your unfinished tracks with musicians who play what they need.""},""/signin"":{""url"":""/signin"",""h1"":""Sign in""},""/signup"":{""url"":""/signup"",""h1"":""Create an account""},""/projects/not-an-id"":{""url"":""/signin"",""h1"":""Sign in""},""/demo/project"":{""url"":""/demo/project"",""h1"":""Porch Song""},""signupHasSkipLink"":0,""footerCredits"":1,""consoleErrors"":[]}
+### Ran Playwright code
+```js
+await (async (page) => {
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error' && !/401/.test(m.text())) errors.push(m.text().slice(0, 120)); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 120)));
+  await page.setViewportSize({ width: 1100, height: 850 });
+  const out = {};
+  for (const p of ['/', '/signin', '/signup', '/projects/not-an-id', '/demo/project']) {
+    await page.goto('https://exquisite-chorus.onrender.com' + p, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(800);
+    out[p] = { url: page.url().replace('https://exquisite-chorus.onrender.com', ''), h1: await page.locator('h1').first().textContent().catch(() => null) };
+  }
+  await page.goto('https://exquisite-chorus.onrender.com/signup', { waitUntil: 'networkidle' });
+  out.signupHasSkipLink = await page.getByRole('link', { name: 'Skip to content' }).count();
+  out.footerCredits = await page.getByText('Icon credits').count();
+  out.consoleErrors = errors;
+  return out;
+})(page);
+```
+### Page
+- Page URL: https://exquisite-chorus.onrender.com/signup
+- Page Title: Exquisite Chorus
+- Console: 4 errors, 0 warnings
+### Events
+- New console entries: .playwright-mcp\console-2026-12-06T12-49-41-560Z.log#L90-L95"
+"a3fddf22-11cd-4181-bb59-ec979a8826aa:0","2026-12-06T23:02:22.801Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; mkdir \""$S/midi-icon-dl\"" && curl -sSL -o \""$S/midi-icon-dl/midi-512.png\"" https://static.thenounproject.com/png/midi-icon-5620393-512.png && ls -la \""$S/midi-icon-dl\""; python -I -c \""\nimport sys\nfrom PIL import Image\nfor p in sys.argv[1:]:\n    im=Image.open(p); print(p[-40:], im.size, im.mode, im.getbbox() if im.mode=='RGBA' else '', im.getextrema())\n\"" \""$S/midi-icon-dl/midi-512.png\"" \""$S/ec-midi/client/src/assets/icons/samples.png\""""}"
+"d9c059aa-28c3-469e-af76-1e29f7b49d28:0","2026-12-06T23:02:23.354Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","total 100
+drwxr-xr-x 1 User 197121     0 Dec  6 17:02 ./
+drwxr-xr-x 1 User 197121     0 Dec  6 17:02 ../
+-rw-r--r-- 1 User 197121 18379 Dec  6 17:02 midi-512.png
+0d7/scratchpad/midi-icon-dl/midi-512.png (512, 512) RGBA (0, 0, 512, 512) ((0, 0), (0, 0), (0, 0), (0, 255))
+midi/client/src/assets/icons/samples.png (128, 128) RGBA (3, 3, 125, 125) ((0, 0), (0, 0), (0, 0), (0, 255))"
+"f6bf7cf0-38e2-4812-bb67-8c1d334fe296:0","2026-12-06T23:02:25.499Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\midi-icon-dl\\midi-512.png""}"
+"d2cebecd-7aa8-431c-95d5-8f68f0fc541d:0","2026-12-06T23:02:25.513Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","[image]"
+"1e9cad6d-6320-4941-be5b-74efa79f7b13:0","2026-12-06T23:02:28.049Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && git log --oneline -3 -- client/src/assets/icons/samples.png; grep -rn \""resize\\|128\"" docs/solutions 2>/dev/null | grep -i icon | head; python -I -c \""\nimport sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]); a=im.getchannel('A'); print('alpha bbox',a.getbbox())\n\"" \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/midi-icon-dl/midi-512.png\""""}"
+"b28dd8d1-4251-4867-946d-0dae166c3630:0","2026-12-06T23:02:28.413Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","7a8bc22 feat: add Samples to the Electronic skills
+alpha bbox (0, 0, 512, 512)"
+"f135ddf7-0347-4583-8784-db2293c389bd:0","2026-12-06T23:02:28.865Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","I merged #65, #64 and #66 in that order. Their issues (#56, #16, #51) are closed, and all three are live on the site.
+
+**Upload links stay at 5 minutes, not the planned 2.** The one check that needs your dev bucket still hasn't been run. It shows whether a slow upload can finish after its link expires, which I can't test without a bucket. Production has always used 5 minutes, so nothing regresses. The 2-minute change and the exact steps to check it are in the new issue #67. Everything else in #66 shipped as reviewed.
+
+**What I checked:**
+- **Each PR on its own:** I ran it locally in a browser against a throwaway database.
+- **All three together:** before the last merge I ran the combined code in a browser. The badge showed on the feed and on version cards. ""Project not found"" appeared for bad links. Contribute refused a text file renamed `.wav`. The publish-limit endpoint answered.
+- **Tests:** combined, 465 server and 548 client tests pass, with typecheck, lint and build clean.
+- **Live site, signed out:** the welcome, sign-in, sign-up and demo pages load with no console errors, and the new endpoints are deployed. I didn't sign in, so the cleanup you ran isn't disturbed.
+
+**Conflicts I resolved while merging:**
+- **Text conflicts:** small ones, mostly import lines and the shared package's export list. I kept both sides each time.
+- **Two tests that only broke when the PRs were combined:**
+  - The badge's ALAC tests used a fake `.m4a` that the new content check correctly refused. I gave it the standard file header a real `.m4a` has.
+  - One limits test still expected the old wording of the same-moment send message. It now uses the shared message.
+
+**Cleanup:** the merged branches and worktrees are deleted.
+
+**Now running:** #41 (MIDI and text files) is building on the new main. Its agent will first confirm whether the MIDI icon's ""Royalty-Free"" licence allows a credit like the other icons; if it doesn't, it stops and asks you. When the PR is ready, I'll check it in a browser.
+
+**Waiting on you:**
+- The dev-bucket check in #67.
+- The `ec-purge` scratch copy still holds the cleanup script. Should I delete it, or open a PR to keep the script in the repo?"
+"39179a3a-c484-4848-8843-e08d5cdb53d0:0","2026-12-06T23:02:32.690Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/assets/icons\"" && python -I -c \""\nimport sys,glob\nfrom PIL import Image\nfor p in sorted(glob.glob('*.png')):\n    im=Image.open(p); print(p, im.size, im.mode, im.getchannel('A').getbbox(), im.getpixel((64,64)), im.info.get('dpi'))\n\"" ; ls -la | head -5""}"
+"163d6c84-c1a4-467b-b95a-25e660d00c7d:0","2026-12-06T23:02:33.124Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","accordion.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+bagpipes.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 255) None
+banjo.png (128, 128) RGBA (3, 0, 128, 125) (0, 0, 0, 1) None
+bass.png (128, 128) RGBA (4, 6, 125, 125) (0, 0, 0, 255) None
+brass.png (128, 128) RGBA (4, 3, 125, 124) (0, 0, 0, 255) None
+check.png (128, 128) RGBA (14, 26, 115, 102) (0, 0, 0, 0) None
+choir.png (128, 128) RGBA (1, 3, 127, 127) (0, 0, 0, 0) None
+clarinet.png (128, 128) RGBA (4, 4, 125, 123) (0, 0, 0, 255) None
+drums.png (128, 128) RGBA (3, 9, 125, 125) (0, 0, 0, 8) None
+electric-guitar.png (128, 128) RGBA (3, 0, 128, 125) (0, 0, 0, 1) None
+flute.png (128, 128) RGBA (3, 1, 125, 125) (0, 0, 0, 254) None
+french-horn.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 255) None
+guitar.png (128, 128) RGBA (3, 0, 128, 125) (0, 0, 0, 3) None
+harmonica.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+harp.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 1) None
+keys.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 2) None
+laurel-wreath.png (128, 128) RGBA (2, 1, 126, 128) (0, 0, 0, 0) None
+lyrics.png (128, 128) RGBA (0, 0, 128, 128) (0, 0, 0, 7) None
+mandolin.png (128, 128) RGBA (3, 0, 128, 125) (0, 0, 0, 1) None
+maracas.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 254) None
+mixing.png (128, 128) RGBA (3, 15, 125, 113) (0, 0, 0, 0) None
+organ.png (128, 128) RGBA (0, 0, 128, 128) (0, 0, 0, 244) None
+other-guitar.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 254) None
+other-instrument.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+other-keys.png (128, 128) RGBA (7, 3, 121, 125) (0, 0, 0, 0) None
+other-percussion.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 255) None
+other-studio.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+other-voice.png (128, 128) RGBA (0, 1, 128, 127) (0, 0, 0, 233) None
+other-woodwinds.png (128, 128) RGBA (3, 23, 125, 105) (0, 0, 0, 158) None
+pause.png (128, 128) RGBA (25, 13, 103, 115) (0, 0, 0, 0) None
+percussion.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 255) None
+play.png (128, 128) RGBA (20, 13, 109, 115) (0, 0, 0, 255) None
+production.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+recorder.png (128, 128) RGBA (5, 4, 124, 123) (0, 0, 0, 3) None
+samples.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 0) None
+saxophone.png (128, 128) RGBA (4, 3, 125, 125) (0, 0, 0, 6) None
+strings.png (128, 128) RGBA (3, 4, 128, 128) (0, 0, 0, 2) None
+synth.png (128, 128) RGBA (0, 0, 128, 128) (0, 0, 0, 0) None
+tambourine.png (128, 128) RGBA (3, 9, 125, 119) (0, 0, 0, 255) None
+turntables.png (128, 128) RGBA (9, 3, 119, 125) (0, 0, 0, 255) None
+vocals.png (128, 128) RGBA (3, 3, 125, 125) (0, 0, 0, 255) None
+woodwinds.png (128, 128) RGBA (4, 5, 124, 123) (0, 0, 0, 56) None
+xylophone.png (128, 128) RGBA (4, 5, 125, 125) (0, 0, 0, 2) None
+total 285
+drwxr-xr-x 1 User 197121     0 Dec  6 17:01 ./
+drwxr-xr-x 1 User 197121     0 Dec  6 15:15 ../
+-rw-r--r-- 1 User 197121  3869 Dec  6 15:15 accordion.png
+-rw-r--r-- 1 User 197121  4633 Dec  6 15:15 bagpipes.png"
+"eb5703e2-7d63-4489-b9ea-9e5e9bd6bc5a:0","2026-12-06T23:02:36.796Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; mkdir -p \""$S/midi-icon-out\"" && python -I -c \""\nimport sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert('RGBA').resize((128,128), Image.LANCZOS); im.save(sys.argv[2], optimize=True)\nim=Image.open(sys.argv[2]); print(im.size, im.mode)\n\"" \""$S/midi-icon-dl/midi-512.png\"" \""$S/midi-icon-out/midi.png\"" && cp \""$S/midi-icon-out/midi.png\"" \""$S/ec-midi/client/src/assets/icons/midi.png\"" && ls -la \""$S/ec-midi/client/src/assets/icons/midi.png\""""}"
+"4d4c3229-b259-4ab8-b042-5a2671193c2f:0","2026-12-06T23:02:37.245Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(128, 128) RGBA
+-rw-r--r-- 1 User 197121 6009 Dec  6 17:02 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/assets/icons/midi.png"
+"fc3fa0de-26b2-4fcf-8626-6be60071e2a2:0","2026-12-06T23:02:38.239Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the U1 code pattern from the Samples commit."
+"050e7bc8-4bd8-4b5f-9afc-0c71920a1ece:0","2026-12-06T23:02:39.360Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && git show 7a8bc22 -- client/src/components server/test shared | head -150""}"
+"48c3497d-a20c-446c-8ecd-0ffb3c48f150:0","2026-12-06T23:02:39.586Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","commit 7a8bc2230ff473391184f2e26bfeb1ee2bd93a23
+Author: Raymond Burt <[redacted-email]>
+Date:   Sat Dec 5 23:11:22 2026 -0600
+
+    feat: add Samples to the Electronic skills
+    
+    Musicians can now say they work with samples, and a project can ask for
+    them. Samples sits in the Electronic picker group after Synth and
+    Turntables and joins no instrument family, so it matches only itself.
+    
+    Its icon is Eucalyp's ""Multitrack Recording"" glyph from the Noun Project
+    (CC BY 3.0), resized to the set's 128px RGBA format and credited in the
+    footer like the others.
+    
+    Closes #39
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/[redacted]
+
+diff --git a/client/src/components/CreditsFooter.test.tsx b/client/src/components/CreditsFooter.test.tsx
+index ab00c99..e44843f 100644
+--- a/client/src/components/CreditsFooter.test.tsx
++++ b/client/src/components/CreditsFooter.test.tsx
+@@ -8,7 +8,7 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
+   expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
+ 
+   const items = within(footer).getAllByRole('listitem')
+-  expect(items).toHaveLength(41)
++  expect(items).toHaveLength(42)
+   for (const item of items) {
+     const link = within(item).getByRole('link')
+     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
+@@ -23,6 +23,9 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
+   const organ = within(footer).getByRole('link', { name: 'organ' })
+   expect(organ).toHaveAttribute('href', 'https://thenounproject.com/icon/organ-8495923/')
+   expect(organ.closest('li')).toHaveTextContent('organ by Side Project')
++  const samples = within(footer).getByRole('link', { name: 'Multitrack Recording' })
++  expect(samples).toHaveAttribute('href', 'https://thenounproject.com/icon/multitrack-recording-3158991/')
++  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')
+ })
+ 
+ it('links the Noun Project and the CC BY 3.0 license', () => {
+diff --git a/client/src/components/Icon.tsx b/client/src/components/Icon.tsx
+index 6df802c..1990e3d 100644
+--- a/client/src/components/Icon.tsx
++++ b/client/src/components/Icon.tsx
+@@ -36,6 +36,7 @@ import percussion from '../assets/icons/percussion.png'
+ import play from '../assets/icons/play.png'
+ import production from '../assets/icons/production.png'
+ import recorder from '../assets/icons/recorder.png'
++import samples from '../assets/icons/samples.png'
+ import saxophone from '../assets/icons/saxophone.png'
+ import strings from '../assets/icons/strings.png'
+ import synth from '../assets/icons/synth.png'
+@@ -73,6 +74,7 @@ const SKILL_ICONS: Record<Skill, string> = {
+   'Other Keys': otherKeys,
+   Synth: synth,
+   Turntables: turntables,
++  Samples: samples,
+   Strings: strings,
+   Violin: strings,
+   Harp: harp,
+diff --git a/client/src/components/SkillPicker.test.tsx b/client/src/components/SkillPicker.test.tsx
+index d3c0ca4..8b931d7 100644
+--- a/client/src/components/SkillPicker.test.tsx
++++ b/client/src/components/SkillPicker.test.tsx
+@@ -26,6 +26,16 @@ it('shows the groups in order, each named by its heading, with its skills in ord
+   }
+ })
+ 
++it('lists Samples in the Electronic group, after Synth and Turntables', () => {
++  render(<SkillPicker id=""t"" legend=""Your skills"" value={[]} onChange={() => {}} />)
++  const electronic = screen.getByRole('group', { name: 'Electronic' })
++  expect(within(electronic).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual([
++    'Synth',
++    'Turntables',
++    'Samples',
++  ])
++})
++
+ it('shows stored skills as checked, wherever they now sit', () => {
+   render(<SkillPicker id=""t"" legend=""Your skills"" value={['Strings', 'Drums']} onChange={() => {}} />)
+   expect(screen.getByRole('checkbox', { name: 'Strings' })).toBeChecked()
+diff --git a/server/test/vocabulary.test.ts b/server/test/vocabulary.test.ts
+index 5b82d1c..e1938ab 100644
+--- a/server/test/vocabulary.test.ts
++++ b/server/test/vocabulary.test.ts
+@@ -17,7 +17,7 @@ import {
+ const INSTRUMENTS = [
+   'Vocals', 'Choir', 'Guitar', 'Electric guitar', 'Bass', 'Banjo', 'Mandolin', 'Harmonica',
+   'Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Keys', 'Organ', 'Accordion',
+-  'Synth', 'Turntables', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
++  'Synth', 'Turntables', 'Samples', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
+   'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes',
+ ]
+ const OTHERS = [
+@@ -27,9 +27,9 @@ const OTHERS = [
+ const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
+ 
+ describe('skill list', () => {
+-  it('has the 30 instruments, 8 Other entries and 4 studio skills, each once', () => {
+-    expect(INSTRUMENTS).toHaveLength(30)
+-    expect(SKILLS).toHaveLength(42)
++  it('has the 31 instruments, 8 Other entries a
+[... truncated, 6600 characters total]"
+"0a54a38f-4ec1-4a77-9d88-947a191d8840:0","2026-12-06T23:02:43.250Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""D=\""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references\""; cat \""$D/worker-model.md\""; cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\""; ls client/src client/src/projects; cat client/package.json | head -30; cat package.json""}"
+"f83df6eb-6e4d-47d7-8940-3b15dcc2aec5:0","2026-12-06T23:02:43.745Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Choosing the model for a native worker
+
+Read this before dispatching the first native implementation worker. It decides the model each worker runs on. The orchestrator keeps the session model, and so does every unit that runs inline. A cross-model unit takes its model from its route, not from this file.
+
+**Pick the tier per unit, from the unit itself.** Decide it while you plan the wave and record it with the unit in the task list, so each dispatch passes the tier you chose for that unit.
+
+- **Mid-tier** when the unit's plan section settles what to build: its Files, Approach, and test scenarios leave no design choice open, and the plan lists every file the change touches. Pass the balanced mid-tier model: the host's general-purpose model one tier below its most capable one, not its smallest or fastest.
+- **Session model** (no override) for every other unit: one that leaves the approach open, changes a contract other code depends on, needs debugging or investigation to find the change, or spans several subsystems. When you cannot tell which kind a unit is, it gets the session model.
+
+Do not use a model cheaper than mid-tier. Cheaper models take more turns on multi-step work and end up costing more. When the session model is itself mid-tier or cheaper, every worker gets the session model with no override.
+
+**Take the model name from the host, not from memory.** Choose the mid-tier model from the models the current dispatch tool says it accepts, such as the values its model parameter lists or an allowlist it reports. Do not copy a model name from a skill, an earlier session, or your own knowledge without checking it against that list, because hosts change which models they accept. When the host states no accepted models, use the plain tier alias its dispatch tool documents, if it has one. Otherwise omit the override.
+
+When the dispatch tool takes a reasoning effort, pass one together with the model. A model passed without an effort runs at that model's default effort, which can be much lower than the session's. Pass the session's own effort.
+
+If the user's or project's active instructions or the live prompt name a model for this subagent, use that model instead of the default tier above. They can name it by the subagent's tier, by its prompt-asset name, or for the subagents being dispatched. Without such an instruction, a model configured for this subagent's role takes precedence over the default tier.
+
+**No model selector.** On a host whose subagent tool takes no model or custom-agent selector, omit the override and let every worker inherit the session model. Naming a model in the worker's prompt does not change the model it runs on.
+
+**Refused model.** When the host refuses the requested model or effort, dispatch that worker once more with no override, so it inherits the session model. That retry is the one correction a pre-launch rejection gets in `references/execution-strategy.md`. Do not try a different model. Mention the refused model in the run summary. A dispatch refused because the host is at its agent limit is a capacity problem, which that file's dispatch rules handle.
+
+**Escalate once on reasoning, not on environment.** Escalate when a mid-tier worker reports it could not work out how to build the unit, or when its change fails verification and the failure is not caused by a missing credential, tool, service, or other fact outside the code. Retire that worker without sending it a correction, and give the unit to one fresh worker on the session model. That worker starts from the first worker's changes in the workspace and gets the unit packet plus what the first worker reported. It may undo those changes within the unit's files. A step the first worker held because the environment blocked it is not a reason to escalate.
+client/src:
+App.test.tsx
+App.tsx
+api/
+assets/
+auth/
+components/
+feed/
+friends/
+index.css
+main.tsx
+my/
+projects/
+recordings/
+skills/
+test/
+welcome/
+
+client/src/projects:
+ContributePage.test.tsx
+ContributePage.tsx
+EditProjectForm.tsx
+NeedChips.tsx
+NewProjectPage.test.tsx
+NewProjectPage.tsx
+ProjectDetailsFields.tsx
+ProjectPage.test.tsx
+ProjectPage.tsx
+ProjectStatusButton.test.tsx
+ProjectStatusButton.tsx
+ShareProjectLink.tsx
+VersionCard.tsx
+VersionNeedsEditor.tsx
+VersionTree.test.tsx
+VersionTree.tsx
+contributePage.css
+demoProject.ts
+format.test.ts
+format.ts
+newProjectDraft.test.ts
+newProjectDraft.ts
+newProjectPage.css
+projectDetails.css
+projectDetails.test.ts
+projectDetails.ts
+projectPage.css
+projectRoutes.tsx
+projectStatusButton.css
+treeLayout.test.ts
+treeLayout.ts
+types.ts
+versionTree.test.ts
+versionTree.ts
+{
+  ""name"": ""@exquisite-chorus/client"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""scripts"": {
+    ""dev"": ""vite"",
+    ""build"": ""vite build"",
+    ""preview"": ""vite preview"",
+    ""typecheck"": ""tsc --noEmit -p ."",
+    ""test"": ""vitest run"",
+    ""test:watch"": ""vitest""
+  },
+  ""dependencies"": {
+    ""@fontsource-variable/bricolage-grotesque"": ""^5.
+[... truncated, 6323 characters total]"
+"17bcc80e-93aa-46c4-96bd-3865ecbed029:0","2026-12-06T23:03:11.085Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Agent {""description"": ""Build MIDI reader and piano roll"", ""subagent_type"": ""general-purpose"", ""model"": ""sonnet"", ""run_in_background"": ""true"", ""prompt"": ""You are implementing one bounded unit of a feature in a React + TypeScript (Vite, vitest, Testing Library) monorepo. Work ONLY in this checkout: C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi (use absolute paths; never touch the Dropbox copy of the project). Another agent is editing other files in this same working directory at the same time.\n\nHARD LIMITS\n- Create/edit ONLY files under client/src/midi/ (new directory). No other file.\n- Run NO git command that writes (no add/commit/stash/checkout/reset). Read-only git is fine.\n- Run no installs and no full test suites. You may run only your own focused tests: from client/, `npx vitest run src/midi` and `npx tsc --noEmit -p .` (typecheck errors in files outside src/midi caused by the other agent are not yours; ignore them but mention them).\n- No new npm dependencies. No generated/synthesized audio or images. Test MIDI data must be minimal hand-built Standard MIDI File byte sequences built inside the tests (header + track(s) with a few note events).\n- Never open .env*, .render_api_key, .aws_credentials, .llm_log_redact.txt.\n- If a step is blocked by the environment, hold it, keep finished edits, report it; do not work around by another route.\n\nGOAL: a MIDI file's bytes become a read-only piano roll that reads well at 390px phone width. Product context: musicians attach .mid files to versions of a song; the version card (built later by someone else) will fetch the bytes and render <PianoRoll>. MIDI is shown, never played. Format 2 files and SMPTE timing are not drawn (the card will say \""can't be drawn here\"" and keep a Download button, so the parser must throw a typed error for them).\n\nFILES (all new):\nclient/src/midi/parseMidi.ts, client/src/midi/pianoRollLayout.ts, client/src/midi/PianoRoll.tsx, client/src/midi/pianoRoll.css, client/src/midi/parseMidi.test.ts, client/src/midi/pianoRollLayout.test.ts, client/src/midi/PianoRoll.test.tsx\n\nAPPROACH\n1. parseMidi(bytes: Uint8Array | ArrayBuffer) -> { ticksPerQuarter, notes: {pitch, start (tick), length (ticks), velocity, track}[], timeSignature: {numerator, denominator} | null (first one found) }. Small hand-written SMF reader, no dependency. Handle: MThd header (format 0/1; format 2 -> typed error), division (SMPTE i.e. top bit set -> typed error), MTrk chunks, variable-length delta times, running status, note-on/note-off pairing (note-on velocity 0 = note-off; pair FIFO per track+channel+pitch is fine), sysex (F0/F7 with VLQ length) and meta events (FF type VLQ length) skipped without shifting timing, time signature meta (FF 58 04 nn dd cc bb; denominator = 2^dd) captured, channel events with 1 data byte (Cx, Dx) vs 2. Unknown chunks skipped. A note with no note-off is closed at its track's end tick. Truncated/malformed data throws the typed error (export a class like MidiParseError extends Error). Notes sorted by start then pitch.\n2. pianoRollLayout(parsed, options?) -> rectangles {x, y, width, height, pitch, ...}, bar lines (x positions from time signature; default 4/4 when none), width/height of the drawing, and a summary {noteCount, barCount, lowest note name, highest note name} plus a truncated flag. x is ticks scaled by a fixed pixels-per-beat (so tempo never matters); y spans ONLY the pitches used (lowest..highest), one row per semitone. Cap drawn notes at 10,000 (MAX_DRAWN_NOTES); with more, draw the first 10,000 and set truncated=true. Note names: MIDI 60 = \""C4\"", sharps as \""C#4\"" etc. Bar count = ceil(end tick / ticks per bar), at least 1 when there are notes.\n3. PianoRoll component: props at least { data: parsed midi (or the layout input), fileName: string }. Renders an SVG inside a focusable (tabIndex=0), labelled (aria-label includes the file name, e.g. `Piano roll of ${fileName}`, role=\""region\""), horizontally scrolling region of fixed height. Visible summary line text like \""3 notes · 1 bar · C4–E4\"" (pluralise bar/bars, note/notes; use the middle dot · and en dash –); the same summary is the SVG's accessible name (role=\""img\"" + aria-label, or <title>). When truncated, a visible line says it shows the first 10,000 notes and to use Download for the whole file. Notes and grid use the app's CSS theme variables so it reads in light and dark schemes: read client/src/index.css to find the existing color custom properties (e.g. accent / text / border variables) and use those in pianoRoll.css; do not invent hex colors. No page-level horizontal overflow at 390px: the region is max-width 100% with overflow-x: auto. Keep CSS class names prefixed (e.g. .piano-roll).\n\nPATTERNS: pure logic plus a thin component, as in client/src/projects/treeLayout.ts with client/src/projects/VersionTree.tsx (read them for code style, test style, CSS conventions). Look at an existing *.test.tsx in client/src/projects for render/test conventions and client/src/test for setup.\n\nTEST-FIRST: write parseMidi tests first from hand-built byte fixtures (write a tiny helper in the test to build MThd/MTrk chunks and VLQs), run them and see them fail, then implement. Scenarios (make them concrete):\n- format-0 file with three notes -> three notes with correct pitches, starts, lengths.\n- running status parses the same as explicit status.\n- note-on velocity 0 ends a note like a note-off.\n- sysex and meta events (tempo included) between notes are skipped without shifting note timing; a time-signature meta event is captured.\n- format-1 with a tempo track and two note tracks merges notes and keeps their track index.\n- a note with no note-off is closed at its track's end.\n- a truncated track, format 2, and SMPTE division throw the typed error.\n- layout: pitch range spans only the used notes; x positions scale with ticks; bar lines follow a 3/4 time signature.\n- layout: 12,000 notes produce 10,000 rectangles and the truncated flag.\n- component: renders one rectangle per drawn note, a focusable scroll region labelled with the file name, and the summary text e.g. \""3 notes · 1 bar · C4–E4\"".\nTests must assert behaviour (returned values / rendered output), not internal calls; expected values must not be computed by the code under test.\n\nRULES (verbatim from the team's workflow):\n\""Build what was asked. ... Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or ... Leaving it out lets harm land before anyone catches it ... Report anything considered and not built.\""\n\""Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts.\"" So no \""U7\"", \""KTD8\"", \""R7\"", \""AE2\"" etc anywhere in code, comments or test names.\nKeep comments sparse and useful. Match the repo's formatting (2-space, single quotes, no semicolons — check existing files).\n\nFINAL MESSAGE must report: (a) files changed; (b) verification evidence: tests added, the red failure you observed before implementing, final focused test + typecheck result; (c) anything that did not go as briefed (refusals, held steps, unverified parts, any change outside client/src/midi), and anything considered and not built. Also state the exported API (function signatures, component props) precisely, since another agent will import them.""}"
+"52735d50-4363-46e6-822a-1331596d7493:0","2026-12-06T23:03:11.091Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are implementing one bounded unit of a feature in a React + TypeScript (Vite, vitest, Testing Library) monorepo. Work ONLY in this checkout: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi (use absolute paths; never touch the Dropbox copy of the project). Another agent is editing other files in this same working directory at the same time.
+
+HARD LIMITS
+- Create/edit ONLY files under client/src/midi/ (new directory). No other file.
+- Run NO git command that writes (no add/commit/stash/checkout/reset). Read-only git is fine.
+- Run no installs and no full test suites. You may run only your own focused tests: from client/, `npx vitest run src/midi` and `npx tsc --noEmit -p .` (typecheck errors in files outside src/midi caused by the other agent are not yours; ignore them but mention them).
+- No new npm dependencies. No generated/synthesized audio or images. Test MIDI data must be minimal hand-built Standard MIDI File byte sequences built inside the tests (header + track(s) with a few note events).
+- Never open .env*, .render_api_key, .aws_credentials, .llm_log_redact.txt.
+- If a step is blocked by the environment, hold it, keep finished edits, report it; do not work around by another route.
+
+GOAL: a MIDI file's bytes become a read-only piano roll that reads well at 390px phone width. Product context: musicians attach .mid files to versions of a song; the version card (built later by someone else) will fetch the bytes and render <PianoRoll>. MIDI is shown, never played. Format 2 files and SMPTE timing are not drawn (the card will say ""can't be drawn here"" and keep a Download button, so the parser must throw a typed error for them).
+
+FILES (all new):
+client/src/midi/parseMidi.ts, client/src/midi/pianoRollLayout.ts, client/src/midi/PianoRoll.tsx, client/src/midi/pianoRoll.css, client/src/midi/parseMidi.test.ts, client/src/midi/pianoRollLayout.test.ts, client/src/midi/PianoRoll.test.tsx
+
+APPROACH
+1. parseMidi(bytes: Uint8Array | ArrayBuffer) -> { ticksPerQuarter, notes: {pitch, start (tick), length (ticks), velocity, track}[], timeSignature: {numerator, denominator} | null (first one found) }. Small hand-written SMF reader, no dependency. Handle: MThd header (format 0/1; format 2 -> typed error), division (SMPTE i.e. top bit set -> typed error), MTrk chunks, variable-length delta times, running status, note-on/note-off pairing (note-on velocity 0 = note-off; pair FIFO per track+channel+pitch is fine), sysex (F0/F7 with VLQ length) and meta events (FF type VLQ length) skipped without shifting timing, time signature meta (FF 58 04 nn dd cc bb; denominator = 2^dd) captured, channel events with 1 data byte (Cx, Dx) vs 2. Unknown chunks skipped. A note with no note-off is closed at its track's end tick. Truncated/malformed data throws the typed error (export a class like MidiParseError extends Error). Notes sorted by start then pitch.
+2. pianoRollLayout(parsed, options?) -> rectangles {x, y, width, height, pitch, ...}, bar lines (x positions from time signature; default 4/4 when none), width/height of the drawing, and a summary {noteCount, barCount, lowest note name, highest note name} plus a truncated flag. x is ticks scaled by a fixed pixels-per-beat (so tempo never matters); y spans ONLY the pitches used (lowest..highest), one row per semitone. Cap drawn notes at 10,000 (MAX_DRAWN_NOTES); with more, draw the first 10,000 and set truncated=true. Note names: MIDI 60 = ""C4"", sharps as ""C#4"" etc. Bar count = ceil(end tick / ticks per bar), at least 1 when there are notes.
+3. PianoRoll component: props at least { data: parsed midi (or the layout input), fileName: string }. Renders an SVG inside a focusable (tabIndex=0), labelled (aria-label includes the file name, e.g. `Piano roll of ${fileName}`, role=""region""), horizontally scrolling region of fixed height. Visible summary line text like ""3 notes · 1 bar · C4–E4"" (pluralise bar/bars, note/notes; use the middle dot · and en dash –); the same summary is the SVG's accessible name (role=""img"" + aria-label, or <title>). When truncated, a visible line says it shows the first 10,000 notes and to use Download for the whole file. Notes and grid use the app's CSS theme variables so it reads in light and dark schemes: read client/src/index.css to find the existing color custom properties (e.g. accent / text / border variables) and use those in pianoRoll.css; do not invent hex colors. No page-level horizontal overflow at 390px: the region is max-width 100% with overflow-x: auto. Keep CSS class names prefixed (e.g. .piano-roll).
+
+PATTERNS: pure logic plus a thin component, as in client/src/projects/treeLayout.ts with client/src/projects/VersionTree.tsx (read them for code style, test style, CSS conventions). Look at an existing *.test.tsx in client/src/projects for render/test conventions and client/src/test for setup.
+
+TEST-FIRST: write parseMidi tests first from hand-built byte fixtures (write a tiny helper in the test to build MThd/MTrk chunks and VLQs), run them and see them fail, then implement. Scenarios (make them concrete):
+- format-0 file with three notes -> three notes with correct pitches, starts, lengths.
+- running status parses the same as explicit status.
+- note-on velocity 0 ends a note like a note-off.
+- sysex and meta events (tempo included) between notes are skipped without shifting note timing; a time-signature meta event is captured.
+- format-1 with a tempo track and two note tracks merges notes and keeps their track index.
+- a note with no note-off is closed at its track's end.
+- a truncated track, format 2, and SMPTE division throw the typed error.
+- layout: pitch range spans only the used notes; x positions scale with ticks; bar lines follow a 3/4 time signature.
+- layout: 12,000 notes produce 10,000 rectangles and the truncated flag.
+- component: renders one rectangle per drawn note, a focusable scroll region labelled with the file name, and the summary text e.g. ""3 notes · 1 bar · C4–E4"".
+Tests must assert behaviour (returned values / rendered output), not internal calls; expected values must not be computed by the code under test.
+
+RULES (verbatim from the team's workflow):
+""Build what was asked. ... Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or ... Leaving it out lets harm land before anyone catches it ... Report anything considered and not built.""
+""Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts."" So no ""U7"", ""KTD8"", ""R7"", ""AE2"" etc anywhere in code, comments or test names.
+Keep comments sparse and useful. Match the repo's formatting (2-space, single quotes, no semicolons — check existing files).
+
+FINAL MESSAGE must report: (a) files changed; (b) verification evidence: tests added, the red failure you observed before implementing, final focused test + typecheck result; (c) anything that did not go as briefed (refusals, held steps, unverified parts, any change outside client/src/midi), and anything considered and not built. Also state the exported API (function signatures, component props) precisely, since another agent will import them."
+"c11c8f21-c876-4371-8163-0fc7e19dba8e:0","2026-12-06T23:03:11.099Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)
+agentId: aa14bac5e21996538 (internal ID - do not mention to user. Use SendMessage with to: 'aa14bac5e21996538', summary: '<5-10 word recap>' to continue this agent.)
+The agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.
+Do not duplicate this agent's work — avoid working with the same files or topics it is using.
+output_file: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\95e8a043-6935-4b45-a747-3c6aa3ee1e71\tasks\aa14bac5e21996538.output
+Do NOT Read or tail this file via the shell tool — it is the full subagent JSONL transcript and reading it will overflow your context. If the user asks for progress, say the agent is still running; you'll get a completion notification."
+"138210b8-41ba-4882-81d9-f867d1b506cb:0","2026-12-06T23:03:11.961Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now U1 edits inline."
+"dd317ad4-da04-4438-863c-a690ee65c8bc:0","2026-12-06T23:03:13.324Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && ls src src/projects src/test; cat src/projects/VersionTree.tsx | head -80; cat src/projects/VersionTree.css 2>/dev/null | head -40; grep -n \""^\\s*--\"" src/index.css | head -50; ls src/projects/*.test.tsx | head -2""}"
+"f6a9b82b-002b-47b4-a83d-f8c001f291c7:0","2026-12-06T23:03:13.621Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src:
+App.test.tsx
+App.tsx
+api/
+assets/
+auth/
+components/
+feed/
+friends/
+index.css
+main.tsx
+my/
+projects/
+recordings/
+skills/
+test/
+welcome/
+
+src/projects:
+ContributePage.test.tsx
+ContributePage.tsx
+EditProjectForm.tsx
+NeedChips.tsx
+NewProjectPage.test.tsx
+NewProjectPage.tsx
+ProjectDetailsFields.tsx
+ProjectPage.test.tsx
+ProjectPage.tsx
+ProjectStatusButton.test.tsx
+ProjectStatusButton.tsx
+ShareProjectLink.tsx
+VersionCard.tsx
+VersionNeedsEditor.tsx
+VersionTree.test.tsx
+VersionTree.tsx
+contributePage.css
+demoProject.ts
+format.test.ts
+format.ts
+newProjectDraft.test.ts
+newProjectDraft.ts
+newProjectPage.css
+projectDetails.css
+projectDetails.test.ts
+projectDetails.ts
+projectPage.css
+projectRoutes.tsx
+projectStatusButton.css
+treeLayout.test.ts
+treeLayout.ts
+types.ts
+versionTree.test.ts
+versionTree.ts
+
+src/test:
+fakeApi.ts
+fakeMedia.ts
+renderApp.tsx
+setup.ts
+// The ""growing tree"": every version is a dot above the one it was built on,
+// branches thicken with what is built on them, and the open version's card
+// floats beside the tree (wide screens) or sits under it (narrow ones).
+// Keyboard: the tree is one tab stop; arrows move between dots.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { approvedLabel, firstName, timeAgo, versionLabel, who } from './format.ts'
+import type { TreeLayout } from './treeLayout.ts'
+import type { VersionNode } from './types.ts'
+import type { VersionTree as Tree } from './versionTree.ts'
+
+const CARD_W = 300
+const CARD_GAP = 70
+
+export interface VersionTreeProps {
+  tree: Tree
+  layout: TreeLayout
+  open: number
+  lineage: number[]
+  ownerName: string | null
+  onSelect: (version: number) => void
+  /** The open version's card. */
+  card: ReactElement
+  /** Float the card beside the tree (true) or put it under (false). */
+  wide: boolean
+}
+
+function dotSize(node: VersionNode, isRoot: boolean) {
+  return isRoot ? 22 : node.approved ? 19 : 15
+}
+
+export default function VersionTree({ tree, layout, open, lineage, ownerName, onSelect, card, wide }: VersionTreeProps) {
+  const [focusV, setFocusV] = useState(open)
+  const [focusFor, setFocusFor] = useState(open)
+  const [pop, setPop] = useState<number | null>(null)
+  const [listView, setListView] = useState(false)
+  const [cardH, setCardH] = useState(0)
+  const lastPointer = useRef<string>('mouse')
+  const dots = useRef(new Map<number, HTMLButtonElement>())
+  const cardBox = useRef<HTMLDivElement>(null)
+  const below = useRef<HTMLDivElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const rootV = tree.root!.version
+  const onLineage = useMemo(() => new Set(lineage), [lineage])
+
+  // A newly opened version becomes the tab stop.
+  if (focusFor !== open) {
+    setFocusFor(open)
+    setFocusV(open)
+  }
+
+  // Bring the open dot into view, and after a selection on narrow screens the
+  // card too. The first run only scrolls the tree pane, so the page itself
+  // stays at the top on load.
+  const shownOpen = useRef<number | null>(null)
+  useEffect(() => {
+    if (shownOpen.current === null) {
+      const p = layout.pos.get(open)
+      const paneEl = pane.current
+      if (p && paneEl) {
+        paneEl.scrollLeft = p.x - paneEl.clientWidth / 2
+        paneEl.scrollTop = p.y - paneEl.clientHeight / 2
+      }
+    } else if (shownOpen.current !== open) {
+      dots.current.get(open)?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+      if (!wide) below.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+    shownOpen.current = open
+  }, [open, wide, layout])
+
+  // The floating card's height decides where it sits next to its dot.
+  useLayoutEffect(() => {
+    const box = cardBox.current
+    if (!wide || !box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setCardH(box.offsetHeight))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [wide, listView])
+
+  const openPos = layout.pos.get(open)!
+  const stageW = layout.width + (wide ? CARD_W + CARD_GAP : 0)
+6:  --bg: #f3f5f9;
+7:  --surface: #ffffff;
+8:  --sunken: #e9edf4;
+9:  --ink: #13294b;
+10:  --muted: #536079;
+11:  --line: #d5dbe7;
+12:  --control-line: #7d8ba3;
+13:  --accent: #ff5f05;
+15:  --accent-ink: #13294b;
+16:  --accent-text: #b83d00;
+17:  --bar: #13294b;
+18:  --bar-ink: #ffffff;
+19:  --bar-muted: #c3cde0;
+20:  --match: #13294b;
+21:  --match-bg: #dfe7f4;
+22:  --error: #c42b2b;
+24:  --focus: #b83d00;
+26:  --rail: #8794ad;
+27:  --approved-bg: #fff1e8;
+28:  --exquisite: #6b4e00;
+29:  --exquisite-bg: #fbf1cc;
+30:  --shadow: rgb(19 41 75 / 0.16);
+32:  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif,
+34:  --font-body: 'Instrument Sans Variable', 'Instrument Sans', 'Segoe UI', system-ui, -apple-system, sans-serif,
+36:  --font-data: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace, 'Segoe UI Symbol', 'Apple Symbols';
+37:  --radius: 10px;
+38:  --page: 880px;
+40:  --shell: 1280px;
+47
+[... truncated, 5670 characters total]"
+"66cee4e0-a215-46dd-bf7b-3c2971a137cd:0","2026-12-06T23:03:14.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\nimport re,io\ndef sub(p,a,b,count=1):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)>=1,(p,a)\n    s=s.replace(a,b,count); open(p,'w',encoding='utf-8',newline='').write(s)\nsub('shared/src/vocabulary.ts',\""Electronic: ['Synth', 'Turntables', 'Samples'],\"",\""Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],\"")\nsub('client/src/components/Icon.tsx',\""import mandolin\"",\""import midi from '../assets/icons/midi.png'\\nimport mandolin\"") if False else None\nEOF\ngrep -n \""^import\"" client/src/components/Icon.tsx | sed -n '18,30p'; grep -n \""Samples\"" client/src/components/Icon.tsx""}"
+"1c5c3dad-9343-4568-82d4-19dfb003096b:0","2026-12-06T23:03:15.282Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","21:import keys from '../assets/icons/keys.png'
+22:import laurel from '../assets/icons/laurel-wreath.png'
+23:import lyrics from '../assets/icons/lyrics.png'
+24:import mandolin from '../assets/icons/mandolin.png'
+25:import maracas from '../assets/icons/maracas.png'
+26:import mixing from '../assets/icons/mixing.png'
+27:import organ from '../assets/icons/organ.png'
+28:import otherGuitar from '../assets/icons/other-guitar.png'
+29:import otherInstrument from '../assets/icons/other-instrument.png'
+30:import otherKeys from '../assets/icons/other-keys.png'
+31:import otherPercussion from '../assets/icons/other-percussion.png'
+32:import otherStudio from '../assets/icons/other-studio.png'
+33:import otherVoice from '../assets/icons/other-voice.png'
+78:  Samples: samples,"
+"0ea60c01-7ac7-41eb-87b6-e269d4902ef0:0","2026-12-06T23:03:17.700Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && head -30 src/projects/treeLayout.test.ts; head -30 src/projects/VersionTree.test.tsx; head -20 src/projects/projectPage.css; cat src/test/setup.ts | head -20; grep -rn \""import.*css\"" src/projects/*.tsx | head -3""}"
+"78bf16ec-102c-419a-8ef1-64597d76eb85:0","2026-12-06T23:03:17.960Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { describe, expect, it } from 'vitest'
+import { DEMO_PROJECT } from './demoProject.ts'
+import { HIT, layoutTree } from './treeLayout.ts'
+import type { VersionNode } from './types.ts'
+import { buildTree } from './versionTree.ts'
+
+function v(version: number, parentVersion?: number): VersionNode {
+  return {
+    id: `c${version}`,
+    projectId: 'p1',
+    contributorId: 'u1',
+    version,
+    note: null,
+    recordingId: null,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    parentVersion,
+  }
+}
+
+describe('layoutTree', () => {
+  it('puts a lone original at the bottom centre with no branches', () => {
+    const layout = layoutTree(buildTree([v(1)]))
+    const root = layout.pos.get(1)!
+    expect(layout.edges).toEqual([])
+    expect(root.x).toBeCloseTo(layout.width / 2)
+    expect(root.y).toBeLessThan(layout.ground)
+    expect(layout.ground).toBeLessThan(layout.height)
+  })
+
+  it('draws every child above its parent', () => {
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { DEMO_PROJECT } from './demoProject.ts'
+import { layoutTree } from './treeLayout.ts'
+import type { VersionNode } from './types.ts'
+import VersionCard, { type VersionCardProps } from './VersionCard.tsx'
+import VersionTree from './VersionTree.tsx'
+import { buildTree, lineage } from './versionTree.ts'
+
+const tree = buildTree(DEMO_PROJECT.versions)
+const layout = layoutTree(tree)
+
+function renderTree(open = 6, onSelect = vi.fn()) {
+  render(
+    <VersionTree
+      tree={tree}
+      layout={layout}
+      open={open}
+      lineage={lineage(tree, open)}
+      ownerName=""Maya Okafor""
+      onSelect={onSelect}
+      card={<p>the card</p>}
+      wide={false}
+    />,
+  )
+  return onSelect
+}
+
+const dot = (name: RegExp) => screen.getByRole('button', { name })
+/* The project page and its ""growing tree"", built on the app-wide tokens and
+   shared classes in index.css, so it follows the light and dark themes. */
+.project-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 0 48px;
+}
+
+.project-page h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  line-height: 1.15;
+}
+
+.project-page h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.pp-demo {
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+src/projects/ContributePage.tsx:35:import './contributePage.css'
+src/projects/NewProjectPage.tsx:47:import './newProjectPage.css'
+src/projects/ProjectDetailsFields.tsx:16:import './projectDetails.css'"
+"8d88713f-0980-4c78-9203-45f6fa38b887:0","2026-12-06T23:03:18.538Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","Write parse tests first."
+"9f296854-73f4-418e-88e7-83491509b028:0","2026-12-06T23:03:21.106Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\nsub('client/src/components/Icon.tsx',\""import mixing from\"",\""import midi from '../assets/icons/midi.png'\\nimport mixing from\"")\nsub('client/src/components/Icon.tsx',\""  Samples: samples,\\n\"",\""  Samples: samples,\\n  MIDI: midi,\\n\"")\nsub('client/src/assets/icons/credits.json','''    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/\"",\n    \""license\"": \""CC BY 3.0\""\n  },''','''    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/\"",\n    \""license\"": \""CC BY 3.0\""\n  },\n  {\n    \""used_for\"": [\n      \""MIDI\""\n    ],\n    \""icon_title\"": \""MIDI\"",\n    \""creator\"": \""D. Das\"",\n    \""icon_url\"": \""https://thenounproject.com/icon/midi-5620393/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/pc-hardware-185862/\"",\n    \""license\"": \""CC BY 3.0\""\n  },''')\nsub('server/test/vocabulary.test.ts',\""'Synth', 'Turntables', 'Samples', 'Strings'\"",\""'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings'\"")\nEOF\ngrep -n \""toHaveLength\\|instruments, \\|Samples\"" server/test/vocabulary.test.ts client/src/components/CreditsFooter.test.tsx client/src/components/SkillPicker.test.tsx client/src/components/Icon.test.tsx""}"
+"11551ac6-e934-4ad9-941a-475f1c8e35c1:0","2026-12-06T23:03:21.396Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Traceback (most recent call last):
+  File ""<stdin>"", line 7, in <module>
+  File ""<stdin>"", line 3, in sub
+AssertionError: ('client/src/assets/icons/credits.json', '    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/"",\n    ""license"": ""CC BY 3.0""\n  },')
+server/test/vocabulary.test.ts:27:  'Synth', 'Turntables', 'Samples', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
+server/test/vocabulary.test.ts:37:  it('has the 31 instruments, 8 Other entries and 4 studio skills, each once', () => {
+server/test/vocabulary.test.ts:38:    expect(INSTRUMENTS).toHaveLength(31)
+server/test/vocabulary.test.ts:39:    expect(SKILLS).toHaveLength(43)
+server/test/vocabulary.test.ts:81:  it('lists Samples in the Electronic group, after Synth and Turntables, in no family', () => {
+server/test/vocabulary.test.ts:82:    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples'])
+server/test/vocabulary.test.ts:83:    expect(matchingSkills(['Samples'])).toEqual(['Samples'])
+client/src/components/CreditsFooter.test.tsx:11:  expect(items).toHaveLength(43)
+client/src/components/SkillPicker.test.tsx:29:it('lists Samples in the Electronic group, after Synth and Turntables', () => {
+client/src/components/SkillPicker.test.tsx:35:    'Samples',
+client/src/components/Icon.test.tsx:19:    expect(credits.filter((c) => c.used_for.includes(skill))).toHaveLength(1)"
+"dfe45dd3-0a37-4c87-ae21-e18ab9a8f9fe:0","2026-12-06T23:03:23.887Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && file client/src/assets/icons/credits.json client/src/components/Icon.tsx; git diff --stat; sed -n 295,312p client/src/assets/icons/credits.json | cat -A | head -20""}"
+"110c0c8a-a62c-4704-85e0-ebf834f30120:0","2026-12-06T23:03:24.172Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","client/src/assets/icons/credits.json: JSON text data
+client/src/components/Icon.tsx:       JavaScript source, ASCII text
+ client/src/components/Icon.tsx | 2 ++
+ shared/src/vocabulary.ts       | 2 +-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+  },$
+  {$
+    ""used_for"": [$
+      ""Samples""$
+    ],$
+    ""icon_title"": ""Multitrack Recording"",$
+    ""creator"": ""Eucalyp"",$
+    ""icon_url"": ""https://thenounproject.com/icon/multitrack-recording-3158991/"",$
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/"",$
+    ""license"": ""CC BY 3.0""$
+  },$
+  {$
+    ""used_for"": [$
+      ""Choir""$
+    ],$
+    ""icon_title"": ""choir"",$
+    ""creator"": ""Eucalyp"",$
+    ""icon_url"": ""https://thenounproject.com/icon/choir-3158986/"",$"
+"0d336126-7775-44e6-95cb-61e143988e71:0","2026-12-06T23:03:32.473Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""mkdir -p \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && cd \""$_\"" && cat > parseMidi.test.ts <<'EOF'\nimport { describe, expect, it } from 'vitest'\nimport { MidiParseError, parseMidi } from './parseMidi.ts'\n\nfunction vlq(n: number): number[] {\n  const out = [n & 0x7f]\n  while ((n >>= 7) > 0) out.unshift((n & 0x7f) | 0x80)\n  return out\n}\n\nconst ascii = (s: string) => [...s].map((c) => c.charCodeAt(0))\nconst u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]\nconst u16 = (n: number) => [(n >> 8) & 255, n & 255]\n\nfunction header(format: number, tracks: number, division = 96) {\n  return [...ascii('MThd'), ...u32(6), ...u16(format), ...u16(tracks), ...u16(division)]\n}\n\nfunction track(...events: number[][]) {\n  const body = [...events.flat(), ...vlq(0), 0xff, 0x2f, 0x00]\n  return [...ascii('MTrk'), ...u32(body.length), ...body]\n}\n\nconst on = (delta: number, pitch: number, vel = 90, ch = 0) => [...vlq(delta), 0x90 | ch, pitch, vel]\nconst off = (delta: number, pitch: number, ch = 0) => [...vlq(delta), 0x80 | ch, pitch, 0]\nconst file = (...parts: number[][]) => new Uint8Array(parts.flat())\n\ndescribe('parseMidi', () => {\n  it('reads three notes from a format-0 file', () => {\n    const bytes = file(\n      header(0, 1, 480),\n      track(on(0, 60), off(480, 60), on(0, 64, 100), off(240, 64), on(240, 67, 50), off(960, 67)),\n    )\n    const midi = parseMidi(bytes)\n    expect(midi.ticksPerQuarter).toBe(480)\n    expect(midi.timeSignature).toBeNull()\n    expect(midi.notes).toEqual([\n      { pitch: 60, start: 0, length: 480, velocity: 90, track: 0 },\n      { pitch: 64, start: 480, length: 240, velocity: 100, track: 0 },\n      { pitch: 67, start: 720, length: 960, velocity: 50, track: 0 },\n    ])\n  })\n\n  it('accepts an ArrayBuffer', () => {\n    const bytes = file(header(0, 1), track(on(0, 60), off(10, 60)))\n    const midi = parseMidi(bytes.buffer)\n    expect(midi.notes).toHaveLength(1)\n  })\n\n  it('parses running status like explicit status', () => {\n    const explicit = file(header(0, 1), track(on(0, 60), on(10, 62), off(10, 60), off(10, 62)))\n    const running = file(\n      header(0, 1),\n      track([0, 0x90, 60, 90], [10, 62, 90], [10, 0x80, 60, 0], [10, 62, 0]),\n    )\n    const expected = parseMidi(explicit).notes\n    expect(parseMidi(running).notes).toEqual(expected)\n    expect(expected.map((n) => [n.pitch, n.start, n.length])).toEqual([\n      [60, 0, 20],\n      [62, 10, 20],\n    ])\n  })\n\n  it('treats note-on with velocity 0 as a note-off', () => {\n    const midi = parseMidi(file(header(0, 1), track(on(0, 60), on(100, 60, 0))))\n    expect(midi.notes).toEqual([{ pitch: 60, start: 0, length: 100, velocity: 90, track: 0 }])\n  })\n\n  it('skips sysex and meta events without shifting timing, and captures the time signature', () => {\n    const bytes = file(\n      header(0, 1, 96),\n      track(\n        [0, 0xff, 0x58, 0x04, 6, 3, 24, 8],\n        [0, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20],\n        on(0, 60),\n        [48, 0xf0, 0x03, 1, 2, 0xf7],\n        [48, 0xff, 0x01, 0x03, ...ascii('abc')],\n        off(0, 60),\n        [10, 0xf7, 0x02, 9, 9],\n        on(0, 62),\n        off(20, 62),\n      ),\n    )\n    const midi = parseMidi(bytes)\n    expect(midi.timeSignature).toEqual({ numerator: 6, denominator: 8 })\n    expect(midi.notes.map((n) => [n.pitch, n.start, n.length])).toEqual([\n      [60, 0, 96],\n      [62, 106, 20],\n    ])\n  })\n\n  it('skips program and channel-pressure events that have one data byte', () => {\n    const bytes = file(header(0, 1), track([0, 0xc0, 5], [0, 0xd0, 40], on(0, 60), off(30, 60)))\n    expect(parseMidi(bytes).notes).toHaveLength(1)\n  })\n\n  it('merges format-1 tracks and keeps their track index', () => {\n    const bytes = file(\n      header(1, 3),\n      track([0, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20]),\n      track(on(0, 72), off(100, 72)),\n      track(on(50, 48, 80, 1), off(100, 48, 1)),\n    )\n    const midi = parseMidi(bytes)\n    expect(midi.notes).toEqual([\n      { pitch: 72, start: 0, length: 100, velocity: 90, track: 1 },\n      { pitch: 48, start: 50, length: 100, velocity: 80, track: 2 },\n    ])\n  })\n\n  it('closes a note with no note-off at the end of its track', () => {\n    const bytes = file(header(0, 1), track(on(0, 60), [200, 0xff, 0x01, 0x00]))\n    const midi = parseMidi(bytes)\n    expect(midi.notes).toEqual([{ pitch: 60, start: 0, length: 200, velocity: 90, track: 0 }])\n  })\n\n  it('sorts notes by start then pitch', () => {\n    const bytes = file(header(0, 1), track(on(0, 67), on(0, 60), off(10, 67), off(0, 60)))\n    expect(parseMidi(bytes).notes.map((n) => n.pitch)).toEqual([60, 67])\n  })\n\n  it('skips unknown chunks', () => {\n    const unknown = [...ascii('XXXX'), ...u32(3), 1, 2, 3]\n    const midi = parseMidi(file(header(0, 1), unknown, track(on(0, 60), off(5, 60))))\n    expect(midi.notes).toHaveLength(1)\n  })\n\n  it('throws a typed error for a truncated track', () => {\n    const whole = file(header(0, 1), track(on(0, 60), off(100, 60)))\n    const cut = whole.slice(0, whole.length - 6)\n    expect(() => parseMidi(cut)).toThrow(MidiParseError)\n  })\n\n  it('throws a typed error for format 2', () => {\n    expect(() => parseMidi(file(header(2, 1), track(on(0, 60), off(5, 60))))).toThrow(MidiParseError)\n  })\n\n  it('throws a typed error for SMPTE timing', () => {\n    expect(() => parseMidi(file(header(0, 1, 0xe728), track(on(0, 60), off(5, 60))))).toThrow(MidiParseError)\n  })\n\n  it('throws a typed error when the file is not MIDI', () => {\n    expect(() => parseMidi(new Uint8Array(ascii('hello world, not midi')))).toThrow(MidiParseError)\n  })\n})\nEOF\ncd ../.. && npx vitest run src/midi 2>&1 | tail -8""}"
+"f29abe27-aa5a-48e4-8266-a37eb04709ce:0","2026-12-06T23:03:34.097Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\nsub('client/src/assets/icons/credits.json','''    \""icon_url\"": \""https://thenounproject.com/icon/multitrack-recording-3158991/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/\"",\n    \""license\"": \""CC BY 3.0\""\n  },''','''    \""icon_url\"": \""https://thenounproject.com/icon/multitrack-recording-3158991/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/\"",\n    \""license\"": \""CC BY 3.0\""\n  },\n  {\n    \""used_for\"": [\n      \""MIDI\""\n    ],\n    \""icon_title\"": \""MIDI\"",\n    \""creator\"": \""D. Das\"",\n    \""icon_url\"": \""https://thenounproject.com/icon/midi-5620393/\"",\n    \""collection_url\"": \""https://thenounproject.com/browse/collection-icon/pc-hardware-185862/\"",\n    \""license\"": \""CC BY 3.0\""\n  },''')\np='server/test/vocabulary.test.ts'\nsub(p,\""'Synth', 'Turntables', 'Samples', 'Strings'\"",\""'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings'\"")\nsub(p,\""\""\""  it('has the 31 instruments, 8 Other entries and 4 studio skills, each once', () => {\n    expect(INSTRUMENTS).toHaveLength(31)\n    expect(SKILLS).toHaveLength(43)\""\""\"",\""\""\""  it('has the 32 instruments, 8 Other entries and 4 studio skills, each once', () => {\n    expect(INSTRUMENTS).toHaveLength(32)\n    expect(SKILLS).toHaveLength(44)\""\""\"")\nsub(p,\""\""\""  it('lists Samples in the Electronic group, after Synth and Turntables, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples'])\n    expect(matchingSkills(['Samples'])).toEqual(['Samples'])\n  })\""\""\"",\""\""\""  it('lists Samples in the Electronic group, after Synth and Turntables, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic.slice(0, 3)).toEqual(['Synth', 'Turntables', 'Samples'])\n    expect(matchingSkills(['Samples'])).toEqual(['Samples'])\n  })\n\n  it('lists MIDI last in the Electronic group, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI'])\n    expect(matchingSkills(['MIDI'])).toEqual(['MIDI'])\n  })\""\""\"")\np='client/src/components/CreditsFooter.test.tsx'\nsub(p,\""expect(items).toHaveLength(43)\"",\""expect(items).toHaveLength(44)\"")\nEOF\nsed -n 20,45p client/src/components/CreditsFooter.test.tsx; sed -n 25,40p client/src/components/SkillPicker.test.tsx""}"
+"de52268e-28b6-4f62-a1a6-7e07dd78eb04:0","2026-12-06T23:03:34.426Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  expect(microphone.closest('li')).toHaveTextContent('Microphone by Eucalyp')
+  const check = within(footer).getByRole('link', { name: 'Check Mark' })
+  expect(check.closest('li')).toHaveTextContent('Check Mark by Meko')
+  const organ = within(footer).getByRole('link', { name: 'organ' })
+  expect(organ).toHaveAttribute('href', 'https://thenounproject.com/icon/organ-8495923/')
+  expect(organ.closest('li')).toHaveTextContent('organ by Side Project')
+  const samples = within(footer).getByRole('link', { name: 'Multitrack Recording' })
+  expect(samples).toHaveAttribute('href', 'https://thenounproject.com/icon/multitrack-recording-3158991/')
+  expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')
+  const laurel = within(footer).getByRole('link', { name: 'Laurel Wreath' })
+  expect(laurel).toHaveAttribute('href', 'https://thenounproject.com/icon/laurel-wreath-3154133/')
+  expect(laurel.closest('li')).toHaveTextContent('Laurel Wreath by Eucalyp')
+})
+
+it('links the Noun Project and the CC BY 3.0 license', () => {
+  render(<CreditsFooter />)
+  expect(screen.getByRole('link', { name: 'Noun Project' })).toHaveAttribute('href', 'https://thenounproject.com/')
+  expect(screen.getByRole('link', { name: 'CC BY 3.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by/3.0/',
+  )
+})
+    expect(within(group).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual(skills)
+  }
+})
+
+it('lists Samples in the Electronic group, after Synth and Turntables', () => {
+  render(<SkillPicker id=""t"" legend=""Your skills"" value={[]} onChange={() => {}} />)
+  const electronic = screen.getByRole('group', { name: 'Electronic' })
+  expect(within(electronic).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual([
+    'Synth',
+    'Turntables',
+    'Samples',
+  ])
+})
+
+it('shows stored skills as checked, wherever they now sit', () => {
+  render(<SkillPicker id=""t"" legend=""Your skills"" value={['Strings', 'Drums']} onChange={() => {}} />)"
+"03a4dfb7-e78f-4b08-8bad-b395077335e7:0","2026-12-06T23:03:35.293Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  17:03:33
+   Duration  1.28s (environment 78%, setup 20%, transform 2%)"
+"d75b22f7-e2a4-41c0-88ba-64eb44203453:0","2026-12-06T23:03:42.612Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='server/test/vocabulary.test.ts'\nsub(p,\""\""\""  it('lists Samples in the Electronic group, after Synth and Turntables, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic.slice(0, 3)).toEqual(['Synth', 'Turntables', 'Samples'])\n    expect(matchingSkills(['Samples'])).toEqual(['Samples'])\n  })\n\n  it('lists MIDI last in the Electronic group, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI'])\n    expect(matchingSkills(['MIDI'])).toEqual(['MIDI'])\n  })\""\""\"",\""\""\""  it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables, in no family', () => {\n    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI'])\n    expect(matchingSkills(['Samples'])).toEqual(['Samples'])\n    expect(matchingSkills(['MIDI'])).toEqual(['MIDI'])\n  })\""\""\"")\np='client/src/components/SkillPicker.test.tsx'\nsub(p,\""\""\""it('lists Samples in the Electronic group, after Synth and Turntables', () => {\""\""\"",\""\""\""it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables', () => {\""\""\"")\nsub(p,\""\""\""    'Samples',\n  ])\""\""\"",\""\""\""    'Samples',\n    'MIDI',\n  ])\""\""\"")\np='client/src/components/CreditsFooter.test.tsx'\nsub(p,\""\""\""  const laurel = within\""\""\"",\""\""\""  const midi = within(footer).getByRole('link', { name: 'MIDI' })\n  expect(midi).toHaveAttribute('href', 'https://thenounproject.com/icon/midi-5620393/')\n  expect(midi.closest('li')).toHaveTextContent('MIDI by D. Das')\n  const laurel = within\""\""\"")\nEOF\ncd server && npx vitest run test/vocabulary.test.ts 2>&1 | tail -4; cd ../client && npx vitest run src/components 2>&1 | tail -6""}"
+"f11ec4c6-f42a-4395-ba28-5198fb5293bd:0","2026-12-06T23:03:48.660Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && cat > parseMidi.ts <<'EOF'\n// A small Standard MIDI File reader: just enough to draw the notes.\nexport interface MidiNote {\n  pitch: number\n  /** Start, in ticks. */\n  start: number\n  /** Length, in ticks. */\n  length: number\n  velocity: number\n  /** Index of the track chunk the note came from. */\n  track: number\n}\n\nexport interface ParsedMidi {\n  ticksPerQuarter: number\n  notes: MidiNote[]\n  /** The first time signature found, or null. */\n  timeSignature: { numerator: number; denominator: number } | null\n}\n\n/** The bytes are not a MIDI file we can draw (damaged, format 2, or SMPTE timing). */\nexport class MidiParseError extends Error {\n  constructor(message: string) {\n    super(message)\n    this.name = 'MidiParseError'\n  }\n}\n\nclass Reader {\n  pos = 0\n  constructor(\n    private readonly data: Uint8Array,\n    readonly end = data.length,\n  ) {}\n\n  get done() {\n    return this.pos >= this.end\n  }\n\n  u8() {\n    if (this.pos >= this.end) throw new MidiParseError('The MIDI data ends unexpectedly.')\n    return this.data[this.pos++]\n  }\n\n  u16() {\n    return (this.u8() << 8) | this.u8()\n  }\n\n  u32() {\n    return ((this.u8() << 24) | (this.u8() << 16) | (this.u8() << 8) | this.u8()) >>> 0\n  }\n\n  vlq() {\n    let value = 0\n    for (let i = 0; i < 4; i++) {\n      const b = this.u8()\n      value = (value << 7) | (b & 0x7f)\n      if (!(b & 0x80)) return value\n    }\n    throw new MidiParseError('A MIDI delta time is malformed.')\n  }\n\n  skip(n: number) {\n    if (this.pos + n > this.end) throw new MidiParseError('The MIDI data ends unexpectedly.')\n    this.pos += n\n  }\n\n  tag() {\n    return String.fromCharCode(this.u8(), this.u8(), this.u8(), this.u8())\n  }\n}\n\nexport function parseMidi(input: Uint8Array | ArrayBuffer): ParsedMidi {\n  const data = input instanceof Uint8Array ? input : new Uint8Array(input)\n  const file = new Reader(data)\n  if (data.length < 14 || file.tag() !== 'MThd') throw new MidiParseError('This is not a MIDI file.')\n  const headerLength = file.u32()\n  if (headerLength < 6) throw new MidiParseError('The MIDI header is malformed.')\n  const format = file.u16()\n  file.u16() // track count: the chunks themselves are authoritative\n  const division = file.u16()\n  file.skip(headerLength - 6)\n  if (format > 1) throw new MidiParseError('Only MIDI format 0 and 1 files can be drawn.')\n  if (division & 0x8000) throw new MidiParseError('MIDI files with SMPTE timing cannot be drawn.')\n  if (division === 0) throw new MidiParseError('The MIDI timing is malformed.')\n\n  const notes: MidiNote[] = []\n  let timeSignature: ParsedMidi['timeSignature'] = null\n  let trackIndex = 0\n\n  while (!file.done) {\n    const tag = file.tag()\n    const length = file.u32()\n    if (file.pos + length > data.length) throw new MidiParseError('The MIDI data ends unexpectedly.')\n    const chunkEnd = file.pos + length\n    if (tag !== 'MTrk') {\n      file.skip(length)\n      continue\n    }\n    const r = new Reader(data, chunkEnd)\n    file.pos = chunkEnd\n    const open = new Map<number, { start: number; velocity: number }[]>()\n    let tick = 0\n    let status = 0\n\n    const close = (key: number, at: number) => {\n      const start = open.get(key)?.shift()\n      if (start) notes.push({ pitch: key & 0x7f, start: start.start, length: at - start.start, velocity: start.velocity, track: trackIndex })\n    }\n\n    while (!r.done) {\n      tick += r.vlq()\n      let first = r.u8()\n      if (first & 0x80) {\n        status = first\n        if (status >= 0xf0) status = status === 0xff ? 0xff : status\n        first = status >= 0xf0 ? first : r.u8()\n      } else if (!status || status >= 0xf0) {\n        throw new MidiParseError('A MIDI event has no status.')\n      }\n\n      if (status === 0xff) {\n        const type = r.u8()\n        const len = r.vlq()\n        if (type === 0x58 && len >= 2 && !timeSignature) {\n          const numerator = r.u8()\n          const denominator = 2 ** r.u8()\n          r.skip(len - 2)\n          timeSignature = { numerator, denominator }\n        } else {\n          r.skip(len)\n        }\n        continue\n      }\n      if (status === 0xf0 || status === 0xf7) {\n        r.skip(r.vlq())\n        continue\n      }\n\n      const type = status & 0xf0\n      const channel = status & 0x0f\n      if (type === 0xc0 || type === 0xd0) continue\n      const second = r.u8()\n      if (type === 0x90 && second > 0) {\n        const key = (channel << 8) | first\n        const list = open.get(key) ?? []\n        list.push({ start: tick, velocity: second })\n        open.set(key, list)\n      } else if (type === 0x80 || type === 0x90) {\n        close((channel << 8) | first, tick)\n      }\n    }\n    for (const key of open.keys()) while (open.get(key)!.length) close(key, tick)\n    trackIndex++\n  }\n\n  notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch)\n  return { ticksPerQuarter: division, notes, timeSignature }\n}\nEOF\ncd ../.. && npx vitest run src/midi 2>&1 | tail -25""}"
+"0188d772-24dd-44db-8c91-e6fda4e34a5b:0","2026-12-06T23:03:49.775Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  32 passed (32)
+   Start at  17:03:44
+   Duration  1.17s (setup 57%, tests 38%, transform 4%, import 1%)
+
+
+ Test Files  1 failed | 9 passed (10)
+      Tests  1 failed | 147 passed (148)
+   Start at  17:03:46
+   Duration  3.06s (environment 53%, tests 20%, setup 16%, transform 6%, import 4%)"
+"a4a88b43-739c-452e-93be-374b7898d05c:0","2026-12-06T23:03:51.568Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    119|       }
+    120|
+ ❯ src/midi/parseMidi.test.ts:118:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  src/midi/parseMidi.test.ts > parseMidi > skips unknown chunks
+MidiParseError: A MIDI event has no status.
+ ❯ parseMidi src/midi/parseMidi.ts:118:15
+    116|         first = status >= 0xf0 ? first : r.u8()
+    117|       } else if (!status || status >= 0xf0) {
+    118|         throw new MidiParseError('A MIDI event has no status.')
+       |               ^
+    119|       }
+    120|
+ ❯ src/midi/parseMidi.test.ts:123:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 4 passed (14)
+   Start at  17:03:50
+   Duration  1.31s (environment 75%, setup 20%, transform 3%, tests 1%, import 1%)"
+"1315e5b3-c267-43c4-a158-08da7c4c61d4:0","2026-12-06T23:03:51.715Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && npx vitest run src/components 2>&1 | grep -B5 -A30 \""FAIL\"" | head -60""}"
+"6cb411df-8bff-4842-beaa-fde2472eb8d4:0","2026-12-06T23:03:55.212Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/midi\"" && python - <<'EOF'\ns=open('parseMidi.ts').read()\na=s.index(\""      let first = r.u8()\"")\nb=s.index(\""      if (status === 0xff) {\"")\nnew=\""\""\""      const lead = r.u8()\n      if (lead & 0x80) status = lead\n      else if (!status || status >= 0xf0) throw new MidiParseError('A MIDI event has no status.')\n\n\""\""\""\ns=s[:a]+new+s[b:]\ns=s.replace(\""\""\""      const type = status & 0xf0\n      const channel = status & 0x0f\n      if (type === 0xc0 || type === 0xd0) continue\n      const second = r.u8()\""\""\"",\""\""\""      if (status > 0xf0) throw new MidiParseError('A MIDI event is not supported.')\n      const type = status & 0xf0\n      const channel = status & 0x0f\n      const first = lead & 0x80 ? r.u8() : lead\n      if (type === 0xc0 || type === 0xd0) continue\n      const second = r.u8()\""\""\"")\nopen('parseMidi.ts','w').write(s)\nEOF\ncd ../.. && npx vitest run src/midi 2>&1 | tail -25""}"
+"db5ff978-9803-4066-8d8f-fe6419712d07:0","2026-12-06T23:03:56.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," ❯ src/components/CreditsFooter.test.tsx (2 tests | 1 failed) 114ms
+   × credits every icon with a link to its Noun Project page and its creator 93ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/CreditsFooter.test.tsx > credits every icon with a link to its Noun Project page and its creator
+Error: [2mexpect([22m[31melement[39m[2m).toHaveTextContent()[22m
+
+Expected element to have text content:
+[32m  / by (Eucalyp|Meko|Side Project)$/[39m
+Received:
+[31m  MIDI by D. Das[39m
+ ❯ src/components/CreditsFooter.test.tsx:15:18
+     13|     const link = within(item).getByRole('link')
+     14|     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproje…
+     15|     expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project)$/)
+       |                  ^
+     16|   }
+     17|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 9 passed (10)
+      Tests  1 failed | 147 passed (148)
+   Start at  17:03:53
+   Duration  2.95s (environment 56%, tests 22%, setup 15%, import 4%, transform 2%)"
+"789cc7f1-7603-49f8-a6e7-daf93d56c1e3:0","2026-12-06T23:03:58.108Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    115|
+    116|       if (status === 0xff) {
+ ❯ src/midi/parseMidi.test.ts:118:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  src/midi/parseMidi.test.ts > parseMidi > skips unknown chunks
+MidiParseError: A MIDI event has no status.
+ ❯ parseMidi src/midi/parseMidi.ts:114:49
+    112|       const lead = r.u8()
+    113|       if (lead & 0x80) status = lead
+    114|       else if (!status || status >= 0xf0) throw new MidiParseError('A …
+       |                                                 ^
+    115|
+    116|       if (status === 0xff) {
+ ❯ src/midi/parseMidi.test.ts:123:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 4 passed (14)
+   Start at  17:03:56
+   Duration  1.27s (environment 76%, setup 20%, transform 3%, tests 1%)"
+"f6063bdc-c6f5-4b67-8da3-5249d1134702:0","2026-12-06T23:03:59.275Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -i 's#/ by (Eucalyp|Meko|Side Project)\\$/#/ by (Eucalyp|Meko|Side Project|D\\\\. Das)$/#' client/src/components/CreditsFooter.test.tsx && grep -n \""D\\\\\\\\. Das\"" client/src/components/CreditsFooter.test.tsx && cd client && npx vitest run src/components 2>&1 | grep -E \""Tests \""""}"
+"4ac6bb36-5730-4ffd-8bc2-0c1d8705e9c8:0","2026-12-06T23:04:01.036Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && python - <<'EOF'\np='src/midi/parseMidi.ts'\ns=open(p).read()\ns=s.replace(\""    const r = new Reader(data, chunkEnd)\\n\"",\""    const r = new Reader(data, chunkEnd)\\n    r.pos = file.pos\\n\"")\nopen(p,'w').write(s)\nEOF\nnpx vitest run src/midi 2>&1 | tail -25""}"
+"70c02ea3-979f-441a-b855-269be031f209:0","2026-12-06T23:04:03.932Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","15:    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project|D. Das)$/)
+31:  expect(midi.closest('li')).toHaveTextContent('MIDI by D. Das')
+      Tests  148 passed (148)"
+"a591c2b6-de31-4170-83ac-006cbeee5982:0","2026-12-06T23:04:04.397Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     37|       { pitch: 60, start: 0, length: 480, velocity: 90, track: 0 },
+     38|       { pitch: 64, start: 480, length: 240, velocity: 100, track: 0 },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/midi/parseMidi.test.ts > parseMidi > closes a note with no note-off at the end of its track
+MidiParseError: The MIDI data ends unexpectedly.
+ ❯ Reader.u8 src/midi/parseMidi.ts:40:37
+     38|
+     39|   u8() {
+     40|     if (this.pos >= this.end) throw new MidiParseError('The MIDI data …
+       |                                     ^
+     41|     return this.data[this.pos++]
+     42|   }
+ ❯ parseMidi src/midi/parseMidi.ts:140:24
+ ❯ src/midi/parseMidi.test.ts:112:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 12 passed (14)
+   Start at  17:04:03
+   Duration  1.28s (environment 76%, setup 19%, transform 2%, tests 1%)"
+"a2df71fa-dc0e-4cd1-b9b5-b65c1d732f53:0","2026-12-06T23:04:06.723Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && python -c \""\np='client/src/components/CreditsFooter.test.tsx';s=open(p,encoding='utf-8').read();s=s.replace('|D. Das)\\$/','|D\\\\\\\\. Das)\\$/');open(p,'w',encoding='utf-8',newline='').write(s)\"" && sed -n 15p client/src/components/CreditsFooter.test.tsx && git status --short""}"
+"07eac52b-4a5a-4382-a840-70853037c50f:0","2026-12-06T23:04:06.753Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -n 125,145p src/midi/parseMidi.ts; npx vitest run src/midi 2>&1 | grep -B3 -A25 \""1/2\""|head -50""}"
+"ec25b862-02e3-4b69-a089-00394d26eaf6:0","2026-12-06T23:04:07.058Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","<string>:2: SyntaxWarning: invalid escape sequence '\.'
+    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project|D\. Das)$/)
+ M client/src/assets/icons/credits.json
+ M client/src/components/CreditsFooter.test.tsx
+ M client/src/components/Icon.tsx
+ M client/src/components/SkillPicker.test.tsx
+ M server/test/vocabulary.test.ts
+ M shared/src/vocabulary.ts
+?? client/src/assets/icons/midi.png
+?? client/src/midi/"
+"35fb77d8-aece-446c-b3b8-b5dfdd410a73:0","2026-12-06T23:04:09.585Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","        } else {
+          r.skip(len)
+        }
+        continue
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        r.skip(r.vlq())
+        continue
+      }
+
+      if (status > 0xf0) throw new MidiParseError('A MIDI event is not supported.')
+      const type = status & 0xf0
+      const channel = status & 0x0f
+      const first = lead & 0x80 ? r.u8() : lead
+      if (type === 0xc0 || type === 0xd0) continue
+      const second = r.u8()
+      if (type === 0x90 && second > 0) {
+        const key = (channel << 8) | first
+        const list = open.get(key) ?? []
+        list.push({ start: tick, velocity: second })
+        open.set(key, list)
+     37|       { pitch: 60, start: 0, length: 480, velocity: 90, track: 0 },
+     38|       { pitch: 64, start: 480, length: 240, velocity: 100, track: 0 },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/midi/parseMidi.test.ts > parseMidi > closes a note with no note-off at the end of its track
+MidiParseError: The MIDI data ends unexpectedly.
+ ❯ Reader.u8 src/midi/parseMidi.ts:40:37
+     38|
+     39|   u8() {
+     40|     if (this.pos >= this.end) throw new MidiParseError('The MIDI data …
+       |                                     ^
+     41|     return this.data[this.pos++]
+     42|   }
+ ❯ parseMidi src/midi/parseMidi.ts:140:24
+ ❯ src/midi/parseMidi.test.ts:112:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 12 passed (14)
+   Start at  17:04:08
+   Duration  1.24s (environment 77%, setup 20%, transform 1%, tests 1%)"
+"11d38c3a-c445-4572-8c5a-c11443394cef:0","2026-12-06T23:04:09.703Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Grep {""pattern"": ""Samples"", ""path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi"", ""glob"": ""!{**/node_modules/**,*.csv,docs/plans/**}"", ""output_mode"": ""content""}"
+"dcff198d-363d-4e04-be8c-117758979d40:0","2026-12-06T23:04:09.948Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\assets\icons\credits.json:298:      ""Samples""
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\components\Icon.tsx:79:  Samples: samples,
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\components\SkillPicker.test.tsx:29:it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables', () => {
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\components\SkillPicker.test.tsx:35:    'Samples',
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\recordings\mixer.ts:89:type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData'>
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\recordings\mixer.ts:96:export function mixPeak(buffers: Samples[]): number {
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\src\scripts\demoAudio.ts:88:  const totalSamples = (bytes[d + 13]! & 0x0f) * 2 ** 32 + view.getUint32(d + 14)
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\src\scripts\demoAudio.ts:89:  if (sampleRate === 0 || totalSamples === 0) return undefined
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\src\scripts\demoAudio.ts:90:  return Math.max(1, Math.round((totalSamples * 1000) / sampleRate))
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\demoAudio.test.ts:224:  function flacHeader(sampleRate: number, totalSamples: number): Uint8Array {
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\demoAudio.test.ts:232:    bytes[d + 13] = 0xf0 | Math.floor(totalSamples / 2 ** 32)
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\demoAudio.test.ts:233:    new DataView(bytes.buffer).setUint32(d + 14, totalSamples % 2 ** 32)
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\vocabulary.test.ts:27:  'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\vocabulary.test.ts:81:  it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables, in no family', () => {
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\vocabulary.test.ts:82:    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI'])
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\server\test\vocabulary.test.ts:83:    expect(matchingSkills(['Samples'])).toEqual(['Samples'])
+C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\shared\src\vocabulary.ts:34:  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],"
+"5c009b85-f8ac-4648-9775-55e83fb67943:0","2026-12-06T23:04:12.764Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -i 's/track(on(0, 60), \\[200, 0xff, 0x01, 0x00\\])/track(on(0, 60), [...vlq(200), 0xff, 0x01, 0x00])/' src/midi/parseMidi.test.ts && npx vitest run src/midi 2>&1 | grep -A22 FAIL|head -40""}"
+"9ea1a0bc-6c68-408f-a50c-fdae7e843423:0","2026-12-06T23:04:15.613Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," FAIL  src/midi/parseMidi.test.ts > parseMidi > reads three notes from a format-0 file
+AssertionError: expected [ Array(3) ] to deeply equal [ Array(3) ]
+
+- Expected
++ Received
+
+@@ -14,10 +14,10 @@
+      ""velocity"": 100,
+    },
+    {
+      ""length"": 960,
+      ""pitch"": 67,
+-     ""start"": 720,
++     ""start"": 960,
+      ""track"": 0,
+      ""velocity"": 50,
+    },
+  ]
+
+ ❯ src/midi/parseMidi.test.ts:36:24
+     34|     expect(midi.ticksPerQuarter).toBe(480)
+     35|     expect(midi.timeSignature).toBeNull()
+     36|     expect(midi.notes).toEqual(["
+"c408a656-19a6-402d-8f56-15b8a91e9ea8:0","2026-12-06T23:04:15.821Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-1.txt\"" <<'EOF'\nfeat: add MIDI to the Electronic skills\n\nMIDI players can now list MIDI as a skill, and a project can ask for it.\nMIDI sits in the Electronic picker group after Samples and joins no\ninstrument family, so it matches only itself.\n\nIts icon is D. Das's 5-pin MIDI connector from the Noun Project\n(CC BY 3.0), resized to the set's 128px RGBA format and credited in the\nfooter like the others.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""client/src/assets/icons/credits.json client/src/assets/icons/midi.png client/src/components/CreditsFooter.test.tsx client/src/components/Icon.tsx client/src/components/SkillPicker.test.tsx server/test/vocabulary.test.ts shared/src/vocabulary.ts\"" && git add $F && git commit -q -F \""$S/msg-midi-1.txt\"" -- $F; git log --stat -1 | tail -12; git status --short""}"
+"52fe5d46-f989-4311-a48e-98398bca175a:0","2026-12-06T23:04:18.014Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -i 's/pitch: 67, start: 720/pitch: 67, start: 960/' src/midi/parseMidi.test.ts && npx vitest run src/midi 2>&1 | tail -6""}"
+"de324103-6972-4ee9-9fce-399ef47f0199:0","2026-12-06T23:04:20.925Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  17:04:19
+   Duration  1.25s (environment 77%, setup 19%, transform 3%, tests 1%)"

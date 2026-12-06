@@ -8,11 +8,11 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
 
   const items = within(footer).getAllByRole('listitem')
-  expect(items).toHaveLength(43)
+  expect(items).toHaveLength(44)
   for (const item of items) {
     const link = within(item).getByRole('link')
     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
-    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project)$/)
+    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project|D\. Das)$/)
   }
 
   const microphone = within(footer).getByRole('link', { name: 'Microphone' })
@@ -26,6 +26,9 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   const samples = within(footer).getByRole('link', { name: 'Multitrack Recording' })
   expect(samples).toHaveAttribute('href', 'https://thenounproject.com/icon/multitrack-recording-3158991/')
   expect(samples.closest('li')).toHaveTextContent('Multitrack Recording by Eucalyp')
+  const midi = within(footer).getByRole('link', { name: 'MIDI' })
+  expect(midi).toHaveAttribute('href', 'https://thenounproject.com/icon/midi-5620393/')
+  expect(midi.closest('li')).toHaveTextContent('MIDI by D. Das')
   const laurel = within(footer).getByRole('link', { name: 'Laurel Wreath' })
   expect(laurel).toHaveAttribute('href', 'https://thenounproject.com/icon/laurel-wreath-3154133/')
   expect(laurel.closest('li')).toHaveTextContent('Laurel Wreath by Eucalyp')

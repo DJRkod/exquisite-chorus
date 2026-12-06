@@ -23,6 +23,7 @@ import laurel from '../assets/icons/laurel-wreath.png'
 import lyrics from '../assets/icons/lyrics.png'
 import mandolin from '../assets/icons/mandolin.png'
 import maracas from '../assets/icons/maracas.png'
+import midi from '../assets/icons/midi.png'
 import mixing from '../assets/icons/mixing.png'
 import organ from '../assets/icons/organ.png'
 import otherGuitar from '../assets/icons/other-guitar.png'
@@ -76,6 +77,7 @@ const SKILL_ICONS: Record<Skill, string> = {
   Synth: synth,
   Turntables: turntables,
   Samples: samples,
+  MIDI: midi,
   Strings: strings,
   Violin: strings,
   Harp: harp,

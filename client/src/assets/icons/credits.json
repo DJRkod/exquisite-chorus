@@ -305,6 +305,16 @@
   },
   {
     "used_for": [
+      "MIDI"
+    ],
+    "icon_title": "MIDI",
+    "creator": "D. Das",
+    "icon_url": "https://thenounproject.com/icon/midi-5620393/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/pc-hardware-185862/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
       "Choir"
     ],
     "icon_title": "choir",
