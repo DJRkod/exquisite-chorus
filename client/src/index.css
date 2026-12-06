@@ -594,6 +594,9 @@ input[type='file'] {
    chip wraps inside its card rather than overflowing it. */
 .chip.need {
   max-width: 100%;
-  flex-wrap: wrap;
   overflow-wrap: anywhere;
+}
+
+.chip.need .icon {
+  flex: none;
 }
