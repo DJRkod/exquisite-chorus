@@ -13,6 +13,7 @@ import { authRouter } from './auth/routes.js'
 import { createSessionStore, sessionMiddleware } from './auth/session.js'
 import type { Config } from './config.js'
 import { dbState } from './db.js'
+import { debugRouter } from './debug/routes.js'
 import { friendsRouter } from './friends/routes.js'
 import { apiNotFound, errorHandler, respond } from './http.js'
 import { projectsRouter } from './projects/routes.js'
@@ -77,6 +78,8 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   app.use('/api', friendsRouter())
   app.use('/api', recordingsRouter(storage))
   app.use('/api', projectsRouter())
+  // Temporary, until TRUST_PROXY is set on Render (#50).
+  app.use('/api', debugRouter())
   for (const router of deps.apiRouters ?? []) app.use('/api', router)
   app.use('/api', apiNotFound)
 

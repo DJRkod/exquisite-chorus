@@ -163,9 +163,11 @@ export async function runDemoAudio(baseUrl: string, folder: string, log: Log): P
     baseVersion: 1,
     recordingId: mix,
     skillsAdded: ['Bass'],
-    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
   })
   log(`post Dm87 version 2: version ${added.version}`)
+  await sam.call<ProjectDto>('update Dm87 needs', 'PATCH', `/projects/${project.id}`, {
+    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+  })
 }
 
 async function main(): Promise<void> {
