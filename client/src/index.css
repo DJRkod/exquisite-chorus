@@ -25,6 +25,8 @@
   /* The version tree: unselected dots, and approved versions' tint. */
   --rail: #8794ad;
   --approved-bg: #fff1e8;
+  --exquisite: #6b4e00;
+  --exquisite-bg: #fbf1cc;
   --shadow: rgb(19 41 75 / 0.16);
   /* None of the three fonts has ♯ or ♭, so those fall back to a symbol font. */
   --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif,
@@ -61,6 +63,8 @@
     --focus: #ff8f52;
     --rail: #6f81a3;
     --approved-bg: #3a2414;
+    --exquisite: #f2d27a;
+    --exquisite-bg: #3a3010;
     --shadow: rgb(0 0 0 / 0.4);
 
     color-scheme: dark;
@@ -535,6 +539,15 @@ input[type='file'] {
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* The project page tints its badges, so its selector is repeated to win there too. */
+.badge.exquisite,
+.project-page .badge.exquisite {
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--exquisite) 35%, transparent);
+  background: var(--exquisite-bg);
+  color: var(--exquisite);
 }
 
 /* ---- icons (Noun Project PNGs drawn in the text color through a mask) ---- */

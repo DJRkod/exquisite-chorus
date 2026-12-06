@@ -64,6 +64,20 @@ describe('Feed', () => {
     ])
   })
 
+  it('shows an Exquisite badge that opens the newest Exquisite version', async () => {
+    feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, exquisiteVersions: [2, 5] }, { ...LOW_TIDE, exquisiteVersions: [] }]) })
+    const porch = await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(within(porch).getByRole('link', { name: /^Exquisite/ })).toHaveAttribute('href', '/projects/p1?v=5')
+    expect(within(card('Low Tide')).queryByText('Exquisite')).not.toBeInTheDocument()
+  })
+
+  it('shows no Exquisite badge when the list is absent', async () => {
+    feed()
+    const porch = await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(within(porch).queryByText('Exquisite')).not.toBeInTheDocument()
+    expect(within(porch).getByText('v2')).toBeInTheDocument()
+  })
+
   it('shows no version line when the list is empty or absent', async () => {
     feed({ [MATCHED]: envelope(200, 'OK', [{ ...PORCH, matchedVersions: [] }, LOW_TIDE]) })
     await screen.findByRole('article', { name: 'Porch Chords' })

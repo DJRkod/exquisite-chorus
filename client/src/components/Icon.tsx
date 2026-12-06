@@ -19,6 +19,7 @@ import guitar from '../assets/icons/guitar.png'
 import harmonica from '../assets/icons/harmonica.png'
 import harp from '../assets/icons/harp.png'
 import keys from '../assets/icons/keys.png'
+import laurel from '../assets/icons/laurel-wreath.png'
 import lyrics from '../assets/icons/lyrics.png'
 import mandolin from '../assets/icons/mandolin.png'
 import maracas from '../assets/icons/maracas.png'
@@ -46,7 +47,7 @@ import vocals from '../assets/icons/vocals.png'
 import woodwinds from '../assets/icons/woodwinds.png'
 import xylophone from '../assets/icons/xylophone.png'
 
-const ICONS = { play, pause, check }
+const ICONS = { play, pause, check, laurel }
 
 export type IconName = keyof typeof ICONS
 

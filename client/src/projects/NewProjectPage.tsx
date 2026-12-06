@@ -23,6 +23,7 @@ import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
 import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
@@ -254,14 +255,14 @@ export default function NewProjectPage() {
     }
     setTrackNotice(null)
     setPreparing(true)
-    const durationMs = await measureDuration(file)
+    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
     if (!mounted.current) return
     setPreparing(false)
     setRepick(false)
     // A new file needs a new upload.
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
-    setTrack({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+    setTrack({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
   }
 
   function clearTrack() {

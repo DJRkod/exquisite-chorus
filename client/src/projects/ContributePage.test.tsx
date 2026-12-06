@@ -241,6 +241,23 @@ describe('Contribute', () => {
     expect(screen.getByRole('link', { name: 'Find another project' })).toHaveAttribute('href', '/')
   })
 
+  it('declares ALAC in the content type when the picked MP4 file holds ALAC', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    const box = (type: string, ...body: number[][]) => {
+      const bytes = body.flat()
+      return [0, 0, 0, 8 + bytes.length, ...[...type].map((c) => c.charCodeAt(0)), ...bytes]
+    }
+    const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
+    const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
+    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))
+    await screen.findByText(/lossless\.m4a/)
+    await user.click(send())
+
+    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })
+  })
+
   it('leaves the note out when it is blank, and opens the new version from the confirmation', async () => {
     const { fetch } = page()
     const user = userEvent.setup()

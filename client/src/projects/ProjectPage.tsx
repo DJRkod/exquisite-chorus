@@ -1,6 +1,7 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
 import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { isMissingProject } from '../api/client.ts'
@@ -376,6 +377,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             <VersionCard
               node={openNode}
               isRoot={open === tree.root!.version}
+              exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
               parentVersion={tree.parentOf(open)}
               childCount={tree.children(open).length}
               ownerName={ownerName}

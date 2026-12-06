@@ -104,3 +104,17 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+.feed-card-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Above the title link, which covers the whole card. */
+.feed-exquisite {
+  position: relative;
+  z-index: 1;
+  text-decoration: none;
+}

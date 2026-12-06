@@ -167,6 +167,27 @@ describe('Start a project', () => {
     expect(screen.getByRole('link', { name: 'Open the project' })).toHaveAttribute('href', '/projects/p1')
   })
 
+  it('declares ALAC in the content type when the picked MP4 file holds ALAC', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    const box = (type: string, ...body: number[][]) => {
+      const bytes = body.flat()
+      return [0, 0, 0, 8 + bytes.length, ...[...type].map((c) => c.charCodeAt(0)), ...bytes]
+    }
+    const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
+    const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
+    await user.upload(await screen.findByLabelText('Choose an audio file'), new File([new Uint8Array(moov)], 'porch.m4a', { type: 'audio/mp4' }))
+    await screen.findByText(/porch\.m4a/)
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.type(await screen.findByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'porch.m4a' })
+  })
+
   it('sends only the title and needs when every tag is left out', async () => {
     const { fetch } = page()
     const user = userEvent.setup()
