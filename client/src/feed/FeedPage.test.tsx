@@ -161,6 +161,27 @@ describe('Feed', () => {
     expect(calls(fetch, MATCHED)).toBe(2)
   })
 
+  it('filters to custom genres with the Other chip, showing the typed genre', async () => {
+    const other = 'GET /api/projects?matched=true&genre=Other'
+    const custom = project('p6', 'Wall of Sound', 'Kai', { genre: 'Other', genreNote: 'Shoegaze' })
+    feed({ [other]: envelope(200, 'OK', [custom]) })
+    const user = userEvent.setup()
+    await screen.findByRole('article', { name: 'Porch Chords' })
+
+    await user.click(screen.getByRole('button', { name: 'Other' }))
+    const card = await screen.findByRole('article', { name: 'Wall of Sound' })
+    expect(within(card).getByText('Shoegaze')).toBeInTheDocument()
+  })
+
+  it('words the empty Other filter as other genres', async () => {
+    feed({ 'GET /api/projects?matched=true&genre=Other': envelope(200, 'OK', []) })
+    const user = userEvent.setup()
+    await screen.findByRole('article', { name: 'Porch Chords' })
+
+    await user.click(screen.getByRole('button', { name: 'Other' }))
+    expect(await screen.findByRole('heading', { name: 'No open projects with other genres need your skills right now.' })).toBeInTheDocument()
+  })
+
   it('shows a retryable message when the server fails', async () => {
     const { routes } = feed({ [MATCHED]: envelope(500, 'Something broke') })
     const user = userEvent.setup()

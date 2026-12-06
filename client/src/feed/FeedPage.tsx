@@ -176,7 +176,7 @@ export default function FeedPage() {
       )}
       {load.status === 'ready' && load.projects.length === 0 && genre !== null && (
         <div className="panel">
-          <h2>No open {genre} projects need your skills right now.</h2>
+          <h2>No open {genre === 'Other' ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
           <div className="feed-empty-actions">
             <button
               type="button"
