@@ -1,6 +1,10 @@
-// TEMPORARY: GET /api/debug/proxy shows how many proxy hops reach the server,
-// so TRUST_PROXY can be set to the real count (issue #50). Remove this router
-// and its mount in app.ts once TRUST_PROXY is set on Render.
+// TEMPORARY: GET /api/debug/proxy helps choose TRUST_PROXY (issue #50). Remove
+// this router and its mount in app.ts once TRUST_PROXY is set on Render.
+//
+// `hops` counts addresses, the socket peer included, so it is one more than
+// the number of proxies. Do not copy it into TRUST_PROXY: that trusts an
+// address the visitor wrote. The right value is the largest k whose hash
+// stays the same when the request adds a made-up X-Forwarded-For entry.
 import { createHash, randomBytes } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth } from '../auth/guards.js'
