@@ -1,0 +1,106 @@
+/* The mixer panel: Play/Stop beside the heading, then one row per track with
+   its name, a volume slider and a mute button. Rows stack on phones. */
+.mixer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mixer h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.mixer p {
+  margin: 0;
+}
+
+.mx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mx-tracks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mx-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--sunken);
+}
+
+.mx-label {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.mx-track input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.mx-mute {
+  padding: 6px 14px;
+}
+
+.mx-mute[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.mx-status:empty {
+  display: none;
+}
+
+.mx-sources {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mx-sources legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.mx-sources label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .mx-track {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mx-label {
+    grid-column: 1 / -1;
+  }
+}

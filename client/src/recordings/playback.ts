@@ -11,14 +11,14 @@ export function audioContextClass(): typeof AudioContext | undefined {
 
 type Playable = Pick<HTMLAudioElement, 'play' | 'addEventListener' | 'removeEventListener'> & { src: string }
 
-function abortError(): DOMException {
+export function abortError(): DOMException {
   return new DOMException('Playback was cancelled', 'AbortError')
 }
 
-const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
+export const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
 
 /** Rejects with an AbortError as soon as `signal` aborts, instead of waiting for `promise`. */
-function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+export function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return promise
   if (signal.aborted) return Promise.reject(abortError())
   return new Promise<T>((resolve, reject) => {

@@ -121,7 +121,7 @@ describe('Start a project', () => {
     await user.click(screen.getByRole('button', { name: 'Publish project' }))
 
     expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
-    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9 })
+    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9, name: 'porch.mp3' })
     expect(FakeXHR.instances).toHaveLength(1)
     expect(FakeXHR.instances[0].url).toBe(S3)
     expect(sentBody(fetch, 'POST /api/recordings/rec1/confirm')).toEqual({ durationMs: 3200 })

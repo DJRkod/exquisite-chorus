@@ -21,6 +21,8 @@ export const CONTENT_TYPE_MAX = 100
 export const DURATION_MAX_MS = 30 * 60 * 1000
 export const LIST_LIMIT = 100
 export const USED_IN_PROJECT = 'Used in a project'
+/** Longer names are cut to this many characters, not rejected. */
+export const NAME_MAX = 200
 
 function isAudioType(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
@@ -39,7 +41,17 @@ function parseCreateUpload(body: unknown): CreateUploadRequest {
   if (!isValidSize(size)) {
     throw new HttpError(400, `size must be a whole number of bytes from 1 to ${MAX_UPLOAD_BYTES}`)
   }
-  return { contentType, size }
+  const name = optionalName(body)
+  return { contentType, size, ...(name === undefined ? {} : { name }) }
+}
+
+/** Trimmed and cut to NAME_MAX; undefined when absent or blank. */
+function optionalName(body: unknown): string | undefined {
+  const value = field(body, 'name')
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new HttpError(400, 'name must be text')
+  const name = value.trim().slice(0, NAME_MAX).trim()
+  return name === '' ? undefined : name
 }
 
 function parseDurationMs(body: unknown): number | undefined {
@@ -63,7 +75,7 @@ function isAcceptableObject(info: ObjectInfo): boolean {
 }
 
 function sendRecording(res: Response, rec: RecordingDocument): void {
-  respond<RecordingDto>(res, 200, 'OK', toRecordingDto(rec))
+  respond<RecordingDto>(res, 200, 'OK', toRecordingDto(rec, { viewerId: String(rec.owner) }))
 }
 
 /** Removing a pending object is best effort: the bucket's lifecycle rule expires `pending/`. */
@@ -90,7 +102,13 @@ export function recordingsRouter(storage: Storage | null): Router {
     const input = parseCreateUpload(req.body)
     const owner = req.user!._id
     const pendingKey = `pending/${String(owner)}/${randomUUID()}`
-    const rec = await Recording.create({ owner, status: 'pending', pendingKey, contentType: input.contentType })
+    const rec = await Recording.create({
+      owner,
+      status: 'pending',
+      pendingKey,
+      contentType: input.contentType,
+      ...(input.name === undefined ? {} : { name: input.name }),
+    })
     const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })
     respond<CreateUploadResponse>(res, 201, 'Upload URL created', { recordingId: rec.id, url, fields })
   })
@@ -167,7 +185,10 @@ export function recordingsRouter(storage: Storage | null): Router {
     const ownerIds = [...new Set(recs.map((rec) => String(rec.owner)))]
     const owners = await User.find({ _id: { $in: ownerIds } }, { displayName: 1 }).lean()
     const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
-    const data = recs.map((rec) => toRecordingDto(rec, names.get(String(rec.owner)) ?? ''))
+    const viewerId = String(req.user!._id)
+    const data = recs.map((rec) =>
+      toRecordingDto(rec, { ownerDisplayName: names.get(String(rec.owner)) ?? '', viewerId }),
+    )
     respond<RecordingDto[]>(res, 200, 'OK', data)
   })
 

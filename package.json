@@ -18,7 +18,8 @@
     "test": "npm run test -w server -w client",
     "build": "npm run build -w client -w server",
     "start": "npm run start -w server",
-    "seed": "npm run seed -w server --"
+    "seed": "npm run seed -w server --",
+    "demo:audio": "npm run demo:audio -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

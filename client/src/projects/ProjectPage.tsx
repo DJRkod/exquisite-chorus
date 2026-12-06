@@ -1,11 +1,15 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
+import type { RecordingDto } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
-import { isUnlockClip, playTrack } from '../recordings/playback.ts'
+import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { versionTrack } from './format.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -35,7 +39,18 @@ function useWide(): boolean {
   return wide
 }
 
-const isAbort = (err: unknown) => (err as { name?: unknown } | null)?.name === 'AbortError'
+
+/** The viewer's own ready recordings, for the mixer. */
+type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** A recording's name, or its date when it has none. */
+function recordingLabel(rec: RecordingDto): string {
+  if (rec.name) return rec.name
+  const date = new Date(rec.createdAt)
+  return `Recording from ${Number.isNaN(date.getTime()) ? rec.createdAt : dateFormat.format(date)}`
+}
 
 export default function ProjectPage({ source }: { source: ProjectSource }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -49,6 +64,10 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   const [downloading, setDownloading] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
   const playCtl = useRef<AbortController | null>(null)
+  const mixerRef = useRef<MixerHandle>(null)
+  const canMixMine = !!source.myRecordings && source.viewerId !== null
+  const [mine, setMine] = useState<Mine | null>(() => (canMixMine ? { status: 'loading' } : null))
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const wide = useWide()
 
   useEffect(() => {
@@ -67,6 +86,18 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     )
     return () => ctl.abort()
   }, [source, attempt])
+
+  useEffect(() => {
+    if (!canMixMine) return
+    let live = true
+    source.myRecordings!().then(
+      (list) => live && setMine({ status: 'ready', list: list.filter((r) => r.status === 'ready') }),
+      () => live && setMine({ status: 'error' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [source, canMixMine])
 
   const stopPlayback = useCallback(() => {
     playCtl.current?.abort()
@@ -180,6 +211,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       stopPlayback()
       return
     }
+    // One player at a time.
+    mixerRef.current?.stop()
     const recordingId = node.recordingId
     playCtl.current?.abort()
     const ctl = new AbortController()
@@ -226,6 +259,27 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     }
   }
 
+
+  // The mixer: the open version first (when it has a recording), then the
+  // viewer's recordings they ticked. Their own copy of this version isn't offered.
+  const offered = mine?.status === 'ready' ? mine.list.filter((r) => r.id !== openNode?.recordingId) : []
+  const mixTracks: MixTrack[] = []
+  const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
+  if (openTrack) mixTracks.push(openTrack)
+  for (const rec of offered) {
+    if (!ticked.has(rec.id)) continue
+    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+  }
+  const showMixer = openNode !== null && (openNode.recordingId !== null || mine !== null)
+
+  function tick(id: string) {
+    setTicked((cur) => {
+      const next = new Set(cur)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   // A closed project takes no more contributions.
   const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
@@ -293,6 +347,27 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         />
       ) : (
         <p className="pp-empty">No versions yet.</p>
+      )}
+
+      {showMixer && (
+        <div className="pp-mixer">
+          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
+            {mine && (
+              <fieldset className="mx-sources">
+                <legend>Add your recordings</legend>
+                {mine.status === 'loading' && <p className="hint">Loading your recordings…</p>}
+                {mine.status === 'error' && <p className="hint">Couldn’t load your recordings.</p>}
+                {mine.status === 'ready' && offered.length === 0 && <p className="hint">You have no recordings to add</p>}
+                {offered.map((rec) => (
+                  <label key={rec.id}>
+                    <input type="checkbox" checked={ticked.has(rec.id)} onChange={() => tick(rec.id)} />
+                    {recordingLabel(rec)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </Mixer>
+        </div>
       )}
 
       <audio
