@@ -285155,3 +285155,507 @@ MM llm_logs_raburt3.csv
           })}
         </ul>"
 "6c3487e0-6445-47b6-9cad-014c79455077:0","2026-12-06T09:20:50.831Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && npm test -w server 2>&1 | grep -E \""×|FAIL|Test Files|Tests \"" | head -30"", ""description"": ""Run server test suite"", ""timeout"": 400000}"
+"d00c0b7b-a3db-40f1-bec1-97e2c22f3f94:0","2026-12-06T09:20:54.826Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.test.tsx'\ns=open(p,encoding='utf-8').read()\na=\""\""\""  it('names every slider and mute button after its track', () => {\""\""\""\nb=\""\""\""  it('reads each volume as a percentage', () => {\n    render(<Mixer tracks={[V1]} />)\n    const slider = screen.getByRole('slider', { name: `Volume for ${V1.label}` })\n    expect(slider).toHaveAttribute('aria-valuetext', '100%')\n    fireEvent.change(slider, { target: { value: '80' } })\n    expect(slider).toHaveAttribute('aria-valuetext', '80%')\n  })\n\n\""\""\"" + a\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests|✗|×|FAIL\"" | head""}"
+"ad91a5b8-402a-40bd-859e-1564b69fa643:0","2026-12-06T09:21:01.183Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × reads each volume as a percentage 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/Mixer.test.tsx > Mixer > reads each volume as a percentage
+      Tests  1 failed | 11 passed (12)"
+"94221b73-be60-4f73-8e1e-e31a660262cd:0","2026-12-06T09:21:01.937Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","   × connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure 501ms
+     × creates Dm87 with version 1 by Sam and version 2 by Kai 536ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/collaboration.test.ts > connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure
+ FAIL  test/demoAudio.test.ts > runDemoAudio > creates Dm87 with version 1 by Sam and version 2 by Kai
+ Test Files  2 failed | 9 passed (11)
+      Tests  2 failed | 282 passed (284)"
+"b4226274-19ff-4669-83ac-4c0c9abfd559:0","2026-12-06T09:21:03.127Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && grep -n \""needs\\|needNotes\\|skillsAdded\\|Contribution\\.\\|Project\\.\\|loadSeedEnvFile\\|function main\\|import.meta\"" src/scripts/demoAudio.ts src/models/seed.ts | head -60; cat package.json | sed -n 1,30p; sed -n 80,120p test/demoAudio.test.ts""}"
+"ed0547b6-c608-4470-8409-dad0475d78c9:0","2026-12-06T09:21:03.402Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/scripts/demoAudio.ts:128:/** Runs whichever steps the instance still needs. Throws DemoAudioError at the first failed step. */
+src/scripts/demoAudio.ts:144:      description: 'A drum and 303 groove in D minor that needs a bass line.',
+src/scripts/demoAudio.ts:147:      needs: ['Bass'],
+src/scripts/demoAudio.ts:165:    skillsAdded: ['Bass'],
+src/scripts/demoAudio.ts:166:    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+src/scripts/demoAudio.ts:171:async function main(): Promise<void> {
+src/scripts/demoAudio.ts:186:if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+src/models/seed.ts:3:// projects, tags, needs, and version histories the heuristic evaluators saw.
+src/models/seed.ts:72:  needs: Skill[]
+src/models/seed.ts:86:    needs: ['Bass', 'Vocals'],
+src/models/seed.ts:97:    needs: ['Keys', 'Drums'],
+src/models/seed.ts:108:    needs: ['Vocals', 'Lyrics'],
+src/models/seed.ts:119:    needs: ['Brass', 'Bass'],
+src/models/seed.ts:130:    needs: ['Guitar', 'Vocals'],
+src/models/seed.ts:141:    needs: ['Lyrics', 'Vocals'],
+src/models/seed.ts:152:    needs: ['Drums', 'Bass'],
+src/models/seed.ts:199:    for (const need of project.needs) {
+src/models/seed.ts:225:    const ownedProjects = await Project.find({ $or: seedProjectKeys }).select({ _id: 1 }).lean()
+src/models/seed.ts:228:    const usedRecordings = await Contribution.distinct('recording', doomed)
+src/models/seed.ts:229:    await Contribution.deleteMany(doomed)
+src/models/seed.ts:230:    await Project.deleteMany({ _id: { $in: ownedProjectIds } })
+src/models/seed.ts:265:  const projects = await Project.create(
+src/models/seed.ts:274:      needs: project.needs,
+src/models/seed.ts:287:      return Project.updateOne(
+src/models/seed.ts:295:  await Contribution.create(
+src/models/seed.ts:320:export function loadSeedEnvFile(
+src/models/seed.ts:329:    file = fileURLToPath(new URL('../../../.env', import.meta.url))
+src/models/seed.ts:332:    if (!given || given.startsWith('--')) throw new Error('--env-file needs a path, e.g. --env-file .env.production')
+src/models/seed.ts:341:async function main(): Promise<void> {
+src/models/seed.ts:351:      loadSeedEnvFile(process.argv)
+src/models/seed.ts:367:if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+{
+  ""name"": ""@exquisite-chorus/server"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""scripts"": {
+    ""dev"": ""tsx watch src/index.ts"",
+    ""build"": ""tsc -p tsconfig.build.json"",
+    ""start"": ""node dist/index.js"",
+    ""typecheck"": ""tsc --noEmit -p ."",
+    ""test"": ""vitest run"",
+    ""test:watch"": ""vitest"",
+    ""seed"": ""tsx src/models/seed.ts --"",
+    ""demo:audio"": ""tsx src/scripts/demoAudio.ts --""
+  },
+  ""dependencies"": {
+    ""@aws-sdk/client-s3"": ""3.1169.0"",
+    ""@aws-sdk/s3-presigned-post"": ""3.1169.0"",
+    ""@aws-sdk/s3-request-presigner"": ""3.1169.0"",
+    ""bcryptjs"": ""^3.0.3"",
+    ""connect-mongo"": ""^6.0.0"",
+    ""dotenv"": ""^18.0.10"",
+    ""express"": ""^5.3.0"",
+    ""express-rate-limit"": ""^8.7.4"",
+    ""express-session"": ""^1.19.0"",
+    ""helmet"": ""^8.3.0"",
+    ""mongoose"": ""^9.12.1""
+  },
+  ""devDependencies"": {
+    ""@exquisite-chorus/shared"": ""*"",
+  folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-'))
+  await writeFiles(folder)
+  await seedUsers()
+})
+
+async function cleanup() {
+  await rm(folder, { recursive: true, force: true })
+}
+
+function collect() {
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  it('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    const kai = await User.findOne({ email: '[redacted-email]' })
+    expect(String(versions[1].contributor)).toBe(String(kai!._id))
+
+    const recordings = await Recording.find({ status: 'ready' })
+    expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())
+    expect(s3Posts).toBe(5)
+    expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
+    await cleanup()
+  })
+
+  it('creates nothing on a second run and says version 2 exists', async () => {"
+"dbe2a586-17c2-4b71-a933-26db268d3c43:0","2026-12-06T09:21:04.421Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.tsx'\ns=open(p,encoding='utf-8').read()\na=\""\""\""                  value={Math.round(s.volume * 100)}\n                  aria-label={`Volume for ${track.label}`}\""\""\""\nb=\""\""\""                  value={Math.round(s.volume * 100)}\n                  aria-label={`Volume for ${track.label}`}\n                  aria-valuetext={`${Math.round(s.volume * 100)}%`}\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests \"" ""}"
+"d45eccf3-f93f-4864-9aa1-e1f93662e93f:0","2026-12-06T09:21:04.565Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && npx vitest run test/collaboration.test.ts test/demoAudio.test.ts 2>&1 | grep -E \""AssertionError|Expected|Received|❯ test.*:[0-9]+\"" -A3 | head -50"", ""description"": ""Show failure details of the two failing tests"", ""timeout"": 300000}"
+"081ffb17-4b5e-4193-b7ac-8b46c281ed29:0","2026-12-06T09:21:08.657Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -n 1,70p test/models.test.ts; sed -n 85,100p test/models.test.ts; cat vitest.config.* 2>/dev/null""}"
+"f12e57cc-4353-47d6-afe6-fe89bc612c61:0","2026-12-06T09:21:08.921Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Model-layer tests: the shared vocabulary, the Project and Contribution
+// schemas, user skills, and the demo seed data. Everything runs against the
+// in-memory MongoDB from test/setup.ts; seeding is exercised directly through
+// seedDatabase() the way the routes will use it.
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Types } from 'mongoose'
+import request from 'supertest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Skill } from '@exquisite-chorus/shared'
+import {
+  GENRES,
+  KEY_NOTE_NAMES,
+  MOODS,
+  MUSICAL_KEYS,
+  SKILL_CATEGORIES,
+  SKILLS,
+} from '@exquisite-chorus/shared/vocabulary'
+import { createApp } from '../src/app.js'
+import { User, toPublicUser } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution, ORIGINAL_TRACK_NOTE, toContributionDto } from '../src/models/contribution.model.js'
+import { Project, toProjectDto } from '../src/models/project.model.js'
+import { DEMO_PASSWORD, loadSeedEnvFile, seedDatabase } from '../src/models/seed.js'
+import { Recording } from '../src/recordings/recording.model.js'
+
+const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' })
+
+beforeAll(async () => {
+  // Build the unique indexes so duplicate versions hit a real E11000.
+  await User.init()
+  await Project.init()
+  await Contribution.init()
+})
+
+describe('shared vocabulary', () => {
+  it('has no duplicate skills, genres, moods, or keys', () => {
+    expect(new Set(SKILLS).size).toBe(SKILLS.length)
+    expect(new Set(GENRES).size).toBe(GENRES.length)
+    expect(new Set(MOODS).size).toBe(MOODS.length)
+    expect(new Set(MUSICAL_KEYS).size).toBe(MUSICAL_KEYS.length)
+  })
+
+  it('lists every skill under exactly one category', () => {
+    const categorized = Object.values(SKILL_CATEGORIES).flat()
+    expect([...categorized].sort()).toEqual([...SKILLS].sort())
+  })
+
+  it('covers all 12 notes in major and minor', () => {
+    expect(MUSICAL_KEYS).toHaveLength(KEY_NOTE_NAMES.length * 2)
+    for (const note of KEY_NOTE_NAMES) {
+      expect(MUSICAL_KEYS).toContain(`${note} major`)
+      expect(MUSICAL_KEYS).toContain(`${note} minor`)
+    }
+    // Spellings the prototype shows on its cards.
+    expect(MUSICAL_KEYS).toContain('G major')
+    expect(MUSICAL_KEYS).toContain('F♯ minor')
+    expect(MUSICAL_KEYS).toContain('E♭ major')
+  })
+})
+
+describe('Project model', () => {
+  function projectInput(overrides: Record<string, unknown> = {}) {
+    return {
+      title: 'Porch Chords',
+      description: 'Fingerpicked acoustic, recorded on my porch.',
+      bpm: 92,
+      musicalKey: 'G major',
+      genres: ['Folk'],
+    expect(project.currentVersion).toBe(1)
+    expect(project.needs).toEqual(['Bass', 'Vocals'])
+  })
+
+  it.each([
+    ['an unknown genre', { genres: ['Folk', 'Polka'] }],
+    ['an unknown mood', { moods: ['Wistful'] }],
+    ['an unknown key', { musicalKey: 'H minor' }],
+    ['an out-of-range bpm', { bpm: 401 }],
+    ['a non-integer bpm', { bpm: 92.5 }],
+    ['an unknown needed skill', { needs: ['Triangle'] }],
+    ['no needed skills', { needs: [] }],
+    ['a missing title', { title: undefined }],
+    ['an over-long title', { title: 'x'.repeat(141) }],
+  ])('rejects %s with a validation error', async (_name, overrides) => {
+    const owner = await User.create({
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
+    // mongodb-memory-server downloads a mongod binary on its first run.
+    hookTimeout: 120_000,
+    testTimeout: 30_000,
+  },
+})"
+"0e1dc356-dd34-4251-b00e-9ae53d1c213e:0","2026-12-06T09:21:09.549Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  12 passed (12)"
+"edcc9269-7211-4faf-9b7a-4963db0b16f4:0","2026-12-06T09:21:09.633Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Writing the derivation tests first."
+"ed0582f7-2b00-4008-9887-1308c42902fc:0","2026-12-06T09:21:10.291Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","AssertionError: expected { …(17) } to match object { Object (currentVersion, needs) }
+(15 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    ""currentVersion"": 2,
+--
+ ❯ test/collaboration.test.ts:87:61
+     85|   }).expect(201)
+     86|   expect(contributed.body.data).toMatchObject({ version: 2, contributo…
+     87|   expect((await guitarist.get(path).expect(200)).body.data).toMatchObj…
+--
+AssertionError: expected [ 'Bass' ] to deeply equal [ Array(4) ]
+
+- Expected
++ Received
+
+  [
+-   ""Guitar"",
+--
+ ❯ test/demoAudio.test.ts:103:27
+    101|     const [project] = projects
+    102|     expect(project.currentVersion).toBe(2)
+    103|     expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics…"
+"2f854120-e27b-4904-b4e2-210468e86034:0","2026-12-06T09:21:13.105Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && grep -n \""needs\"" src/scripts/demoAudio.ts src/models/seed.ts test/demoAudio.test.ts test/collaboration.test.ts; sed -n 76,92p test/collaboration.test.ts; git log --format=\""%an %s\"" -3 -- src/scripts/demoAudio.ts"", ""description"": ""Find needs usage in demo script and collaboration test""}"
+"a305905d-e5b6-47ad-acc2-cb274d6e432c:0","2026-12-06T09:21:13.419Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/scripts/demoAudio.ts:128:/** Runs whichever steps the instance still needs. Throws DemoAudioError at the first failed step. */
+src/scripts/demoAudio.ts:144:      description: 'A drum and 303 groove in D minor that needs a bass line.',
+src/scripts/demoAudio.ts:147:      needs: ['Bass'],
+src/scripts/demoAudio.ts:166:    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+src/models/seed.ts:3:// projects, tags, needs, and version histories the heuristic evaluators saw.
+src/models/seed.ts:72:  needs: Skill[]
+src/models/seed.ts:86:    needs: ['Bass', 'Vocals'],
+src/models/seed.ts:97:    needs: ['Keys', 'Drums'],
+src/models/seed.ts:108:    needs: ['Vocals', 'Lyrics'],
+src/models/seed.ts:119:    needs: ['Brass', 'Bass'],
+src/models/seed.ts:130:    needs: ['Guitar', 'Vocals'],
+src/models/seed.ts:141:    needs: ['Lyrics', 'Vocals'],
+src/models/seed.ts:152:    needs: ['Drums', 'Bass'],
+src/models/seed.ts:199:    for (const need of project.needs) {
+src/models/seed.ts:274:      needs: project.needs,
+src/models/seed.ts:332:    if (!given || given.startsWith('--')) throw new Error('--env-file needs a path, e.g. --env-file .env.production')
+test/demoAudio.test.ts:103:    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+test/collaboration.test.ts:67:    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+test/collaboration.test.ts:71:  expect(created.body.data).toMatchObject({ ownerId: guitaristId, currentVersion: 1, needs: ['Drums'] })
+test/collaboration.test.ts:84:    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],
+test/collaboration.test.ts:87:  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
+  expect(history.body.data).toMatchObject([{ version: 1, recordingId: original, contributorId: guitaristId }])
+  const playback = await drummer.get(`/api/recordings/${original}/playback-url`).expect(200)
+  const originalUrl = new URL(playback.body.data.url)
+  expect(originalUrl.pathname).toMatch(new RegExp(`^/audio/${guitaristId}/`))
+  expect(originalUrl.searchParams.get('X-Amz-Signature')).toMatch(/^[a-f0-9]{64}$/)
+
+  const mix = await uploadRecording(drummer)
+  const contributed = await drummer.post(`${path}/contributions`).send({
+    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],
+  }).expect(201)
+  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })
+  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
+  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])
+  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])
+  expect((await bassist.get(`${path}/contributions`).expect(200)).body.data).toMatchObject([
+    { version: 2, recordingId: mix }, { version: 1, recordingId: original },
+  ])
+Raymond Burt refactor(client): share abort helpers and the version mixer track
+Raymond Burt feat(server): demo-audio script puts Dm87 on a running site"
+"94becd79-021e-4ea9-9c29-3eda58db59aa:0","2026-12-06T09:21:15.274Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.tsx'\ns=open(p,encoding='utf-8').read()\nfor a,b in [(\""\""\""            const s = setting(track.id)\n            return (\""\""\"",\""\""\""            const s = setting(track.id)\n            const percent = Math.round(s.volume * 100)\n            return (\""\""\""),(\""\""\""                  value={Math.round(s.volume * 100)}\""\""\"",\""\""\""                  value={percent}\""\""\""),(\""\""\""aria-valuetext={`${Math.round(s.volume * 100)}%`}\""\""\"",\""\""\""aria-valuetext={`${percent}%`}\""\""\"")]:\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests \""\ncd .. && cat > ../msg-d2.txt <<'EOF'\nfix(client): read mixer volume as a percentage\n\nThe volume slider now sets aria-valuetext (\""80%\"") so screen readers\nannounce a level instead of a bare number.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit add client/src/components/Mixer.tsx client/src/components/Mixer.test.tsx && git commit -q -F ../msg-d2.txt -- client/src/components/Mixer.tsx client/src/components/Mixer.test.tsx; git log --oneline -1""}"
+"b4f8bbb5-ad1e-4c27-9ad0-f98b44945cf6:0","2026-12-06T09:21:15.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && sed -n 130,185p src/scripts/demoAudio.ts; sed -n 90,110p test/demoAudio.test.ts; sed -n 55,75p test/collaboration.test.ts; sed -n 92,105p test/collaboration.test.ts"", ""description"": ""Read demo script contribution step and tests""}"
+"4ab89a7d-f2ec-48e5-866a-deef908a0fb9:0","2026-12-06T09:21:15.857Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const base = baseUrl.replace(/\/+$/, '')
+  for (const name of Object.values(FILES)) {
+    const found = await stat(path.join(folder, name)).then((s) => s.isFile(), () => false)
+    if (!found) throw new Error(`Missing file in ${folder}: ${name}`)
+  }
+
+  log('sign in as Sam')
+  const sam = await signIn(base, SAM, 'sign in as Sam')
+  let project = await findProject(sam)
+  if (!project) {
+    const recordings = []
+    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) recordings.push(await upload(sam, folder, name, log))
+    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {
+      title: PROJECT_TITLE,
+      description: 'A drum and 303 groove in D minor that needs a bass line.',
+      musicalKey: 'D minor',
+      bpm: 87,
+      needs: ['Bass'],
+      recordingId: recordings[2],
+    })
+    log('create Dm87: version 1')
+  }
+
+  if (project.currentVersion >= 2) {
+    log(`Dm87 already has version ${project.currentVersion}; nothing to do`)
+    return
+  }
+
+  log('sign in as Kai')
+  const kai = await signIn(base, KAI, 'sign in as Kai')
+  await upload(kai, folder, FILES.bass, log)
+  const mix = await upload(kai, folder, FILES.mixTwo, log)
+  const added = await kai.call<ContributionDto>('post Dm87 version 2', 'POST', `/projects/${project.id}/contributions`, {
+    baseVersion: 1,
+    recordingId: mix,
+    skillsAdded: ['Bass'],
+    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+  })
+  log(`post Dm87 version 2: version ${added.version}`)
+}
+
+async function main(): Promise<void> {
+  const [baseUrl, folder] = process.argv.slice(2).filter((arg) => arg !== '--')
+  if (!baseUrl || !folder) {
+    console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>')
+    process.exitCode = 2
+    return
+  }
+  try {
+    await runDemoAudio(baseUrl, path.resolve(folder), (line) => console.log(line))
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'Failed')
+    process.exitCode = 1
+  }
+}
+
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  it('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    const kai = await User.findOne({ email: '[redacted-email]' })
+  const signup = async (agent: request.Agent, displayName: string, skill: string) => {
+    const res = await agent.post('/api/auth/signup').send({
+      email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName, skills: [skill],
+    }).expect(201)
+    return res.body.data.id as string
+  }
+  const guitaristId = await signup(guitarist, 'Guitarist', 'Guitar')
+  const drummerId = await signup(drummer, 'Drummer', 'Drums')
+  await signup(bassist, 'Bassist', 'Bass')
+
+  const original = await uploadRecording(guitarist)
+  const created = await guitarist.post('/api/projects').send({
+    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+  }).expect(201)
+  const id = created.body.data.id as string
+  const path = `/api/projects/${id}`
+  expect(created.body.data).toMatchObject({ ownerId: guitaristId, currentVersion: 1, needs: ['Drums'] })
+  const matched = '/api/projects?matched=true&genre=Rock'
+  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id }])
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
+  const history = await drummer.get(`${path}/contributions`).expect(200)
+  ])
+  const nextPlayback = await bassist.get(`/api/recordings/${mix}/playback-url`).expect(200)
+  expect(new URL(nextPlayback.body.data.url).pathname).toMatch(new RegExp(`^/audio/${drummerId}/`))
+  expect(await Recording.countDocuments({ project: id, status: 'ready' })).toBe(2)
+  expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(2)
+
+  await drummer.patch(path).send({ status: 'closed' }).expect(403)
+  await guitarist.patch(path).send({ status: 'closed' }).expect(200)
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
+  expect((await guitarist.get('/api/projects?mine=true').expect(200)).body.data).toMatchObject([{ id, status: 'closed' }])
+  await bassist.post(`${path}/contributions`).send({ note: 'Bass idea', baseVersion: 2 }).expect(409)
+  await guitarist.post('/api/auth/logout').expect(204)
+  await guitarist.get(path).expect(401)
+})"
+"cc602452-4eaa-4462-969c-ea6aa508dcf7:0","2026-12-06T09:21:17.558Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Merge pull request #46 from DJRkod/feat/contribution-sliders
+Merge main into feat/contribution-sliders
+Merge pull request #45 from DJRkod/feat/multiple-genres-moods
+Merge remote-tracking branch 'origin/main' into feat/multiple-genres-moods
+Merge pull request #42 from DJRkod/feat/feed-you-play-this
+Merge remote-tracking branch 'origin/main' into feat/feed-you-play-this
+Merge pull request #44 from DJRkod/feat/samples-instrument
+Merge remote-tracking branch 'origin/main' into feat/samples-instrument
+llm_logs_raburt3.csv: 16196 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ client/src/projects/NewProjectPage.tsx             |   194 +-
+ client/src/projects/ProjectDetailsFields.tsx       |   127 +
+ client/src/projects/newProjectPage.css             |    18 -
+ client/src/projects/projectDetails.css             |    18 +
+ client/src/projects/projectDetails.test.ts         |    91 +
+ client/src/projects/projectDetails.ts              |   109 +
+ ...6-0250-feat-owner-tools-approval-status-plan.md |   292 +
+ llm_logs_raburt3.csv                               | 29657 +++++++++++++++++++
+ 8 files changed, 30333 insertions(+), 173 deletions(-)"
+"f19fe343-fa8e-4d0e-8ea6-a42d365327ca:0","2026-12-06T09:21:18.515Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","U2: API client and source."
+"88e60654-8df4-411b-b3ab-63cd1445e749:0","2026-12-06T09:21:22.381Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && grep -n \""call\\b\\|call<\\|async call\\|method\"" src/scripts/demoAudio.ts | head; grep -n \""log\\|lines\"" test/demoAudio.test.ts | sed -n 1,40p | grep -n \""toEqual\\|toContain\"" "", ""description"": ""Check demo script call helper and log assertions""}"
+"7f327384-d121-4095-9faa-a903d9e5b62d:0","2026-12-06T09:21:22.635Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","42:  call<T>(step: string, method: string, apiPath: string, body?: unknown): Promise<T>
+58:    method: 'POST',
+64:    async call<T>(callStep: string, method: string, apiPath: string, body?: unknown): Promise<T> {
+66:        method,
+96:  const mine = await session.call<RecordingDto[]>(step, 'GET', '/recordings?mine=true')
+103:  const target = await session.call<CreateUploadResponse>(step, 'POST', '/recordings', {
+111:  await send(step, target.url, { method: 'POST', body: form })
+113:  await session.call<RecordingDto>(
+124:  const mine = await session.call<ProjectDto[]>('find Dm87', 'GET', '/projects?mine=true')
+142:    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {
+5:116:    expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
+8:130:    expect(lines.join('\n')).toContain('already has version 2')
+11:187:      expect(lines).toContain(`upload ${name}: already uploaded`)
+15:211:    expect(`${(err as Error).message}\n${lines.join('\n')}`).not.toContain(DEMO_PASSWORD)"
+"d4821022-a621-475c-9cd1-4424e5389513:0","2026-12-06T09:21:26.755Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && sed -n 1,60p test/demoAudio.test.ts | grep -n \""baseUrl\\|listen\\|createApp\\|fetch\"" ; sed -n 175,215p test/demoAudio.test.ts"", ""description"": ""Check how demo test serves the app""}"
+"08f4ffce-7fd8-480f-a211-59178d4215d2:0","2026-12-06T09:21:26.962Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","10:import { createApp } from '../src/app.js'
+23:let baseUrl: string
+28:function listen(server: http.Server): Promise<string> {
+30:    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+55:  const s3Url = await listen(s3Server)
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toMatchObject({ status: 500 })
+    failCreate.mockRestore()
+    expect(await Project.countDocuments()).toBe(0)
+    expect(s3Posts).toBe(3)
+
+    s3Posts = 0
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
+    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) {
+      expect(await Recording.countDocuments({ name })).toBe(1)
+      expect(lines).toContain(`upload ${name}: already uploaded`)
+    }
+    // Only Kai's two files went up on the second run.
+    expect(s3Posts).toBe(2)
+    await cleanup()
+  })
+
+  it('stops before any request when a file is missing, naming it', async () => {
+    await rm(path.join(folder, FILES.synth))
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.synth)
+    expect(s3Posts).toBe(0)
+    expect(await Recording.countDocuments()).toBe(0)
+    // No sign-in happened: a login would have counted against the rate limiter and made a session.
+    expect(await (await import('mongoose')).default.connection.db!.collection('sessions').countDocuments()).toBe(0)
+    await cleanup()
+  })
+
+  it('stops on a failed sign-in with the status and never prints the password', async () => {
+    await User.deleteMany({})
+    const { log, lines } = collect()
+    const err = await runDemoAudio(baseUrl, folder, log).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DemoAudioError)
+    expect(err).toMatchObject({ step: 'sign in as Sam', status: 401 })
+    expect((err as Error).message).toContain('401')
+    expect(`${(err as Error).message}\n${lines.join('\n')}`).not.toContain(DEMO_PASSWORD)
+    await cleanup()
+  })
+})"
+"f629d038-9012-4fff-a74c-d0cc916b43c0:0","2026-12-06T09:21:28.134Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8',newline='').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a[:50]); s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='').write(s)\nedit('api/client.ts',[\n(\""  SignUpRequest,\\n  UpdateSkillsRequest,\\n\"",\""  SignUpRequest,\\n  UpdateProjectRequest,\\n  UpdateSkillsRequest,\\n\""),\n(\""\""\""export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)\n\""\""\"",\""\""\""export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)\n/** Owner only: changes the sent fields (null clears a tag) and replies with the updated project. */\nexport const updateProject = (id: string, input: UpdateProjectRequest) =>\n  request<ProjectDto>('PATCH', projectPath(id), input)\n\""\""\""),\n])\nedit('projects/types.ts',[\n(\""import type { ContributionDto, ProjectDto, RecordingDto, Skill } from '@exquisite-chorus/shared'\"",\""import type { ContributionDto, ProjectDto, RecordingDto, Skill, UpdateProjectRequest } from '@exquisite-chorus/shared'\""),\n(\""\""\""  contributeUrl?: (version: number) => string\n}\""\""\"",\""\""\""  contributeUrl?: (version: number) => string\n  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */\n  updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>\n}\""\""\""),\n])\nedit('projects/projectRoutes.tsx',[\n(\""  unapproveVersion,\\n} from\"",\""  unapproveVersion,\\n  updateProject,\\n} from\""),\n(\""\""\""      contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,\n\""\""\"",\""\""\""      contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,\n      updateProject: (input) => updateProject(id, input),\n\""\""\""),\n])\nedit('api/client.test.ts',[\n(\""  unapproveVersion,\\n} from './client.ts'\"",\""  unapproveVersion,\\n  updateProject,\\n} from './client.ts'\""),\n(\""\""\""  it('rejects an unknown project with a 404 ApiError', async () => {\""\""\"",\""\""\""  it('sends a project update as a PATCH and resolves to the updated project', async () => {\n    const closed = { id: 'p1', status: 'closed' }\n    const { fetch } = fakeApi({ 'PATCH /api/projects/p1': envelope(200, 'Project updated', closed) })\n\n    await expect(updateProject('p1', { status: 'closed' })).resolves.toEqual(closed)\n    expect(sentBody(fetch, 'PATCH /api/projects/p1')).toEqual({ status: 'closed' })\n  })\n\n  it('rejects a refused project update with a 403 ApiError', async () => {\n    fakeApi({ 'PATCH /api/projects/p1': envelope(403, 'Only the owner can change this project') })\n\n    const err = await caught(updateProject('p1', { status: 'closed' }))\n    expect(err.status).toBe(403)\n  })\n\n  it('rejects an unknown project with a 404 ApiError', async () => {\""\""\""),\n])\nEOF\ncd .. && npx tsc --noEmit -p . && npx vitest run src/api/client.test.ts 2>&1 | tail -4""}"
+"6e52b3b6-689c-4a6d-8f62-ba752908343a:0","2026-12-06T09:21:35.001Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && python - <<'EOF'\np='src/scripts/demoAudio.ts'\ns=open(p,encoding='utf8').read()\na=\""\""\""    skillsAdded: ['Bass'],\n    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],\n  })\n  log(`post Dm87 version 2: version ${added.version}`)\n\""\""\""\nb=\""\""\""    skillsAdded: ['Bass'],\n  })\n  log(`post Dm87 version 2: version ${added.version}`)\n  // Only the owner changes what the project needs next.\n  await sam.call<ProjectDto>('update Dm87 needs', 'PATCH', `/projects/${project.id}`, {\n    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],\n  })\n\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf8',newline='').write(s)\n\np='test/collaboration.test.ts'\ns=open(p,encoding='utf8').read()\na=\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })\n\""\""\""\nb=\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1,\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })\n  // The owner, not the contributor, says what the project needs next.\n  await guitarist.patch(path).send({ needs: ['Bass'] }).expect(200)\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })\n\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf8',newline='').write(s)\nEOF\ncd .. && npm test 2>&1 | grep -E \""×|FAIL|Test Files|Tests \"" | head -20; npm run typecheck 2>&1 | grep -E \""error|TS[0-9]\"" | head; npm run lint 2>&1 | tail -4"", ""description"": ""Fix demo script and collaboration test, run full checks"", ""timeout"": 600000}"
+"16b2d938-13c2-4367-b1e0-1cf6c5875fea:0","2026-12-06T09:21:37.038Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  15 passed (15)
+   Start at  03:21:34
+   Duration  1.92s (environment 77%, setup 17%, transform 3%, tests 1%, import 1%)"
+"44d4b666-a61e-4cf9-af77-f8157a974fd7:0","2026-12-06T09:21:38.549Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server/test/versionNeeds.test.ts"", ""content"": ""// Each version's own needs: how they are read from versions saved before they\n// were stored, written onto those versions, and summed up on the project.\nimport { Types } from 'mongoose'\nimport { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'\nimport type { Skill } from '@exquisite-chorus/shared'\nimport { Contribution } from '../src/models/contribution.model.js'\nimport { Project } from '../src/models/project.model.js'\nimport { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary } from '../src/versionNeeds.js'\n\nbeforeAll(async () => {\n  await Project.init()\n  await Contribution.init()\n})\n\nafterEach(() => {\n  vi.restoreAllMocks()\n})\n\nconst owner = new Types.ObjectId()\n\n/** A project and versions in the shape production holds them: written by the raw driver, with no version needs. */\nasync function legacyProject(\n  needs: Skill[],\n  versions: { version: number; parentVersion?: number; skillsAdded?: Skill[]; needs?: Skill[] }[],\n  needNotes?: Record<string, string>,\n) {\n  const now = new Date()\n  const { insertedId } = await Project.collection.insertOne({\n    owner, title: 'Old Song', needs, ...(needNotes ? { needNotes } : {}), status: 'open',\n    currentVersion: Math.max(1, ...versions.map((v) => v.version)), createdAt: now, updatedAt: now,\n  })\n  await Contribution.collection.insertMany([\n    { project: insertedId, contributor: owner, version: 1, parentVersion: null, skillsAdded: [], createdAt: now, updatedAt: now },\n    ...versions.map((v) => ({\n      project: insertedId, contributor: owner, version: v.version, createdAt: now, updatedAt: now,\n      ...(v.parentVersion === undefined ? {} : { parentVersion: v.parentVersion }),\n      ...(v.skillsAdded === undefined ? {} : { skillsAdded: v.skillsAdded }),\n      ...(v.needs === undefined ? {} : { needs: v.needs }),\n    })),\n  ])\n  return insertedId\n}\n\nasync function derived(id: Types.ObjectId) {\n  const project = await Project.findById(id).lean()\n  const versions = await Contribution.find({ project: id }).lean()\n  return effectiveNeeds(project!, versions)\n}\n\nasync function stored(id: Types.ObjectId) {\n  const versions = await Contribution.find({ project: id }).sort({ version: 1 }).lean()\n  return versions.map((v) => [v.version, v.needs])\n}\n\ndescribe('reading needs from versions saved before they were stored', () => {\n  it('gives version 1 the project needs and a later version what its added parts leave', async () => {\n    const id = await legacyProject(['Bass', 'Drums'], [{ version: 2, parentVersion: 1, skillsAdded: ['Bass'] }])\n    const needs = await derived(id)\n    expect(needs.get(1)).toEqual({ needs: ['Bass', 'Drums'], needNotes: {} })\n    expect(needs.get(2)).toEqual({ needs: ['Drums'], needNotes: {} })\n  })\n\n  it('derives a grandchild from its derived parent, and a version with no added parts inherits', async () => {\n    const id = await legacyProject(['Bass', 'Drums', 'Vocals'], [\n      { version: 2, parentVersion: 1, skillsAdded: ['Bass'] },\n      { version: 3, parentVersion: 2, skillsAdded: ['Drums'] },\n      { version: 4, parentVersion: 3 },\n    ])\n    const needs = await derived(id)\n    expect(needs.get(3)!.needs).toEqual(['Vocals'])\n    expect(needs.get(4)!.needs).toEqual(['Vocals'])\n  })\n\n  it('follows the recorded parent, and the previous version when none was recorded', async () => {\n    const id = await legacyProject(['Bass', 'Drums'], [\n      { version: 2, skillsAdded: ['Bass'] },\n      { version: 3, parentVersion: 1, skillsAdded: ['Drums'] },\n    ])\n    const needs = await derived(id)\n    expect(needs.get(2)!.needs).toEqual(['Drums'])\n    expect(needs.get(3)!.needs).toEqual(['Bass'])\n  })\n\n  it('gives version 1 the project descriptions, and a child keeps one only while the need remains', async () => {\n    const id = await legacyProject(['Other Strings', 'Bass'], [\n      { version: 2, parentVersion: 1, skillsAdded: ['Bass'] },\n      { version: 3, parentVersion: 1, skillsAdded: ['Other Strings'] },\n    ], { 'Other Strings': 'cello' })\n    const needs = await derived(id)\n    expect(needs.get(1)!.needNotes).toEqual({ 'Other Strings': 'cello' })\n    expect(needs.get(2)).toEqual({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } })\n    expect(needs.get(3)).toEqual({ needs: ['Bass'], needNotes: {} })\n  })\n\n  it('prefers stored needs over derivation, including a stored empty list', async () => {\n    const id = await legacyProject(['Bass', 'Drums'], [\n      { version: 2, parentVersion: 1, skillsAdded: ['Bass'], needs: [] },\n      { version: 3, parentVersion: 2, skillsAdded: [] },\n    ])\n    const needs = await derived(id)\n    expect(needs.get(2)!.needs).toEqual([])\n    expect(needs.get(3)!.needs).toEqual([])\n  })\n})\n\ndescribe('writing derived needs onto versions', () => {\n  it('stores derived needs on versions without them and leaves stored needs alone', async () => {\n    const id = await legacyProject(['Bass', 'Drums'], [\n      { version: 2, parentVersion: 1, skillsAdded: ['Bass'] },\n      { version: 3, parentVersion: 1, skillsAdded: [], needs: ['Keys'] },\n    ])\n    await materializeVersionNeeds(id)\n    expect(await stored(id)).toEqual([[1, ['Bass', 'Drums']], [2, ['Drums']], [3, ['Keys']]])\n  })\n\n  it('changes nothing when run a second time', async () => {\n    const id = await legacyProject(['Bass'], [{ version: 2, parentVersion: 1, skillsAdded: ['Bass'] }])\n    await materializeVersionNeeds(id)\n    const first = await Contribution.find({ project: id }).sort({ version: 1 }).lean()\n    await materializeVersionNeeds(id)\n    expect(await Contribution.find({ project: id }).sort({ version: 1 }).lean()).toEqual(first)\n  })\n\n  it('stores a derived description with its need', async () => {\n    const id = await legacyProject(['Other Strings'], [], { 'Other Strings': 'cello' })\n    await materializeVersionNeeds(id)\n    const v1 = await Contribution.findOne({ project: id, version: 1 }).lean()\n    expect(v1!.needs).toEqual(['Other Strings'])\n    expect(Object.fromEntries(Object.entries(v1!.needNotes ?? {}))).toEqual({ 'Other Strings': 'cello' })\n  })\n})\n\ndescribe('the project summary of its versions’ needs', () => {\n  it('lists every published version’s needs in vocabulary order with the lowest version’s description', async () => {\n    const id = await legacyProject(['Other Strings'], [\n      { version: 2, parentVersion: 1, skillsAdded: [], needs: ['Bass', 'Vocals', 'Other Strings'] },\n    ], { 'Other Strings': 'cello' })\n    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } } })\n    await Contribution.updateOne({ project: id, version: 2 }, { $set: { needNotes: { 'Other Strings': 'viola' } } })\n    await refreshNeedsSummary(id)\n    const project = await Project.findById(id).lean()\n    expect(project!.needs).toEqual(['Vocals', 'Bass', 'Other Strings'])\n    expect(project!.needNotes).toEqual({ 'Other Strings': 'cello' })\n  })\n\n  it('leaves out a version not yet published', async () => {\n    const id = await legacyProject(['Bass'], [])\n    await materializeVersionNeeds(id)\n    await Contribution.create({ project: id, contributor: owner, version: 2, parentVersion: 1, needs: ['Keys'] })\n    await refreshNeedsSummary(id)\n    expect((await Project.findById(id).lean())!.needs).toEqual(['Bass'])\n  })\n\n  it('updates a project saved without a revision counter, and stores the counter', async () => {\n    const id = await legacyProject(['Bass'], [])\n    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Drums'] } })\n    await refreshNeedsSummary(id)\n    const project = await Project.collection.findOne({ _id: id })\n    expect(project!.needs).toEqual(['Drums'])\n    expect(project!.needsRevision).toBe(1)\n  })\n\n  it('does not count as activity on the project', async () => {\n    const id = await legacyProject(['Bass'], [])\n    const before = (await Project.collection.findOne({ _id: id }))!.updatedAt\n    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Drums'] } })\n    await refreshNeedsSummary(id)\n    expect((await Project.collection.findOne({ _id: id }))!.updatedAt).toEqual(before)\n  })\n\n  it('retries when another write lands between its read and its update, keeping both writes', async () => {\n    const id = await legacyProject(['Bass'], [{ version: 2, parentVersion: 1, skillsAdded: [] }])\n    await materializeVersionNeeds(id)\n    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Drums'] } })\n    // Another request changes version 2's needs and bumps the revision in the\n    // window between this refresh's read and its conditional update.\n    const original = Project.updateOne.bind(Project)\n    vi.spyOn(Project, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>\n      Promise.all([\n        Contribution.collection.updateOne({ project: id, version: 2 }, { $set: { needs: ['Keys'] } }),\n        Project.collection.updateOne({ _id: id }, { $inc: { needsRevision: 1 } }),\n      ]).then(() => original(...args))) as unknown as typeof Project.updateOne)\n    await refreshNeedsSummary(id)\n    const project = await Project.collection.findOne({ _id: id })\n    expect(project!.needs).toEqual(['Drums', 'Keys'])\n    expect(project!.needsRevision).toBe(2)\n  })\n})\n\ndescribe('schemas', () => {\n  it('saves a project that needs nothing', async () => {\n    await expect(Project.create({ owner, title: 'Done', needs: [] })).resolves.toBeDefined()\n  })\n\n  it('reads a version saved without needs back with the field absent', async () => {\n    const id = new Types.ObjectId()\n    await Contribution.create({ project: id, contributor: owner, version: 1, parentVersion: null })\n    const v = await Contribution.findOne({ project: id }).lean()\n    expect(v).not.toHaveProperty('needs')\n  })\n})\n""}"
+"ffb720c7-e391-4bf8-9b32-ad7b80dac83e:0","2026-12-06T09:21:38.640Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server/test/versionNeeds.test.ts (file state is current in your context — no need to Read it back)"
+"fab4973f-5bc1-42ef-be7c-70216f60c467:0","2026-12-06T09:21:41.277Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner\"" && cat > ../owner-msg.txt <<'EOF'\nfeat(client): send project updates through the API and project source\n\nAdds updateProject (PATCH /api/projects/:id) to the API client and an\noptional updateProject on ProjectSource. The API route supplies it; the\ndemo does not, so the demo shows no owner tools.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/api/client.ts client/src/api/client.test.ts client/src/projects/types.ts client/src/projects/projectRoutes.tsx\""; git add $F && git commit -q -F ../owner-msg.txt -- $F 2>&1 | tail -1; git log --oneline -1 --stat | tail -6""}"
+"75115973-ba4c-4a73-a462-66a95e6b0707:0","2026-12-06T09:21:44.369Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && npx vitest run test/versionNeeds.test.ts 2>&1 | grep -E \""Error|failed|passed\"" | head -5""}"
+"b5a91ecf-c9b9-44ea-8aef-9abae697f3c6:0","2026-12-06T09:21:45.081Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-newproj/client\"" && grep -n \""signOut\\|navigate\"" -r src/components/Layout.tsx src/auth/AuthProvider.tsx | head; grep -rn \""sign out\\|Sign out\"" src --include=*.test.tsx | head -3; grep -n \""confirm(\"" src/my/MyProjectsPage.tsx src/my/MyProjectsPage.test.tsx | head -4"", ""description"": ""Inspect sign-out flow and confirm patterns""}"
+"401dde96-4cab-44ec-8a0d-3013ce4da593:0","2026-12-06T09:21:45.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/components/Layout.tsx:9:  const { user, signOut } = useAuth()
+src/components/Layout.tsx:15:      await signOut()
+src/auth/AuthProvider.tsx:37:  const signOut = useCallback(async () => {
+src/auth/AuthProvider.tsx:38:    await api.signOut()
+src/auth/AuthProvider.tsx:48:    () => ({ ...state, signIn, signUp, signOut, updateSkills }),
+src/auth/AuthProvider.tsx:49:    [state, signIn, signUp, signOut, updateSkills],
+src/auth/auth.test.tsx:192:    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+src/my/MyProjectsPage.tsx:283:    if (!window.confirm(`Delete your recording from ${when}? This can't be undone.`)) return"
+"afb9f7b2-5dc3-43b6-8e8e-7280c34abdce:0","2026-12-06T09:21:48.256Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Error: Cannot find module '../src/versionNeeds.js' imported from C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server/test/versionNeeds.test.ts
+ Test Files  1 failed (1)"
+"a347f943-25b6-4ff1-b5ee-f8c750e26fac:0","2026-12-06T09:21:54.732Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\newProjectDraft.ts"", ""content"": ""// What someone has typed into \""Start a project\"", kept for the browser tab so a\n// refresh does not lose it. sessionStorage lives exactly as long as the tab.\n// The audio file is not kept: a File cannot be stored, and a re-picked file\n// needs a fresh upload anyway.\n\n// Bump the version whenever the saved shape changes, so an old draft is\n// dropped instead of half-restored.\nconst VERSION = 1\n\n// The user's id is part of the key, so a draft never shows to someone else\n// who signs in on the same tab.\nconst keyFor = (userId: string) => `exquisite-chorus:new-project-draft:v${VERSION}:${userId}`\n\ntype Shape = Record<string, unknown>\n\nconst isRecord = (value: unknown): value is Shape =>\n  typeof value === 'object' && value !== null && !Array.isArray(value)\n\n/**\n * The value, cut down to the template's fields, when every field has the\n * template's kind: string lists for lists, string maps for maps, and the same\n * type otherwise. Anything else gives null.\n */\nfunction matching<T extends Shape>(template: T, value: unknown): T | null {\n  if (!isRecord(value)) return null\n  const fits = Object.entries(template).every(([key, expected]) => {\n    const found = value[key]\n    if (Array.isArray(expected)) return Array.isArray(found) && found.every((item) => typeof item === 'string')\n    if (isRecord(expected)) return isRecord(found) && Object.values(found).every((item) => typeof item === 'string')\n    return typeof found === typeof expected\n  })\n  if (!fits) return null\n  return Object.fromEntries(Object.keys(template).map((key) => [key, value[key]])) as T\n}\n\n/** The saved draft for this user, or null when there is none or it can't be read. */\nexport function readDraft<T extends Shape>(userId: string, template: T): T | null {\n  try {\n    const saved = window.sessionStorage.getItem(keyFor(userId))\n    return saved === null ? null : matching(template, JSON.parse(saved))\n  } catch {\n    return null\n  }\n}\n\nexport function saveDraft(userId: string, draft: Shape): void {\n  try {\n    window.sessionStorage.setItem(keyFor(userId), JSON.stringify(draft))\n  } catch {\n    // Storage full or blocked: the page still works, it just won't survive a refresh.\n  }\n}\n\nexport function clearDraft(userId: string): void {\n  try {\n    window.sessionStorage.removeItem(keyFor(userId))\n  } catch {\n    // Nothing was saved if storage is blocked.\n  }\n}\n""}"
+"045bd08a-b3da-498f-8b5d-799834d9bac8:0","2026-12-06T09:21:54.854Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\newProjectDraft.ts (file state is current in your context — no need to Read it back)"

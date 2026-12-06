@@ -12,6 +12,7 @@ import {
   signOut,
   signUp,
   unapproveVersion,
+  updateProject,
 } from './client.ts'
 
 const USER = { id: 'u1', email: 'ada@example.com', displayName: 'Ada' }
@@ -156,6 +157,21 @@ describe('projects', () => {
       'PUT /api/projects/p1/contributions/3/approval',
       'DELETE /api/projects/p1/contributions/3/approval',
     ])
+  })
+
+  it('sends a project update as a PATCH and resolves to the updated project', async () => {
+    const closed = { id: 'p1', status: 'closed' }
+    const { fetch } = fakeApi({ 'PATCH /api/projects/p1': envelope(200, 'Project updated', closed) })
+
+    await expect(updateProject('p1', { status: 'closed' })).resolves.toEqual(closed)
+    expect(sentBody(fetch, 'PATCH /api/projects/p1')).toEqual({ status: 'closed' })
+  })
+
+  it('rejects a refused project update with a 403 ApiError', async () => {
+    fakeApi({ 'PATCH /api/projects/p1': envelope(403, 'Only the owner can change this project') })
+
+    const err = await caught(updateProject('p1', { status: 'closed' }))
+    expect(err.status).toBe(403)
   })
 
   it('rejects an unknown project with a 404 ApiError', async () => {
