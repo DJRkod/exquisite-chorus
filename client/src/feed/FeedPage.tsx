@@ -8,6 +8,7 @@ import { ApiError, listProjects } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { SkillIcon } from '../components/Icon.tsx'
 import { projectTags, timeAgo, withNote } from '../projects/format.ts'
 import './feedPage.css'
@@ -27,13 +28,22 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
   // The parts you play come first; each group keeps the project's own order.
   const played = project.needs.filter((need) => fits.includes(need))
   const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
+  const exquisite = project.exquisiteVersions?.at(-1)
   return (
     <article className="card feed-card" aria-labelledby={titleId}>
       <div className="feed-card-top">
         <h2 id={titleId}>
           <Link to={`/projects/${encodeURIComponent(project.id)}`}>{project.title}</Link>
         </h2>
-        <span className="data muted">v{project.currentVersion}</span>
+        <span className="feed-card-side">
+          {exquisite !== undefined && (
+            <Link className="feed-exquisite" to={`/projects/${encodeURIComponent(project.id)}?v=${exquisite}`}>
+              <ExquisiteBadge />
+              <span className="visually-hidden"> v{exquisite}</span>
+            </Link>
+          )}
+          <span className="data muted">v{project.currentVersion}</span>
+        </span>
       </div>
       <p className="muted">
         {owner} · {timeAgo(project.updatedAt)}

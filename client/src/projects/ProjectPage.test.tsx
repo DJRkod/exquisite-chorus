@@ -693,6 +693,47 @@ describe('demo project', () => {
   })
 })
 
+describe('ProjectPage Exquisite badge', () => {
+  // A fully tagged project and a lossless version with every level stated, AI None.
+  const TAGGED = { ...PROJECT, genres: ['Folk'], moods: ['Hopeful'] }
+  const levels = { losslessAudio: true, postProcessing: 'Raw', effects: 'Light', ai: 'None' }
+  const badge = (open: HTMLElement) => within(open).queryByText('Exquisite')
+
+  function exquisitePage(extra: Record<string, unknown> = {}) {
+    return page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', TAGGED),
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(9, 1, { approved: true, ...levels, ...extra })]),
+      'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...TAGGED, ...JSON.parse(String(init.body)) }),
+    })
+  }
+
+  it('shows the badge on a lossless, AI-free version of a fully tagged project', async () => {
+    exquisitePage()
+    expect(badge(await card())).toBeInTheDocument()
+  })
+
+  it('shows no badge, and no warning, when the version used some AI', async () => {
+    exquisitePage({ ai: 'Minimal' })
+    const open = await card()
+    expect(badge(open)).not.toBeInTheDocument()
+    expect(within(open).queryByText(/exquisite/i)).not.toBeInTheDocument()
+  })
+
+  it('drops the badge at once when the owner removes the only mood', async () => {
+    const user = userEvent.setup()
+    const { fetch } = exquisitePage()
+    expect(badge(await card())).toBeInTheDocument()
+    const versionLoads = () => fetch.mock.calls.filter(([url]) => String(url) === '/api/projects/p1/contributions').length
+    const loadsBefore = versionLoads()
+    await user.click(screen.getByRole('button', { name: 'Edit project' }))
+    await user.click(within(screen.getByRole('form', { name: 'Edit project' })).getByRole('checkbox', { name: 'Hopeful' }))
+    await user.click(within(screen.getByRole('form', { name: 'Edit project' })).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())
+    expect(badge(await card())).not.toBeInTheDocument()
+    expect(versionLoads()).toBe(loadsBefore)
+  })
+})
+
 describe('ProjectPage owner tools', () => {
   const stores: Routes = {
     'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...PROJECT, ...JSON.parse(String(init.body)) }),
