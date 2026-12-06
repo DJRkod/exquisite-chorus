@@ -403107,3 +403107,946 @@ shared/src/projects.ts:93:  /** The version's audio mix; null on versions that c
  FAIL  src/projects/NewProjectPage.test.tsx > Start a project > needs an audio file before continuing
       Tests  3 failed | 594 passed (597)"
 "efd2c307-8358-47ff-b063-c9d6ee798dc4:0","2026-12-06T23:19:57.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-5.txt\"" <<'EOF'\nfeat(server): versions carry MIDI and text attachments, and need a mix\n\nProjects and contributions accept attachmentIds: the caller's own\nconfirmed MIDI and text recordings, shown on the version in the order\nsent. The version list and the create response return them as\nattachments (id, kind, file name, size), loaded in one query.\n\nEvery new version now needs an audio mix, except one whose attachments\nall match its added parts: MIDI files with MIDI, text files with Lyrics.\nThat is the shared mayOmitMix rule, checked before anything is claimed,\nso a refused send leaves its files untouched. A new project always needs\nits original track, and a note alone is no longer a version. Existing\nnote-only versions stay as they are.\n\nThe mix must be audio and each attachment MIDI or text. Files are claimed\none by one with the same conditional update as before, and a failure\nlets go of only the files this request claimed, never another version's\nfiles under the same project.\n\nTests that create projects or versions get a ready mix from one shared\nfixture, inserted straight into the database. The API guide and concepts\ndescribe kinds, attachments and the rule.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""shared/src/projects.ts shared/src/index.ts server/src/projects/routes.ts server/test/fixtures.ts server/test/attachments.test.ts server/test/branchNeeds.test.ts server/test/collaboration.test.ts server/test/exquisiteBadge.test.ts server/test/inputEdgeCases.test.ts server/test/limits.test.ts server/test/notes.test.ts server/test/projects.test.ts server/test/recordings.test.ts client/src/api/client.ts client/src/projects/NewProjectPage.tsx docs/api.md CONCEPTS.md\"" && git add $F && git commit -q -F \""$S/msg-midi-5.txt\"" -- $F; git log --oneline -1; git status --short""}"
+"93e4c569-e93e-4c19-b530-0f93fd216684:0","2026-12-06T23:20:22.165Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 22728 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+9163021 feat(server): versions carry MIDI and text attachments, and need a mix
+ M client/src/recordings/upload.test.ts
+ M client/src/recordings/upload.ts
+MM llm_logs_raburt3.csv
+?? client/src/components/AttachmentPicker.test.tsx
+?? client/src/components/AttachmentPicker.tsx
+?? client/src/components/attachmentPicker.css"
+"c95c9e6e-ce01-49fc-8367-be5f89202be6:0","2026-12-06T23:20:24.122Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src\"" && git diff recordings/upload.ts""}"
+"c4dac5ff-7514-42cc-9a47-3e20bb895f25:0","2026-12-06T23:20:24.322Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","diff --git a/client/src/recordings/upload.ts b/client/src/recordings/upload.ts
+index fe2988e..1bb2dc1 100644
+--- a/client/src/recordings/upload.ts
++++ b/client/src/recordings/upload.ts
+@@ -1,9 +1,9 @@
+ // Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
+ // straight to S3 with progress, then confirm with the measured duration.
+ // Each step can be resumed: a failed confirm retries confirm alone.
+-import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
++import type { AttachmentKind, CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+ import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
++import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+ import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
+ import { errorMessage } from '../auth/errorMessage.ts'
+ import { audioContextClass } from './playback.ts'
+@@ -16,6 +16,12 @@ export const EMPTY_FILE = 'That file is empty. Pick another one.'
+ export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
+ export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
+ export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
++export const MIDI_NOT_AUDIO = 'That’s a MIDI file. Add it under MIDI and text files instead.'
++export const TEXT_NOT_AUDIO = 'That’s a text file. Add it under MIDI and text files instead.'
++export const NOT_MIDI = 'That isn’t a MIDI file.'
++export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMITS.text.label}.`
++export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
++export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
+ const METADATA_TIMEOUT_MS = 4_000
+ /** S3 upload timeout: 120 s plus 30 s per MB, so a stalled upload fails instead of hanging. */
+ const UPLOAD_BASE_TIMEOUT_MS = 120_000
+@@ -25,24 +31,59 @@ function uploadTimeoutMs(bytes: number): number {
+   return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
+ }
+ 
++/** The first bytes to sniff, or null when the file can't be read. */
++async function readHead(file: Blob): Promise<Uint8Array | null> {
++  try {
++    return new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
++  } catch {
++    // For example a file moved or deleted after it was picked.
++    return null
++  }
++}
++
+ /**
+  * A message to show, or null when the file may be uploaded. The contents are
+  * checked too, so a text file renamed `.wav` is refused; the server checks
+- * the stored file the same way.
++ * the stored file the same way. A MIDI or text file is pointed to the MIDI
++ * and text picker.
+  */
+ export async function checkAudioFile(file: Blob): Promise<string | null> {
+-  if (!file.type.startsWith('audio/')) return NOT_AUDIO
+-  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
++  const audioType = file.type.startsWith('audio/')
++  // Other types are refused unread, except text and untyped files, which may be lyrics or MIDI.
++  if (!audioType && file.type !== '' && !file.type.startsWith('text/')) return NOT_AUDIO
++  if (file.size > MAX_UPLOAD_BYTES) return audioType ? TOO_LARGE : NOT_AUDIO
+   if (file.size < 1) return EMPTY_FILE
+-  let head: Uint8Array
+-  try {
+-    head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+-  } catch {
+-    // For example a file moved or deleted after it was picked.
+-    return UNREADABLE
++  const head = await readHead(file)
++  if (!head) return UNREADABLE
++  const kind = sniffFile(head)?.kind
++  if (kind === 'midi') return MIDI_NOT_AUDIO
++  if (kind === 'text') return TEXT_NOT_AUDIO
++  return audioType && kind === 'audio' ? null : NOT_AUDIO
++}
++
++/** A MIDI or text file picked to attach to a version beside its mix. */
++export interface PickedAttachment {
++  file: File
++  kind: AttachmentKind
++}
++
++/**
++ * The file's kind when it may be attached, else a message to show. The
++ * contents decide the kind; the name only words the message, so lyrics
++ * saved as `.mid` pass as text and an image renamed `.mid` is refused.
++ */
++export async function checkAttachmentFile(file: File): Promise<{ kind: AttachmentKind } | { error: string }> {
++  if (file.size < 1) return { error: EMPTY_FILE }
++  const head = await readHead(file)
++  if (!head) return { error: UNREADABLE }
++  const kind = sniffFile(head)?.kind
++  if (kind === 'midi' || kind === 'text') {
++    if (file.size <= UPLOAD_LIMITS[kind].bytes) return { kind }
++    return { error: kind === 'midi' ? MIDI_TOO_LARGE : NOT_TEXT }
+   }
+-  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
+-  return null
++  if (/\.midi?$/i.test(file.name)) return { error: NOT_MIDI }
++  if (/\.txt$/i.test(file.name)) return { error: NOT_TEXT }
++  return { error: NOT_ATTACHMENT }
+ }
+ 
+
+[... truncated, 8733 characters total]"
+"62571369-e49a-4301-be0b-72fd43a3981c:0","2026-12-06T23:20:27.056Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src\"" && cat components/AttachmentPicker.tsx components/attachmentPicker.css""}"
+"d816f69b-5d90-40ef-af0f-25627a831535:0","2026-12-06T23:20:27.171Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// MIDI parts and lyrics attached to a version beside its mix. Checks each
+// picked file and lists the accepted ones; the page that holds the files
+// uploads them and reports progress.
+import { UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { checkAttachmentFile, type PickedAttachment } from '../recordings/upload.ts'
+import './attachmentPicker.css'
+
+interface Props {
+  /** The file input's id and the prefix for other element ids; must be unique on the page. */
+  id: string
+  /** Names the field, e.g. ""MIDI and text files"". */
+  label: ReactNode
+  files: readonly PickedAttachment[]
+  onChange: (files: PickedAttachment[]) => void
+  /** Locks picking and removing, e.g. while the files upload. */
+  disabled?: boolean
+}
+
+const KIND_LABEL = { midi: 'MIDI', text: 'Text' } as const
+
+export default function AttachmentPicker({ id, label, files, onChange, disabled }: Props) {
+  const [notices, setNotices] = useState<{ name: string; message: string }[]>([])
+  // The check is async, so new files join the list as it is then, not as it was when picked.
+  const current = useRef(files)
+  useEffect(() => {
+    current.current = files
+  }, [files])
+
+  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? [])
+    // Cleared so picking the same file again still fires a change.
+    event.target.value = ''
+    if (picked.length === 0) return
+    const checks = await Promise.all(picked.map((file) => checkAttachmentFile(file)))
+    const accepted: PickedAttachment[] = []
+    const refused: { name: string; message: string }[] = []
+    checks.forEach((check, i) => {
+      if ('kind' in check) accepted.push({ file: picked[i], kind: check.kind })
+      else refused.push({ name: picked[i].name, message: check.error })
+    })
+    setNotices(refused)
+    if (accepted.length > 0) onChange([...current.current, ...accepted])
+  }
+
+  function remove(index: number) {
+    onChange(files.filter((_, i) => i !== index))
+  }
+
+  return (
+    <div className=""attachment-picker"" role=""group"" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className=""attachment-picker-label"">
+        {label}
+      </span>
+      <label className=""attachment-drop"">
+        <strong>Choose MIDI or text files</strong>
+        <input
+          id={id}
+          type=""file""
+          multiple
+          accept="".mid,.midi,.txt""
+          className=""visually-hidden""
+          disabled={disabled}
+          aria-describedby={`${id}-hint`}
+          onChange={handlePick}
+        />
+      </label>
+      <span id={`${id}-hint`} className=""hint"">
+        MIDI files up to {UPLOAD_LIMITS.midi.label} and plain text files, such as lyrics, up to {UPLOAD_LIMITS.text.label}
+      </span>
+      {files.length > 0 && (
+        <ul className=""attachment-list"">
+          {files.map(({ file, kind }, index) => (
+            // Two picked files may share a name, so the position keys them.
+            <li key={index} className=""attachment-item"">
+              <span className=""attachment-kind"">{KIND_LABEL[kind]}</span>
+              <span className=""attachment-name"">{file.name}</span>
+              <button type=""button"" className=""btn"" disabled={disabled} aria-label={`Remove ${file.name}`} onClick={() => remove(index)}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {notices.length > 0 && (
+        <div className=""form-error"" role=""alert"">
+          {notices.map(({ name, message }, i) => (
+            <p key={i}>
+              {name}: {message}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+/* The MIDI and text picker: a dashed drop area like the mix field, then one
+   row per accepted file with its kind as a tag. */
+.attachment-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.attachment-picker-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.attachment-drop {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 18px 16px;
+  border: 2px dashed var(--control-line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  text-align: center;
+  cursor: pointer;
+}
+
+.attachment-drop:hover,
+.attachment-drop:focus-within {
+  border-color: var(--ink);
+}
+
+.attachment-drop:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.attachment-drop:has(input:disabled) {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.attachment-picker .hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.attachment-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.attachment-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background:
+[... truncated, 5231 characters total]"
+"776d2710-6844-4576-8695-893698c9849a:0","2026-12-06T23:20:29.753Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && wc -l ContributePage.tsx NewProjectPage.tsx ContributePage.test.tsx NewProjectPage.test.tsx && sed -n 1,200p ContributePage.tsx""}"
+"ba642e35-58fd-4377-897f-5fcd612146ae:0","2026-12-06T23:20:29.897Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","   486 ContributePage.tsx
+   538 NewProjectPage.tsx
+   761 ContributePage.test.tsx
+   928 NewProjectPage.test.tsx
+  2713 total
+// ""Upload your mix"": a musician sends the whole song with their part added,
+// built on the version they chose on the project page. The upload follows
+// Start a project (presign → S3 → confirm, resumable), then the contribution
+// is created with that recording. A failed send retries without re-uploading.
+// On success the page turns into the ""sent"" confirmation.
+import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
+import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
+import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import LevelSliders from '../components/LevelSliders.tsx'
+import Mixer from '../components/Mixer.tsx'
+import SkillPicker from '../components/SkillPicker.tsx'
+import type { MixTrack } from '../recordings/mixer.ts'
+import type { Take } from '../recordings/recorder.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  publishLimitMessage,
+  SaveError,
+  saveTake,
+  SESSION_EXPIRED,
+  type SaveFrom,
+} from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
+import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
+import type { VersionNode } from './types.ts'
+import './contributePage.css'
+
+/** Mirrors the server's contribution note limit; the server still decides. */
+export const NOTE_MAX = 500
+export const NEED_FILE = 'Choose your mix file to send it.'
+export const NEED_SKILL = 'Pick what you added.'
+
+interface Mix extends Take {
+  name: string
+}
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'ready'; project: ProjectDto; baseNode: VersionNode }
+  | { status: 'projectNotFound' }
+  | { status: 'versionNotFound'; project: ProjectDto }
+  | { status: 'error'; message: string }
+
+type Send =
+  | { phase: 'idle' }
+  | { phase: 'uploading'; percent: number }
+  | { phase: 'finalizing' }
+  | { phase: 'sending' }
+  | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
+
+/** Whether sending again could succeed: not for a closed project or a missing base version. */
+function canRetry(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.kind !== 'http') return true
+  if (err.status === 404) return false
+  if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
+  return true
+}
+
+export default function ContributePage() {
+  const { id = '' } = useParams()
+  const [params] = useSearchParams()
+  const base = Number(params.get('base'))
+  const { user } = useAuth()
+  const mySkills = user?.skills ?? []
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [mix, setMix] = useState<Mix | null>(null)
+  const [fileNotice, setFileNotice] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  // null until the project loads; then the needs the user plays.
+  const [parts, setParts] = useState<Skill[] | null>(null)
+  // The new version's needs start from the base version's minus what the
+  // parts fill. These are the contributor's own changes on top, kept when the
+  // parts change. Descriptions are null until edited, then the edited set.
+  const [addedNeeds, setAddedNeeds] = useState<Skill[]>([])
+  const [removedNeeds, setRemovedNeeds] = useState<Skill[]>([])
+  const [needNotes, setNeedNotes] = useState<SkillNotes | null>(null)
+  const [note, setNote] = useState('')
+  // How the mix was made; only the levels that were set.
+  const [levels, setLevels] = useState<ContributionLevels>({})
+  const [send, setSend] = useState<Send>({ phase: 'idle' })
+  const [sentVersion, setSentVersion] = useState<number | null>(null)
+  // A part picked only to hear in the mixer over the base version; never uploaded.
+  const [tryPart, setTryPart] = useState<{ id: string; file: File } | null>(null)
+  const partSeq = useRef(0)
+
+  // The confirmed recording for the current mix, so a retry skips the upload.
+  const recordingId = useRef<string | null>(null)
+  // Where the upload resumes after a failure (see saveTake).
+  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
+  // Set before the first await of a send, so a second click in the same
+  // frame (before `busy` re-renders) can't start a second upload and versio
+[... truncated, 8218 characters total]"
+"5fc3836b-06ce-499f-a9a6-11666b3d57c6:0","2026-12-06T23:20:31.667Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 200,486p ContributePage.tsx""}"
+"f98e9a9a-b511-4e4a-ae64-e53205f2bd97:0","2026-12-06T23:20:31.787Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","          Your mix is on its way to {owner ?? 'the owner'}
+        </h1>
+        <p className=""muted"">
+          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
+          <Link to=""/my"">My projects</Link>, along with what {owner ?? 'the owner'} decides.
+        </p>
+        <div className=""ct-actions"">
+          <Link className=""btn primary"" to=""/"">
+            Find another project
+          </Link>
+          <Link className=""btn"" to={projectUrl(sentVersion)}>
+            Back to {project.title}
+          </Link>
+        </div>
+      </main>
+    )
+  }
+
+  const baseNeeds = baseNode.needs ?? []
+  const options = [...baseNeeds, ...mySkills.filter((s) => !baseNeeds.includes(s))]
+  const chosen = parts ?? options.filter((s) => mySkills.includes(s) && baseNeeds.some((need) => skillsMatch(s, need)))
+  const filled = remainingNeeds(baseNeeds, chosen)
+  const newNeeds = [...filled.filter((n) => !removedNeeds.includes(n)), ...addedNeeds.filter((n) => !filled.includes(n))]
+  const newNotes = needNotes ?? baseNode.needNotes ?? {}
+  const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'
+  const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null
+
+  function changeNeeds(next: Skill[]) {
+    const ticked = next.filter((n) => !newNeeds.includes(n))
+    const unticked = newNeeds.filter((n) => !next.includes(n))
+    setAddedNeeds((cur) => [...cur.filter((n) => !unticked.includes(n)), ...ticked])
+    setRemovedNeeds((cur) => [...cur.filter((n) => !ticked.includes(n)), ...unticked])
+  }
+
+  function toggle(skill: Skill) {
+    setParts(chosen.includes(skill) ? chosen.filter((s) => s !== skill) : options.filter((s) => s === skill || chosen.includes(s)))
+  }
+
+  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const problem = await checkAudioFile(file)
+    if (problem) {
+      setFileNotice(problem)
+      return
+    }
+    setFileNotice(null)
+    setPreparing(true)
+    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
+    if (!mounted.current) return
+    setPreparing(false)
+    // A new file needs a new upload.
+    recordingId.current = null
+    resumeFrom.current = { step: 'upload' }
+    setSend({ phase: 'idle' })
+    setMix({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+  }
+
+  function handleTry(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    partSeq.current += 1
+    setTryPart({ id: `part:${partSeq.current}`, file })
+  }
+
+  // The mixer: the base version (when it has a recording), then the tried part,
+  // read straight from memory (the CSP allows no fetch of a blob: URL).
+  const mixTracks: MixTrack[] = []
+  const baseTrack = versionTrack(baseNode, async (id) => (await getPlaybackUrl(id)).url)
+  if (baseTrack) mixTracks.push(baseTrack)
+  if (tryPart) {
+    const file = tryPart.file
+    mixTracks.push({ id: tryPart.id, label: file.name, load: () => file.arrayBuffer() })
+  }
+
+  function clearMix() {
+    recordingId.current = null
+    resumeFrom.current = { step: 'upload' }
+    setSend({ phase: 'idle' })
+    setMix(null)
+  }
+
+  async function handleSend() {
+    if (!mix || chosen.length === 0 || busy || sending.current) return
+    sending.current = true
+    try {
+      await sendOnce(mix)
+    } finally {
+      sending.current = false
+    }
+  }
+
+  async function sendOnce(picked: Mix) {
+    let recording = recordingId.current
+    if (!recording) {
+      const from = resumeFrom.current
+      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
+      const limit = from.step === 'upload' ? await publishLimitMessage() : null
+      if (!mounted.current) return
+      if (limit) {
+        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })
+        return
+      }
+      try {
+        const saved = await saveTake(picked, from, {
+          onProgress: (percent) => mounted.current && setSend({ phase: 'uploading', percent }),
+          onFinalizing: () => mounted.current && setSend({ phase: 'finalizing' }),
+        })
+        recording = saved.id
+        recordingId.current = recording
+      } catch (err) {
+        if (!mounted.current) return
+        const failure = err instanceof SaveError ? err : null
+        resumeFrom.current = failure?.resume ?? { step: 'upload' }
+        setSend({
+          phase: 'error',
+          message: failure?.message ?? GENERIC_ERROR,
+          sessionExpired: failure?.sessionExpired ?? false,
+          retry: true,
+        })
+        return
+      }
+      if (!mounted.current) return
+    }
+
+    setSend({ phase: 'sending' })
+    const trimmed = visibleText(note)
+    try {
+      const created = await createContribution(project.id, {
+        recor
+[... truncated, 10483 characters total]"
+"86f1dfb0-eb66-436c-a614-125f77444dda:0","2026-12-06T23:20:43.061Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 1,94p NewProjectPage.tsx""}"
+"396ca18f-608e-441c-b252-5359812b60e8:0","2026-12-06T23:20:43.179Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// ""Start a project"", in the prototype's three steps: pick the unfinished
+// track, describe it (title and needs required, every tag optional), then
+// check and publish. Publishing uploads the track (presign → S3 → confirm, the
+// recordings flow) and then creates the project with that recording attached.
+// A failed step retries from where it stopped: a confirmed recording is never
+// uploaded twice.
+//
+// Each step is its own history entry (?step=details, ?step=review), so browser
+// Back and Forward walk the steps. Typed details are kept for the tab (see
+// newProjectDraft) and leaving with unsaved work asks first.
+import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { visibleText } from '@exquisite-chorus/shared/text'
+import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { ApiError, createProject } from '../api/client.ts'
+import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
+import LevelSliders from '../components/LevelSliders.tsx'
+import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
+import SkillPicker from '../components/SkillPicker.tsx'
+import type { Take } from '../recordings/recorder.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  publishLimitMessage,
+  SaveError,
+  saveTake,
+  SESSION_EXPIRED,
+  type SaveFrom,
+} from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
+import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+import ProjectDetailsFields from './ProjectDetailsFields.tsx'
+import {
+  EMPTY_PROJECT_DETAILS,
+  bpmOf,
+  musicalKey,
+  otherNote,
+  validateDetails,
+  type ProjectDetailErrors,
+  type ProjectDetails,
+} from './projectDetails.ts'
+import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
+import './newProjectPage.css'
+
+export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
+export const NEEDS_REQUIRED = 'Pick at least one part it needs.'
+export const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'
+export const LEAVE_PROMPT =
+  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'
+
+type Step = 'track' | 'details' | 'review' | 'published'
+
+/** The step the address asks for; the first step has no ?step. */
+function requestedStep(step: string | null): Step {
+  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'
+}
+
+const stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)
+
+/** Marks a history entry this page pushed, so its own Back can go back to it. */
+interface StepState {
+  pushedByPage?: boolean
+}
+
+interface Track extends Take {
+  name: string
+}
+
+interface Details extends ProjectDetails {
+  needs: Skill[]
+  needNotes: SkillNotes
+  /** How version 1 was made; only the levels that were set. */
+  levels: ContributionLevels
+}
+
+const EMPTY_DETAILS: Details = { ...EMPTY_PROJECT_DETAILS, needs: [], needNotes: {}, levels: {} }
+
+interface DetailErrors extends ProjectDetailErrors {
+  needs?: string
+}
+
+type Publish =
+  | { phase: 'idle' }
+  | { phase: 'uploading'; percent: number }
+  | { phase: 'finalizing' }
+  | { phase: 'creating' }
+  | { phase: 'error'; message: string; sessionExpired: boolean }
+
+// Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
+// or by readDraft in its field order), so their keys serialize in the same order."
+"3787d7f9-c741-444c-8fd0-6629aa532e2a:0","2026-12-06T23:20:45.321Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 126,296p NewProjectPage.tsx""}"
+"36ffcf7a-5bf8-45b0-a534-d6e730d8b6be:0","2026-12-06T23:20:45.434Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","}
+
+const orList = (skills: readonly string[]) => skills.join(' or ')
+
+export default function NewProjectPage() {
+  const { user } = useAuth()
+  // RequireAuth renders this page only for a signed-in user.
+  const userId = user?.id ?? ''
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+
+  const [restored] = useState(() => readDraft(userId, EMPTY_DETAILS))
+  const [track, setTrack] = useState<Track | null>(null)
+  const [trackNotice, setTrackNotice] = useState<string | null>(null)
+  // A draft came back but its file could not, so the file must be picked again.
+  const [repick, setRepick] = useState(restored !== null)
+  const [preparing, setPreparing] = useState(false)
+  const [details, setDetails] = useState<Details>(restored ?? EMPTY_DETAILS)
+  const [errors, setErrors] = useState<DetailErrors>({})
+  const [publish, setPublish] = useState<Publish>({ phase: 'idle' })
+  const [published, setPublished] = useState<ProjectDto | null>(null)
+
+  // The confirmed recording for the current track, once uploaded, so a retry
+  // after a failed create skips the upload.
+  const recordingId = useRef<string | null>(null)
+  // Where the upload resumes after a failure (see saveTake).
+  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
+  // Set before the first await of a publish, so a second click in the same
+  // frame (before `busy` re-renders) can't start a second upload and project.
+  const publishing = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const mounted = useRef(true)
+  const firstRender = useRef(true)
+
+  const requested = requestedStep(searchParams.get('step'))
+  const invalid = validate(details)
+  const [lastRequested, setLastRequested] = useState(requested)
+  if (requested !== lastRequested) {
+    setLastRequested(requested)
+    // Leaving the published screen (Start another project, or browser Back)
+    // lets go of the project, so the page is a fresh, empty first step.
+    if (lastRequested === 'published') setPublished(null)
+    // Forward to a review the details no longer pass shows why.
+    if (requested === 'review') setErrors(invalid)
+  }
+
+  // The step to show: the project just published, else what the address asks
+  // for, unless the page can't show it: a later step needs the file, and the
+  // review needs valid details.
+  let step: Step = requested
+  if (published) step = 'published'
+  else if (requested === 'published' || (requested !== 'track' && !track)) step = 'track'
+  else if (requested === 'review' && Object.keys(invalid).length > 0) step = 'details'
+
+  const unsaved = track !== null || !isEmpty(details)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  // Bring the address in line with the step shown, in place, so Back doesn't
+  // return to a step the page can't show.
+  useEffect(() => {
+    if (step !== requested) navigate({ search: stepSearch(step) }, { replace: true })
+  }, [step, requested, navigate])
+
+  // Move focus to each new step's heading so screen readers announce it.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    heading.current?.focus()
+  }, [step])
+
+  // Keep the details for this tab, so a refresh doesn't lose them.
+  useEffect(() => {
+    if (isEmpty(details)) clearDraft(userId)
+    else saveDraft(userId, details)
+  }, [details, userId])
+
+  // Ask before leaving the page with unsaved work. Moving between the steps
+  // stays on the page, and the redirect after signing out is never held up
+  // (the draft is still there on signing back in).
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      unsaved && nextLocation.pathname !== currentLocation.pathname && nextLocation.pathname !== '/signin',
+  )
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm(LEAVE_PROMPT)) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+
+  // A refresh, closing the tab or a typed address: the browser asks in its own words.
+  useEffect(() => {
+    if (!unsaved) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [unsaved])
+
+  const busy = publish.phase === 'uploading' || publish.phase === 'finalizing' || publish.phase === 'creating'
+
+  function goTo(next: Step) {
+    navigate({ search: stepSearch(next) }, { state: { pushedByPage: true } satisfies StepState })
+  }
+
+  /** Shows a step in place of the current history entry. */
+  function replaceWith(step: Step) {
+    navigate({ search: stepSearch(step) }, { replace: true })
+  }
+
+  /** The on-page Back and Edit: undo this page's own step, or replace it. */
+  function goBackTo(previous: Step) {
+    if ((location.state as StepState | null)?.pushedByPage) navigate(-1)
+    else replaceWith(previous)
+  }
+
+  function update<K extends keyof Deta
+[... truncated, 6527 characters total]"
+"38d3f355-5f7e-4c86-a058-4b6ac8b7846f:0","2026-12-06T23:20:47.442Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 336,538p NewProjectPage.tsx""}"
+"52db6a3e-bd0f-4e1b-bf17-0309092b9340:0","2026-12-06T23:20:47.545Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      }
+      if (!mounted.current) return
+    }
+
+    setPublish({ phase: 'creating' })
+    try {
+      const project = await createProject(toRequest(details, id))
+      // Forget the draft even if the user has already left the page, so it
+      // can't come back and be published a second time.
+      clearDraft(userId)
+      if (!mounted.current) return
+      // Nothing is left unsaved, so leaving afterwards doesn't ask. The
+      // address follows to ?step=published.
+      clearTrack()
+      setDetails(EMPTY_DETAILS)
+      setPublished(project)
+      setPublish({ phase: 'idle' })
+    } catch (err) {
+      if (!mounted.current) return
+      const expired = err instanceof ApiError && err.status === 401
+      setPublish({
+        phase: 'error',
+        message: expired ? SESSION_EXPIRED : errorMessage(err, 'Publishing failed. Retry to finish.'),
+        sessionExpired: expired,
+      })
+    }
+  }
+
+  /** Leaves the published screen for an empty first step. */
+  function startOver() {
+    replaceWith('track')
+  }
+
+  // ---- render ----
+
+  if (step === 'published' && published) {
+    return (
+      <main className=""new-project"">
+        <h1 ref={heading} tabIndex={-1}>
+          Your project is published
+        </h1>
+        <p>
+          <strong>{published.title}</strong> is open to musicians who play {orList(published.needs)}.
+        </p>
+        <div className=""np-actions"">
+          <Link className=""btn primary"" to={`/projects/${encodeURIComponent(published.id)}`}>
+            Open the project
+          </Link>
+          <button type=""button"" className=""btn"" onClick={startOver}>
+            Start another project
+          </button>
+        </div>
+      </main>
+    )
+  }
+
+  if (step === 'review' && track) {
+    const key = musicalKey(details)
+    // [label, value, what an empty value shows as]
+    const rows: [string, string | null, string?][] = [
+      ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
+      ['Title', visibleText(details.title)],
+      ['BPM', bpmOf(details)?.toString() ?? null],
+      ['Key', key],
+      ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
+      ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
+      ['Needs', details.needs.map((need) => withNote(need, visibleText(details.needNotes[need] ?? ''))).join(', ')],
+      ['Note to contributors', visibleText(details.description) || null],
+      ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
+        LEVEL_LABELS[field],
+        details.levels[field] ?? null,
+        NOT_STATED,
+      ]),
+    ]
+    return (
+      <main className=""new-project"">
+        <p className=""label"">Step 3 of 3</p>
+        <h1 ref={heading} tabIndex={-1}>
+          Check and publish
+        </h1>
+        <dl className=""np-summary"">
+          {rows.map(([label, value, empty = 'Not set']) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value ?? <span className=""hint"">{empty}</span>}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          It goes to musicians who play <strong>{orList(details.needs)}</strong>.
+        </p>
+        <p role=""status"">
+          {publish.phase === 'uploading' && `Uploading your track… ${publish.percent}%`}
+          {publish.phase === 'finalizing' && 'Finishing the upload…'}
+          {publish.phase === 'creating' && 'Publishing your project…'}
+        </p>
+        {publish.phase === 'error' && (
+          <div>
+            <p className=""form-error"" role=""alert"">
+              {publish.message}
+            </p>
+            {publish.sessionExpired && <ReauthForm label=""Sign in and save"" onSignedIn={handlePublish} />}
+          </div>
+        )}
+        <div className=""np-actions"">
+          <button type=""button"" className=""btn"" disabled={busy} onClick={() => goBackTo('details')}>
+            Edit
+          </button>
+          {!(publish.phase === 'error' && publish.sessionExpired) && (
+            <button type=""button"" className=""btn primary"" disabled={busy} onClick={handlePublish}>
+              {publish.phase === 'error' ? 'Retry' : 'Publish project'}
+            </button>
+          )}
+        </div>
+      </main>
+    )
+  }
+
+  if (step !== 'track' && track) {
+    return (
+      <main className=""new-project"">
+        <p className=""label"">Step 2 of 3</p>
+        <h1 ref={heading} tabIndex={-1}>
+          Describe it
+        </h1>
+        <p className=""hint"">Only the title and what it needs are required. Tags help the right people find it.</p>
+        {busy && <p role=""status"">Your project is being published, so the details can't change right now.</p>}
+        <form onSubmit={handleReview} noValidate>
+          {/* While publishing, what was sent is what gets saved, so edits wait. */}
+          <fieldset className=""np-fields"" disabled={busy}>
+            <ProjectDetailsFields
+              id=""np""
+              value={details}
+              onChange={(change) => setDetails((
+[... truncated, 7382 characters total]"
+"5a2ed92b-ddef-4669-8ab0-ba2b5decd07f:0","2026-12-06T23:20:53.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 195,225p ContributePage.test.tsx; sed -n 270,290p NewProjectPage.test.tsx""}"
+"cd9cd0b1-e4de-4dc7-8683-b4a7ea34f751:0","2026-12-06T23:20:53.290Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    await user.click(chip('Bass'))
+    expect(send()).toBeDisabled()
+    expect(send()).toHaveAccessibleDescription('Pick what you added.')
+
+    await user.click(chip('Drums'))
+    expect(send()).toBeEnabled()
+    expect(screen.queryByText('Pick what you added.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],
+    ['a file over 100 MB', oversized(), TOO_LARGE],
+  ])('refuses %s before uploading', async (_label, file, message) => {
+    const { fetch } = page()
+    const user = userEvent.setup({ applyAccept: false })
+    expect(await screen.findByText('Audio files up to 100 MB')).toBeInTheDocument()
+    await pickMix(user, file)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(send()).toBeDisabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('uploads the mix, then sends the contribution on the chosen version', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText('my-mix.mp3 · 0:03')
+    await user.click(chip('Keys'))
+    await user.type(screen.getByLabelText(/Note to Maya/), '  Walking bass in the verses ')
+    await user.click(send())
+    expect(tag('Genres', 'Rock')).not.toBeChecked()
+    confirm.mockRestore()
+  })
+
+  it('needs an audio file before continuing', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup({ applyAccept: false })
+
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(screen.getByText('Audio files up to 100 MB.')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_AUDIO)
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('requires a title and at least one need, and checks the BPM range', async () => {
+    page()
+    const user = userEvent.setup()"
+"d14435be-f3c2-4da3-9ebf-9c70f03ab63d:0","2026-12-06T23:20:56.227Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""NOT_AUDIO\"" ContributePage.test.tsx NewProjectPage.test.tsx""}"
+"7c045d9e-da12-4c6d-a15e-5891f4767a55:0","2026-12-06T23:20:56.327Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ContributePage.test.tsx:5:import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
+ContributePage.test.tsx:205:    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+ContributePage.test.tsx:206:    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],
+NewProjectPage.test.tsx:7:import { NOT_AUDIO, SESSION_EXPIRED } from '../recordings/upload.ts'
+NewProjectPage.test.tsx:282:    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_AUDIO)"
+"766378ad-a2ad-4342-89d8-0d09d503dbfd:0","2026-12-06T23:21:03.466Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -i \""5s/import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE }/import { NOT_AUDIO, SESSION_EXPIRED, TEXT_NOT_AUDIO, TOO_LARGE }/; 205s/\\['a non-audio file', new File(\\['x'\\], 'notes.txt', { type: 'text\\/plain' }), NOT_AUDIO\\],/['an image', new File(['x'], 'cover.png', { type: 'image\\/png' }), NOT_AUDIO],\\n    ['a text file, pointing to the MIDI and text files', new File(['x'], 'notes.txt', { type: 'text\\/plain' }), TEXT_NOT_AUDIO],/; s/\\['a text file renamed .wav', new File(\\['hello, this is not audio'\\], 'notaudio.wav', { type: 'audio\\/wav' }), NOT_AUDIO\\]/['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio\\/wav' }), TEXT_NOT_AUDIO]/\"" ContributePage.test.tsx && sed -i \""7s/import { NOT_AUDIO, SESSION_EXPIRED }/import { SESSION_EXPIRED, TEXT_NOT_AUDIO }/; 282s/NOT_AUDIO/TEXT_NOT_AUDIO/\"" NewProjectPage.test.tsx && sed -n 204,208p ContributePage.test.tsx && cd ../.. && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx tsc --noEmit -p . ; cd .. && npx oxlint""}"
+"34ef590d-333b-4fc8-8fe9-48743f55c17a:0","2026-12-06T23:22:02.495Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  it.each([
+    ['an image', new File(['x'], 'cover.png', { type: 'image/png' }), NOT_AUDIO],
+    ['a text file, pointing to the MIDI and text files', new File(['x'], 'notes.txt', { type: 'text/plain' }), TEXT_NOT_AUDIO],
+    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), TEXT_NOT_AUDIO],
+    ['a file over 100 MB', oversized(), TOO_LARGE],
+      Tests  598 passed (598)"
+"90e43d8a-ab2c-4b42-9616-580a8fddf2ec:0","2026-12-06T23:22:09.717Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-6.txt\"" <<'EOF'\nfeat(client): check and upload MIDI and text files, with one picker\n\ncheckAttachmentFile judges a picked file by its contents with the shared\nsniffer: MIDI up to 1 MB or UTF-8 text up to 100 KB, with messages that\nname the problem (\""That isn't a MIDI file\"", \""Text files must be plain\nUTF-8 text up to 100 KB\""). uploadAttachments sends the files one at a\ntime through the same create, S3 and confirm steps as a mix, reports\nwhich file and how far, and on failure resumes from the file that failed,\nat its confirm when its bytes already reached S3, without re-uploading\nthe files already confirmed. A 401 comes back as session expired with\nthe resume point kept.\n\nAttachmentPicker is the one control both send pages will use: a labelled\nmulti-file input for .mid, .midi and .txt that lists accepted files with\ntheir kind and a Remove button, shows a notice for each refused file\nwithout dropping the rest, and locks while sending. The audio check now\npoints a MIDI or text file to it instead of only saying it isn't audio.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""client/src/recordings/upload.ts client/src/recordings/upload.test.ts client/src/components/AttachmentPicker.tsx client/src/components/attachmentPicker.css client/src/components/AttachmentPicker.test.tsx client/src/projects/ContributePage.test.tsx client/src/projects/NewProjectPage.test.tsx\"" && git add $F && git commit -q -F \""$S/msg-midi-6.txt\"" -- $F; git log --oneline -1; git status --short""}"

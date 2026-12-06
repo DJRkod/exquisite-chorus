@@ -1,0 +1,84 @@
+/* The MIDI and text picker: a dashed drop area like the mix field, then one
+   row per accepted file with its kind as a tag. */
+.attachment-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.attachment-picker-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.attachment-drop {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 18px 16px;
+  border: 2px dashed var(--control-line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  text-align: center;
+  cursor: pointer;
+}
+
+.attachment-drop:hover,
+.attachment-drop:focus-within {
+  border-color: var(--ink);
+}
+
+.attachment-drop:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.attachment-drop:has(input:disabled) {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.attachment-picker .hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.attachment-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.attachment-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--match-bg);
+  color: var(--match);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.attachment-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.attachment-picker .form-error p {
+  margin: 0;
+}

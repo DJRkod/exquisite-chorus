@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
-import { NOT_AUDIO, SESSION_EXPIRED } from '../recordings/upload.ts'
+import { SESSION_EXPIRED, TEXT_NOT_AUDIO } from '../recordings/upload.ts'
 import { BPM_INVALID, LEAVE_PROMPT, NEEDS_REQUIRED, REPICK_NOTICE, TITLE_REQUIRED } from './NewProjectPage.tsx'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Guitar'] }
@@ -279,7 +279,7 @@ describe('Start a project', () => {
     expect(screen.getByText('Audio files up to 100 MB.')).toBeInTheDocument()
     await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_AUDIO)
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXT_NOT_AUDIO)
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })

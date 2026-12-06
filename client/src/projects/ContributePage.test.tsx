@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
-import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
+import { NOT_AUDIO, SESSION_EXPIRED, TEXT_NOT_AUDIO, TOO_LARGE } from '../recordings/upload.ts'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
@@ -202,8 +202,9 @@ describe('Contribute', () => {
   })
 
   it.each([
-    ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
-    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],
+    ['an image', new File(['x'], 'cover.png', { type: 'image/png' }), NOT_AUDIO],
+    ['a text file, pointing to the MIDI and text files', new File(['x'], 'notes.txt', { type: 'text/plain' }), TEXT_NOT_AUDIO],
+    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), TEXT_NOT_AUDIO],
     ['a file over 100 MB', oversized(), TOO_LARGE],
   ])('refuses %s before uploading', async (_label, file, message) => {
     const { fetch } = page()
