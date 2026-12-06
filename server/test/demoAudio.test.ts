@@ -3,7 +3,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { mockClient } from 'aws-sdk-client-mock'
 import bcrypt from 'bcryptjs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -75,6 +75,9 @@ beforeEach(async () => {
   s3Posts = 0
   s3Mock.reset()
   s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 100, ContentType: 'audio/flac' })
+  // Confirm reads the stored object's first bytes; a FLAC file starts with fLaC.
+  const flacHead = new TextEncoder().encode('fLaC')
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => flacHead } } as never)
   s3Mock.on(CopyObjectCommand).resolves({})
   s3Mock.on(DeleteObjectCommand).resolves({})
   folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-'))

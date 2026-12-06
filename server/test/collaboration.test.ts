@@ -1,4 +1,4 @@
-import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { mockClient } from 'aws-sdk-client-mock'
 import session from 'express-session'
 import request from 'supertest'
@@ -41,6 +41,9 @@ async function uploadRecording(agent: request.Agent) {
 
 it('connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure', async () => {
   s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })
+  // The stored object's first bytes: a minimal hand-built M4A header.
+  const m4aHead = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => m4aHead } } as never)
   s3Mock.on(CopyObjectCommand).resolves({})
   s3Mock.on(DeleteObjectCommand).resolves({})
   const app = createApp(loadConfig({ NODE_ENV: 'test', S3_BUCKET: bucket, AWS_REGION: region }), {

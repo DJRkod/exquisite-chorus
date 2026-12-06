@@ -20,6 +20,10 @@
       "types": "./src/recordings.ts",
       "default": "./src/recordings.ts"
     },
+    "./fileSniff": {
+      "types": "./src/fileSniff.ts",
+      "default": "./src/fileSniff.ts"
+    },
     "./exquisite": {
       "types": "./src/exquisite.ts",
       "default": "./src/exquisite.ts"

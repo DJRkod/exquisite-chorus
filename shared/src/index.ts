@@ -10,6 +10,7 @@ export interface ApiEnvelope<T> {
 
 export type { PublicUser, SignInRequest, SignUpRequest, UpdateSkillsRequest } from './auth.js'
 export type { MusicianDto } from './friends.js'
+export type { DailyAllowanceDto } from './limits.js'
 export type {
   ConfirmUploadRequest,
   CreateUploadRequest,

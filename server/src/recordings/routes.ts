@@ -8,15 +8,19 @@ import type {
   PlaybackUrlResponse,
   RecordingDto,
 } from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { field, flag, HttpError, respond } from '../http.js'
+import { reserveDaily } from '../limits/dailyLimit.js'
 import { Contribution } from '../models/contribution.model.js'
 import { Project } from '../models/project.model.js'
-import { isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
+import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
 import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
+import { removeRecording } from './removal.js'
+import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
 
 export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
 export const CONTENT_TYPE_MAX = 100
@@ -113,6 +117,7 @@ export function recordingsRouter(storage: Storage | null): Router {
   router.post('/recordings', async (req, res) => {
     const input = parseCreateUpload(req.body)
     const owner = req.user!._id
+    await reserveDaily(owner, 'upload')
     const pendingKey = `pending/${String(owner)}/${randomUUID()}`
     const rec = await Recording.create({
       owner,
@@ -120,9 +125,12 @@ export function recordingsRouter(storage: Storage | null): Router {
       pendingKey,
       contentType: input.contentType,
       ...(input.name === undefined ? {} : { name: input.name }),
+      sweepAt: sweepIn(SWEEP_UNCONFIRMED_MS),
     })
     const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })
     respond<CreateUploadResponse>(res, 201, 'Upload URL created', { recordingId: rec.id, url, fields })
+    // After the response, so the upload never waits on it.
+    sweepRecordings(storage).catch((err: unknown) => console.error('The recording sweep failed.', err))
   })
 
   router.post('/recordings/:id/confirm', async (req, res) => {
@@ -158,16 +166,32 @@ export function recordingsRouter(storage: Storage | null): Router {
       return onMissing(err)
     }
 
-    if (!isAcceptableObject(info)) {
+    const reject = async (): Promise<never> => {
       await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })
       await deleteQuietly(storage, pendingKey)
       throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)
     }
+    if (!isAcceptableObject(info)) return reject()
+
+    // The upload form stays usable for a short while, so the object could be
+    // posted again mid-confirm. Every read below insists on the version
+    // checked above; a replaced object is rejected rather than published unchecked.
+    const onMissingOrChanged = (err: unknown): Promise<void> => (isChangedObject(err) ? reject() : onMissing(err))
+
+    // The declared type can be anything audio/; the first bytes must be audio too.
+    let head: Uint8Array
+    try {
+      head = await storage.readHead(pendingKey, SNIFF_BYTES, info.etag)
+    } catch (err) {
+      return onMissingOrChanged(err)
+    }
+    const sniffed = sniffFile(head)
+    if (sniffed?.kind !== 'audio') return reject()
 
     try {
-      await storage.promote(pendingKey, key)
+      await storage.promote(pendingKey, key, info.etag)
     } catch (err) {
-      return onMissing(err)
+      return onMissingOrChanged(err)
     }
 
     // Conditional on still pending, so a concurrent confirm cannot write twice.
@@ -178,6 +202,8 @@ export function recordingsRouter(storage: Storage | null): Router {
         key,
         size: info.size,
         contentType: info.contentType,
+        format: sniffed.format,
+        sweepAt: sweepIn(SWEEP_UNUSED_MS),
         ...(durationMs === undefined ? {} : { durationMs }),
       },
       { returnDocument: 'after' },
@@ -201,10 +227,8 @@ export function recordingsRouter(storage: Storage | null): Router {
     respond<RecordingDto[]>(res, 200, 'OK', data)
   })
 
-  // Only the owner, and only while no project version uses it. Marking it
-  // `deleting` first hides it and stops the projects API claiming it (that
-  // claim needs `ready`). A failure after that leaves it `deleting`, and
-  // repeating the request finishes the job.
+  // Only the owner, and only while no project version uses it. A failed
+  // delete leaves it hidden, and repeating the request finishes the job.
   router.delete('/recordings/:id', async (req, res) => {
     const id = parseId(req.params.id)
     const owner = req.user!._id
@@ -212,28 +236,9 @@ export function recordingsRouter(storage: Storage | null): Router {
     if (!rec) throw new HttpError(404, 'Recording not found')
     if (rec.project) throw new HttpError(409, USED_IN_PROJECT)
 
-    if (rec.status === 'ready') {
-      const marked = await Recording.updateOne(
-        { _id: id, owner, status: 'ready', project: { $exists: false } },
-        { status: 'deleting' },
-      )
-      if (marked.modifiedCount === 0) {
-        // A project claimed it, or a concurrent delete marked it, in between.
-        const current = await Recording.findOne({ _id: id, owner }).lean()
-        if (current?.project) throw new HttpError(409, USED_IN_PROJECT)
-        if (current?.status !== 'deleting') throw new HttpError(404, 'Recording not found')
-      }
-    }
-
-    if (rec.key) {
-      try {
-        await storage.deleteObject(rec.key)
-      } catch (err) {
-        console.error(`Could not delete ${rec.key}; recording ${String(id)} stays "deleting" until a retry.`, err)
-        throw err
-      }
-    }
-    await Recording.deleteOne({ _id: id, owner, status: 'deleting' })
+    const outcome = await removeRecording(storage, rec)
+    if (outcome === 'in-use') throw new HttpError(409, USED_IN_PROJECT)
+    if (outcome === 'gone') throw new HttpError(404, 'Recording not found')
     res.status(204).end()
   })
 

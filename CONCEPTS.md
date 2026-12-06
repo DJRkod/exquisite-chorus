@@ -7,7 +7,7 @@
 ### Recording
 One audio file a musician uploaded, owned by that musician and stored outside the database.
 
-A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable audio. Only a ready recording is listed, played, or usable in a project. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can be the audio of at most one version; while it is, it is *attached* and its owner cannot delete it, so no version tree loses its sound.
+A recording is unfinished until its upload is confirmed, and it may be rejected at that point if the file is not acceptable audio, judged by its contents as well as its declared type. Only a ready recording is listed, played, or usable in a project. A recording its owner asked to delete is hidden at once and stays hidden until the delete finishes, so a failed delete can be retried. A recording can be the audio of at most one version; while it is, it is *attached* and its owner cannot delete it, so no version tree loses its sound. Leftovers are removed without anyone asking: an upload never confirmed after an hour, and a ready recording no version uses 48 hours after it was confirmed or last let go by a failed send.
 
 ### Project
 An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood). What a project needs is everything any of its versions still needs; each version's author controls its own needs.

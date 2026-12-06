@@ -41,7 +41,7 @@ export interface CreateUploadRequest {
   name?: string
 }
 
-/** POST /api/recordings response: a presigned POST valid for 5 minutes. */
+/** POST /api/recordings response: a presigned POST valid for 2 minutes. */
 export interface CreateUploadResponse {
   recordingId: string
   url: string

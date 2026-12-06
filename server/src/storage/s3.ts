@@ -1,5 +1,6 @@
-// The app's only S3 access: presigned POST for uploads (KTD7), HeadObject and
-// copy/delete for confirm (KTD8), and presigned GET for playback (KTD9).
+// The app's only S3 access: presigned POST for uploads; HeadObject, a ranged
+// GetObject of the first bytes and copy/delete for confirm; and presigned GET
+// for playback.
 // Tests inject an S3Client with fake credentials and mock its commands.
 import {
   CopyObjectCommand,
@@ -13,6 +14,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'
 import type { Config } from '../config.js'
 
+/**
+ * How long an upload link lasts. The browser starts the upload as soon as it has
+ * the link. Kept at 5 minutes until a throttled upload on the dev bucket shows
+ * S3 lets a POST that started before expiry finish after it; then 2 minutes.
+ */
 export const UPLOAD_POLICY_SECONDS = 5 * 60
 export const PLAYBACK_URL_SECONDS = 60 * 60
 
@@ -31,6 +37,8 @@ export function createS3Client(config: Config): S3Client {
 export interface ObjectInfo {
   size: number
   contentType: string
+  /** Identifies this version of the object, so later reads can insist on the same bytes. */
+  etag?: string
 }
 
 export interface Storage {
@@ -40,7 +48,13 @@ export interface Storage {
   }>
   /** Throws the SDK's NotFound when the object is missing (see isMissingObject). */
   headObject(key: string): Promise<ObjectInfo>
-  promote(fromKey: string, toKey: string): Promise<void>
+  /**
+   * The object's first `bytes` bytes; throws NoSuchKey when it is missing (see
+   * isMissingObject), and PreconditionFailed when `etag` no longer matches (see isChangedObject).
+   */
+  readHead(key: string, bytes: number, etag?: string): Promise<Uint8Array>
+  /** Copies `fromKey` to `toKey`; with `etag`, only if the source is still that version. */
+  promote(fromKey: string, toKey: string, etag?: string): Promise<void>
   deleteObject(key: string): Promise<void>
   presignPlayback(key: string): Promise<{ url: string; expiresAt: string }>
 }
@@ -67,15 +81,23 @@ export function s3Storage(client: S3Client, bucket: string): Storage {
 
     async headObject(key) {
       const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
-      return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? '' }
+      return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? '', etag: head.ETag }
     },
 
-    async promote(fromKey, toKey) {
+    async readHead(key, bytes, etag) {
+      const res = await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=0-${bytes - 1}`, IfMatch: etag }),
+      )
+      return res.Body ? res.Body.transformToByteArray() : new Uint8Array()
+    },
+
+    async promote(fromKey, toKey, etag) {
       await client.send(
         new CopyObjectCommand({
           Bucket: bucket,
           Key: toKey,
           CopySource: `${encodeURIComponent(bucket)}/${encodeKey(fromKey)}`,
+          CopySourceIfMatch: etag,
         }),
       )
     },
@@ -99,4 +121,11 @@ export function isMissingObject(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false
   const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: number } }
   return name === 'NotFound' || name === 'NoSuchKey' || $metadata?.httpStatusCode === 404
+}
+
+/** True for the SDK error S3 returns when an If-Match condition fails: the object was replaced. */
+export function isChangedObject(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false
+  const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: number } }
+  return name === 'PreconditionFailed' || $metadata?.httpStatusCode === 412
 }

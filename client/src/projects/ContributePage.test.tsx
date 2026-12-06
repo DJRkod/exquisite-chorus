@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
@@ -82,11 +82,12 @@ function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
     'POST /api/recordings': presigned,
     'POST /api/recordings/rec1/confirm': confirmed,
     'POST /api/projects/p1/contributions': CREATED,
+    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
     ...routes,
   })
 }
 
-const mp3 = () => new File(['mp3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+const mp3 = () => new File(['ID3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
 
 /** A WAV that reports one byte over 100 MB without allocating it. */
 function oversized() {
@@ -202,6 +203,7 @@ describe('Contribute', () => {
 
   it.each([
     ['a non-audio file', new File(['x'], 'notes.txt', { type: 'text/plain' }), NOT_AUDIO],
+    ['a text file renamed .wav', new File(['hello, this is not audio'], 'notaudio.wav', { type: 'audio/wav' }), NOT_AUDIO],
     ['a file over 100 MB', oversized(), TOO_LARGE],
   ])('refuses %s before uploading', async (_label, file, message) => {
     const { fetch } = page()
@@ -250,7 +252,9 @@ describe('Contribute', () => {
     }
     const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
     const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
-    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))
+    // A real .m4a starts with an ftyp box; the content check looks for it.
+    const ftyp = box('ftyp', [...'M4A '].map((c) => c.charCodeAt(0)), [0, 0, 0, 0])
+    await pickMix(user, new File([new Uint8Array([...ftyp, ...moov])], 'lossless.m4a', { type: 'audio/mp4' }))
     await screen.findByText(/lossless\.m4a/)
     await user.click(send())
 
@@ -328,6 +332,48 @@ describe('Contribute', () => {
     expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
     for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
     expect(within(screen.getByRole('group', { name: 'Your version will need' })).getByRole('checkbox', { name: 'Drums' })).toBeDisabled()
+  })
+
+  it('says when the daily publish limit is reached, before uploading anything', async () => {
+    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'
+    const { fetch } = page({ 'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(limit)
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect(FakeXHR.instances).toHaveLength(0)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
+  })
+
+  it('still uploads when the publish limit check fails, leaving the server to decide', async () => {
+    const { fetch } = page({ 'GET /api/limits/publish': envelope(500, 'Something went wrong on the server') })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+  })
+
+  it('sends one upload and one contribution however fast Send is clicked', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix.mp3/)
+    // Two clicks landing before React re-renders, as a fast double-click can.
+    const button = send()
+    act(() => {
+      button.click()
+      button.click()
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(1)
   })
 
   it('retries only the contribution when it fails after the upload', async () => {
@@ -421,7 +467,7 @@ describe('Contribute', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
 
     await user.click(screen.getByRole('button', { name: 'Remove' }))
-    await pickMix(user, new File(['other-bytes'], 'second-take.mp3', { type: 'audio/mpeg' }))
+    await pickMix(user, new File(['ID3-other'], 'second-take.mp3', { type: 'audio/mpeg' }))
     await screen.findByText(/second-take\.mp3/)
     await user.click(send())
 
@@ -523,7 +569,7 @@ describe('Contribute mixer', () => {
   })
   afterEach(() => media.restore())
 
-  const flac = (name: string) => new File(['flac-bytes'], name, { type: 'audio/flac' })
+  const flac = (name: string) => new File(['fLaC-bytes'], name, { type: 'audio/flac' })
   const mixer = () => screen.findByRole('region', { name: 'Mixer' })
   const trackLabels = () =>
     within(screen.getByRole('region', { name: 'Mixer' }))

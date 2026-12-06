@@ -47,6 +47,7 @@ function page(routes: Routes = {}, at = '/projects/new') {
     'POST /api/recordings': presigned,
     'POST /api/recordings/rec1/confirm': confirmed,
     'POST /api/projects': envelope(201, 'Project created', PROJECT),
+    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
     ...routes,
   })
 }
@@ -54,7 +55,7 @@ function page(routes: Routes = {}, at = '/projects/new') {
 const tag = (list: 'Genres' | 'Moods', name: string) =>
   within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
 
-const mp3 = () => new File(['mp3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
+const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -176,7 +177,9 @@ describe('Start a project', () => {
     }
     const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
     const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
-    await user.upload(await screen.findByLabelText('Choose an audio file'), new File([new Uint8Array(moov)], 'porch.m4a', { type: 'audio/mp4' }))
+    // A real .m4a starts with an ftyp box; the content check looks for it.
+    const ftyp = box('ftyp', [...'M4A '].map((c) => c.charCodeAt(0)), [0, 0, 0, 0])
+    await user.upload(await screen.findByLabelText('Choose an audio file'), new File([new Uint8Array([...ftyp, ...moov])], 'porch.m4a', { type: 'audio/mp4' }))
     await screen.findByText(/porch\.m4a/)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.type(await screen.findByLabelText('Title'), 'Night Bus')
@@ -326,6 +329,21 @@ describe('Start a project', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects')).toHaveLength(2)
+  })
+
+  it('says when the daily publish limit is reached, before uploading anything', async () => {
+    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'
+    const { fetch } = page({ 'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }) })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(limit)
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect(FakeXHR.instances).toHaveLength(0)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)
   })
 
   it('retries the upload when S3 refuses it', async () => {

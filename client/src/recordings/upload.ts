@@ -2,8 +2,9 @@
 // straight to S3 with progress, then confirm with the measured duration.
 // Each step can be resumed: a failed confirm retries confirm alone.
 import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { ApiError, confirmUpload, createUpload } from '../api/client.ts'
+import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { audioContextClass } from './playback.ts'
 import { toDurationMs, type Take } from './recorder.ts'
@@ -12,6 +13,7 @@ export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead
 export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
 export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
 export const EMPTY_FILE = 'That file is empty. Pick another one.'
+export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
 export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
 export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
 const METADATA_TIMEOUT_MS = 4_000
@@ -23,11 +25,23 @@ function uploadTimeoutMs(bytes: number): number {
   return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
 }
 
-/** A message to show, or null when the file may be uploaded. */
-export function checkAudioFile(file: { type: string; size: number }): string | null {
+/**
+ * A message to show, or null when the file may be uploaded. The contents are
+ * checked too, so a text file renamed `.wav` is refused; the server checks
+ * the stored file the same way.
+ */
+export async function checkAudioFile(file: Blob): Promise<string | null> {
   if (!file.type.startsWith('audio/')) return NOT_AUDIO
   if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
   if (file.size < 1) return EMPTY_FILE
+  let head: Uint8Array
+  try {
+    head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  } catch {
+    // For example a file moved or deleted after it was picked.
+    return UNREADABLE
+  }
+  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
   return null
 }
 
@@ -146,6 +160,20 @@ export function postToS3(
   })
 }
 
+/**
+ * The server's daily-limit message when no new project or version can be
+ * published today, else null. Asked before a long upload, so the wait is
+ * known straight away. A failed check answers null: publishing still enforces it.
+ */
+export async function publishLimitMessage(): Promise<string | null> {
+  try {
+    const allowance = await getPublishAllowance()
+    return allowance.remaining > 0 ? null : allowance.message
+  } catch {
+    return null
+  }
+}
+
 /** Where saveTake starts: from scratch, or at confirm for an uploaded take. */
 export type SaveFrom = { step: 'upload' } | { step: 'confirm'; recordingId: string }
 
@@ -200,8 +228,11 @@ export async function saveTake(take: Take & { name?: string }, from: SaveFrom, d
   } catch (err) {
     const confirm: SaveFrom = { step: 'confirm', recordingId }
     if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
-    // A rejected upload cannot be confirmed again; start over with a new one.
-    if (err instanceof ApiError && err.status === 422) throw new SaveError(err.message, { step: 'upload' })
+    // A rejected upload cannot be confirmed again, and one left unconfirmed
+    // too long has been cleaned up (404); start over with a new one.
+    if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
+      throw new SaveError(err.message, { step: 'upload' })
+    }
     throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
   }
 }

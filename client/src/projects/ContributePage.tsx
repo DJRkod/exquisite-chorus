@@ -20,7 +20,15 @@ import Mixer from '../components/Mixer.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
-import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  publishLimitMessage,
+  SaveError,
+  saveTake,
+  SESSION_EXPIRED,
+  type SaveFrom,
+} from '../recordings/upload.ts'
 import { uploadType } from '../recordings/uploadType.ts'
 import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
@@ -90,6 +98,9 @@ export default function ContributePage() {
   const recordingId = useRef<string | null>(null)
   // Where the upload resumes after a failure (see saveTake).
   const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
+  // Set before the first await of a send, so a second click in the same
+  // frame (before `busy` re-renders) can't start a second upload and version.
+  const sending = useRef(false)
   const sentHeading = useRef<HTMLHeadingElement>(null)
   const mounted = useRef(true)
 
@@ -228,7 +239,7 @@ export default function ContributePage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const problem = checkAudioFile(file)
+    const problem = await checkAudioFile(file)
     if (problem) {
       setFileNotice(problem)
       return
@@ -271,14 +282,28 @@ export default function ContributePage() {
   }
 
   async function handleSend() {
-    if (!mix || chosen.length === 0 || busy) return
+    if (!mix || chosen.length === 0 || busy || sending.current) return
+    sending.current = true
+    try {
+      await sendOnce(mix)
+    } finally {
+      sending.current = false
+    }
+  }
 
+  async function sendOnce(picked: Mix) {
     let recording = recordingId.current
     if (!recording) {
       const from = resumeFrom.current
       setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
+      const limit = from.step === 'upload' ? await publishLimitMessage() : null
+      if (!mounted.current) return
+      if (limit) {
+        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })
+        return
+      }
       try {
-        const saved = await saveTake(mix, from, {
+        const saved = await saveTake(picked, from, {
           onProgress: (percent) => mounted.current && setSend({ phase: 'uploading', percent }),
           onFinalizing: () => mounted.current && setSend({ phase: 'finalizing' }),
         })

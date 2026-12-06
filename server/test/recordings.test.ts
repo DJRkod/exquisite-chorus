@@ -1,6 +1,7 @@
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   NoSuchKey,
   NotFound,
@@ -13,13 +14,17 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
+import { USAGE_WINDOW_MS } from '../src/limits/usage.model.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
+import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
+import { s3Storage } from '../src/storage/s3.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
 const MAX_BYTES = 100 * 1024 * 1024
+const HOUR = 60 * 60 * 1000
 const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: REGION })
 
 // Fake credentials: presigning is pure local crypto, and every command sent
@@ -51,8 +56,20 @@ function decodePolicy(fields: Record<string, string>) {
   }
 }
 
-function mockStoredObject(size: number, contentType: string) {
-  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })
+/** A minimal hand-built MP4 (M4A) header, the start of a stored audio object. */
+const M4A_HEAD = Uint8Array.from([0, 0, 0, 0x20, ...Buffer.from('ftypM4A '), 0, 0, 0, 0])
+
+/** Answers GetObject with `head` as the object's first bytes. */
+function mockHead(head: Uint8Array | string) {
+  const bytes = typeof head === 'string' ? new TextEncoder().encode(head) : head
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => bytes } } as never)
+}
+
+const ETAG = '"5d41402abc4b2a76b9719d911017c592"'
+
+function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
+  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType, ETag: ETAG })
+  mockHead(head)
   s3Mock.on(CopyObjectCommand).resolves({})
   s3Mock.on(DeleteObjectCommand).resolves({})
 }
@@ -106,6 +123,8 @@ describe('POST /api/recordings (presign)', () => {
 
     const doc = await Recording.findById(recordingId)
     expect(doc?.status).toBe('pending')
+    expect(doc!.sweepAt!.getTime() - Date.now()).toBeGreaterThan(HOUR - 60_000)
+    expect(doc!.sweepAt!.getTime() - Date.now()).toBeLessThanOrEqual(HOUR)
     expect(doc?.pendingKey).toBe(fields.key)
     expect(String(doc?.owner)).toBe(userId)
     expect(doc?.key).toBeUndefined()
@@ -176,15 +195,22 @@ describe('POST /api/recordings/:id/confirm', () => {
       Bucket: BUCKET,
       Key: audioKey,
       CopySource: `${BUCKET}/${pendingKey}`,
+      CopySourceIfMatch: ETAG,
     })
 
     const del = s3Mock.commandCalls(DeleteObjectCommand)
     expect(del).toHaveLength(1)
     expect(del[0].args[0].input).toEqual({ Bucket: BUCKET, Key: pendingKey })
 
-    // Order: head, copy, delete.
+    // Order: head, read the first bytes, copy, delete.
     const order = s3Mock.calls().map((call) => call.args[0].constructor.name)
-    expect(order).toEqual(['HeadObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])
+    expect(order).toEqual(['HeadObjectCommand', 'GetObjectCommand', 'CopyObjectCommand', 'DeleteObjectCommand'])
+    expect(s3Mock.commandCalls(GetObjectCommand)[0].args[0].input).toEqual({
+      Bucket: BUCKET,
+      Key: pendingKey,
+      Range: 'bytes=0-4095',
+      IfMatch: ETAG,
+    })
 
     const doc = await Recording.findById(id)
     expect(doc?.status).toBe('ready')
@@ -246,6 +272,7 @@ describe('POST /api/recordings/:id/confirm', () => {
     const { agent } = await signedIn(makeApp())
     const { id } = await presign(agent)
     s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 1000, ContentType: 'audio/mp4' })
+    mockHead(M4A_HEAD)
     s3Mock
       .on(CopyObjectCommand)
       .rejects(new NoSuchKey({ $metadata: { httpStatusCode: 404 }, message: 'NoSuchKey' }))
@@ -272,6 +299,69 @@ describe('POST /api/recordings/:id/confirm', () => {
     const del = s3Mock.commandCalls(DeleteObjectCommand)
     expect(del).toHaveLength(1)
     expect(del[0].args[0].input).toEqual({ Bucket: BUCKET, Key: pendingKey })
+  })
+
+  it('rejects an audio-typed object whose contents are text: 422, rejected, deleted, never promoted', async () => {
+    const { agent, userId } = await signedIn(makeApp())
+    const { id, pendingKey } = await presign(agent, 'audio/wav', 25)
+    mockStoredObject(25, 'audio/wav', 'hello, this is not audio')
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(422)
+    expect(res.body.message).toBe('Upload must be an audio file from 1 byte to 100 MB')
+    const doc = await Recording.findById(id)
+    expect(doc?.status).toBe('rejected')
+    expect(doc?.key).toBeUndefined()
+    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)
+    expect(s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input)).toEqual([
+      { Bucket: BUCKET, Key: pendingKey },
+    ])
+    expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(`audio/${userId}/`)
+
+    const publish = await agent.post('/api/projects').send({ title: 'Not audio', needs: ['Bass'], recordingId: id })
+    expect(publish.status).toBe(409)
+    expect(await Contribution.countDocuments()).toBe(0)
+  })
+
+  it('stores the sniffed format on a confirmed recording but never sends it', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent, 'audio/webm;codecs=opus', 1000)
+    mockStoredObject(1000, 'audio/webm;codecs=opus', Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(200)
+    expect(res.body.data.status).toBe('ready')
+    expect(res.body.data).not.toHaveProperty('format')
+    expect((await Recording.findById(id))?.format).toBe('webm')
+  })
+
+  it('rejects an upload posted again between the check and the copy, never publishing unchecked bytes', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    // S3 refuses the copy because the pending object is no longer the version that was checked.
+    s3Mock
+      .on(CopyObjectCommand)
+      .rejects(Object.assign(new Error('PreconditionFailed'), { name: 'PreconditionFailed', $metadata: { httpStatusCode: 412 } }))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(422)
+    const doc = await Recording.findById(id)
+    expect(doc?.status).toBe('rejected')
+    expect(doc?.key).toBeUndefined()
+  })
+
+  it('returns 409 and leaves the recording pending when the first-bytes read finds no object', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    s3Mock.on(GetObjectCommand).rejects(new NoSuchKey({ $metadata: { httpStatusCode: 404 }, message: 'NoSuchKey' }))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('The upload has not reached storage yet')
+    expect((await Recording.findById(id))?.status).toBe('pending')
+    expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(0)
   })
 
   it('returns 422 again for a rejected recording without touching S3', async () => {
@@ -805,5 +895,118 @@ describe('without a configured bucket', () => {
     expect(res.body).toEqual({ message: 'Audio storage is not configured', data: null })
     expect((await agent.get('/api/recordings')).status).toBe(503)
     expect(await Recording.countDocuments()).toBe(0)
+  })
+})
+
+describe('the leftover sweep', () => {
+  const storage = s3Storage(s3, BUCKET)
+  const past = () => new Date(Date.now() - 1000)
+
+  /** A recording as the API leaves it, made directly so no upload request starts a sweep of its own. */
+  async function recording(status: 'pending' | 'rejected' | 'ready', fields: Record<string, unknown> = {}) {
+    const owner = new mongoose.Types.ObjectId()
+    const uuid = crypto.randomUUID()
+    return Recording.create({
+      owner,
+      status,
+      pendingKey: `pending/${owner}/${uuid}`,
+      ...(status === 'ready' ? { key: `audio/${owner}/${uuid}` } : {}),
+      contentType: 'audio/wav',
+      sweepAt: past(),
+      ...fields,
+    })
+  }
+
+  const deletedKeys = () => s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
+
+  beforeEach(() => {
+    s3Mock.on(DeleteObjectCommand).resolves({})
+  })
+
+  it('removes a pending recording past its time: its pending object and its document', async () => {
+    const rec = await recording('pending')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a rejected recording past its time', async () => {
+    const rec = await recording('rejected')
+    await sweepRecordings(storage)
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a ready recording no version uses: its pending key, its audio and its document', async () => {
+    const rec = await recording('ready')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('finishes an owner delete that failed and left the recording hidden', async () => {
+    const rec = await recording('ready', { status: 'deleting' })
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('keeps an attached recording and its audio, deleting only a form posted again after confirm', async () => {
+    const rec = await recording('ready', { project: new mongoose.Types.ObjectId() })
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    const kept = await Recording.findById(rec._id).lean()
+    expect(kept).toMatchObject({ status: 'ready', key: rec.key })
+    expect(kept?.sweepAt).toBeUndefined()
+  })
+
+  it('leaves a recording before its time, and one made before the sweep existed', async () => {
+    const early = await recording('ready', { sweepAt: new Date(Date.now() + HOUR) })
+    const older = await recording('pending', { sweepAt: undefined })
+    await sweepRecordings(storage)
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    expect(await Recording.countDocuments({ _id: { $in: [early._id, older._id] } })).toBe(2)
+  })
+
+  it('deletes no audio when a project claims the recording between the sweep reading and marking it', async () => {
+    const rec = await recording('ready')
+    const project = new mongoose.Types.ObjectId()
+    const original = Recording.updateOne.bind(Recording)
+    vi.spyOn(Recording, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      Recording.collection
+        .updateOne({ _id: rec._id }, { $set: { project } })
+        .then(() => original(...args))) as unknown as typeof Recording.updateOne)
+
+    await sweepRecordings(storage)
+    expect(deletedKeys()).not.toContain(rec.key)
+    expect(await Recording.findById(rec._id).lean()).toMatchObject({ status: 'ready', project })
+  })
+
+  it('logs an S3 failure without failing the upload request, and retries on a later sweep', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rec = await recording('pending')
+    s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 hiccup'))
+    const { agent } = await signedIn(makeApp())
+
+    await agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 1000 }).expect(201)
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining(String(rec._id)), expect.any(Error)))
+    expect(await Recording.findById(rec._id)).not.toBeNull()
+
+    s3Mock.on(DeleteObjectCommand).resolves({})
+    await sweepRecordings(storage)
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('keeps an unused recording past the daily publish window, so a refused publish can retry it', () => {
+    expect(SWEEP_UNUSED_MS).toBeGreaterThan(USAGE_WINDOW_MS)
+  })
+
+  it('gives confirmed recordings 48 hours before the sweep looks at them', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    const sweepAt = (await Recording.findById(id))!.sweepAt!.getTime()
+    expect(sweepAt - Date.now()).toBeGreaterThan(48 * HOUR - 60_000)
+    expect(sweepAt - Date.now()).toBeLessThanOrEqual(48 * HOUR)
   })
 })

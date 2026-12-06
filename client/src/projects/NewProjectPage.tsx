@@ -22,7 +22,15 @@ import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
-import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  publishLimitMessage,
+  SaveError,
+  saveTake,
+  SESSION_EXPIRED,
+  type SaveFrom,
+} from '../recordings/upload.ts'
 import { uploadType } from '../recordings/uploadType.ts'
 import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
@@ -248,7 +256,7 @@ export default function NewProjectPage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const problem = checkAudioFile(file)
+    const problem = await checkAudioFile(file)
     if (problem) {
       setTrackNotice(problem)
       return
@@ -302,6 +310,12 @@ export default function NewProjectPage() {
     if (!id) {
       const from = resumeFrom.current
       setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
+      const limit = from.step === 'upload' ? await publishLimitMessage() : null
+      if (!mounted.current) return
+      if (limit) {
+        setPublish({ phase: 'error', message: limit, sessionExpired: false })
+        return
+      }
       try {
         const saved = await saveTake(picked, from, {
           onProgress: (percent) => mounted.current && setPublish({ phase: 'uploading', percent }),
