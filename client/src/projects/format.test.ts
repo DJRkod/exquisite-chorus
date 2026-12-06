@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
-import { projectTagList, projectTags, withNote } from './format.ts'
+import { levelText, projectTagList, projectTags, withNote } from './format.ts'
 
 const base: ProjectDto = {
   id: 'p1',
@@ -49,5 +49,16 @@ describe('projectTags', () => {
 
   it('is null for a project with no tags', () => {
     expect(projectTags({ ...base, bpm: null, musicalKey: null, genre: null, mood: null })).toBeNull()
+  })
+})
+
+describe('levelText', () => {
+  it('shows a stated level by its step name', () => {
+    expect(levelText('Lightly Corrected')).toBe('Lightly Corrected')
+  })
+
+  it('shows a level left unset, or missing from an older version, as Not stated', () => {
+    expect(levelText(null)).toBe('Not stated')
+    expect(levelText(undefined)).toBe('Not stated')
   })
 })

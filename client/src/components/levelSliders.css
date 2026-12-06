@@ -1,0 +1,62 @@
+/* The contribution level sliders: a label and the chosen step's name above
+   each range, the help text below. "Not stated" is muted and italic, so an
+   unset slider differs by more than color. */
+.level-sliders {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+.level-sliders legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.ls-optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.level-slider {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ls-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.ls-head label {
+  font-weight: 600;
+}
+
+.ls-value {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ls-unset {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.level-slider input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.level-slider .hint {
+  margin: 0;
+}
