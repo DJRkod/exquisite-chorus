@@ -6,6 +6,8 @@ import contextlib
 import csv
 import io
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,6 +74,36 @@ class ExporterTestCase(unittest.TestCase):
     def rows(self):
         with open(self.output, encoding="utf-8-sig", newline="") as handle:
             return list(csv.DictReader(handle))
+
+
+class MainCheckoutTest(unittest.TestCase):
+    """Commits made from a git worktree must still find raburt3's transcripts,
+    which Claude Code files under the main checkout's path."""
+
+    def git(self, *args, cwd):
+        subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+    def test_a_worktree_resolves_to_the_main_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp) / "main"
+            main.mkdir()
+            self.git("init", "-q", cwd=main)
+            self.git("-c", "user.name=t", "-c", "user.email=t@example.com",
+                     "commit", "-q", "--allow-empty", "-m", "start", cwd=main)
+            worktree = Path(tmp) / "elsewhere" / "wt"
+            self.git("worktree", "add", "-q", str(worktree), cwd=main)
+            self.assertEqual(exporter.main_checkout(worktree), main.resolve())
+            self.assertEqual(exporter.main_checkout(main), main.resolve())
+
+    def test_outside_git_the_script_folder_is_used(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(exporter.main_checkout(Path(tmp)), Path(tmp))
+
+    def test_transcripts_and_terms_come_from_the_main_checkout(self):
+        main = Path("C:/repos/Project") if sys.platform == "win32" else Path("/repos/Project")
+        with mock.patch.object(exporter, "MAIN_CHECKOUT", main):
+            self.assertEqual(exporter.transcript_dir().name, re.sub(r"[^A-Za-z0-9]", "-", str(main)))
+        self.assertEqual(exporter.REDACT_FILE.parent, exporter.MAIN_CHECKOUT)
 
 
 class ExportRowsTest(ExporterTestCase):

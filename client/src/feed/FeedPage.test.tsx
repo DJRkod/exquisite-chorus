@@ -83,6 +83,31 @@ describe('Feed', () => {
     expect(within(card('Low Tide')).getByRole('listitem')).toHaveTextContent('You play this')
   })
 
+  it('lists the needs you play first, keeping the order of the rest', async () => {
+    const band = project('p7', 'Full Band', 'Kai', { needs: ['Drums', 'Keys', 'Bass', 'Synth', 'Vocals'] })
+    feed({ [MATCHED]: envelope(200, 'OK', [band]) })
+
+    const needs = within(await screen.findByRole('article', { name: 'Full Band' })).getByRole('list', { name: 'Needs' })
+    const items = within(needs).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      '✓Bass · You play this',
+      '✓Vocals · You play this',
+      'Drums',
+      'Keys',
+      'Synth',
+    ])
+  })
+
+  it('puts a check mark on a need you play, hidden from screen readers', async () => {
+    feed()
+
+    const needs = within(await screen.findByRole('article', { name: 'Porch Chords' })).getByRole('list', { name: 'Needs' })
+    const [bass, drums] = within(needs).getAllByRole('listitem')
+    const check = within(bass).getByText('✓')
+    expect(check).toHaveAttribute('aria-hidden', 'true')
+    expect(within(drums).queryByText('✓')).not.toBeInTheDocument()
+  })
+
   it('marks a family need for someone who plays one of its instruments', async () => {
     const reed = project('p3', 'Reed Section', 'Kai', { needs: ['Woodwinds', 'Bass'] })
     renderApp('/', {

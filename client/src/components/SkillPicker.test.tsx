@@ -26,6 +26,16 @@ it('shows the groups in order, each named by its heading, with its skills in ord
   }
 })
 
+it('lists Samples in the Electronic group, after Synth and Turntables', () => {
+  render(<SkillPicker id="t" legend="Your skills" value={[]} onChange={() => {}} />)
+  const electronic = screen.getByRole('group', { name: 'Electronic' })
+  expect(within(electronic).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual([
+    'Synth',
+    'Turntables',
+    'Samples',
+  ])
+})
+
 it('shows stored skills as checked, wherever they now sit', () => {
   render(<SkillPicker id="t" legend="Your skills" value={['Strings', 'Drums']} onChange={() => {}} />)
   expect(screen.getByRole('checkbox', { name: 'Strings' })).toBeChecked()
