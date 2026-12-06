@@ -124,7 +124,7 @@ function parseContribution(body: unknown): CreateContributionRequest {
   if (baseVersion !== undefined && (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 1)) {
     throw new HttpError(400, 'baseVersion must be a positive whole number')
   }
-  const rawNeeds = field(body, 'needs')
+  // Any `needs` sent is ignored: only the owner changes needs, through PATCH.
   const rawSkillsAdded = field(body, 'skillsAdded')
   let skillsAdded: Skill[] | undefined
   if (rawSkillsAdded !== undefined) {
@@ -137,7 +137,6 @@ function parseContribution(body: unknown): CreateContributionRequest {
     ...(note ? { note } : {}),
     ...(recordingId === undefined ? {} : { recordingId }),
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
-    ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
   }
 }
@@ -220,13 +219,6 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
   const result = await Contribution.updateOne({ project: id, version }, { $set: { approved } }, { runValidators: true })
   // An identical repeated request is a success, not a missing version.
   if (result.matchedCount !== 1) throw new HttpError(404, 'Version not found')
-}
-
-/** The update for new needs and their already-filtered descriptions; no descriptions clears the field. */
-function needsUpdate(needs: Skill[], notes: Record<string, string>) {
-  return Object.keys(notes).length
-    ? { $set: { needs, needNotes: notes } }
-    : { $set: { needs }, $unset: { needNotes: 1 } }
 }
 
 export function projectsRouter(): Router {
@@ -447,10 +439,7 @@ export function projectsRouter(): Router {
       saved = true
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
-        {
-          $inc: { currentVersion: 1 },
-          ...(input.needs ? needsUpdate(input.needs, keptNotes(project.needNotes, input.needs)) : {}),
-        },
+        { $inc: { currentVersion: 1 } },
         { runValidators: true },
       )
       if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')
