@@ -365961,3 +365961,308 @@ Before the final demo, repeat the workflow in the browser against a configured d
 "f6fdfbdb-ed3c-4af4-b5fc-f7e207ca15e2:0","2026-12-06T22:17:56.044Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," docs/api.md | 9 ++++++++-
  1 file changed, 8 insertions(+), 1 deletion(-)"
 "089de061-3c72-4104-85a3-4a9ef5f2283d:0","2026-12-06T22:18:02.673Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\nfeat(server): daily upload and publish limits per account\n\nEach account may make 50 upload requests and publish 20 new projects or\nversions per rolling 24 hours. Counts live in a small usage collection with\na TTL index, so a deploy doesn't reset them. Over a limit the API answers\n429 with a message naming the wait and a Retry-After header. A publish that\nfails for another reason gives its slot back.\n\nGET /api/limits/publish reports the publishes left without using one, so\nthe pages can warn before a long upload.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""server/src/http.ts server/src/app.ts server/src/limits/usage.model.ts server/src/limits/dailyLimit.ts server/src/limits/routes.ts server/src/recordings/routes.ts server/src/projects/routes.ts server/test/limits.test.ts shared/src/limits.ts shared/src/index.ts docs/api.md\""; git add $F && git commit -q -F \""$M\"" -- $F && git log --oneline -1 && git status --short""}"
+"22365c57-d5eb-4cc8-a976-78fb057dd5d1:0","2026-12-06T22:18:16.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","--- a/docs/api.md
++++ b/docs/api.md
+-- IDs are strings containing 24 hexadecimal characters. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
++- Text limits (titles, display names, descriptions, notes) count characters as a person sees them, using `@exquisite-chorus/shared/text`: an emoji, a flag or an accented letter is one character, however many UTF-16 units it takes. Text is trimmed, a
++- IDs are strings containing 24 hexadecimal characters. A malformed project ID in a path returns 400 `Invalid project id`; the client shows it as a missing project, like a 404. Dates are ISO 8601 strings. Missing optional metadata is returned as `nu
+-Signup accepts `email`, `password` (8–128 characters), `displayName` and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
++Signup accepts `email`, `password` (8–128 characters), `displayName` (1–50 characters) and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+-Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published ve
++Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published ve
+-| 409 | Refresh after a concurrent write, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
++| 409 | Offer to send again after a same-moment version, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
+--- a/docs/friends-api.md
++++ b/docs/friends-api.md
+-| GET | `/api/users?search=Bob` | 200, `MusicianDto[]` | Case- and accent-insensitive literal display-name substring (""zoe"" finds ""Zoë"" and the reverse), excludes self; first 25 results sorted by name/id. Search must be 1–50 trimmed characters. |
++| GET | `/api/users?search=Bob` | 200, `MusicianDto[]` | Case- and accent-insensitive literal display-name substring (""zoe"" finds ""Zoë"" and the reverse), excludes self; first 25 results sorted by name/id. Search must be 1–50 trimmed characters, c
+ 3 files changed, 151 insertions(+), 5 deletions(-)"
+"8d26fb3a-b315-4591-a205-f9177e953fe2:0","2026-12-06T22:18:16.846Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Implementation done. Reading the shipping workflow reference."
+"5536cbcf-9004-426d-8d6c-3a7aa2fe5bbd:0","2026-12-06T22:18:17.441Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cat \""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-work/references/shipping-workflow.md\""""}"
+"943e0a54-be4f-4954-b6bf-48bbf75e4f7e:0","2026-12-06T22:18:17.542Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Shipping Workflow
+
+This file contains the shipping workflow (Phase 3-4). It is loaded when all Phase 2 tasks are complete and execution transitions to quality check.
+
+## Phase 3: Quality Check
+
+1. **Run Core Quality Checks**
+
+   Run the project's full test suite and its configured lint command on the finished change before simplification and review.
+
+2. **Simplify** (conditional; separate from code review)
+
+   Before code review, apply the project’s simplification threshold when one is specified. Otherwise invoke **`ce-simplify-code`** with `mode:pipeline` at **>=30 substantive changed code lines**. Count human-authored code, not total diff lines. Skip when the diff is purely mechanical (formatting, dependency bumps, lint-only fixes, generated artifacts) or when substantive code stays under the threshold even though the total diff is larger.
+
+   This step refines reuse, quality, and efficiency on the **current diff** so any later review sees cleaner code. It is not a substitute for code review.
+
+   Pass `plan:<path>` or a scope hint when the plan or user narrowed what changed, and `proof-test:<path>` for each test the evidence record names as proving the work. If the skill is unavailable on the harness, skip or do a brief manual pass for obvious duplicate/dead code — code review (step 3) still runs regardless.
+
+3. **Code Review**
+
+   Review the diff with **`ce-code-review`**, the plugin's portable review skill, as the single path. It sizes itself. Do not classify lite versus full; pass `depth:full` only when the plan, the task, or the user explicitly asked for a deep review. There is no harness-specific review detection. It behaves identically on every harness. A host catalog entry named `review` is not this step.
+
+   **Completion gate (standalone shipping).** Shipping is **not done** until exactly one of: (1) a **completed review receipt** from an actual `ce-code-review` invocation — `mode:agent` JSON with **`status: complete`** plus `artifact_path` or `run_id`, or default-mode markdown containing Actionable Findings, Coverage, and Verdict — or (2) an **explicit skip phrase** in the shipping summary: `Code review: skipped (mechanical diff)`, `Code review: skipped (ce-code-review unavailable)`, or (interactive only) `Code review: harness-native fallback`, each with a one-line reason. Silent omit is invalid. Do **not** accept `status: failed`, `degraded`, or `skipped` as a completed receipt even when `artifact_path`/`run_id` is present; treat those as review unavailable and follow the unavailable path below. **Never substitute** mental self-review, ""external / prior findings already applied,"" or ad-hoc skimming. A host review command alone is **not** a substitute when `ce-code-review` can load; it only counts after the unavailable path below, via the `harness-native fallback` phrase.
+
+   **Skip dedicated review only for a purely mechanical diff**: formatting, dependency-version bumps, lint-only fixes, generated artifacts (the same class step 2 skips for simplify), including multi-file mechanical-only diffs (e.g. package + lockfile, formatter across files). **Not mechanical:** behavior-bearing edits (single- or multi-file), control-flow / error-class / tests-for-behavior changes, or applying external or prior review findings. Note the exact skip phrase above. Everything else gets reviewed.
+
+   **Review is not fix — two steps:**
+
+   **3a. Review (read-only).** Invoke `ce-code-review` through the host's normal skill-invocation mechanism with `mode:agent` (add `plan:<path>` when known, plus `plan_group:<label>` when the diff builds one PR group of a multi-PR plan; `base:<ref>` when the diff base is resolved). Skill invocation means loading the cataloged skill definition and following it through that mechanism; `ce-code-review` does not require a separate executable, runner, or binary. Pass **`depth:full`** when the plan, the task, or the user explicitly asked for a full / deep / thorough review; that is the one escalation signal `ce-code-review` cannot infer from the diff alone. Do not pass `mode:autofix`. Parse the JSON and retain the receipt only when `status` is `complete` (plus `artifact_path` / `run_id`).
+
+   **3b. Apply fixes (the caller applies them, not `ce-code-review`).** When the completed receipt has no actionable findings, record that and go straight to the Residual Work Gate. Otherwise load `references/review-findings-followup.md`: check findings against the evidence and agreed scope, then apply justified fixes inline or in subagent batches grouped by file, as that reference decides. The orchestrator merges, tests, and commits. Then proceed to the Residual Work Gate.
+
+   **If the top-level `ce-code-review` attempt cannot produce a completed receipt:** Preserve the review requirement by entering this branch only when the cataloged skill definition fails to load, or an attempted top-level invocation has terminated without a usable completed receipt and no recovery re
+[... truncated, 14064 characters total]"
+"9fcf69ac-8462-4b12-9001-8919849d5f08:0","2026-12-06T22:18:18.295Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Full suites already pass; running them once more on the finished tree, then simplify."
+"b5c60646-d185-45e3-9dda-ea77b8f07132:0","2026-12-06T22:18:19.691Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && npm test 2>&1 | grep -E \""Test Files|Tests \"" ; npm run lint 2>&1 | grep -E \""Found|warning|error\"" | head -3""}"
+"2ff749c0-9c04-4f6e-8311-4be1ffb78aa8:0","2026-12-06T22:18:26.394Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 20577 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+1f21d9d feat(server): daily upload and publish limits per account
+MM llm_logs_raburt3.csv"
+"0db5befd-cade-4b4a-9764-f1ad2972f760:0","2026-12-06T22:18:36.141Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  245 passed (245)
+ 8 files changed, 1358 insertions(+), 1 deletion(-)
+MM llm_logs_raburt3.csv"
+"9d6511d6-4d5a-4cc2-afad-3f3ecfe4dee7:0","2026-12-06T22:18:36.916Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now U6 docs."
+"983138b7-5a54-4559-bebc-69f39d0c4698:0","2026-12-06T22:18:38.412Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; grep -n \""matchedVersions\\|contentType\\|^#\\|codecs\"" docs/api.md | head -60; grep -n \""^\\*\\*\\|^#\\|^- \\*\\*\"" CONCEPTS.md | head -40""}"
+"113ed3fb-86e9-4115-97e1-faa15a181507:0","2026-12-06T22:18:38.558Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1:# Exquisite Chorus API integration guide
+5:## Common conventions
+12:## Endpoint reference
+39:### Authentication and picker options
+47:### Audio upload (before project or contribution submission)
+49:1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).
+57:### Create a project
+77:`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`, and on the matched feed only `matchedVersions`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
+81:### Browse and filter projects
+87:| `matched=true` | Open projects where any version needs at least one of the session user's skills, excluding their own projects. Each project carries `matchedVersions`: the published version numbers, ascending, whose needs fit the user's skills (instrument families count), or `[]` for a project with no versions |
+97:### Open a project and show version history
+103:### Submit a contribution
+122:### Contribution levels
+134:### Approve or unapprove a version
+138:### Version needs
+146:### Edit, close or reopen
+150:## Error handling
+165:## Integration checks
+1:# Concepts
+5:## Recordings and projects
+7:### Recording
+12:### Project
+17:### Version
+23:### Need
+26:### Element
+29:### Mixer
+32:### Version tree
+35:## Flagged ambiguities"
+"4f052edf-9d8a-4764-b0f3-e58a5ab851a2:0","2026-12-06T22:18:40.605Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; sed -n 45,56p docs/api.md; sed -n 77,102p docs/api.md; sed -n 1,40p CONCEPTS.md""}"
+"8486d96c-83d9-4bcd-976a-7b71e4b100a8:0","2026-12-06T22:18:40.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","`GET /api/tags` returns `skills`, `genres`, `moods`, `musicalKeys`, `bpmMin` and `bpmMax`. Use these values in pickers instead of guessing spelling. Alternatively import the runtime vocabulary from `@exquisite-chorus/shared/vocabulary`.
+
+### Audio upload (before project or contribution submission)
+
+1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).
+2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes.
+3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ ""durationMs"": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: ""ready""`.
+4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user.
+5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 ""Recording not found"", the same as for a recording that does not exist.
+6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
+7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 ""Used in a project"". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
+
+`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`, and on the matched feed only `matchedVersions`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
+
+The project's `needs` is a summary the server keeps: everything any published version still needs, in vocabulary order, empty when no version needs anything. `needNotes` describes its Other entries as the lowest-numbered version describes them. No request sets the summary directly; it follows each version's needs (see Version needs below).
+
+### Browse and filter projects
+
+`GET /api/projects` returns up to 50 open projects, most recently updated first. There is no pagination in this implementation. Supported filters (combine using `URLSearchParams`):
+
+| Parameter | Meaning |
+| --- | --- |
+| `matched=true` | Open projects where any version needs at least one of the session user's skills, excluding their own projects. Each project carries `matchedVersions`: the published version numbers, ascending, whose needs fit the user's skills (instrument families count), or `[]` for a project with no versions |
+| `mine=true` | The session user's own projects, including closed ones |
+| `genre` | One genre from vocabulary; matches projects whose `genres` include it |
+| `mood` | One mood from vocabulary; matches projects whose `moods` include it |
+| `musicalKey` | Exact key from vocabulary |
+| `bpm` | Exact integer BPM |
+| `need` | One requested skill; when matched is true, both conditions must hold |
+
+`mine` and `matched` cannot both be true. Boolean values must be `true` or `false`. For example, `/api/projects?matched=true&genre=Rock&need=Drums`.
+
+### Open a project and show version history
+
+`GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.
+
+Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contribut
+[... truncated, 9230 characters total]"
+"921a1010-470c-4d41-90c0-ebe1fe8ecd3a:0","2026-12-06T22:18:41.777Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && grep -n \""  it(\"" projects/ContributePage.test.tsx | sed -n 1,60p; grep -n \""  it(\\|describe(\"" projects/NewProjectPage.test.tsx | head -50""}"
+"a9adf01e-88c2-404b-af5e-c546ee446bc0:0","2026-12-06T22:18:41.957Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","120:  it('asks for the whole mix, built on the chosen version', async () => {
+129:  it('offers the base version’s needs and the user’s other skills, preselecting the needs they play', async () => {
+139:  it('preselects a cellist’s Other Strings without showing their description', async () => {
+150:  it('preselects your instrument when it belongs to a family the project needs', async () => {
+162:  it('preselects the family you play when the project asks for one of its instruments', async () => {
+172:  it('preselects nothing when none of your skills fits, and still lets you pick a part', async () => {
+181:  it('keeps Send unavailable until a file and at least one skill are chosen, and says what is missing', async () => {
+215:  it('uploads the mix, then sends the contribution on the chosen version', async () => {
+243:  it('leaves the note out when it is blank, and opens the new version from the confirmation', async () => {
+261:  it('sends the contribution levels that were set and leaves out the one that was not', async () => {
+282:  it('asks before sending full AI, keeps the earlier step when declined, and sends Full once accepted', async () => {
+303:  it('locks the levels while the mix uploads', async () => {
+315:  it('retries only the contribution when it fails after the upload', async () => {
+348:  it('sends the same levels again on Retry after a failed send', async () => {
+366:  it('signs back in on the page when the session expired, then finishes sending', async () => {
+386:  it('starts over with a new upload when the file is replaced after a failed send', async () => {
+417:  it('resumes a failed upload from the step that failed when Retry is pressed', async () => {
+441:  it('says the project is closed instead of offering the upload', async () => {
+464:  it('names the missing version only when the link gives a real version number', async () => {
+514:  it('plays the base version alone until a part is picked, and says the preview uploads nothing', async () => {
+521:  it('adds a picked part as a track, and lowering it changes only its volume', async () => {
+533:  it('never makes the Your mix file a mixer track', async () => {
+541:  it('plays v2 and the picked demo part together without uploading or fetching the part', async () => {
+556:  it('replaces the part when another is picked, stopping playback', async () => {
+584:  it('starts from the base version’s needs minus the part you add', async () => {
+591:  it('lets a family member fill a family need, leaving nothing needed', async () => {
+602:  it('sends the needs you add and leaves out the ones you remove', async () => {
+614:  it('puts a filled need back when its part is unticked, but keeps your removals', async () => {
+624:  it('offers the base version’s needs, not needs only another branch has', async () => {
+633:  it('keeps the base version’s descriptions of the needs it keeps', async () => {
+647:  it('sends a description edited for the new version', async () => {
+660:  it('sends the same needs again on Retry after a failed send', async () => {
+114:describe('Start a project', () => {
+121:  it('is linked from the header navigation', async () => {
+134:  it('uploads the track, then publishes the project with the recording and every tag', async () => {
+170:  it('sends only the title and needs when every tag is left out', async () => {
+184:  it('describes a custom genre, mood and need, shows them in the review, and sends them', async () => {
+218:  it('drops a genre description when Other is unticked', async () => {
+236:  it('asks before a fifth genre and leaves it unpicked when declined', async () => {
+250:  it('needs an audio file before continuing', async () => {
+263:  it('requires a title and at least one need, and checks the BPM range', async () => {
+278:  it('keeps the details when going back and forth between steps', async () => {
+291:  it('retries only the project creation when it fails after the upload', async () => {
+310:  it('retries the upload when S3 refuses it', async () => {
+328:  it('signs back in on the page when the session expired, then finishes publishing', async () => {
+348:  it('sends the contribution levels that were set, and shows them in the review', async () => {
+368:  it('keeps the contribution levels when going back from review, and clears them for the next project', async () => {
+385:  it('starts over with an empty form after publishing', async () => {
+400:describe('Start a project across history, refresh and leaving', () => {
+407:  it('walks the steps with browser Back and Forward, keeping the file and the details', async () => {
+423:  it('goes from review back to the details with every field kept', async () => {
+439:  it('opens on the first step when a later step has nothing to show', async () => {
+447:  it('stays on the details with the error when going Forward to review with a cleared title', async () => {
+462:  it('steps back with the on-page buttons without leaving extra history', async () => {
+481:  it('shows an empty first 
+[... truncated, 6504 characters total]"
+"dc85b37c-df62-407f-9089-ff0b4c719162:0","2026-12-06T22:18:44.652Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && sed -n 303,348p projects/ContributePage.test.tsx; sed -n 697,742p projects/NewProjectPage.test.tsx; sed -n 80,113p projects/NewProjectPage.test.tsx""}"
+"5ca1ce89-0d5e-4bfc-b207-0d4da3fe2c81:0","2026-12-06T22:18:44.805Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  it('locks the levels while the mix uploads', async () => {
+    page({ 'POST /api/recordings': () => new Promise(() => {}) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
+    for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Your version will need' })).getByRole('checkbox', { name: 'Drums' })).toBeDisabled()
+  })
+
+  it('retries only the contribution when it fails after the upload', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed; refresh before contributing')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it.each([
+    ['the project is closed', envelope(409, 'This project is closed')],
+    ['the base version is gone', envelope(404, 'Base version not found')],
+  ])('says so without offering Retry when %s', async (_label, reply) => {
+    page({ 'POST /api/projects/p1/contributions': reply })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent((reply.body as { message: string }).message)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('sends the same levels again on Retry after a failed send', async () => {
+describe('Publishing a new project once', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  /** Two clicks landing before React re-renders, as a fast double-click can. */
+  const doubleClick = (button: HTMLElement) =>
+    act(() => {
+      button.click()
+      button.click()
+    })
+
+  it('creates one project however fast Publish is clicked', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await doubleClick(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(1)
+  })
+
+  it('sends one more create and no new upload for a fast double Retry', async () => {
+    const { fetch, routes } = page({ 'POST /api/projects': envelope(404, 'Endpoint not found') })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByRole('alert')
+
+    routes['POST /api/projects'] = envelope(201, 'Project created', PROJECT)
+    await doubleClick(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(2)
+  })
+
+  it('still shows a publish that is running when coming back to review', async () => {
+  await user.click(tag('Moods', 'Melancholy'))
+  await user.click(tag('Moods', 'Hopeful'))
+  await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
+  await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the strumming')
+  await user.click(screen.getByRole('button', { name: 'Review' }))
+  await screen.findByRole('heading', { name: 'Check and publish' })
+}
+
+/** The value a review row shows, e.g. summaryRow('Effects') → 'Heavy'. */
+const summaryRow = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling!.textContent
+
+const FEED = 'Projects that need you'
+/** The Feed, as a page New Project can be reached from and left for. */
+const FEED_ROUTES: Routes = { 'GET /api/projects?matched=true': envelope(200, 'OK', []) }
+
+const address = () => screen.getByTestId('address')
+type Router = ReturnType<typeof renderApp>['r
+[... truncated, 5712 characters total]"
+"4308b6e3-c6b4-44da-b7e8-41e28232e5b7:0","2026-12-06T22:18:51.256Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a); s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='').write(s)\nedit('docs/api.md',[\n(\""\""\""Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).\""\""\"",\n\""\""\""Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). The stored type decides whether a version's audio counts as lossless (see Exquisite versions below). ALAC and AAC files share `audio/mp4` and `audio/x-m4a`, so when an MP4 file holds ALAC, declare it as `audio/mp4;codecs=alac`; the app's upload pages read the file to do this.\""\""\""),\n(\""\""\""`updatedAt`, and on the matched feed only `matchedVersions`.\""\""\"",\""\""\""`updatedAt`, on the matched feed only `matchedVersions`, and on every `GET /api/projects` list `exquisiteVersions`.\""\""\""),\n(\""\""\""`mine` and `matched` cannot both be true.\""\""\"",\""\""\""Every list response gives each project `exquisiteVersions`: the published version numbers, ascending, that are Exquisite right now, or `[]`. `GET /api/projects/:id` leaves it out.\n\n`mine` and `matched` cannot both be true.\""\""\""),\n(\""\""\""`skillsAdded`, `postProcessing`, `effects`, `ai`, `needs` and `needNotes`.\""\""\"",\""\""\""`skillsAdded`, `postProcessing`, `effects`, `ai`, `needs`, `needNotes` and `losslessAudio`. `losslessAudio` is present only on this list: `true` when the version's recording has a lossless declared type, `false` otherwise, including for versions with no recording.\""\""\""),\n(\""\""\""### Approve or unapprove a version\""\""\"",\""\""\""### Exquisite versions\n\nA version is Exquisite when all of these hold: its recording's declared type is lossless (`audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave`, `audio/flac`, `audio/x-flac`, `audio/aiff`, `audio/x-aiff`, or `audio/mp4` / `audio/x-m4a` with `codecs=alac`; case and spaces don't matter); its `postProcessing`, `effects` and `ai` are all stated and `ai` is `None`; and its project has a `musicalKey`, a `bpm`, at least one genre and at least one mood. Nothing is stored: the server works it out on every read, so clearing a tag removes the badge at once. Browser recordings (`audio/webm`, `audio/ogg`) never qualify. The rule is `isExquisite` in `@exquisite-chorus/shared/exquisite`; the project page runs it with `losslessAudio` and the page's current project.\n\n### Approve or unapprove a version\""\""\""),\n])\nedit('CONCEPTS.md',[\n(\""\""\""### Version tree\nThe branching history of a project's versions, shown on the project page, where each version is a child of the version it was built on.\n\""\""\"",\""\""\""### Version tree\nThe branching history of a project's versions, shown on the project page, where each version is a child of the version it was built on.\n\n### Exquisite version\nA version whose audio is a lossless upload, whose sender stated all three how-it-was-made answers with AI \""None\"", and whose project has a key, a BPM, a genre and a mood. It is worked out on every read and never stored, so it changes as soon as any of those facts does.\n\""\""\""),\n])\nEOF\ngit diff --stat""}"
+"c6be8c57-6197-4838-a774-0412150e09de:0","2026-12-06T22:18:51.793Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," CONCEPTS.md          |     3 +
+ docs/api.md          |    12 +-
+ llm_logs_raburt3.csv | 34786 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 34798 insertions(+), 3 deletions(-)"
+"8d90a57f-7c90-4e87-ac2c-6802fc2babb8:0","2026-12-06T22:18:56.318Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; cp \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project/docs/plans/2026-12-06-0653-feat-exquisite-badge-plan.md\"" docs/plans/; M=../ec-badge-msg.txt; cat > $M <<'EOF'\ndocs: describe the Exquisite rule and its API fields\n\nDocuments losslessAudio on the version list, exquisiteVersions on\nproject lists, the codecs=alac upload convention and the rule itself,\nadds Exquisite version to the glossary, and ships the plan.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""docs/api.md CONCEPTS.md docs/plans/2026-12-06-0653-feat-exquisite-badge-plan.md\""; git add $F && git commit -F $M -- $F 2>&1 | tail -1""}"
+"c5a231d0-528a-4112-bcf0-36f3c183a727:0","2026-12-06T22:19:03.174Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src\"" && node - <<'EOF'\nconst fs=require('fs');let p,s\nconst rep=(a,b)=>{ if(!s.includes(a)) throw new Error('miss '+a.slice(0,60)); s=s.replace(a,b)}\np='projects/ContributePage.test.tsx';s=fs.readFileSync(p,'utf8')\nrep(`import { fireEvent, screen, within } from '@testing-library/react'`,`import { act, fireEvent, screen, within } from '@testing-library/react'`)\nrep(`    'POST /api/projects/p1/contributions': CREATED,\n    ...routes,`,`    'POST /api/projects/p1/contributions': CREATED,\n    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),\n    ...routes,`)\nrep(`  it('retries only the contribution when it fails after the upload', async () => {`,`  it('says when the daily publish limit is reached, before uploading anything', async () => {\n    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'\n    const { fetch } = page({ 'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }) })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\\\.mp3/)\n    await user.click(send())\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(limit)\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)\n    expect(FakeXHR.instances).toHaveLength(0)\n    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)\n  })\n\n  it('still uploads when the publish limit check fails, leaving the server to decide', async () => {\n    const { fetch } = page({ 'GET /api/limits/publish': envelope(500, 'Something went wrong on the server') })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\\\.mp3/)\n    await user.click(send())\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)\n  })\n\n  it('sends one upload and one contribution however fast Send is clicked', async () => {\n    const { fetch } = page()\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\\\.mp3/)\n    // Two clicks landing before React re-renders, as a fast double-click can.\n    const button = send()\n    act(() => {\n      button.click()\n      button.click()\n    })\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(1)\n  })\n\n  it('retries only the contribution when it fails after the upload', async () => {`)\nfs.writeFileSync(p,s)\n\np='projects/NewProjectPage.test.tsx';s=fs.readFileSync(p,'utf8')\nrep(`    'POST /api/projects': envelope(201, 'Project created', PROJECT),\n    ...routes,`,`    'POST /api/projects': envelope(201, 'Project created', PROJECT),\n    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),\n    ...routes,`)\nrep(`  it('retries the upload when S3 refuses it', async () => {`,`  it('says when the daily publish limit is reached, before uploading anything', async () => {\n    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'\n    const { fetch } = page({ 'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }) })\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(limit)\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)\n    expect(FakeXHR.instances).toHaveLength(0)\n    expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)\n  })\n\n  it('retries the upload when S3 refuses it', async () => {`)\nfs.writeFileSync(p,s)\nEOF\ngrep -n \""FakeXHR.instances = \\[\\]\\|instances = \"" test/fakeMedia.ts | head; cd .. && npx vitest run src/projects/ContributePage.test.tsx src/projects/NewProjectPage.test.tsx 2>&1 | grep -E \""×|Tests |Test Files\""""}"
