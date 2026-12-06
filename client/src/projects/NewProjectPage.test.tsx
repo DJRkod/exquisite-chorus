@@ -1,11 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 import { NOT_AUDIO, SESSION_EXPIRED } from '../recordings/upload.ts'
-import { BPM_INVALID, NEEDS_REQUIRED, TITLE_REQUIRED } from './NewProjectPage.tsx'
+import { BPM_INVALID, LEAVE_PROMPT, NEEDS_REQUIRED, REPICK_NOTICE, TITLE_REQUIRED } from './NewProjectPage.tsx'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Guitar'] }
 const S3 = 'https://bucket.s3.example.com/'
@@ -88,6 +88,25 @@ async function fillDetails(user: User) {
 
 /** The value a review row shows, e.g. summaryRow('Effects') → 'Heavy'. */
 const summaryRow = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling!.textContent
+
+const FEED = 'Projects that need you'
+/** The Feed, as a page New Project can be reached from and left for. */
+const FEED_ROUTES: Routes = { 'GET /api/projects?matched=true': envelope(200, 'OK', []) }
+
+const address = () => screen.getByTestId('address')
+type Router = ReturnType<typeof renderApp>['router']
+const browserBack = (router: Router) => act(() => router.navigate(-1))
+const browserForward = (router: Router) => act(() => router.navigate(1))
+const feedLink = () => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Feed' })
+
+/** A reply held until the test lets it go. */
+function held() {
+  let release!: (reply: ReturnType<typeof envelope>) => void
+  const reply = new Promise<ReturnType<typeof envelope>>((resolve) => {
+    release = resolve
+  })
+  return { route: () => reply, release }
+}
 
 const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
   fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
@@ -375,5 +394,427 @@ describe('Start a project', () => {
     expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
     expect(screen.getByLabelText('Choose an audio file')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+})
+
+describe('Start a project across history, refresh and leaving', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it('walks the steps with browser Back and Forward, keeping the file and the details', async () => {
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    expect(address()).toHaveTextContent('/projects/new?step=details')
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+
+    await browserBack(router)
+    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
+    expect(screen.getByText(/porch\.mp3/)).toBeInTheDocument()
+
+    await browserForward(router)
+    expect(await screen.findByLabelText('Title')).toHaveValue('Night Bus')
+  })
+
+  it('goes from review back to the details with every field kept', async () => {
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    expect(address()).toHaveTextContent('/projects/new?step=review')
+
+    await browserBack(router)
+    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')
+    expect(screen.getByLabelText('BPM')).toHaveValue('92')
+    expect(tag('Genres', 'Folk')).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Bass' })).toBeChecked()
+    expect(address()).toHaveTextContent(/^\/projects\/new\?step=details$/)
+  })
+
+  it('opens on the first step when a later step has nothing to show', async () => {
+    page({}, '/projects/new?step=review')
+
+    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
+    await waitFor(() => expect(address()).toHaveTextContent(/^\/projects\/new$/))
+    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()
+  })
+
+  it('stays on the details with the error when going Forward to review with a cleared title', async () => {
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await browserBack(router)
+    await user.clear(await screen.findByLabelText('Title'))
+    await browserForward(router)
+
+    expect(await screen.findByText(TITLE_REQUIRED)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/projects\/new\?step=details$/)
+  })
+
+  it('steps back with the on-page buttons without leaving extra history', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { router } = page(FEED_ROUTES, '/')
+    const user = userEvent.setup()
+
+    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(address()).toHaveTextContent(/^\/projects\/new\?step=details$/)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(address()).toHaveTextContent(/^\/projects\/new$/)
+
+    // One more Back leaves the page, rather than repeating a step.
+    await browserBack(router)
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)
+  })
+
+  it('shows an empty first step on browser Back after publishing', async () => {
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByRole('heading', { name: 'Your project is published' })
+
+    await browserBack(router)
+    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Publish project' })).not.toBeInTheDocument()
+  })
+
+  it('restores every typed detail after a refresh and asks for the file again', async () => {
+    const first = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Wall of Sound')
+    await user.type(screen.getByLabelText('BPM'), '120')
+    await user.selectOptions(screen.getByLabelText('Key'), 'D')
+    await user.selectOptions(screen.getByLabelText('Major or minor'), 'minor')
+    await user.click(tag('Genres', 'Other'))
+    await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
+    await user.click(tag('Moods', 'Other'))
+    await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')
+    await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
+    fireEvent.change(screen.getByRole('slider', { name: 'Effects' }), { target: { value: '3' } })
+    await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the hiss')
+    first.unmount()
+    first.fetch.mockRestore()
+
+    page({}, '/projects/new?step=details')
+    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
+    await waitFor(() => expect(address()).toHaveTextContent(/^\/projects\/new$/))
+
+    await toDetails(user)
+    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toHaveValue('Wall of Sound')
+    expect(screen.getByLabelText('BPM')).toHaveValue('120')
+    expect(screen.getByLabelText('Key')).toHaveValue('D')
+    expect(screen.getByLabelText('Major or minor')).toHaveValue('minor')
+    expect(screen.getByRole('textbox', { name: 'Describe genre' })).toHaveValue('Shoegaze')
+    expect(screen.getByRole('textbox', { name: 'Describe mood' })).toHaveValue('Hazy')
+    expect(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' })).toHaveValue('oboe')
+    expect(screen.getByRole('slider', { name: 'Effects' })).toHaveAttribute('aria-valuetext', 'Heavy')
+    expect(screen.getByLabelText(/note to contributors/i)).toHaveValue('Keep the hiss')
+  })
+
+  it("does not show one user's draft to another user on the same tab", async () => {
+    const first = page()
+    const user = userEvent.setup()
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    first.unmount()
+    first.fetch.mockRestore()
+
+    page({ 'GET /api/auth/me': envelope(200, 'OK', { ...ADA, id: 'u2', email: 'grace@example.com' }) })
+    await toDetails(user)
+    expect(screen.getByLabelText('Title')).toHaveValue('')
+  })
+
+  it.each([
+    ['publishing', async (user: User) => {
+      await fillDetails(user)
+      await user.click(screen.getByRole('button', { name: 'Publish project' }))
+      await screen.findByRole('heading', { name: 'Your project is published' })
+    }],
+    ['starting over', async (user: User) => {
+      await fillDetails(user)
+      await user.click(screen.getByRole('button', { name: 'Publish project' }))
+      await user.click(await screen.findByRole('button', { name: 'Start another project' }))
+    }],
+  ])('forgets the details after %s', async (_after, finish) => {
+    const first = page()
+    const user = userEvent.setup()
+    await toDetails(user)
+    await finish(user)
+    first.unmount()
+    first.fetch.mockRestore()
+
+    page()
+    await screen.findByRole('heading', { name: 'Start a project' })
+    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()
+    await toDetails(user)
+    expect(screen.getByLabelText('Title')).toHaveValue('')
+  })
+
+  it('asks before leaving with typed details, and keeps them on Cancel', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page(FEED_ROUTES)
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(feedLink())
+    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)
+    expect(screen.getByLabelText('Title')).toHaveValue('Night Bus')
+    expect(address()).toHaveTextContent('/projects/new?step=details')
+
+    confirm.mockReturnValue(true)
+    await user.click(feedLink())
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+  })
+
+  it('brings the details back on the next visit after leaving', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page(FEED_ROUTES)
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(feedLink())
+    await screen.findByRole('heading', { name: FEED })
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))
+
+    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()
+    await toDetails(user)
+    expect(screen.getByLabelText('Title')).toHaveValue('Night Bus')
+  })
+
+  it.each([
+    ['with nothing picked or typed', async () => {}],
+    ['after publishing', async (user: User) => {
+      await toDetails(user)
+      await fillDetails(user)
+      await user.click(screen.getByRole('button', { name: 'Publish project' }))
+      await screen.findByRole('heading', { name: 'Your project is published' })
+    }],
+    ['after starting over', async (user: User) => {
+      await toDetails(user)
+      await fillDetails(user)
+      await user.click(screen.getByRole('button', { name: 'Publish project' }))
+      await user.click(await screen.findByRole('button', { name: 'Start another project' }))
+      await screen.findByRole('heading', { name: 'Start a project' })
+    }],
+  ])('leaves without asking %s', async (_when, before: (user: User) => Promise<void>) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page(FEED_ROUTES)
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: 'Start a project' })
+
+    await before(user)
+    await user.click(feedLink())
+
+    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('never asks when moving between the steps', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Back' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    await browserBack(router)
+    await browserForward(router)
+
+    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('asks when browser Back would leave with a file picked', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { router } = page(FEED_ROUTES, '/')
+    const user = userEvent.setup()
+
+    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))
+    await pickTrack(user)
+    await browserBack(router)
+
+    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)
+    expect(screen.getByText(/porch\.mp3/)).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/projects\/new$/)
+  })
+
+  it('has the browser ask before a refresh or close only while there is unsaved work', async () => {
+    page()
+    const user = userEvent.setup()
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    await screen.findByRole('heading', { name: 'Start a project' })
+    expect(unload()).toBe(false)
+    await pickTrack(user)
+    expect(unload()).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(unload()).toBe(false)
+  })
+
+  it('signs out without asking, even with unsaved work', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page({ 'POST /api/auth/logout': { status: 204 } })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/signin$/)
+    expect(confirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('Publishing a new project once', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  /** Two clicks landing before React re-renders, as a fast double-click can. */
+  const doubleClick = (button: HTMLElement) =>
+    act(() => {
+      button.click()
+      button.click()
+    })
+
+  it('creates one project however fast Publish is clicked', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await doubleClick(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(1)
+  })
+
+  it('sends one more create and no new upload for a fast double Retry', async () => {
+    const { fetch, routes } = page({ 'POST /api/projects': envelope(404, 'Endpoint not found') })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByRole('alert')
+
+    routes['POST /api/projects'] = envelope(201, 'Project created', PROJECT)
+    await doubleClick(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(2)
+  })
+
+  it('still shows a publish that is running when coming back to review', async () => {
+    const create = held()
+    const { router } = page({ 'POST /api/projects': create.route })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByText('Publishing your project…')
+
+    await browserBack(router)
+    await user.click(await screen.findByRole('button', { name: 'Review' }))
+    expect(await screen.findByText('Publishing your project…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish project' })).toBeDisabled()
+
+    await act(async () => create.release(envelope(201, 'Project created', PROJECT)))
+    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+  })
+
+  it('shows a publish that failed while away when coming back to review', async () => {
+    const create = held()
+    const { router, fetch } = page({ 'POST /api/projects': create.route })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByText('Publishing your project…')
+
+    await browserBack(router)
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await act(async () => create.release(envelope(500, 'The server had a problem')))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server had a problem')
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+  })
+})
+
+describe('BPM on a new project', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it.each(['1e', '-'])('shows the BPM error for %s', async (typed) => {
+    page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('BPM'), typed)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(screen.getByText(BPM_INVALID)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['1e2', 100],
+    [' 92 ', 92],
+  ])('reviews and sends %j as the number %d', async (typed, bpm) => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.type(screen.getByLabelText('BPM'), typed)
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByRole('heading', { name: 'Check and publish' })).toBeInTheDocument()
+    expect(summaryRow('BPM')).toBe(String(bpm))
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ bpm })
   })
 })
