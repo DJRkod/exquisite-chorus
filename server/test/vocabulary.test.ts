@@ -43,6 +43,19 @@ describe('skill list', () => {
     expect(MOODS.at(-1)).toBe('Other')
   })
 
+  it('lists every genre and mood once, the original ones first and Other last', () => {
+    expect(GENRES).toEqual([
+      'Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock',
+      'Pop', 'Soul', 'Funk', 'Blues', 'Country', 'Metal', 'Punk', 'Classical', 'Ambient', 'Reggae',
+      'Other',
+    ])
+    expect(MOODS).toEqual([
+      'Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving',
+      'Melancholy', 'Romantic', 'Epic', 'Playful', 'Tense', 'Hopeful', 'Aggressive',
+      'Other',
+    ])
+  })
+
   it('keeps every name the app shipped with, spelled the same', () => {
     for (const name of ['Vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Synth', 'Strings', 'Brass', 'Production', 'Mixing', 'Lyrics']) {
       expect(SKILLS).toContain(name)

@@ -88,12 +88,20 @@ export function matchingSkills(skills: readonly Skill[]): Skill[] {
 }
 
 /** Project genres. */
-export const GENRES = ['Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock', 'Other'] as const
+export const GENRES = [
+  'Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock',
+  'Pop', 'Soul', 'Funk', 'Blues', 'Country', 'Metal', 'Punk', 'Classical', 'Ambient', 'Reggae',
+  'Other',
+] as const
 
 export type Genre = (typeof GENRES)[number]
 
 /** Project moods. */
-export const MOODS = ['Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving', 'Other'] as const
+export const MOODS = [
+  'Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving',
+  'Melancholy', 'Romantic', 'Epic', 'Playful', 'Tense', 'Hopeful', 'Aggressive',
+  'Other',
+] as const
 
 export type Mood = (typeof MOODS)[number]
 
