@@ -4,6 +4,7 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ApiError } from '../api/client.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import { filledNotes } from '../projects/format.ts'
 import { errorMessage } from './errorMessage.ts'
@@ -26,17 +27,24 @@ export default function SignUpPage() {
   const [skills, setSkills] = useState<Skill[]>([])
   const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
   const [error, setError] = useState<string | null>(null)
+  // A taken email belongs to step 1, so it is shown (and fixed) there.
+  const [emailError, setEmailError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const emailInput = useRef<HTMLInputElement>(null)
   const firstRender = useRef(true)
 
-  // Move focus to the new step's heading so screen readers announce it.
+  // Move focus to the new step's heading so screen readers announce it, or to
+  // the email field when the step changed because that email is taken.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
       return
     }
-    heading.current?.focus()
+    if (step === 'account' && emailError) emailInput.current?.focus()
+    else heading.current?.focus()
+    // Only a step change moves focus; typing that clears the error must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
   if (status === 'loading') return <p role="status">Loading…</p>
@@ -57,8 +65,13 @@ export default function SignUpPage() {
       const notes = filledNotes(skillNotes)
       await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
     } catch (err) {
-      setError(errorMessage(err))
       setSubmitting(false)
+      if (err instanceof ApiError && err.status === 409) {
+        setEmailError(err.message)
+        setStep('account')
+      } else {
+        setError(errorMessage(err))
+      }
     }
   }
 
@@ -119,9 +132,23 @@ export default function SignUpPage() {
           type="email"
           autoComplete="email"
           required
+          ref={emailInput}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? 'signup-email-error' : undefined}
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setEmailError(null)
+          }}
         />
+        {emailError && (
+          <p className="form-error">
+            <span id="signup-email-error">{emailError}</span>{' '}
+            <Link to="/signin" state={location.state}>
+              Sign in instead
+            </Link>
+          </p>
+        )}
         <label htmlFor="signup-password">Password</label>
         <input
           id="signup-password"

@@ -63,6 +63,19 @@ describe('auth flows', () => {
 
   it('shows the server message on a failed sign-up', async () => {
     renderApp('/signup', {
+      'POST /api/auth/signup': envelope(500, 'Server error'),
+    })
+    const user = userEvent.setup()
+
+    await fillAccountStep(user, 'Ada')
+    await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error')
+  })
+
+  it('sends a taken email back to the email field, with a way to sign in', async () => {
+    renderApp('/signup', {
       'POST /api/auth/signup': envelope(409, 'An account with that email already exists'),
     })
     const user = userEvent.setup()
@@ -71,7 +84,23 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('An account with that email already exists')
+    const email = await screen.findByLabelText('Email')
+    expect(screen.getByRole('heading', { name: 'Create an account' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
+    expect(email).toHaveFocus()
+    expect(email).toHaveValue('ada@example.com')
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveAccessibleDescription('An account with that email already exists')
+    expect(screen.getByRole('link', { name: 'Sign in instead' })).toHaveAttribute('href', '/signin')
+
+    // A new address clears the message; the picked skill is still there.
+    await user.clear(email)
+    await user.type(email, 'ada2@example.com')
+    expect(email).not.toHaveAttribute('aria-invalid')
+    expect(email).not.toHaveAccessibleDescription()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('checkbox', { name: 'Vocals' })).toBeChecked()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('asks what you play before creating the account, and needs at least one skill', async () => {
