@@ -178,7 +178,7 @@ The app is one Web Service: Express serves the built client and the API from the
    | --- | --- |
    | `NODE_VERSION` | `24` |
    | `NODE_ENV` | `production` |
-   | `TRUST_PROXY` | `1` |
+   | `TRUST_PROXY` | `3` (Render puts three proxies in front of the app; see below) |
    | `APP_ORIGIN` | `https://<service>.onrender.com` |
    | `MONGODB_URI` | Atlas string from step 5.4 |
    | `SESSION_SECRET` | output of step 6.1 (32+ chars required) |
@@ -288,7 +288,7 @@ and the contribute-page mixer plays v2 with a part).
 | Upload fails with CORS error, `AccessDenied` or `SignatureDoesNotMatch` | Bucket CORS missing the exact origin (scheme, host, no trailing slash); IAM policy missing `s3:PutObject` on `<bucket>/*`; wrong `AWS_REGION`/bucket pair; file type not `audio/*` or over 100 MB. |
 | Confirm returns 403 / "access denied" instead of 404 | IAM policy missing `s3:ListBucket` on `arn:aws:s3:::<bucket>` (no `/*`). |
 | Playback or the mixer fails but upload works | CORS lacks `GET`/`HEAD` for that origin; presigned URL expired (reload). |
-| Signed in, but reload signs you out / cookie not kept | `APP_ORIGIN` not exactly `https://<service>.onrender.com`; `TRUST_PROXY` not `1` so the secure cookie is never set. |
+| Signed in, but reload signs you out / cookie not kept | `APP_ORIGIN` not exactly `https://<service>.onrender.com`; `TRUST_PROXY` unset or `false`, so the secure cookie is never set. (It should be `3` on Render: with fewer, login rate limits count by a rotating proxy address instead of by visitor.) |
 | Build fails with `tsc`/`vite: not found` | Build command lacks `--include=dev`. |
 | Deploy fails at start: "Missing required environment variables" or short `SESSION_SECRET` | Add the named variables in Render → Environment; regenerate the secret. |
 | Start fails with MongoDB timeout | Atlas Network Access lacks `0.0.0.0/0`, wrong password (URL-encode it), or user lacks `readWrite` on the database named in the URI. |

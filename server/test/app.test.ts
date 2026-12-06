@@ -59,7 +59,7 @@ describe('loadConfig', () => {
     const config = loadConfig(productionEnv)
     expect(config.nodeEnv).toBe('production')
     expect(config.appOrigins).toEqual(['https://chorus.example', 'https://www.chorus.example'])
-    expect(config.trustProxy).toBe(1)
+    expect(config.trustProxy).toBe(3)
     expect(config.s3Origin).toBe('https://chorus-audio.s3.us-east-2.amazonaws.com')
   })
 

@@ -89,7 +89,7 @@ class DeployRenderTestCase(unittest.TestCase):
         self.assertEqual(missing, [])
         values = {v["key"]: v["value"] for v in env_vars}
         self.assertEqual(values["NODE_ENV"], "production")
-        self.assertEqual(values["TRUST_PROXY"], "1")
+        self.assertEqual(values["TRUST_PROXY"], "3")
         self.assertEqual(values["NODE_VERSION"], "24")
 
     def test_env_file_values_override_defaults(self):

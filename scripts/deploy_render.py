@@ -42,7 +42,7 @@ ENV_KEYS = [
     "AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "S3_BUCKET", "NODE_VERSION",
 ]
 # Used when the env file leaves these out; all other keys are required.
-DEFAULTS = {"NODE_ENV": "production", "TRUST_PROXY": "1", "NODE_VERSION": "24"}
+DEFAULTS = {"NODE_ENV": "production", "TRUST_PROXY": "3", "NODE_VERSION": "24"}
 
 FAILED = {"build_failed", "update_failed", "canceled", "deactivated", "pre_deploy_failed"}
 
