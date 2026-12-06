@@ -5,6 +5,7 @@
 // A failed step retries from where it stopped: a confirmed recording is never
 // uploaded twice.
 import type { ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -486,7 +487,7 @@ export default function NewProjectPage() {
           <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
         </label>
       )}
-      <p className="hint">Audio files up to 20 MB.</p>
+      <p className="hint">Audio files up to {MAX_UPLOAD_MB} MB.</p>
       {preparing && <p role="status">Reading the file…</p>}
       {trackNotice && (
         <p className="form-error" role="alert">

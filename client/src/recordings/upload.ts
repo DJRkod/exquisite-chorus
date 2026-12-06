@@ -2,16 +2,15 @@
 // straight to S3 with progress, then confirm with the measured duration.
 // Each step can be resumed: a failed confirm retries confirm alone.
 import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { ApiError, confirmUpload, createUpload } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { audioContextClass } from './playback.ts'
 import { toDurationMs, type Take } from './recorder.ts'
 
-/** Matches the server's presigned POST policy (20 MB). */
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead.'
-export const TOO_LARGE = 'That file is over 20 MB. Pick a smaller one.'
-export const TAKE_TOO_LARGE = 'That recording is over 20 MB, too large to save. Record a shorter take.'
+export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
+export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
 export const EMPTY_FILE = 'That file is empty. Pick another one.'
 export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
 export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'

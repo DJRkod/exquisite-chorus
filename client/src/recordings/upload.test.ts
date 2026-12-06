@@ -3,7 +3,6 @@ import { envelope, fakeApi } from '../test/fakeApi.ts'
 import { FakeXHR } from '../test/fakeMedia.ts'
 import {
   checkAudioFile,
-  MAX_UPLOAD_BYTES,
   measureDuration,
   NOT_AUDIO,
   postToS3,
@@ -35,12 +34,14 @@ beforeEach(() => {
 })
 
 describe('checkAudioFile', () => {
-  it('rejects non-audio types and files over 20 MB', () => {
+  it('rejects non-audio types and files over 100 MB', () => {
     expect(checkAudioFile({ type: 'video/mp4', size: 100 })).toBe(NOT_AUDIO)
     expect(checkAudioFile({ type: '', size: 100 })).toBe(NOT_AUDIO)
-    expect(checkAudioFile({ type: 'audio/mpeg', size: 25 * 1024 * 1024 })).toBe(TOO_LARGE)
+    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 + 1 })).toBe(TOO_LARGE)
+    expect(TOO_LARGE).toBe('That file is over 100 MB. Pick a smaller one.')
     expect(checkAudioFile({ type: 'audio/mpeg', size: 0 })).not.toBeNull()
-    expect(checkAudioFile({ type: 'audio/mpeg', size: MAX_UPLOAD_BYTES })).toBeNull()
+    expect(checkAudioFile({ type: 'audio/mpeg', size: 100 * 1024 * 1024 })).toBeNull()
+    expect(checkAudioFile({ type: 'audio/wav', size: 25 * 1024 * 1024 })).toBeNull()
   })
 })
 

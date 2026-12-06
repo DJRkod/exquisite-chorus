@@ -15,6 +15,10 @@
     "./friends": {
       "types": "./src/friends.ts",
       "default": "./src/friends.ts"
+    },
+    "./recordings": {
+      "types": "./src/recordings.ts",
+      "default": "./src/recordings.ts"
     }
   },
   "scripts": {

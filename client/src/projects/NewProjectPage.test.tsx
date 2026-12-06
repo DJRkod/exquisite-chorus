@@ -206,6 +206,7 @@ describe('Start a project', () => {
     const user = userEvent.setup({ applyAccept: false })
 
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(screen.getByText('Audio files up to 100 MB.')).toBeInTheDocument()
     await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(NOT_AUDIO)

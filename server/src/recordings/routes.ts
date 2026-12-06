@@ -8,12 +8,13 @@ import type {
   PlaybackUrlResponse,
   RecordingDto,
 } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
 import { field, flag, HttpError, respond } from '../http.js'
-import { isMissingObject, MAX_UPLOAD_BYTES, type ObjectInfo, type Storage } from '../storage/s3.js'
+import { isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
 import { Recording, toRecordingDto, type RecordingDocument } from './recording.model.js'
 
 export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
@@ -149,7 +150,7 @@ export function recordingsRouter(storage: Storage | null): Router {
     if (!isAcceptableObject(info)) {
       await Recording.updateOne({ _id: id, owner, status: 'pending' }, { status: 'rejected' })
       await deleteQuietly(storage, pendingKey)
-      throw new HttpError(422, 'Upload must be an audio file from 1 byte to 20 MB')
+      throw new HttpError(422, `Upload must be an audio file from 1 byte to ${MAX_UPLOAD_MB} MB`)
     }
 
     try {
