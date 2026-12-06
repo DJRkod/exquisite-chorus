@@ -1,4 +1,4 @@
-import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import type { AttachmentDto, ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
 import { visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
@@ -96,4 +96,14 @@ export function versionLabel(node: VersionNode, isRoot: boolean): string {
   if (node.approved) parts.push('approved')
   if (isRoot) parts.push('the original')
   return parts.join(', ')
+}
+
+/** Why a version without an audio mix has no Play: what it carries instead. */
+export function noAudioNote(attachments: readonly Pick<AttachmentDto, 'kind'>[]): string {
+  const midi = attachments.some((a) => a.kind === 'midi')
+  const text = attachments.some((a) => a.kind === 'text')
+  if (midi && text) return 'MIDI and lyrics'
+  if (midi) return 'MIDI only'
+  if (text) return 'Lyrics only'
+  return 'No recording yet'
 }

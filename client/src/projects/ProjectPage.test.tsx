@@ -671,6 +671,117 @@ describe('ProjectPage mixer', () => {
   })
 })
 
+describe('ProjectPage files', () => {
+  /** A minimal hand-built Standard MIDI File: one track, middle C then E, a quarter note each. */
+  const MIDI = Uint8Array.from([
+    ...[0x4d, 0x54, 0x68, 0x64], 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0,
+    ...[0x4d, 0x54, 0x72, 0x6b], 0, 0, 0, 22,
+    0x00, 0x90, 60, 90, 0x83, 0x60, 0x80, 60, 0, 0x00, 0x90, 64, 90, 0x83, 0x60, 0x80, 64, 0, 0x00, 0xff, 0x2f, 0x00,
+  ])
+  const LYRICS = 'Porch light on\nthe screen door hums\n'
+  const midiFile = { id: 'm1', kind: 'midi', name: 'bass-line.mid', size: MIDI.length }
+  const textFile = { id: 't1', kind: 'text', name: 'lyrics.txt', size: LYRICS.length }
+  let media: ReturnType<typeof installMedia>
+
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  /** Opens v9 carrying `extra`; the stored files answer with `files`' bytes. */
+  function filesPage(extra: Record<string, unknown>, files: Record<string, BodyInit | number> = {}) {
+    const versions = VERSIONS.map((v) => (v.version === 9 ? { ...v, ...extra } : v))
+    const urls: Routes = {}
+    for (const id of ['r9', 'm1', 't1', 'm2']) {
+      urls[`GET /api/recordings/${id}/playback-url`] = envelope(200, 'OK', { url: `https://s3/${id}`, expiresAt: 'x' })
+    }
+    const app = page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', versions), ...urls })
+    // Stored files are bytes, not the fake API's JSON.
+    const api = app.fetch.getMockImplementation()!
+    app.fetch.mockImplementation(async (input, init) => {
+      const id = String(input).match(/^https:\/\/s3\/(\w+)$/)?.[1]
+      const file = id === undefined ? undefined : files[id]
+      if (typeof file === 'number') return new Response('denied', { status: file })
+      return file === undefined ? api(input, init) : new Response(file)
+    })
+    return app
+  }
+
+  it('shows Play for the mix and a piano roll with Download for a MIDI file beside it', async () => {
+    filesPage({ recordingId: 'r9', attachments: [midiFile] }, { m1: MIDI })
+    const open = await card()
+    expect(within(open).getByRole('button', { name: 'Play v9' })).toBeInTheDocument()
+    const roll = await within(open).findByRole('region', { name: 'Piano roll of bass-line.mid' })
+    expect(within(roll).getByRole('img', { name: '2 notes · 1 bar · C4–E4' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()
+  })
+
+  it('shows a MIDI-only version with its piano roll, no Play, and says why', async () => {
+    filesPage({ attachments: [midiFile] }, { m1: MIDI })
+    const open = await card()
+    await within(open).findByRole('region', { name: 'Piano roll of bass-line.mid' })
+    expect(within(open).queryByRole('button', { name: 'Play v9' })).not.toBeInTheDocument()
+    expect(within(open).queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
+    expect(within(open).getByText('MIDI only')).toBeInTheDocument()
+  })
+
+  it('shows a lyrics-only version’s words, and Download saves them under the file’s name', async () => {
+    const user = userEvent.setup()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    filesPage({ attachments: [textFile] }, { t1: LYRICS })
+    const open = await card()
+    expect(await within(open).findByText(/Porch light on/)).toHaveTextContent('Porch light on the screen door hums')
+    expect(within(open).getByText('Lyrics only')).toBeInTheDocument()
+    await user.click(within(open).getByRole('button', { name: 'Download lyrics.txt' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('lyrics.txt')
+  })
+
+  it('starts long lyrics collapsed, and Show all expands them', async () => {
+    const user = userEvent.setup()
+    const long = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join('\n')
+    filesPage({ attachments: [textFile] }, { t1: long })
+    const open = await card()
+    const toggle = await within(open).findByRole('button', { name: 'Show all' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(open).queryByText(/line 13/)).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(within(open).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(open).getByText(/line 20/)).toBeInTheDocument()
+  })
+
+  it('says a MIDI file it cannot draw can’t be drawn here, and still offers Download', async () => {
+    filesPage({ attachments: [midiFile] }, { m1: Uint8Array.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 2, 0, 1, 0x01, 0xe0]) })
+    const open = await card()
+    expect(await within(open).findByText(/can’t be drawn here/)).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()
+  })
+
+  it('shows a failed fetch on that file only', async () => {
+    const other = { ...midiFile, id: 'm2', name: 'keys.mid' }
+    filesPage({ attachments: [midiFile, other] }, { m1: 403, m2: MIDI })
+    const open = await card()
+    expect(await within(open).findByText('Couldn’t load bass-line.mid. Download it instead.')).toBeInTheDocument()
+    expect(await within(open).findByRole('region', { name: 'Piano roll of keys.mid' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download keys.mid' })).toBeInTheDocument()
+  })
+
+  it('tells the mixer only the viewer’s recordings play over a version with no audio', async () => {
+    const versions = VERSIONS.map((v) => (v.version === 9 ? { ...v, attachments: [midiFile] } : v))
+    page(
+      '/projects/p1',
+      {
+        'GET /api/projects/p1/contributions': envelope(200, 'OK', versions),
+        'GET /api/recordings?mine=true': envelope(200, 'OK', []),
+      },
+      RILEY,
+    )
+    const panel = await screen.findByRole('region', { name: 'Mixer' })
+    expect(within(panel).getByText('v9 has no audio, so only your recordings play here.')).toBeInTheDocument()
+  })
+})
+
 describe('demo project', () => {
   it('works with no server and no sign-in, and approves locally', async () => {
     const user = userEvent.setup()

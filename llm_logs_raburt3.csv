@@ -404050,3 +404050,2232 @@ NewProjectPage.test.tsx:282:    expect(await screen.findByRole('alert')).toHaveT
     ['a file over 100 MB', oversized(), TOO_LARGE],
       Tests  598 passed (598)"
 "90e43d8a-ab2c-4b42-9616-580a8fddf2ec:0","2026-12-06T23:22:09.717Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-6.txt\"" <<'EOF'\nfeat(client): check and upload MIDI and text files, with one picker\n\ncheckAttachmentFile judges a picked file by its contents with the shared\nsniffer: MIDI up to 1 MB or UTF-8 text up to 100 KB, with messages that\nname the problem (\""That isn't a MIDI file\"", \""Text files must be plain\nUTF-8 text up to 100 KB\""). uploadAttachments sends the files one at a\ntime through the same create, S3 and confirm steps as a mix, reports\nwhich file and how far, and on failure resumes from the file that failed,\nat its confirm when its bytes already reached S3, without re-uploading\nthe files already confirmed. A 401 comes back as session expired with\nthe resume point kept.\n\nAttachmentPicker is the one control both send pages will use: a labelled\nmulti-file input for .mid, .midi and .txt that lists accepted files with\ntheir kind and a Remove button, shows a notice for each refused file\nwithout dropping the rest, and locks while sending. The audio check now\npoints a MIDI or text file to it instead of only saying it isn't audio.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""client/src/recordings/upload.ts client/src/recordings/upload.test.ts client/src/components/AttachmentPicker.tsx client/src/components/attachmentPicker.css client/src/components/AttachmentPicker.test.tsx client/src/projects/ContributePage.test.tsx client/src/projects/NewProjectPage.test.tsx\"" && git add $F && git commit -q -F \""$S/msg-midi-6.txt\"" -- $F; git log --oneline -1; git status --short""}"
+"9dd685ec-2626-479a-9a18-e4748f7da123:0","2026-12-06T23:22:34.364Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 22750 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+8272340 feat(client): check and upload MIDI and text files, with one picker
+MM llm_logs_raburt3.csv"
+"7ce00721-33be-46e4-914a-fd07fd63cf7f:0","2026-12-06T23:23:03.555Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Agent {""description"": ""Wire attachments into send pages"", ""subagent_type"": ""general-purpose"", ""run_in_background"": ""true"", ""prompt"": ""You are implementing one bounded unit of a feature in a React 19 + TypeScript monorepo (Vite client, vitest + Testing Library). Work ONLY in this checkout: C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi (absolute paths; never touch any Dropbox copy). Another agent is editing client/src/projects/VersionCard.tsx, ProjectPage.tsx, projectPage.css, format.ts, format.test.ts, ProjectPage.test.tsx and client/src/recordings/download.ts in this same directory at the same time — do not edit those.\n\nHARD LIMITS\n- Edit ONLY: client/src/projects/ContributePage.tsx, client/src/projects/contributePage.css, client/src/projects/NewProjectPage.tsx, client/src/projects/newProjectPage.css, client/src/projects/ContributePage.test.tsx, client/src/projects/NewProjectPage.test.tsx, and client/src/test/fakeApi.ts only if its fakes need to answer the new requests.\n- Run NO git command that writes (add/commit/stash/checkout/reset). Read-only git is fine.\n- No installs. Focused runs only, from client/: `npx vitest run src/projects/ContributePage src/projects/NewProjectPage` and `npx tsc --noEmit -p .`; from repo root `npx oxlint client/src/projects`. Errors from the other agent's in-progress files are not yours; mention them.\n- No new dependencies. No generated/synthesized audio or images. Test files are minimal hand-built byte sequences (a tiny Standard MIDI File: 'MThd' 00 00 00 06 00 00 00 01 01 E0 then 'MTrk' with a few note events and FF 2F 00; a few bytes of UTF-8 text).\n- Never open .env*, .render_api_key, .aws_credentials, .llm_log_redact.txt.\n- If something is blocked by the environment, hold it, keep finished edits, report.\n\nPRODUCT CONTEXT (decided; do not renegotiate)\nMusicians add parts to a song as versions. A version may carry, besides its audio mix, any number of MIDI files (.mid/.midi) and plain-text files (.txt, lyrics). Every version needs an audio mix, except: a version whose added parts (\""What did you add?\"") include MIDI may have MIDI files and no audio; one whose added parts include Lyrics may have text files and no audio. Version 1 (starting a project) always needs audio. Note-only versions are no longer allowed (the server now refuses them).\n\nWHAT IS ALREADY ON THE BRANCH (read first)\n- shared/src/recordings.ts: `mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean` (true only when there's at least one attachment and every attachment kind matches an added part: midi needs 'MIDI', text needs 'Lyrics') and `MIX_REQUIRED` (the server's 400 message). Use mayOmitMix; never restate the rule.\n- shared/src/projects.ts: `CreateProjectRequest` now requires `recordingId` and has optional `attachmentIds: string[]`; `CreateContributionRequest` has optional `recordingId` and `attachmentIds`. Contribution create responds with `attachments`.\n- client/src/recordings/upload.ts: `PickedAttachment {file, kind}`, `checkAttachmentFile`, `uploadAttachments(files, from?, {onProgress, XHR}) : Promise<string[]>` (sequential; onProgress({index (0-based), count, percent})), `AttachmentsFrom {confirmed, next}`, `AttachmentUploadError {resume: AttachmentsFrom, sessionExpired}`, plus existing saveTake/SaveError/publishLimitMessage/SESSION_EXPIRED. Read the whole file.\n- client/src/components/AttachmentPicker.tsx (default export): props `{ id, label, files, onChange, disabled? }`; file input accessible name \""Choose MIDI or text files\""; each file row has a \""Remove {name}\"" button; it does no uploading. Read it and its test.\n- Server: POST /api/projects/:id/contributions takes {recordingId?, attachmentIds, skillsAdded, ...}; POST /api/projects takes {recordingId, attachmentIds?, ...}. Each MIDI/text file is one POST /api/recordings with {kind, size, name, contentType} then S3 POST, then confirm.\n\nAPPROACH\n1. ContributePage: add the AttachmentPicker below the mix field (label \""MIDI and text files\"", optional). The \""missing\"" hint and Send's enabled state follow mayOmitMix: no mix and no files -> the existing NEED_FILE hint; no skill picked -> NEED_SKILL; no mix and files whose kinds don't all match the added parts -> a hint saying a mix is required unless what you added is MIDI or Lyrics and you attach only those files (export it as a constant like the others). The send button reads \""Send mix to <owner>\"" with a mix and \""Send to <owner>\"" without one. The send uploads the mix (if any) with saveTake, then the attachments with uploadAttachments, then creates the version with recordingId (only when there is a mix) and attachmentIds. Progress goes through the page's existing status line (e.g. \""Uploading file 2 of 3… 40%\""). A failure at any stage keeps what was confirmed: Retry resumes the mix upload or the attachment upload where it stopped, and after a failed version create, Retry sends again without re-uploading any confirmed file. Changing the picked files (or the mix) forgets confirmed uploads for what changed. Keep the in-flight `sending` ref guard against double clicks, the publish-limit check before the first upload of a send, SESSION_EXPIRED/ReauthForm handling, and disable the picker while busy. The publish-limit check must still run before the first upload when there is no mix.\n2. ContributePage: when the base version has no audio (versionTrack(baseNode, …) returns null), the mixer area says so in a short note (e.g. \""v2 has no audio to play, so only the part you try plays here.\"").\n   Also the \""sent\"" confirmation heading says \""Your mix is on its way…\"" — make it fit a send without a mix (e.g. \""Your version is on its way to …\""), keeping the mix wording when there was a mix.\n3. NewProjectPage: add the AttachmentPicker to step 1 as optional below the track; the track stays required (Continue stays disabled without it). The review step lists the files (a row like \""Files\"" with their names, or \""None\""). Publish uploads the track, then the attachments (uploadAttachments, resumable, progress in the status line), then creates the project with recordingId and attachmentIds. Files are not kept in the tab's draft, so REPICK_NOTICE and LEAVE_PROMPT must also mention files (e.g. \""Pick the audio file and any MIDI or text files again to continue.\""), and the page counts picked files as unsaved work. Removing the track or changing the files forgets confirmed uploads for what changed.\nFollow the existing state machines (`Send`, `Publish` unions), in-flight refs (`sending`, `publishing`), and step history in NewProjectPage. Use the existing CSS conventions; no new hex colours.\n\nTEST SCENARIOS (concrete, behaviour-level, via the page tests' existing fake API/XHR helpers — read the test files fully first and reuse their helpers):\n- Contribute: with MIDI chosen under \""What did you add?\"" and only a .mid attached, Send is enabled and labelled \""Send to <owner>\"", and the contribution request carries attachmentIds and no recordingId. (MIDI must be selectable: give the test user the MIDI skill or use a base version that needs MIDI.)\n- Contribute: with Lyrics chosen and only a .txt, Send is enabled.\n- Contribute: with Bass chosen and only a .mid, Send is disabled and its description is the mix-required hint.\n- Contribute: a mix plus a .mid uploads both (two POST /api/recordings, the second with kind 'midi'), with progress for each, and sends both ids.\n- Contribute: after the version create fails, Retry sends again without re-uploading any confirmed file (no new POST /api/recordings).\n- Contribute: on a base version with no audio, the no-audio note shows in the mixer area.\n- New Project: publishing with a track and two attachments uploads three files and sends recordingId plus both attachmentIds. Without a track, Continue stays blocked as today.\n- New Project: after a refresh the draft returns and the notice asks to pick the audio and any files again.\nUpdate existing tests only where the behaviour intentionally changed (e.g. any note-only send expectations, REPICK_NOTICE text). Write new tests first where practical and watch them fail.\n\nRULES (verbatim from the team workflow):\n\""Build what was asked. ... Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or ... leaving it out lets harm land before anyone catches it ... Report anything considered and not built.\""\n\""Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts.\"" No \""U6\"", \""KTD5\"", \""R4\"", \""AE2\"" etc. anywhere you write.\nTests must assert behaviour (requests sent, rendered output), not internal calls; expected values must not come from the code under test. Keep comments sparse and useful; match file style (2-space, single quotes, no semicolons, curly apostrophes in UI copy).\n\nFINAL MESSAGE must report: (a) files changed; (b) verification evidence: tests added/changed, red failure observed, final focused test + typecheck + lint results; (c) anything not as briefed (refusals, held steps, unverified parts, changes outside the allowed files) and anything considered and not built; plus any new exported constants.""}"
+"de6219f7-adae-4185-b5d6-d5b8e08dd78f:0","2026-12-06T23:23:03.561Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are implementing one bounded unit of a feature in a React 19 + TypeScript monorepo (Vite client, vitest + Testing Library). Work ONLY in this checkout: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi (absolute paths; never touch any Dropbox copy). Another agent is editing client/src/projects/VersionCard.tsx, ProjectPage.tsx, projectPage.css, format.ts, format.test.ts, ProjectPage.test.tsx and client/src/recordings/download.ts in this same directory at the same time — do not edit those.
+
+HARD LIMITS
+- Edit ONLY: client/src/projects/ContributePage.tsx, client/src/projects/contributePage.css, client/src/projects/NewProjectPage.tsx, client/src/projects/newProjectPage.css, client/src/projects/ContributePage.test.tsx, client/src/projects/NewProjectPage.test.tsx, and client/src/test/fakeApi.ts only if its fakes need to answer the new requests.
+- Run NO git command that writes (add/commit/stash/checkout/reset). Read-only git is fine.
+- No installs. Focused runs only, from client/: `npx vitest run src/projects/ContributePage src/projects/NewProjectPage` and `npx tsc --noEmit -p .`; from repo root `npx oxlint client/src/projects`. Errors from the other agent's in-progress files are not yours; mention them.
+- No new dependencies. No generated/synthesized audio or images. Test files are minimal hand-built byte sequences (a tiny Standard MIDI File: 'MThd' 00 00 00 06 00 00 00 01 01 E0 then 'MTrk' with a few note events and FF 2F 00; a few bytes of UTF-8 text).
+- Never open .env*, .render_api_key, .aws_credentials, .llm_log_redact.txt.
+- If something is blocked by the environment, hold it, keep finished edits, report.
+
+PRODUCT CONTEXT (decided; do not renegotiate)
+Musicians add parts to a song as versions. A version may carry, besides its audio mix, any number of MIDI files (.mid/.midi) and plain-text files (.txt, lyrics). Every version needs an audio mix, except: a version whose added parts (""What did you add?"") include MIDI may have MIDI files and no audio; one whose added parts include Lyrics may have text files and no audio. Version 1 (starting a project) always needs audio. Note-only versions are no longer allowed (the server now refuses them).
+
+WHAT IS ALREADY ON THE BRANCH (read first)
+- shared/src/recordings.ts: `mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean` (true only when there's at least one attachment and every attachment kind matches an added part: midi needs 'MIDI', text needs 'Lyrics') and `MIX_REQUIRED` (the server's 400 message). Use mayOmitMix; never restate the rule.
+- shared/src/projects.ts: `CreateProjectRequest` now requires `recordingId` and has optional `attachmentIds: string[]`; `CreateContributionRequest` has optional `recordingId` and `attachmentIds`. Contribution create responds with `attachments`.
+- client/src/recordings/upload.ts: `PickedAttachment {file, kind}`, `checkAttachmentFile`, `uploadAttachments(files, from?, {onProgress, XHR}) : Promise<string[]>` (sequential; onProgress({index (0-based), count, percent})), `AttachmentsFrom {confirmed, next}`, `AttachmentUploadError {resume: AttachmentsFrom, sessionExpired}`, plus existing saveTake/SaveError/publishLimitMessage/SESSION_EXPIRED. Read the whole file.
+- client/src/components/AttachmentPicker.tsx (default export): props `{ id, label, files, onChange, disabled? }`; file input accessible name ""Choose MIDI or text files""; each file row has a ""Remove {name}"" button; it does no uploading. Read it and its test.
+- Server: POST /api/projects/:id/contributions takes {recordingId?, attachmentIds, skillsAdded, ...}; POST /api/projects takes {recordingId, attachmentIds?, ...}. Each MIDI/text file is one POST /api/recordings with {kind, size, name, contentType} then S3 POST, then confirm.
+
+APPROACH
+1. ContributePage: add the AttachmentPicker below the mix field (label ""MIDI and text files"", optional). The ""missing"" hint and Send's enabled state follow mayOmitMix: no mix and no files -> the existing NEED_FILE hint; no skill picked -> NEED_SKILL; no mix and files whose kinds don't all match the added parts -> a hint saying a mix is required unless what you added is MIDI or Lyrics and you attach only those files (export it as a constant like the others). The send button reads ""Send mix to <owner>"" with a mix and ""Send to <owner>"" without one. The send uploads the mix (if any) with saveTake, then the attachments with uploadAttachments, then creates the version with recordingId (only when there is a mix) and attachmentIds. Progress goes through the page's existing status line (e.g. ""Uploading file 2 of 3… 40%""). A failure at any stage keeps what was confirmed: Retry resumes the mix upload or the attachment upload where it stopped, and after a failed version create, Retry sends again without re-uploading any confirmed file. Changing the picked files (or the mix) forgets confirmed uploads for what changed. Keep the in-flight `sending` ref guard against double clicks, the publish-limit check before the first upload of a send, SESSION_EXPIRED/ReauthForm handling, and disable the picker while busy. The publish-limit check must still run before the first upload when there is no mix.
+2. ContributePage: when the base version has no audio (versionTrack(baseNode, …) returns null), the mixer area says so in a short note (e.g. ""v2 has no audio to play, so only the part you try plays here."").
+   Also the ""sent"" confirmation heading says ""Your mix is on its way…"" — make it fit a send without a mix (e.g. ""Your version is on its way to …""), keeping the mix wording when there was a mix.
+3. NewProjectPage: add the AttachmentPicker to step 1 as optional below the track; the track stays required (Continue stays disabled without it). The review step lists the files (a row like ""Files"" with their names, or ""None""). Publish uploads the track, then the attachments (uploadAttachments, resumable, progress in the status line), then creates the project with recordingId and attachmentIds. Files are not kept in the tab's draft, so REPICK_NOTICE and LEAVE_PROMPT must also mention files (e.g. ""Pick the audio file and any MIDI or text files again to continue.""), and the page counts picked files as unsaved work. Removing the track or changing the files forgets confirmed uploads for what changed.
+Follow the existing state machines (`Send`, `Publish` unions), in-flight refs (`sending`, `publishing`), and step history in NewProjectPage. Use the existing CSS conventions; no new hex colours.
+
+TEST SCENARIOS (concrete, behaviour-level, via the page tests' existing fake API/XHR helpers — read the test files fully first and reuse their helpers):
+- Contribute: with MIDI chosen under ""What did you add?"" and only a .mid attached, Send is enabled and labelled ""Send to <owner>"", and the contribution request carries attachmentIds and no recordingId. (MIDI must be selectable: give the test user the MIDI skill or use a base version that needs MIDI.)
+- Contribute: with Lyrics chosen and only a .txt, Send is enabled.
+- Contribute: with Bass chosen and only a .mid, Send is disabled and its description is the mix-required hint.
+- Contribute: a mix plus a .mid uploads both (two POST /api/recordings, the second with kind 'midi'), with progress for each, and sends both ids.
+- Contribute: after the version create fails, Retry sends again without re-uploading any confirmed file (no new POST /api/recordings).
+- Contribute: on a base version with no audio, the no-audio note shows in the mixer area.
+- New Project: publishing with a track and two attachments uploads three files and sends recordingId plus both attachmentIds. Without a track, Continue stays blocked as today.
+- New Project: after a refresh the draft returns and the notice asks to pick the audio and any files again.
+Update existing tests only where the behaviour intentionally changed (e.g. any note-only send expectations, REPICK_NOTICE text). Write new tests first where practical and watch them fail.
+
+RULES (verbatim from the team workflow):
+""Build what was asked. ... Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or ... leaving it out lets harm land before anyone catches it ... Report anything considered and not built.""
+""Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts."" No ""U6"", ""KTD5"", ""R4"", ""AE2"" etc. anywhere you write.
+Tests must assert behaviour (requests sent, rendered output), not internal calls; expected values must not come from the code under test. Keep comments sparse and useful; match file style (2-space, single quotes, no semicolons, curly apostrophes in UI copy).
+
+FINAL MESSAGE must report: (a) files changed; (b) verification evidence: tests added/changed, red failure observed, final focused test + typecheck + lint results; (c) anything not as briefed (refusals, held steps, unverified parts, changes outside the allowed files) and anything considered and not built; plus any new exported constants."
+"56813642-926a-4400-ae55-52f888e43e9c:0","2026-12-06T23:23:03.569Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)
+agentId: a0e0c0b63b95f86a9 (internal ID - do not mention to user. Use SendMessage with to: 'a0e0c0b63b95f86a9', summary: '<5-10 word recap>' to continue this agent.)
+The agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.
+Do not duplicate this agent's work — avoid working with the same files or topics it is using.
+output_file: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\95e8a043-6935-4b45-a747-3c6aa3ee1e71\tasks\a0e0c0b63b95f86a9.output
+Do NOT Read or tail this file via the shell tool — it is the full subagent JSONL transcript and reading it will overflow your context. If the user asks for progress, say the agent is still running; you'll get a completion notification."
+"34cd2456-8b2e-4776-8097-96abaf5c50a1:0","2026-12-06T23:23:04.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now U8 inline: the version card."
+"4ed18ba7-5d4f-4987-865c-11457632a8ae:0","2026-12-06T23:23:04.795Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","I'll start by reading the relevant files."
+"107c04d3-3520-41ca-b24e-9a95d502f0f8:0","2026-12-06T23:23:05.844Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && wc -l VersionCard.tsx ProjectPage.tsx format.ts types.ts versionTree.ts && cat VersionCard.tsx types.ts""}"
+"40f0e993-2958-4ab2-953b-58895ac1709a:0","2026-12-06T23:23:05.977Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  164 VersionCard.tsx
+  445 ProjectPage.tsx
+   99 format.ts
+   42 types.ts
+  123 versionTree.ts
+  873 total
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+import { forwardRef } from 'react'
+import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import { approvedLabel, timeAgo, who } from './format.ts'
+import type { VersionNode } from './types.ts'
+import VersionNeedsEditor from './VersionNeedsEditor.tsx'
+import type { MixPart } from './versionTree.ts'
+
+export type PlayState = 'idle' | 'loading' | 'playing'
+
+export interface VersionCardProps {
+  node: VersionNode
+  isRoot: boolean
+  exquisite: boolean
+  parentVersion: number | null
+  childCount: number
+  ownerName: string | null
+  isOwner: boolean
+  approvePending: boolean
+  playState: PlayState
+  downloading: boolean
+  /** A result or error to show on the card, e.g. ""Couldn't approve v3."" */
+  message: string | null
+  onTogglePlay: () => void
+  onDownload: () => void
+  /** Absent when this project cannot take a new part (the demo). */
+  onAddPart?: () => void
+  onToggleApprove: () => void
+  /** The parts already in this version's mix. */
+  elements: MixPart[]
+  /** Present only for the version's author. */
+  onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
+  className?: string
+  style?: React.CSSProperties
+}
+
+/** The open version in full: details, Play, Download, and the owner's Approve. */
+const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
+  const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
+  const v = `v${node.version}`
+  const noRecording = node.recordingId === null
+  const meta = [
+    timeAgo(node.createdAt),
+    parentVersion !== null ? `built on v${parentVersion}` : null,
+    childCount ? `${childCount} built on this` : null,
+  ].filter(Boolean)
+
+  return (
+    <article
+      ref={ref}
+      className={`version-card${node.approved ? ' approved' : ''}${props.className ? ` ${props.className}` : ''}`}
+      style={props.style}
+      aria-label={`Open version: ${v}`}
+    >
+      <div className=""vc-line1"">
+        <span className=""vc-num"">{v}</span>
+        {isRoot && <span className=""badge start"">Original</span>}
+        {node.approved && (
+          <span className=""badge"">{approvedLabel(ownerName)}</span>
+        )}
+        {props.exquisite && <ExquisiteBadge />}
+      </div>
+      <h3>
+        {who(node)}
+        {isRoot ? '’s original' : ''}
+      </h3>
+      <p className=""vc-meta"">{meta.join(' · ')}</p>
+      <dl className=""vc-levels"" aria-label=""How it was made"">
+        {LEVEL_FIELDS.map((field) => (
+          <div key={field}>
+            <dt>{LEVEL_LABELS[field]}</dt>
+            <dd className={node[field] ? undefined : 'vc-unstated'}>{levelText(node[field])}</dd>
+          </div>
+        ))}
+      </dl>
+      {props.elements.length ? (
+        <div className=""vc-mix"">
+          <p className=""label"" id={`vc-mix-${node.version}`}>
+            In this mix
+          </p>
+          <ul className=""chips"" aria-labelledby={`vc-mix-${node.version}`}>
+            {props.elements.map(({ skill, own }) => (
+              <li key={skill} className=""chip static"">
+                <SkillIcon skill={skill} />
+                {own ? (
+                  <>
+                    + {skill}
+                    <span className=""visually-hidden""> (added in {v})</span>
+                  </>
+                ) : (
+                  skill
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <VersionNeedsEditor
+        key={node.version}
+        version={node.version}
+        needs={node.needs ?? []}
+        needNotes={node.needNotes ?? {}}
+        onSave={props.onSaveNeeds}
+      />
+      {node.note && <p className=""vc-note"">{node.note}</p>}
+
+      <div className=""vc-actions"">
+        {props.onAddPart && (
+          <button type=""button"" className=""btn primary"" onClick={props.onAddPart}>
+            Add your part on top of {v}
+          </button>
+        )}
+        <div className=""vc-row"">
+          <button
+            type=""button""
+            className=""btn""
+            onClick={props.onTogglePlay}
+            disabled={noRecording}
+            aria-busy={playState === 'loading' || undefined}
+            aria-describedby={noRecording ? `norec-${node.version}` : undefined}
+          >
+            {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
+            {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
+          </button>
+          <button
+            type=""button""
+            className=""btn""
+            onClick={props.onDownload}
+            disabled={noRecording || props.downloading}
+            aria-busy={props.downl
+[... truncated, 8259 characters total]"
+"7262a666-d944-4911-9685-696abbea8097:0","2026-12-06T23:23:06.800Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && git status --short && wc -l client/src/projects/ContributePage.tsx client/src/projects/NewProjectPage.tsx client/src/projects/ContributePage.test.tsx client/src/projects/NewProjectPage.test.tsx client/src/recordings/upload.ts client/src/components/AttachmentPicker.tsx client/src/test/fakeApi.ts shared/src/recordings.ts client/src/projects/contributePage.css client/src/projects/newProjectPage.css"", ""description"": ""Show status and file sizes""}"
+"f207f961-0087-415d-a985-8b7fb7540627:0","2026-12-06T23:23:07.034Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","MM llm_logs_raburt3.csv
+   486 client/src/projects/ContributePage.tsx
+   538 client/src/projects/NewProjectPage.tsx
+   762 client/src/projects/ContributePage.test.tsx
+   928 client/src/projects/NewProjectPage.test.tsx
+   353 client/src/recordings/upload.ts
+    96 client/src/components/AttachmentPicker.tsx
+    60 client/src/test/fakeApi.ts
+   113 shared/src/recordings.ts
+   129 client/src/projects/contributePage.css
+   102 client/src/projects/newProjectPage.css
+  3567 total"
+"3ffb3fc1-a582-4a47-8c0a-9e89af860efb:0","2026-12-06T23:23:08.423Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""download\\|Download\\|recordingUrl\\|Mixer\\|mixTracks\\|myRecordings\\|VersionCard\"" ProjectPage.tsx | head -60""}"
+"3ec8801b-e868-40b8-9a0e-cd4c0c45f215:0","2026-12-06T23:23:08.547Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","9:import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+18:import VersionCard, { type PlayState } from './VersionCard.tsx'
+67:  const [downloading, setDownloading] = useState(false)
+70:  const mixerRef = useRef<MixerHandle>(null)
+71:  const canMixMine = !!source.myRecordings && source.viewerId !== null
+100:    source.myRecordings!().then(
+257:    playTrack(audio, () => source.recordingUrl(recordingId), ctl.signal).then(
+267:  async function download(node: VersionNode) {
+269:    setDownloading(true)
+273:      url = await source.recordingUrl(node.recordingId)
+275:      setDownloading(false)
+276:      setMessage({ version: node.version, text: `Couldn't download v${node.version}.` })
+280:      // A cross-origin link ignores `download`, so fetch the file and save it locally.
+286:      a.download = `${project.title} v${node.version}`
+292:      setDownloading(false)
+300:  const mixTracks: MixTrack[] = []
+301:  const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
+302:  if (openTrack) mixTracks.push(openTrack)
+305:    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+307:  const showMixer = openNode !== null && (openNode.recordingId !== null || mine !== null)
+377:            <VersionCard
+387:              downloading={downloading}
+390:              onDownload={() => void download(openNode)}
+402:      {showMixer && (
+404:          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
+419:          </Mixer>"
+"b95cbba2-59ba-4c14-af9f-a2a43e676ee7:0","2026-12-06T23:23:08.634Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\projects\\ContributePage.tsx""}"
+"87502f83-7d01-4ec0-a78e-d5e7ad48ee51:0","2026-12-06T23:23:08.650Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	// ""Upload your mix"": a musician sends the whole song with their part added,
+2	// built on the version they chose on the project page. The upload follows
+3	// Start a project (presign → S3 → confirm, resumable), then the contribution
+4	// is created with that recording. A failed send retries without re-uploading.
+5	// On success the page turns into the ""sent"" confirmation.
+6	import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+7	import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+8	import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+9	import { limitText, visibleText } from '@exquisite-chorus/shared/text'
+10	import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
+11	import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+12	import { Link, useParams, useSearchParams } from 'react-router-dom'
+13	import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
+14	import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+15	import { ReauthForm } from '../auth/ReauthForm.tsx'
+16	import { useAuth } from '../auth/useAuth.ts'
+17	import { Icon, SkillIcon } from '../components/Icon.tsx'
+18	import LevelSliders from '../components/LevelSliders.tsx'
+19	import Mixer from '../components/Mixer.tsx'
+20	import SkillPicker from '../components/SkillPicker.tsx'
+21	import type { MixTrack } from '../recordings/mixer.ts'
+22	import type { Take } from '../recordings/recorder.ts'
+23	import {
+24	  checkAudioFile,
+25	  measureDuration,
+26	  publishLimitMessage,
+27	  SaveError,
+28	  saveTake,
+29	  SESSION_EXPIRED,
+30	  type SaveFrom,
+31	} from '../recordings/upload.ts'
+32	import { uploadType } from '../recordings/uploadType.ts'
+33	import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
+34	import type { VersionNode } from './types.ts'
+35	import './contributePage.css'
+36	
+37	/** Mirrors the server's contribution note limit; the server still decides. */
+38	export const NOTE_MAX = 500
+39	export const NEED_FILE = 'Choose your mix file to send it.'
+40	export const NEED_SKILL = 'Pick what you added.'
+41	
+42	interface Mix extends Take {
+43	  name: string
+44	}
+45	
+46	type Load =
+47	  | { status: 'loading' }
+48	  | { status: 'ready'; project: ProjectDto; baseNode: VersionNode }
+49	  | { status: 'projectNotFound' }
+50	  | { status: 'versionNotFound'; project: ProjectDto }
+51	  | { status: 'error'; message: string }
+52	
+53	type Send =
+54	  | { phase: 'idle' }
+55	  | { phase: 'uploading'; percent: number }
+56	  | { phase: 'finalizing' }
+57	  | { phase: 'sending' }
+58	  | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
+59	
+60	/** Whether sending again could succeed: not for a closed project or a missing base version. */
+61	function canRetry(err: unknown): boolean {
+62	  if (!(err instanceof ApiError) || err.kind !== 'http') return true
+63	  if (err.status === 404) return false
+64	  if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
+65	  return true
+66	}
+67	
+68	export default function ContributePage() {
+69	  const { id = '' } = useParams()
+70	  const [params] = useSearchParams()
+71	  const base = Number(params.get('base'))
+72	  const { user } = useAuth()
+73	  const mySkills = user?.skills ?? []
+74	
+75	  const [load, setLoad] = useState<Load>({ status: 'loading' })
+76	  const [attempt, setAttempt] = useState(0)
+77	  const [mix, setMix] = useState<Mix | null>(null)
+78	  const [fileNotice, setFileNotice] = useState<string | null>(null)
+79	  const [preparing, setPreparing] = useState(false)
+80	  // null until the project loads; then the needs the user plays.
+81	  const [parts, setParts] = useState<Skill[] | null>(null)
+82	  // The new version's needs start from the base version's minus what the
+83	  // parts fill. These are the contributor's own changes on top, kept when the
+84	  // parts change. Descriptions are null until edited, then the edited set.
+85	  const [addedNeeds, setAddedNeeds] = useState<Skill[]>([])
+86	  const [removedNeeds, setRemovedNeeds] = useState<Skill[]>([])
+87	  const [needNotes, setNeedNotes] = useState<SkillNotes | null>(null)
+88	  const [note, setNote] = useState('')
+89	  // How the mix was made; only the levels that were set.
+90	  const [levels, setLevels] = useState<ContributionLevels>({})
+91	  const [send, setSend] = useState<Send>({ phase: 'idle' })
+92	  const [sentVersion, setSentVersion] = useState<number | null>(null)
+93	  // A part picked only to hear in the mixer over the base version; never uploaded.
+94	  const [tryPart, setTryPart] = useState<{ id: string; file: File } | null>(null)
+95	  const partSeq = useRef(0)
+96	
+97	  // The confirmed recording for the current mix, so a retry skips the upload.
+98	  const recordingId = useRef<string | null>(null)
+99	  // Where the upload resumes after a failure (see saveTake).
+100	  const resumeFrom = useRef<SaveFrom>({ st
+[... truncated, 20357 characters total]"
+"2dc9c296-28f9-4ee2-88a6-cada870d0d3c:0","2026-12-06T23:23:09.484Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\recordings\\upload.ts""}"
+"bfa852a8-3fa9-4507-bd4d-93e04e5083f5:0","2026-12-06T23:23:09.498Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	// Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
+2	// straight to S3 with progress, then confirm with the measured duration.
+3	// Each step can be resumed: a failed confirm retries confirm alone.
+4	import type { AttachmentKind, CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+5	import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+6	import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+7	import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
+8	import { errorMessage } from '../auth/errorMessage.ts'
+9	import { audioContextClass } from './playback.ts'
+10	import { toDurationMs, type Take } from './recorder.ts'
+11	
+12	export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead.'
+13	export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
+14	export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
+15	export const EMPTY_FILE = 'That file is empty. Pick another one.'
+16	export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
+17	export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
+18	export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
+19	export const MIDI_NOT_AUDIO = 'That’s a MIDI file. Add it under MIDI and text files instead.'
+20	export const TEXT_NOT_AUDIO = 'That’s a text file. Add it under MIDI and text files instead.'
+21	export const NOT_MIDI = 'That isn’t a MIDI file.'
+22	export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMITS.text.label}.`
+23	export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
+24	export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
+25	const METADATA_TIMEOUT_MS = 4_000
+26	/** S3 upload timeout: 120 s plus 30 s per MB, so a stalled upload fails instead of hanging. */
+27	const UPLOAD_BASE_TIMEOUT_MS = 120_000
+28	const UPLOAD_TIMEOUT_MS_PER_MB = 30_000
+29	
+30	function uploadTimeoutMs(bytes: number): number {
+31	  return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
+32	}
+33	
+34	/** The first bytes to sniff, or null when the file can't be read. */
+35	async function readHead(file: Blob): Promise<Uint8Array | null> {
+36	  try {
+37	    return new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+38	  } catch {
+39	    // For example a file moved or deleted after it was picked.
+40	    return null
+41	  }
+42	}
+43	
+44	/**
+45	 * A message to show, or null when the file may be uploaded. The contents are
+46	 * checked too, so a text file renamed `.wav` is refused; the server checks
+47	 * the stored file the same way. A MIDI or text file is pointed to the MIDI
+48	 * and text picker.
+49	 */
+50	export async function checkAudioFile(file: Blob): Promise<string | null> {
+51	  const audioType = file.type.startsWith('audio/')
+52	  // Other types are refused unread, except text and untyped files, which may be lyrics or MIDI.
+53	  if (!audioType && file.type !== '' && !file.type.startsWith('text/')) return NOT_AUDIO
+54	  if (file.size > MAX_UPLOAD_BYTES) return audioType ? TOO_LARGE : NOT_AUDIO
+55	  if (file.size < 1) return EMPTY_FILE
+56	  const head = await readHead(file)
+57	  if (!head) return UNREADABLE
+58	  const kind = sniffFile(head)?.kind
+59	  if (kind === 'midi') return MIDI_NOT_AUDIO
+60	  if (kind === 'text') return TEXT_NOT_AUDIO
+61	  return audioType && kind === 'audio' ? null : NOT_AUDIO
+62	}
+63	
+64	/** A MIDI or text file picked to attach to a version beside its mix. */
+65	export interface PickedAttachment {
+66	  file: File
+67	  kind: AttachmentKind
+68	}
+69	
+70	/**
+71	 * The file's kind when it may be attached, else a message to show. The
+72	 * contents decide the kind; the name only words the message, so lyrics
+73	 * saved as `.mid` pass as text and an image renamed `.mid` is refused.
+74	 */
+75	export async function checkAttachmentFile(file: File): Promise<{ kind: AttachmentKind } | { error: string }> {
+76	  if (file.size < 1) return { error: EMPTY_FILE }
+77	  const head = await readHead(file)
+78	  if (!head) return { error: UNREADABLE }
+79	  const kind = sniffFile(head)?.kind
+80	  if (kind === 'midi' || kind === 'text') {
+81	    if (file.size <= UPLOAD_LIMITS[kind].bytes) return { kind }
+82	    return { error: kind === 'midi' ? MIDI_TOO_LARGE : NOT_TEXT }
+83	  }
+84	  if (/\.midi?$/i.test(file.name)) return { error: NOT_MIDI }
+85	  if (/\.txt$/i.test(file.name)) return { error: NOT_TEXT }
+86	  return { error: NOT_ATTACHMENT }
+87	}
+88	
+89	export interface MeasureDeps {
+90	  createAudio?: () => HTMLAudioElement
+91	  createObjectURL?: (blob: Blob) => string
+92	  revokeObjectURL?: (url: string) => void
+93	  /** Decodes the bytes and returns seconds. */
+94	  decode?: (data: ArrayBuffer) => Promise<number>
+95	  time
+[... truncated, 15370 characters total]"
+"c810235b-5f79-4cfb-86ae-354f9760ed4e:0","2026-12-06T23:23:10.335Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\components\\AttachmentPicker.tsx""}"
+"efccfb96-c23f-4629-9b32-a7040d790f6f:0","2026-12-06T23:23:10.348Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	// MIDI parts and lyrics attached to a version beside its mix. Checks each
+2	// picked file and lists the accepted ones; the page that holds the files
+3	// uploads them and reports progress.
+4	import { UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+5	import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+6	import { checkAttachmentFile, type PickedAttachment } from '../recordings/upload.ts'
+7	import './attachmentPicker.css'
+8	
+9	interface Props {
+10	  /** The file input's id and the prefix for other element ids; must be unique on the page. */
+11	  id: string
+12	  /** Names the field, e.g. ""MIDI and text files"". */
+13	  label: ReactNode
+14	  files: readonly PickedAttachment[]
+15	  onChange: (files: PickedAttachment[]) => void
+16	  /** Locks picking and removing, e.g. while the files upload. */
+17	  disabled?: boolean
+18	}
+19	
+20	const KIND_LABEL = { midi: 'MIDI', text: 'Text' } as const
+21	
+22	export default function AttachmentPicker({ id, label, files, onChange, disabled }: Props) {
+23	  const [notices, setNotices] = useState<{ name: string; message: string }[]>([])
+24	  // The check is async, so new files join the list as it is then, not as it was when picked.
+25	  const current = useRef(files)
+26	  useEffect(() => {
+27	    current.current = files
+28	  }, [files])
+29	
+30	  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
+31	    const picked = Array.from(event.target.files ?? [])
+32	    // Cleared so picking the same file again still fires a change.
+33	    event.target.value = ''
+34	    if (picked.length === 0) return
+35	    const checks = await Promise.all(picked.map((file) => checkAttachmentFile(file)))
+36	    const accepted: PickedAttachment[] = []
+37	    const refused: { name: string; message: string }[] = []
+38	    checks.forEach((check, i) => {
+39	      if ('kind' in check) accepted.push({ file: picked[i], kind: check.kind })
+40	      else refused.push({ name: picked[i].name, message: check.error })
+41	    })
+42	    setNotices(refused)
+43	    if (accepted.length > 0) onChange([...current.current, ...accepted])
+44	  }
+45	
+46	  function remove(index: number) {
+47	    onChange(files.filter((_, i) => i !== index))
+48	  }
+49	
+50	  return (
+51	    <div className=""attachment-picker"" role=""group"" aria-labelledby={`${id}-label`}>
+52	      <span id={`${id}-label`} className=""attachment-picker-label"">
+53	        {label}
+54	      </span>
+55	      <label className=""attachment-drop"">
+56	        <strong>Choose MIDI or text files</strong>
+57	        <input
+58	          id={id}
+59	          type=""file""
+60	          multiple
+61	          accept="".mid,.midi,.txt""
+62	          className=""visually-hidden""
+63	          disabled={disabled}
+64	          aria-describedby={`${id}-hint`}
+65	          onChange={handlePick}
+66	        />
+67	      </label>
+68	      <span id={`${id}-hint`} className=""hint"">
+69	        MIDI files up to {UPLOAD_LIMITS.midi.label} and plain text files, such as lyrics, up to {UPLOAD_LIMITS.text.label}
+70	      </span>
+71	      {files.length > 0 && (
+72	        <ul className=""attachment-list"">
+73	          {files.map(({ file, kind }, index) => (
+74	            // Two picked files may share a name, so the position keys them.
+75	            <li key={index} className=""attachment-item"">
+76	              <span className=""attachment-kind"">{KIND_LABEL[kind]}</span>
+77	              <span className=""attachment-name"">{file.name}</span>
+78	              <button type=""button"" className=""btn"" disabled={disabled} aria-label={`Remove ${file.name}`} onClick={() => remove(index)}>
+79	                Remove
+80	              </button>
+81	            </li>
+82	          ))}
+83	        </ul>
+84	      )}
+85	      {notices.length > 0 && (
+86	        <div className=""form-error"" role=""alert"">
+87	          {notices.map(({ name, message }, i) => (
+88	            <p key={i}>
+89	              {name}: {message}
+90	            </p>
+91	          ))}
+92	        </div>
+93	      )}
+94	    </div>
+95	  )
+96	}
+97	"
+"ee5d8627-2eef-4088-a370-8c9bfbc6b336:0","2026-12-06T23:23:10.862Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 260,310p ProjectPage.tsx; sed -n 370,425p ProjectPage.tsx; cat format.ts | head -40""}"
+"7eb6dece-220c-46d6-b896-18d74d98515c:0","2026-12-06T23:23:11.036Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\shared\\src\\recordings.ts""}"
+"9010665c-d3c2-4d52-8e5a-63ce132d5392:0","2026-12-06T23:23:11.053Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","        if (ctl.signal.aborted || isAbort(err)) return
+        setPlayState('idle')
+        setMessage({ version: node.version, text: `Couldn't play v${node.version}.` })
+      },
+    )
+  }
+
+  async function download(node: VersionNode) {
+    if (!node.recordingId) return
+    setDownloading(true)
+    setMessage(null)
+    let url: string
+    try {
+      url = await source.recordingUrl(node.recordingId)
+    } catch {
+      setDownloading(false)
+      setMessage({ version: node.version, text: `Couldn't download v${node.version}.` })
+      return
+    }
+    try {
+      // A cross-origin link ignores `download`, so fetch the file and save it locally.
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = URL.createObjectURL(await response.blob())
+      const a = document.createElement('a')
+      a.href = blob
+      a.download = `${project.title} v${node.version}`
+      a.click()
+      URL.revokeObjectURL(blob)
+    } catch {
+      window.open(url, '_blank', 'noopener')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+
+  // The mixer: the open version first (when it has a recording), then the
+  // viewer's recordings they ticked. Their own copy of this version isn't offered.
+  const offered = mine?.status === 'ready' ? mine.list.filter((r) => r.id !== openNode?.recordingId) : []
+  const mixTracks: MixTrack[] = []
+  const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
+  if (openTrack) mixTracks.push(openTrack)
+  for (const rec of offered) {
+    if (!ticked.has(rec.id)) continue
+    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+  }
+  const showMixer = openNode !== null && (openNode.recordingId !== null || mine !== null)
+
+  function tick(id: string) {
+    setTicked((cur) => {
+          layout={layout}
+          open={openNode.version}
+          lineage={openPath}
+          ownerName={ownerName}
+          onSelect={select}
+          wide={wide}
+          card={
+            <VersionCard
+              node={openNode}
+              isRoot={open === tree.root!.version}
+              exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
+              parentVersion={tree.parentOf(open)}
+              childCount={tree.children(open).length}
+              ownerName={ownerName}
+              isOwner={isOwner}
+              approvePending={pending.has(open)}
+              playState={playState}
+              downloading={downloading}
+              message={message?.version === open ? message.text : null}
+              onTogglePlay={() => togglePlay(openNode)}
+              onDownload={() => void download(openNode)}
+              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
+              onToggleApprove={() => void toggleApprove(openNode)}
+              elements={versionElements(tree, open)}
+              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+            />
+          }
+        />
+      ) : (
+        <p className=""pp-empty"">No versions yet.</p>
+      )}
+
+      {showMixer && (
+        <div className=""pp-mixer"">
+          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
+            {mine && (
+              <fieldset className=""mx-sources"">
+                <legend>Add your recordings</legend>
+                {mine.status === 'loading' && <p className=""hint"">Loading your recordings…</p>}
+                {mine.status === 'error' && <p className=""hint"">Couldn’t load your recordings.</p>}
+                {mine.status === 'ready' && offered.length === 0 && <p className=""hint"">You have no recordings to add</p>}
+                {offered.map((rec) => (
+                  <label key={rec.id}>
+                    <input type=""checkbox"" checked={ticked.has(rec.id)} onChange={() => tick(rec.id)} />
+                    {recordingLabel(rec)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </Mixer>
+        </div>
+      )}
+
+      <audio
+        ref={audioRef}
+        onEnded={(event) => {
+import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { visibleText } from '@exquisite-chorus/shared/text'
+import { OTHER } from '@exquisite-chorus/shared/vocabulary'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { VersionNode } from './types.ts'
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** ""6 hours ago"", ""yesterday"", ""4 days ago"", or a date for anything older than a month. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const ms = now - Date.parse(iso)
+  if (!Number.isFinite(ms)) return ''
+  if (ms < HOUR) return 'just now'
+  if (ms < DAY) {
+    const h = Math.floor(ms / HOUR)
+    return h === 1 ? 'an hour ago' : `${h} hours ago`
+  }
+  const d = Math.floor(ms / DAY)
+  if (d === 1) return 'yesterday'
+  if (d < 31)
+[... truncated, 5824 characters total]"
+"b0e12201-16ed-447f-bfce-9252c41100ac:0","2026-12-06T23:23:11.064Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	// Recording request and response shapes for /api/recordings/*, the upload
+2	// size limits both sides enforce, and the rule for when a version may go
+3	// without an audio mix. A LEAF with only erasable syntax, like vocabulary.ts:
+4	// it imports types only.
+5	import type { FileKind } from './fileSniff.js'
+6	
+7	/**
+8	 * What a recording holds. Audio is a mix; MIDI and text files are attached
+9	 * to a version beside its mix. Stored recordings with no kind are audio.
+10	 */
+11	export type RecordingKind = FileKind
+12	
+13	export type AttachmentKind = Exclude<RecordingKind, 'audio'>
+14	
+15	export const RECORDING_KINDS: readonly RecordingKind[] = ['audio', 'midi', 'text']
+16	
+17	/** The largest audio file anyone can upload, in megabytes (MiB). */
+18	export const MAX_UPLOAD_MB = 100
+19	
+20	/**
+21	 * The same limit in bytes. The server signs it into the S3 upload policy and
+22	 * re-checks it on confirm; the client checks it before uploading.
+23	 */
+24	export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+25	
+26	/** The largest file of each kind, in bytes and as people read it. */
+27	export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
+28	  audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
+29	  midi: { bytes: 1024 * 1024, label: '1 MB' },
+30	  text: { bytes: 100 * 1024, label: '100 KB' },
+31	}
+32	
+33	/** The content type the server stores for each attachment kind, whatever the browser claimed. */
+34	export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> = {
+35	  midi: 'audio/midi',
+36	  text: 'text/plain; charset=utf-8',
+37	}
+38	
+39	/** The added part that lets a version carry files of this kind instead of a mix. */
+40	const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+41	
+42	/** 400 when a version has no mix and the rule below doesn't excuse it. */
+43	export const MIX_REQUIRED =
+44	  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'
+45	
+46	/**
+47	 * Whether a version may go without an audio mix: only when it carries at
+48	 * least one attachment and every attachment's kind matches a part it adds
+49	 * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers
+50	 * can pass unvalidated input.
+51	 */
+52	export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
+53	  return (
+54	    attachmentKinds.length > 0 &&
+55	    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))
+56	  )
+57	}
+58	
+59	/** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
+60	export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
+61	
+62	/** A recording as the API returns it. Never carries S3 object keys. */
+63	export interface RecordingDto {
+64	  id: string
+65	  ownerId: string
+66	  kind: RecordingKind
+67	  /** Present in list responses. */
+68	  ownerDisplayName?: string
+69	  /** The uploaded file's name; present only on the caller's own recordings. */
+70	  name?: string
+71	  status: RecordingStatus
+72	  /** MIME type as recorded, e.g. `audio/webm;codecs=opus`. */
+73	  contentType: string
+74	  /** Bytes; known once the upload is confirmed. */
+75	  size: number | null
+76	  durationMs: number | null
+77	  /** True while a project version uses it; such a recording can't be deleted. */
+78	  inProject: boolean
+79	  /** ISO 8601. */
+80	  createdAt: string
+81	}
+82	
+83	/** POST /api/recordings body. */
+84	export interface CreateUploadRequest {
+85	  /** Absent means audio. */
+86	  kind?: RecordingKind
+87	  /** Required for audio; for MIDI and text the server picks the type and ignores this. */
+88	  contentType: string
+89	  /** Bytes, up to the kind's limit in UPLOAD_LIMITS. */
+90	  size: number
+91	  /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
+92	  name?: string
+93	}
+94	
+95	/** POST /api/recordings response: a presigned POST valid for 2 minutes. */
+96	export interface CreateUploadResponse {
+97	  recordingId: string
+98	  url: string
+99	  /** Form fields to send, in order, before the file field. */
+100	  fields: Record<string, string>
+101	}
+102	
+103	/** POST /api/recordings/:id/confirm body. */
+104	export interface ConfirmUploadRequest {
+105	  durationMs?: number
+106	}
+107	
+108	/** GET /api/recordings/:id/playback-url response. */
+109	export interface PlaybackUrlResponse {
+110	  url: string
+111	  /** ISO 8601. */
+112	  expiresAt: string
+113	}
+114	"
+"75bf0ddf-553e-444e-a12f-0a0ed25ac53f:0","2026-12-06T23:23:13.251Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\projects\\ContributePage.test.tsx""}"
+"da4773f8-7ab1-4ef3-bb49-8d0c9fff3fa0:0","2026-12-06T23:23:13.268Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	import { act, fireEvent, screen, within } from '@testing-library/react'
+2	import userEvent from '@testing-library/user-event'
+3	import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+4	import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
+5	import { NOT_AUDIO, SESSION_EXPIRED, TEXT_NOT_AUDIO, TOO_LARGE } from '../recordings/upload.ts'
+6	import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
+7	import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
+8	import { renderApp } from '../test/renderApp.tsx'
+9	
+10	// Jordan plays Bass and Keys; every version needs Bass and Drums.
+11	const JORDAN = { id: 'u-jordan', email: '[redacted-email]', displayName: 'Jordan Hale', skills: ['Bass', 'Keys'] }
+12	const S3 = 'https://bucket.s3.example.com/'
+13	/** The server's reply to the later of two versions sent at once. */
+14	const SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
+15	
+16	const PROJECT = {
+17	  id: 'p1',
+18	  ownerId: 'u-maya',
+19	  ownerDisplayName: 'Maya Okafor',
+20	  title: 'Porch Song',
+21	  description: null,
+22	  bpm: 84,
+23	  musicalKey: 'G major',
+24	  genres: [],
+25	  moods: [],
+26	  needs: ['Bass', 'Drums'],
+27	  status: 'open',
+28	  currentVersion: 4,
+29	  createdAt: '2026-11-01T00:00:00.000Z',
+30	  updatedAt: '2026-11-20T00:00:00.000Z',
+31	}
+32	
+33	function ver(version: number, parentVersion: number | null, needs: string[] = ['Bass', 'Drums'], needNotes = {}) {
+34	  return {
+35	    id: `c${version}`,
+36	    projectId: 'p1',
+37	    contributorId: `u${version}`,
+38	    contributorDisplayName: `Player ${version}`,
+39	    version,
+40	    note: null,
+41	    recordingId: `r${version}`,
+42	    createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
+43	    parentVersion,
+44	    needs,
+45	    needNotes,
+46	  }
+47	}
+48	
+49	const VERSIONS = [ver(1, null), ver(2, 1), ver(3, 2), ver(4, 2)]
+50	
+51	/** The versions with v3, the base the tests build on, needing `needs`. */
+52	const baseNeeding = (needs: string[], needNotes = {}) => ({
+53	  'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(2, 1), ver(3, 2, needs, needNotes), ver(4, 2)]),
+54	})
+55	
+56	const presigned = envelope(201, 'Upload URL created', {
+57	  recordingId: 'rec1',
+58	  url: S3,
+59	  fields: { key: 'pending/u-jordan/abc', 'Content-Type': 'audio/mpeg', Policy: 'p', 'X-Amz-Signature': 's' },
+60	})
+61	const confirmed = envelope(200, 'OK', {
+62	  id: 'rec1',
+63	  ownerId: 'u-jordan',
+64	  status: 'ready',
+65	  contentType: 'audio/mpeg',
+66	  size: 9,
+67	  durationMs: 3200,
+68	  createdAt: '2026-12-01T12:00:00.000Z',
+69	})
+70	const CREATED = envelope(201, 'Contribution created', {
+71	  ...ver(5, 3),
+72	  contributorId: 'u-jordan',
+73	  contributorDisplayName: 'Jordan Hale',
+74	  recordingId: 'rec1',
+75	})
+76	
+77	function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
+78	  return renderApp(at, {
+79	    'GET /api/auth/me': envelope(200, 'OK', JORDAN),
+80	    'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
+81	    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+82	    'POST /api/recordings': presigned,
+83	    'POST /api/recordings/rec1/confirm': confirmed,
+84	    'POST /api/projects/p1/contributions': CREATED,
+85	    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
+86	    ...routes,
+87	  })
+88	}
+89	
+90	const mp3 = () => new File(['ID3-bytes'], 'my-mix.mp3', { type: 'audio/mpeg' })
+91	
+92	/** A WAV that reports one byte over 100 MB without allocating it. */
+93	function oversized() {
+94	  const file = new File(['x'], 'huge.wav', { type: 'audio/wav' })
+95	  Object.defineProperty(file, 'size', { value: 100 * 1024 * 1024 + 1 })
+96	  return file
+97	}
+98	
+99	type User = ReturnType<typeof userEvent.setup>
+100	
+101	async function pickMix(user: User, file: File = mp3()) {
+102	  await user.upload(await screen.findByLabelText(/Choose an audio file/), file)
+103	}
+104	
+105	const send = () => screen.getByRole('button', { name: 'Send mix to Maya' })
+106	const chip = (name: string) => screen.getByRole('button', { name })
+107	
+108	const level = (name: string) => screen.getByRole('slider', { name })
+109	const setLevel = (name: string, position: number) => fireEvent.change(level(name), { target: { value: String(position) } })
+110	const bodies = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+111	  calls(fetch, key).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+112	
+113	const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+114	  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+115	
+116	describe('Contribute', () => {
+117	  let media: ReturnType<typeof installMedia>
+118	  beforeEach(() => {
+119	    media = installMedia()
+120	  })
+121	  afterEach(() => media.restore())
+122	
+123	  it('asks for the whole mix, built on the chosen version', async () 
+[... truncated, 37075 characters total]"
+"d840f498-601e-43a2-9221-e6af0fb98f83:0","2026-12-06T23:23:14.051Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\test\\fakeApi.ts""}"
+"4b3859e3-021b-4056-9ab8-2d53ec082dc8:0","2026-12-06T23:23:14.071Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	import { vi } from 'vitest'
+2	
+3	export interface Reply {
+4	  status: number
+5	  /** JSON body; omitted for 204. */
+6	  body?: unknown
+7	}
+8	
+9	/** A reply, or a function of the request that returns one (or never settles). */
+10	export type Route = Reply | ((init: RequestInit) => Reply | Promise<Reply>)
+11	
+12	/** Keys look like 'GET /api/auth/me'. */
+13	export type Routes = Record<string, Route>
+14	
+15	export function envelope(status: number, message: string, data: unknown = null): Reply {
+16	  return { status, body: { message, data } }
+17	}
+18	
+19	export const HEALTHY = envelope(200, 'OK', { db: 'connected' })
+20	export const NOT_SIGNED_IN = envelope(401, 'Not signed in')
+21	
+22	export function toResponse({ status, body }: Reply): Response {
+23	  if (body === undefined) return new Response(null, { status })
+24	  return new Response(JSON.stringify(body), {
+25	    status,
+26	    headers: { 'Content-Type': 'application/json' },
+27	  })
+28	}
+29	
+30	/**
+31	 * Replaces global fetch with a tiny fake API. Health answers 200 and /me
+32	 * answers 401 unless overridden; unknown routes answer the server's 404.
+33	 * Routes can be changed after install through the returned `routes` object.
+34	 */
+35	export function fakeApi(overrides: Routes = {}) {
+36	  const routes: Routes = {
+37	    'GET /api/health': HEALTHY,
+38	    'GET /api/auth/me': NOT_SIGNED_IN,
+39	    ...overrides,
+40	  }
+41	  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init = {}) => {
+42	    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+43	    const key = `${init.method ?? 'GET'} ${url}`
+44	    const route = routes[key] ?? envelope(404, 'Endpoint not found')
+45	    const reply = typeof route === 'function' ? route(init) : route
+46	    // Like real fetch, a pending request rejects when its signal aborts.
+47	    const aborted = new Promise<never>((_resolve, reject) => {
+48	      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+49	    })
+50	    return toResponse(await Promise.race([reply, aborted]))
+51	  })
+52	  return { fetch, routes }
+53	}
+54	
+55	/** The parsed JSON body of the first call to the given route. */
+56	export function sentBody(fetch: ReturnType<typeof fakeApi>['fetch'], key: string): unknown {
+57	  const call = fetch.mock.calls.find(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+58	  if (!call) throw new Error(`No request to ${key}`)
+59	  return JSON.parse(String(call[1]?.body))
+60	}
+61	"
+"fda457d2-b560-4edc-b07c-c6cb3ea9cef0:0","2026-12-06T23:23:15.204Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the NewProjectPage and its test."
+"207ed4f4-1289-4cc4-9148-6a865420ef05:0","2026-12-06T23:23:16.099Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\projects\\NewProjectPage.tsx""}"
+"dcfc470d-f3f3-4cec-b12c-38d83fa9ace3:0","2026-12-06T23:23:16.113Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	// ""Start a project"", in the prototype's three steps: pick the unfinished
+2	// track, describe it (title and needs required, every tag optional), then
+3	// check and publish. Publishing uploads the track (presign → S3 → confirm, the
+4	// recordings flow) and then creates the project with that recording attached.
+5	// A failed step retries from where it stopped: a confirmed recording is never
+6	// uploaded twice.
+7	//
+8	// Each step is its own history entry (?step=details, ?step=review), so browser
+9	// Back and Forward walk the steps. Typed details are kept for the tab (see
+10	// newProjectDraft) and leaving with unsaved work asks first.
+11	import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+12	import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+13	import { visibleText } from '@exquisite-chorus/shared/text'
+14	import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+15	import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+16	import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+17	import { ApiError, createProject } from '../api/client.ts'
+18	import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+19	import { ReauthForm } from '../auth/ReauthForm.tsx'
+20	import { useAuth } from '../auth/useAuth.ts'
+21	import LevelSliders from '../components/LevelSliders.tsx'
+22	import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
+23	import SkillPicker from '../components/SkillPicker.tsx'
+24	import type { Take } from '../recordings/recorder.ts'
+25	import {
+26	  checkAudioFile,
+27	  measureDuration,
+28	  publishLimitMessage,
+29	  SaveError,
+30	  saveTake,
+31	  SESSION_EXPIRED,
+32	  type SaveFrom,
+33	} from '../recordings/upload.ts'
+34	import { uploadType } from '../recordings/uploadType.ts'
+35	import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+36	import ProjectDetailsFields from './ProjectDetailsFields.tsx'
+37	import {
+38	  EMPTY_PROJECT_DETAILS,
+39	  bpmOf,
+40	  musicalKey,
+41	  otherNote,
+42	  validateDetails,
+43	  type ProjectDetailErrors,
+44	  type ProjectDetails,
+45	} from './projectDetails.ts'
+46	import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
+47	import './newProjectPage.css'
+48	
+49	export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
+50	export const NEEDS_REQUIRED = 'Pick at least one part it needs.'
+51	export const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'
+52	export const LEAVE_PROMPT =
+53	  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'
+54	
+55	type Step = 'track' | 'details' | 'review' | 'published'
+56	
+57	/** The step the address asks for; the first step has no ?step. */
+58	function requestedStep(step: string | null): Step {
+59	  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'
+60	}
+61	
+62	const stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)
+63	
+64	/** Marks a history entry this page pushed, so its own Back can go back to it. */
+65	interface StepState {
+66	  pushedByPage?: boolean
+67	}
+68	
+69	interface Track extends Take {
+70	  name: string
+71	}
+72	
+73	interface Details extends ProjectDetails {
+74	  needs: Skill[]
+75	  needNotes: SkillNotes
+76	  /** How version 1 was made; only the levels that were set. */
+77	  levels: ContributionLevels
+78	}
+79	
+80	const EMPTY_DETAILS: Details = { ...EMPTY_PROJECT_DETAILS, needs: [], needNotes: {}, levels: {} }
+81	
+82	interface DetailErrors extends ProjectDetailErrors {
+83	  needs?: string
+84	}
+85	
+86	type Publish =
+87	  | { phase: 'idle' }
+88	  | { phase: 'uploading'; percent: number }
+89	  | { phase: 'finalizing' }
+90	  | { phase: 'creating' }
+91	  | { phase: 'error'; message: string; sessionExpired: boolean }
+92	
+93	// Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
+94	// or by readDraft in its field order), so their keys serialize in the same order.
+95	const EMPTY_JSON = JSON.stringify(EMPTY_DETAILS)
+96	const isEmpty = (d: Details) => JSON.stringify(d) === EMPTY_JSON
+97	
+98	function validate(d: Details): DetailErrors {
+99	  const errors: DetailErrors = validateDetails(d)
+100	  if (d.needs.length === 0) errors.needs = NEEDS_REQUIRED
+101	  return errors
+102	}
+103	
+104	/** The request body: blank optional fields are left out, as the API expects. */
+105	function toRequest(d: Details, recordingId: string): CreateProjectRequest {
+106	  const description = visibleText(d.description)
+107	  const needNotes = filledNotes(d.needNotes)
+108	  const key = musicalKey(d)
+109	  const genreNote = otherNote(d.genres, d.genreNote)
+110	  const moodNote = otherNote(d.moods, d.moodNote)
+111	  const bpm = bpmOf(d)
+112	  return {
+113	    title: visibleText(d.title),
+114	    needs: d.needs,
+115	    ...(Object.keys(needNotes).length ? { needNotes } : {}),
+116	   
+[... truncated, 22326 characters total]"
+"6e061a57-c592-4f75-9800-ee6118e3a710:0","2026-12-06T23:23:16.850Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\projects\\NewProjectPage.test.tsx""}"
+"512d2a96-2885-4915-8ee6-a526ef63e058:0","2026-12-06T23:23:16.968Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+2	import userEvent from '@testing-library/user-event'
+3	import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+4	import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
+5	import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
+6	import { renderApp } from '../test/renderApp.tsx'
+7	import { SESSION_EXPIRED, TEXT_NOT_AUDIO } from '../recordings/upload.ts'
+8	import { BPM_INVALID, LEAVE_PROMPT, NEEDS_REQUIRED, REPICK_NOTICE, TITLE_REQUIRED } from './NewProjectPage.tsx'
+9	
+10	const ADA = { id: 'u1', email: '[redacted-email]', displayName: 'Ada Lovelace', skills: ['Guitar'] }
+11	const S3 = 'https://bucket.s3.example.com/'
+12	
+13	const presigned = envelope(201, 'Upload URL created', {
+14	  recordingId: 'rec1',
+15	  url: S3,
+16	  fields: { key: 'pending/u1/abc', 'Content-Type': 'audio/mpeg', Policy: 'p', 'X-Amz-Signature': 's' },
+17	})
+18	const confirmed = envelope(200, 'OK', {
+19	  id: 'rec1',
+20	  ownerId: 'u1',
+21	  status: 'ready',
+22	  contentType: 'audio/mpeg',
+23	  size: 9,
+24	  durationMs: 3200,
+25	  createdAt: '2026-12-01T12:00:00.000Z',
+26	})
+27	const PROJECT = {
+28	  id: 'p1',
+29	  ownerId: 'u1',
+30	  title: 'Porch Chords',
+31	  description: 'Keep the strumming',
+32	  bpm: 92,
+33	  musicalKey: 'G major',
+34	  genres: ['Folk'],
+35	  moods: ['Mellow'],
+36	  needs: ['Bass', 'Vocals'],
+37	  status: 'open',
+38	  currentVersion: 1,
+39	  createdAt: '2026-12-01T12:00:00.000Z',
+40	  updatedAt: '2026-12-01T12:00:00.000Z',
+41	}
+42	
+43	function page(routes: Routes = {}, at = '/projects/new') {
+44	  return renderApp(at, {
+45	    'GET /api/auth/me': envelope(200, 'OK', ADA),
+46	    'GET /api/recordings': envelope(200, 'OK', []),
+47	    'POST /api/recordings': presigned,
+48	    'POST /api/recordings/rec1/confirm': confirmed,
+49	    'POST /api/projects': envelope(201, 'Project created', PROJECT),
+50	    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
+51	    ...routes,
+52	  })
+53	}
+54	
+55	const tag = (list: 'Genres' | 'Moods', name: string) =>
+56	  within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
+57	
+58	const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
+59	
+60	type User = ReturnType<typeof userEvent.setup>
+61	
+62	async function pickTrack(user: User, file: File = mp3()) {
+63	  await user.upload(await screen.findByLabelText('Choose an audio file'), file)
+64	  await screen.findByText(/porch\.mp3/)
+65	}
+66	
+67	/** Step 1 → step 2 with a valid track. */
+68	async function toDetails(user: User) {
+69	  await pickTrack(user)
+70	  await user.click(screen.getByRole('button', { name: 'Continue' }))
+71	  await screen.findByRole('heading', { name: 'Describe it' })
+72	}
+73	
+74	/** Fills every field on step 2 and goes to review. */
+75	async function fillDetails(user: User) {
+76	  await user.type(screen.getByLabelText('Title'), '  Porch Chords ')
+77	  await user.type(screen.getByLabelText('BPM'), '92')
+78	  await user.selectOptions(screen.getByLabelText('Key'), 'G')
+79	  await user.click(tag('Genres', 'Ambient'))
+80	  await user.click(tag('Genres', 'Folk'))
+81	  await user.click(tag('Moods', 'Melancholy'))
+82	  await user.click(tag('Moods', 'Hopeful'))
+83	  await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+84	  await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
+85	  await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the strumming')
+86	  await user.click(screen.getByRole('button', { name: 'Review' }))
+87	  await screen.findByRole('heading', { name: 'Check and publish' })
+88	}
+89	
+90	/** The value a review row shows, e.g. summaryRow('Effects') → 'Heavy'. */
+91	const summaryRow = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling!.textContent
+92	
+93	const FEED = 'Projects that need you'
+94	/** The Feed, as a page New Project can be reached from and left for. */
+95	const FEED_ROUTES: Routes = { 'GET /api/projects?matched=true': envelope(200, 'OK', []) }
+96	
+97	const address = () => screen.getByTestId('address')
+98	type Router = ReturnType<typeof renderApp>['router']
+99	const browserBack = (router: Router) => act(() => router.navigate(-1))
+100	const browserForward = (router: Router) => act(() => router.navigate(1))
+101	const feedLink = () => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Feed' })
+102	
+103	/** A reply held until the test lets it go. */
+104	function held() {
+105	  let release!: (reply: ReturnType<typeof envelope>) => void
+106	  const reply = new Promise<ReturnType<typeof envelope>>((resolve) => {
+107	    release = resolve
+108	  })
+109	  return { route: () => reply, release }
+110	}
+111	
+112	const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+113	  fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+114	
+115	describe('Start a 
+[... truncated, 44156 characters total]"
+"fd1bfbc1-134a-4605-a4cc-ff5437be75d6:0","2026-12-06T23:23:20.246Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 1,120p ProjectPage.test.tsx; grep -n \""^  it(\\|^it(\\|^describe\\|Download\\|No recording\"" ProjectPage.test.tsx | head -60""}"
+"e6252f42-9e60-414b-b6e8-3b1dddc50967:0","2026-12-06T23:23:20.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
+import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const MAYA = { id: 'u-maya', email: '[redacted-email]', displayName: 'Maya Okafor', skills: [] }
+const RILEY = { id: 'u-riley', email: '[redacted-email]', displayName: 'Riley Chen', skills: [] }
+
+const PROJECT = {
+  id: 'p1',
+  ownerId: 'u-maya',
+  ownerDisplayName: 'Maya Okafor',
+  title: 'Porch Song',
+  description: null,
+  bpm: 84,
+  musicalKey: 'G major',
+  genres: [],
+  moods: ['Mellow'],
+  needs: ['Bass', 'Drums'],
+  status: 'open',
+  currentVersion: 9,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-20T00:00:00.000Z',
+}
+
+function ver(version: number, parentVersion: number | null, extra: Record<string, unknown> = {}) {
+  return {
+    id: `c${version}`,
+    projectId: 'p1',
+    contributorId: `u${version}`,
+    contributorDisplayName: `Player ${version}`,
+    version,
+    note: `Note for v${version}`,
+    recordingId: null,
+    createdAt: new Date(Date.UTC(2026, 10, version)).toISOString(),
+    parentVersion,
+    ...extra,
+  }
+}
+
+// v6 and v9 approved; v9 is newer, so it opens by default.
+const VERSIONS = [
+  ver(1, null),
+  ver(2, 1),
+  ver(3, 2),
+  ver(4, 1),
+  ver(5, 4),
+  ver(6, 3, { approved: true }),
+  ver(9, 5, { approved: true }),
+]
+
+function page(route = '/projects/p1', routes: Routes = {}, user: unknown = MAYA) {
+  return renderApp(route, {
+    'GET /api/auth/me': envelope(200, 'OK', user),
+    'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
+    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+    ...routes,
+  })
+}
+
+const card = () => screen.findByRole('article', { name: /^Open version/ })
+const address = () => screen.getByTestId('address').textContent
+
+describe('ProjectPage', () => {
+  it('shows the title, the tags it has, and what it needs', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
+    expect(screen.getByText('by Maya Okafor')).toBeInTheDocument()
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
+    expect(tags.map((t) => t.textContent)).toEqual(['84 BPM', 'G major', 'Mellow'])
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Bass', 'Drums'])
+  })
+
+  it('shows a need with its description, and a custom genre in place of Other', async () => {
+    page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', {
+        ...PROJECT,
+        genres: ['Other'],
+        genreNote: 'Shoegaze',
+        needs: ['Other Woodwinds', 'Bass'],
+        needNotes: { 'Other Woodwinds': 'oboe' },
+      }),
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
+    expect(tags.map((t) => t.textContent)).toContain('Shoegaze')
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Other Woodwinds · oboe', 'Bass'])
+  })
+
+  it('opens the newest approved version by default', async () => {
+    page()
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('falls back to the default for a version that does not exist', async () => {
+    page('/projects/p1?v=42')
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('opens the version in the address and records the one you click', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3')
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    await user.click(screen.getByRole('button', { name: /^v5 by Player 5/ }))
+    expect(await card()).toHaveAccessibleName('Open version: v5')
+    expect(address()).toBe('/projects/p1?v=5')
+    expect(screen.getByText('Opened v5 by Player 5')).toBeInTheDocument()
+  })
+
+  it('keeps the open version when the owner unapproves it', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1', { 'DELETE /api/projects/p1/contributions/9/approval': { status: 204 } })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Unapprove v9' }))
+    expect(await screen.findByRole('button', { name: 'Approve v9' })).toBeEnabled()
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+66:describe('ProjectPage', () => {
+67:  it('shows the title, the tags it has, and what it needs', async () => {
+77:  it('shows a need with its description, and a custom genre in place of Other', async () => {
+94:  it('opens the newest approved version by default', async 
+[... truncated, 9346 characters total]"
+"c4ad4f0c-712f-4463-827e-a56b41039f93:0","2026-12-06T23:23:20.750Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat client/src/test/fakeMedia.ts | sed -n '1,200p' | grep -n \""XHR\\|statuses\\|class\\|instances\\|progress\"" ; echo ---; cat client/src/components/AttachmentPicker.test.tsx | head -60; echo ---; grep -n \""Contribution\\|attachment\\|recordingId\"" shared/src/projects.ts | head -40; echo ---; grep -n \""versionTrack\"" -A15 client/src/projects/format.ts | head -30; echo; cat client/src/projects/contributePage.css; cat client/src/projects/newProjectPage.css; git log --oneline -8"", ""description"": ""Inspect helpers, types and CSS""}"
+"b0defd5f-995d-4a03-b62f-60d2fd0ed27c:0","2026-12-06T23:23:21.177Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","4:/** An XHR that answers each send with the next queued status (default 204). */
+5:export class FakeXHR extends EventTarget {
+6:  static instances: FakeXHR[] = []
+8:  static statuses: number[] = []
+20:    FakeXHR.instances.push(this)
+30:    const status = FakeXHR.statuses.shift() ?? 204
+37:        this.upload.dispatchEvent(new ProgressEvent('progress', { lengthComputable: true, loaded, total: 100 }))
+72:export class FakeAudioContext {
+73:  static instances: FakeAudioContext[] = []
+88:    FakeAudioContext.instances.push(this)
+109:  FakeXHR.instances = []
+110:  FakeXHR.statuses = []
+111:  FakeAudioContext.instances = []
+114:  vi.stubGlobal('XMLHttpRequest', FakeXHR)
+---
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, it } from 'vitest'
+import type { PickedAttachment } from '../recordings/upload.ts'
+import AttachmentPicker from './AttachmentPicker.tsx'
+
+/** A Standard MIDI File: the MThd header, then one MTrk holding only the end of track. */
+const MIDI = new Uint8Array([
+  ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60],
+  ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 4, 0, 0xff, 0x2f, 0],
+])
+const PNG_HEAD = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
+
+const bass = () => new File([MIDI], 'bass.mid', { type: 'audio/midi' })
+const lyrics = () => new File(['Verse one\nLa la la\n'], 'lyrics.txt', { type: 'text/plain' })
+const photo = () => new File([PNG_HEAD], 'photo.mid', { type: 'audio/midi' })
+
+function Harness({ disabled = false }: { disabled?: boolean }) {
+  const [files, setFiles] = useState<PickedAttachment[]>([])
+  return <AttachmentPicker id=""att"" label=""MIDI and text files"" files={files} onChange={setFiles} disabled={disabled} />
+}
+
+const input = () => screen.getByLabelText('Choose MIDI or text files')
+const listed = () => screen.queryAllByRole('listitem').map((item) => item.textContent)
+
+it('lists several picked files with their kinds and removes one', async () => {
+  const user = userEvent.setup()
+  render(<Harness />)
+  expect(screen.getByRole('group', { name: 'MIDI and text files' })).toBeInTheDocument()
+  expect(input()).toHaveAccessibleDescription(/MIDI files up to 1 MB/)
+
+  await user.upload(input(), [bass(), lyrics()])
+
+  expect(await screen.findByText('bass.mid')).toBeInTheDocument()
+  expect(listed()).toEqual(['MIDIbass.midRemove', 'Textlyrics.txtRemove'])
+
+  await user.click(screen.getByRole('button', { name: 'Remove bass.mid' }))
+  expect(listed()).toEqual(['Textlyrics.txtRemove'])
+})
+
+it('adds to the files already picked', async () => {
+  const user = userEvent.setup()
+  render(<Harness />)
+  await user.upload(input(), [lyrics()])
+  await screen.findByText('lyrics.txt')
+  await user.upload(input(), [bass()])
+  expect(await screen.findByText('bass.mid')).toBeInTheDocument()
+  expect(listed()).toHaveLength(2)
+})
+
+it('names a refused file without dropping the others', async () => {
+  const user = userEvent.setup({ applyAccept: false })
+  render(<Harness />)
+
+  await user.upload(input(), [bass(), photo(), lyrics()])
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('photo.mid: That isn’t a MIDI file.')
+  expect(listed()).toEqual(['MIDIbass.midRemove', 'Textlyrics.txtRemove'])
+---
+31:   * needs are on its ContributionDto.
+59:export interface ContributionLevels {
+66:export interface ContributionDto {
+94:  recordingId: string | null
+99:  attachments?: AttachmentDto[]
+120:export interface MyContributionDto extends ContributionDto {
+129:export interface CreateProjectRequest extends ContributionLevels {
+132:  recordingId: string
+134:  attachmentIds?: string[]
+151:export interface CreateContributionRequest extends ContributionLevels {
+153:  /** The audio mix. Required unless every attachment's kind matches an added part (see mayOmitMix). */
+154:  recordingId?: string
+156:  attachmentIds?: string[]
+---
+76:export function versionTrack(node: VersionNode, recordingUrl: (recordingId: string) => Promise<string>): MixTrack | null {
+77-  const { recordingId } = node
+78-  if (!recordingId) return null
+79-  return {
+80-    id: `version:${node.version}`,
+81-    label: `v${node.version} · ${who(node)}`,
+82-    load: bytesFromUrl(() => recordingUrl(recordingId)),
+83-  }
+84-}
+85-
+86-export const firstName = (name: string) => name.split(' ')[0]
+87-
+88-/** ""Approved by Maya"", or just ""Approved"" when the owner's name is unknown. */
+89-export const approvedLabel = (ownerName: string | null) =>
+90-  ownerName ? `Approved by ${firstName(ownerName)}` : 'Approved'
+91-
+
+/* ""Upload your mix"" and its sent confirmation, in the prototype's look: a
+   narrow column with the form on one panel. Scoped under .contribute. */
+.contribute {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 520px;
+  margin: 28px auto 0;
+}
+
+.contribute > .btn.link {
+  justify-self: start;
+}
+
+.contribute h1
+[... truncated, 9256 characters total]"
+"740a774c-8a3c-4413-ab97-3ef607e03a61:0","2026-12-06T23:23:23.941Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src\"" && grep -rn \""No recording yet\\|'Play v\\|name: 'Download'\\|toBeDisabled\"" projects/ProjectPage.test.tsx projects/*.test.tsx demo* 2>/dev/null | grep -v ContributePage | grep -v NewProject | head -20; sed -n 444,546p projects/ProjectPage.test.tsx; sed -n 660,673p projects/ProjectPage.test.tsx""}"
+"e5a7ac80-4230-46e0-b2b7-4941b377bd1c:0","2026-12-06T23:23:24.135Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","projects/ProjectPage.test.tsx:295:    expect(screen.getByRole('checkbox', { name: 'Keys' })).toBeDisabled()
+projects/ProjectPage.test.tsx:471:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:476:    expect(await screen.findByRole('button', { name: 'Play v5' })).toBeEnabled()
+projects/ProjectPage.test.tsx:484:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:486:    expect(await screen.findByRole('button', { name: 'Play v9' })).toBeEnabled()
+projects/ProjectPage.test.tsx:494:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:509:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:511:    expect(screen.getByRole('button', { name: 'Play v9' })).toBeEnabled()
+projects/ProjectPage.test.tsx:519:    await user.click(screen.getByRole('button', { name: 'Download' }))
+projects/ProjectPage.test.tsx:532:    await user.click(screen.getByRole('button', { name: 'Download' }))
+projects/ProjectPage.test.tsx:534:    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
+projects/ProjectPage.test.tsx:541:    await user.click(screen.getByRole('button', { name: 'Download' }))
+projects/ProjectPage.test.tsx:543:    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
+projects/ProjectPage.test.tsx:634:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:641:    expect(screen.getByRole('button', { name: 'Play v9' })).toBeInTheDocument()
+projects/ProjectPage.test.tsx:643:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:670:    expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeDisabled()
+projects/ProjectPage.test.tsx:295:    expect(screen.getByRole('checkbox', { name: 'Keys' })).toBeDisabled()
+projects/ProjectPage.test.tsx:471:    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+projects/ProjectPage.test.tsx:476:    expect(await screen.findByRole('button', { name: 'Play v5' })).toBeEnabled()
+describe('ProjectPage recordings', () => {
+  // v9 and v5 have recordings; the rest don't.
+  const WITH_RECORDINGS = VERSIONS.map((v) =>
+    v.version === 9 || v.version === 5 ? { ...v, recordingId: `r${v.version}` } : v,
+  )
+  const URL_OK = (n: number) => envelope(200, 'OK', { url: `https://s3/r${n}`, expiresAt: 'x' })
+  let media: ReturnType<typeof installMedia>
+
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  function recPage(routes: Routes = {}) {
+    return page('/projects/p1', {
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', WITH_RECORDINGS),
+      'GET /api/recordings/r9/playback-url': URL_OK(9),
+      'GET /api/recordings/r5/playback-url': URL_OK(5),
+      'GET https://s3/r9': { status: 200, body: 'bytes' },
+      ...routes,
+    })
+  }
+
+  it('plays the open version and stops when another version opens', async () => {
+    const user = userEvent.setup()
+    recPage()
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
+
+    media.pause.mockClear()
+    await user.click(screen.getByRole('button', { name: /^v5 by Player 5/ }))
+    expect(await screen.findByRole('button', { name: 'Play v5' })).toBeEnabled()
+    expect(media.pause).toHaveBeenCalled()
+  })
+
+  it('pauses on a second click', async () => {
+    const user = userEvent.setup()
+    recPage()
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    await user.click(await screen.findByRole('button', { name: 'Pause v9' }))
+    expect(await screen.findByRole('button', { name: 'Play v9' })).toBeEnabled()
+  })
+
+  it('ignores the silent unlock clip ending while the recording loads', async () => {
+    const user = userEvent.setup()
+    let answer: (reply: Reply) => void = () => {}
+    recPage({ 'GET /api/recordings/r9/playback-url': () => new Promise<Reply>((resolve) => (answer = resolve)) })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    const audio = document.querySelector('audio')!
+    expect(audio.src).toMatch(/^blob:/)
+    act(() => {
+      audio.dispatchEvent(new Event('ended'))
+    })
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeInTheDocument()
+    answer(URL_OK(9))
+    expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
+  })
+
+  it('says when a version cannot play', async () => {
+    const user = userEvent.setup()
+    recPage({ 'GET /api/recordings/r9/playback-url': envelope(500, 'Server error') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Play v9' }))
+    expect(await within(await card()).findByText(""Couldn't play v9."")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pla
+[... truncated, 7273 characters total]"
+"18b3cd4e-7c70-4b16-bc93-efa2aca9d66e:0","2026-12-06T23:23:27.861Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src\"" && sed -n 1,60p projects/ProjectPage.tsx; grep -n \""vc-hint\\|vc-row\\|vc-note\\|vc-mix\"" projects/projectPage.css; ls recordings""}"
+"4273015c-72f5-4dfc-9982-b5d27260b0a7:0","2026-12-06T23:23:28.028Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// A project: its header, tags and needs, and the version tree. The data comes
+// through a ProjectSource, so the same page serves the real API and the demo.
+import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { isExquisite } from '@exquisite-chorus/shared/exquisite'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { isMissingProject } from '../api/client.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
+import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import EditProjectForm from './EditProjectForm.tsx'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { filledNotes, projectTagList, versionTrack } from './format.ts'
+import NeedChips from './NeedChips.tsx'
+import ProjectStatusButton from './ProjectStatusButton.tsx'
+import { layoutTree } from './treeLayout.ts'
+import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
+import VersionCard, { type PlayState } from './VersionCard.tsx'
+import VersionTree from './VersionTree.tsx'
+import ShareProjectLink from './ShareProjectLink.tsx'
+import { allNeeds, buildTree, defaultVersion, lineage, versionElements } from './versionTree.ts'
+import './projectPage.css'
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'notFound' }
+  | { status: 'ready'; data: ProjectData; defaultV: number | null }
+
+const WIDE = '(min-width: 900px)'
+
+function useWide(): boolean {
+  const query = () => globalThis.matchMedia?.(WIDE).matches ?? true
+  const [wide, setWide] = useState(query)
+  useEffect(() => {
+    const mq = globalThis.matchMedia?.(WIDE)
+    if (!mq) return
+    const onChange = () => setWide(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return wide
+}
+
+
+/** The viewer's own ready recordings, for the mixer. */
+type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** A recording's name, or its date when it has none. */
+function recordingLabel(rec: RecordingDto): string {
+  if (rec.name) return rec.name
+  const date = new Date(rec.createdAt)
+  return `Recording from ${Number.isNaN(date.getTime()) ? rec.createdAt : dateFormat.format(date)}`
+}
+
+export default function ProjectPage({ source }: { source: ProjectSource }) {
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+411:.vc-note,
+412:.vc-hint,
+418:.vc-hint {
+454:.vc-mix,
+462:.vc-mix .label,
+483:.vc-row {
+mixer.test.ts
+mixer.ts
+playback.test.ts
+playback.ts
+recorder.ts
+upload.test.ts
+upload.ts
+uploadType.test.ts
+uploadType.ts"
+"196bb6db-1290-4aa2-871a-d9304c4fec74:0","2026-12-06T23:23:29.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Writing download.ts, format helper, and VersionAttachments."
+"e44d4fb7-7baa-4582-9a1d-ef4d260f3453:0","2026-12-06T23:23:32.176Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\recordings\\download.ts"", ""content"": ""/**\n * Saves the file at `url` under `fileName`. A cross-origin link ignores\n * `download`, so the file is fetched and saved from memory; if that fails,\n * it opens in a new tab instead.\n */\nexport async function saveFromUrl(url: string, fileName: string): Promise<void> {\n  try {\n    const response = await fetch(url)\n    if (!response.ok) throw new Error(`HTTP ${response.status}`)\n    const blob = URL.createObjectURL(await response.blob())\n    const a = document.createElement('a')\n    a.href = blob\n    a.download = fileName\n    a.click()\n    URL.revokeObjectURL(blob)\n  } catch {\n    window.open(url, '_blank', 'noopener')\n  }\n}\n""}"
+"c37564fd-9746-45da-bc8e-3f59407e9850:0","2026-12-06T23:23:32.197Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\recordings\download.ts (file state is current in your context — no need to Read it back)"
+"43a7e92e-5ac4-46cd-80a7-ecf358fd18d4:0","2026-12-06T23:23:33.424Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""^export function\\|^export const\"" format.ts; grep -n \""describe\\|^import\"" format.test.ts | head""}"
+"18ace50e-a19d-4151-a06e-12b5b774c4c7:0","2026-12-06T23:23:33.580Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","11:export function timeAgo(iso: string, now = Date.now()): string {
+26:export function formatDuration(ms: number | null | undefined): string | null {
+36:export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+42:export function filledNotes(notes: SkillNotes): SkillNotes {
+52:export function customTags(tags: readonly string[], note: string | null | undefined): string[] {
+58:export function projectTagList(project: ProjectDto): string[] {
+69:export function projectTags(project: ProjectDto): string | null {
+73:export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'
+76:export function versionTrack(node: VersionNode, recordingUrl: (recordingId: string) => Promise<string>): MixTrack | null {
+86:export const firstName = (name: string) => name.split(' ')[0]
+89:export const approvedLabel = (ownerName: string | null) =>
+93:export function versionLabel(node: VersionNode, isRoot: boolean): string {
+1:import type { ProjectDto } from '@exquisite-chorus/shared'
+2:import { describe, expect, it } from 'vitest'
+3:import { projectTagList, projectTags, withNote } from './format.ts'
+24:describe('withNote', () => {
+36:describe('projectTags', () => {"
+"106eade9-2350-4c23-9bd1-57cee14835e6:0","2026-12-06T23:23:38.337Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && cat >> format.test.ts <<'EOF'\n\ndescribe('noAudioNote', () => {\n  const file = (kind: 'midi' | 'text') => ({ id: kind, kind, name: null, size: null })\n\n  it.each([\n    [[file('midi')], 'MIDI only'],\n    [[file('midi'), file('midi')], 'MIDI only'],\n    [[file('text')], 'Lyrics only'],\n    [[file('text'), file('midi')], 'MIDI and lyrics'],\n    [[], 'No recording yet'],\n  ])('says why a version with %j has no Play', (attachments, note) => {\n    expect(noAudioNote(attachments)).toBe(note)\n  })\n})\nEOF\nsed -i \""3s/import { projectTagList, projectTags, withNote } from '.\\/format.ts'/import { noAudioNote, projectTagList, projectTags, withNote } from '.\\/format.ts'/\"" format.test.ts && cd ../.. && npx vitest run src/projects/format.test.ts 2>&1 | grep -E \""Tests \""""}"
+"819d2cf0-1843-4f1e-843c-cd707a663048:0","2026-12-06T23:23:41.171Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 7 passed (12)"
+"cbe5c573-8aa5-424e-b2bd-fbdf09337b20:0","2026-12-06T23:23:45.972Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python -I - <<'EOF'\np='format.ts'\ns=open(p,encoding='utf-8').read()\ns=s.replace(\""import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'\"",\""import type { AttachmentDto, ProjectDto, SkillNotes } from '@exquisite-chorus/shared'\"",1)\ns=s.rstrip('\\n')+\""\""\""\n\n/** Why a version without an audio mix has no Play: what it carries instead. */\nexport function noAudioNote(attachments: readonly Pick<AttachmentDto, 'kind'>[]): string {\n  const midi = attachments.some((a) => a.kind === 'midi')\n  const text = attachments.some((a) => a.kind === 'text')\n  if (midi && text) return 'MIDI and lyrics'\n  if (midi) return 'MIDI only'\n  if (text) return 'Lyrics only'\n  return 'No recording yet'\n}\n\""\""\""\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../.. && npx vitest run src/projects/format.test.ts 2>&1 | grep -E \""Tests \""""}"
+"af13e6e3-77f8-46ed-a687-47db6fa937e0:0","2026-12-06T23:23:48.798Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  12 passed (12)"
+"64c58012-9f99-49f3-8d71-a1f0a48b8951:0","2026-12-06T23:23:49.842Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now VersionAttachments."
+"b06492f9-8f78-41fd-9ce8-af3c99d7a97b:0","2026-12-06T23:23:50.675Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && grep -n \""'MIDI'\\|'Lyrics'\"" shared/src/vocabulary.ts | head; sed -n 1,80p client/src/components/Mixer.tsx | grep -n \""tracks.length\\|children\\|aria-label\\|region\\|function Mixer\\|export default\"" ; sed -n 1,60p client/src/test/fakeMedia.ts; grep -n \""createContribution\\|createProject\"" -A6 client/src/api/client.ts | head -30"", ""description"": ""Check skills, Mixer, fake XHR, API client""}"
+"b9925fde-7670-4609-a7ca-d154de490862:0","2026-12-06T23:23:50.894Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","34:  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],
+39:  Studio: ['Production', 'Mixing', 'Lyrics', 'Other studio skill'],
+31:  children?: ReactNode
+51:export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
+// Stand-ins for the browser media APIs jsdom lacks: XMLHttpRequest uploads to S3, Web Audio, and blob URLs.
+import { vi } from 'vitest'
+
+/** An XHR that answers each send with the next queued status (default 204). */
+export class FakeXHR extends EventTarget {
+  static instances: FakeXHR[] = []
+  /** Statuses for upcoming sends; 0 means a network error, -1 a timeout. */
+  static statuses: number[] = []
+
+  readonly upload = new EventTarget()
+  method = ''
+  url = ''
+  body: FormData | null = null
+  status = 0
+  /** Milliseconds, as the code under test sets it; 0 means no timeout. */
+  timeout = 0
+
+  constructor() {
+    super()
+    FakeXHR.instances.push(this)
+  }
+
+  open(method: string, url: string) {
+    this.method = method
+    this.url = url
+  }
+
+  send(body: FormData) {
+    this.body = body
+    const status = FakeXHR.statuses.shift() ?? 204
+    queueMicrotask(() => {
+      if (status === -1) {
+        this.dispatchEvent(new Event('timeout'))
+        return
+      }
+      for (const loaded of [50, 100]) {
+        this.upload.dispatchEvent(new ProgressEvent('progress', { lengthComputable: true, loaded, total: 100 }))
+      }
+      this.status = status
+      this.dispatchEvent(new Event(status === 0 ? 'error' : 'load'))
+    })
+  }
+
+  abort() {}
+}
+
+export interface FakeSource {
+  buffer: unknown
+  connect: ReturnType<typeof vi.fn>
+  start: ReturnType<typeof vi.fn>
+  stop: ReturnType<typeof vi.fn>
+  onended: (() => void) | null
+}
+
+export interface FakeGain {
+  gain: { value: number }
+  connect: ReturnType<typeof vi.fn>
+}
+
+/** A decoded buffer holding the given samples, one array per channel. */
+152:export const createProject = (input: CreateProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+153-/** Owner only: changes the sent fields (null clears a tag) and replies with the updated project. */
+154-export const updateProject = (id: string, input: UpdateProjectRequest) =>
+155-  request<ProjectDto>('PATCH', projectPath(id), input)
+156-/** The signed-in user's own projects, closed ones included. */
+157-export const listMyProjects = () => request<ProjectDto[]>('GET', '/api/projects?mine=true')
+158-
+--
+160:export const createContribution = (projectId: string, input: CreateContributionRequest) =>
+161-  request<ContributionDto>('POST', `${projectPath(projectId)}/contributions`, input)
+162-
+163-// Friends and musician discovery (contract: docs/friends-api.md).
+164-export const searchMusicians = (search: string) =>
+165-  request<MusicianDto[]>('GET', `/api/users?search=${encodeURIComponent(search)}`)
+166-export const listFriends = () => request<MusicianDto[]>('GET', '/api/friends')"
+"36fec03e-5336-4bd0-b429-6e986435b906:0","2026-12-06T23:23:52.972Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -n 180,260p client/src/components/Mixer.tsx | grep -n \""return\\|section\\|children\\|tracks.length\"" "", ""description"": ""Check Mixer render output""}"
+"0d27b6ed-9b04-4abd-a6df-091ddd003fe5:0","2026-12-06T23:23:53.099Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","38:      {children}
+39:    </section>"
+"e5035973-3a36-440f-8af2-f4fb7b4db44b:0","2026-12-06T23:23:54.855Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && sed -n 180,222p client/src/components/Mixer.tsx"", ""description"": ""Read Mixer render""}"
+"24621c95-09dd-4116-ba53-f621b1e08c86:0","2026-12-06T23:23:54.961Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","                <span className=""mx-label"">{track.label}</span>
+                <input
+                  type=""range""
+                  min={0}
+                  max={100}
+                  value={percent}
+                  aria-label={`Volume for ${track.label}`}
+                  aria-valuetext={`${percent}%`}
+                  onChange={(e) => update(index, track.id, { ...s, volume: Number(e.target.value) / 100 })}
+                />
+                <button
+                  type=""button""
+                  className=""btn mx-mute""
+                  aria-pressed={s.muted}
+                  aria-label={`Mute ${track.label}`}
+                  onClick={() => update(index, track.id, { ...s, muted: !s.muted })}
+                >
+                  Mute
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <p role=""status"" className=""mx-status"">
+        {loading ? 'Loading the tracks…' : ''}
+      </p>
+      {turnedDown !== null && (
+        <p className=""hint"">Turned down {turnedDown.toFixed(1)} dB so the parts don’t clip.</p>
+      )}
+      {status.phase === 'error' && (
+        <p className=""form-error"" role=""alert"">
+          {status.message}
+        </p>
+      )}
+
+      {children}
+    </section>
+  )
+}"
+"14482af8-653b-4906-9b26-57f090290ede:0","2026-12-06T23:24:02.419Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-midi\\client\\src\\projects\\VersionAttachments.tsx"", ""content"": ""// The MIDI and text files on the open version: each MIDI file as a piano\n// roll, each text file as readable lyrics, both with a Download button. The\n// files are fetched when the card opens, through the same playback URLs as\n// a mix.\nimport type { AttachmentDto } from '@exquisite-chorus/shared'\nimport { useEffect, useState } from 'react'\nimport PianoRoll from '../midi/PianoRoll.tsx'\nimport { parseMidi, type ParsedMidi } from '../midi/parseMidi.ts'\nimport { saveFromUrl } from '../recordings/download.ts'\n\n/** Longer lyrics start collapsed to this many lines. */\nexport const COLLAPSED_LINES = 12\n\ntype Content =\n  | { status: 'loading' }\n  | { status: 'failed' }\n  | { status: 'midi'; midi: ParsedMidi | null }\n  | { status: 'text'; text: string }\n\ninterface Props {\n  attachments: readonly AttachmentDto[]\n  /** A URL to fetch a recording's bytes from. */\n  recordingUrl: (recordingId: string) => Promise<string>\n}\n\nexport default function VersionAttachments({ attachments, recordingUrl }: Props) {\n  if (attachments.length === 0) return null\n  return (\n    <ul className=\""vc-files\"" aria-label=\""Files\"">\n      {attachments.map((attachment) => (\n        <Attachment key={attachment.id} attachment={attachment} recordingUrl={recordingUrl} />\n      ))}\n    </ul>\n  )\n}\n\nfunction Attachment({ attachment, recordingUrl }: { attachment: AttachmentDto; recordingUrl: Props['recordingUrl'] }) {\n  const { id, kind } = attachment\n  const name = attachment.name ?? (kind === 'midi' ? 'MIDI file' : 'Lyrics')\n  const [content, setContent] = useState<Content>({ status: 'loading' })\n  const [downloadFailed, setDownloadFailed] = useState(false)\n\n  useEffect(() => {\n    let live = true\n    recordingUrl(id)\n      .then((url) => fetch(url))\n      .then((response) => {\n        if (!response.ok) throw new Error(`HTTP ${response.status}`)\n        return response.arrayBuffer()\n      })\n      .then(\n        (bytes) => {\n          if (!live) return\n          if (kind === 'text') setContent({ status: 'text', text: new TextDecoder().decode(bytes) })\n          else setContent({ status: 'midi', midi: readMidi(bytes) })\n        },\n        () => live && setContent({ status: 'failed' }),\n      )\n    return () => {\n      live = false\n    }\n  }, [id, kind, recordingUrl])\n\n  async function download() {\n    setDownloadFailed(false)\n    let url: string\n    try {\n      url = await recordingUrl(id)\n    } catch {\n      setDownloadFailed(true)\n      return\n    }\n    await saveFromUrl(url, name)\n  }\n\n  return (\n    <li className=\""vc-file\"">\n      <div className=\""vc-file-head\"">\n        <span className=\""vc-file-kind\"">{kind === 'midi' ? 'MIDI' : 'Lyrics'}</span>\n        <span className=\""vc-file-name\"">{name}</span>\n        <button type=\""button\"" className=\""btn\"" aria-label={`Download ${name}`} onClick={() => void download()}>\n          Download\n        </button>\n      </div>\n      {content.status === 'loading' && <p className=\""hint\"">Loading {name}…</p>}\n      {content.status === 'failed' && <p className=\""vc-hint\"">Couldn’t load {name}. Download it instead.</p>}\n      {content.status === 'midi' &&\n        (content.midi ? (\n          <PianoRoll data={content.midi} fileName={name} />\n        ) : (\n          <p className=\""vc-hint\"">This MIDI file can’t be drawn here. Download it instead.</p>\n        ))}\n      {content.status === 'text' && <Lyrics text={content.text} />}\n      {downloadFailed && <p className=\""vc-message\"">Couldn’t download {name}.</p>}\n    </li>\n  )\n}\n\n/** The parsed file, or null when it can't be drawn (damaged, format 2, SMPTE timing). */\nfunction readMidi(bytes: ArrayBuffer): ParsedMidi | null {\n  try {\n    return parseMidi(bytes)\n  } catch {\n    return null\n  }\n}\n\nfunction Lyrics({ text }: { text: string }) {\n  const [expanded, setExpanded] = useState(false)\n  const lines = text.split(/\\r\\n|\\r|\\n/)\n  const long = lines.length > COLLAPSED_LINES\n  const shown = long && !expanded ? lines.slice(0, COLLAPSED_LINES).join('\\n') : text\n  return (\n    <div className=\""vc-lyrics\"">\n      <pre>{shown}</pre>\n      {long && (\n        <button type=\""button\"" className=\""btn link\"" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>\n          {expanded ? 'Show less' : 'Show all'}\n        </button>\n      )}\n    </div>\n  )\n}\n""}"
+"77099cc1-cb11-46d0-9e98-d7ba2271f30b:0","2026-12-06T23:24:02.443Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-midi\client\src\projects\VersionAttachments.tsx (file state is current in your context — no need to Read it back)"
+"ca513308-57e5-4b13-8f45-0a07b9fd4c11:0","2026-12-06T23:24:05.557Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""recordingUrl\\|useMemo\\|const source\"" projectRoutes.tsx demoProject.ts | head""}"
+"1adebfd5-778e-49cb-8398-3164f42bf0dc:0","2026-12-06T23:24:05.669Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","projectRoutes.tsx:3:import { useMemo } from 'react'
+projectRoutes.tsx:25:  const source = useMemo<ProjectSource>(
+projectRoutes.tsx:34:      recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
+projectRoutes.tsx:45:  const source = useMemo<ProjectSource>(
+projectRoutes.tsx:51:      recordingUrl: async () => {"
+"0c78cc56-fd24-4cca-8359-7eb54dacd458:0","2026-12-06T23:24:06.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Stable. Now VersionCard and ProjectPage edits."
+"410b9448-34fa-43f9-b62f-cefc30a941f6:0","2026-12-06T23:24:19.818Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python -I - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='VersionCard.tsx'\nsub(p,\""import { approvedLabel, timeAgo, who } from './format.ts'\"",\""import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'\"")\nsub(p,\""import type { VersionNode } from './types.ts'\\n\"",\""import type { VersionNode } from './types.ts'\\nimport VersionAttachments from './VersionAttachments.tsx'\\n\"")\nsub(p,\""\""\""  onTogglePlay: () => void\n  onDownload: () => void\""\""\"",\""\""\""  onTogglePlay: () => void\n  onDownload: () => void\n  /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */\n  recordingUrl: (recordingId: string) => Promise<string>\""\""\"")\nsub(p,\""\""\""/** The open version in full: details, Play, Download, and the owner's Approve. */\""\""\"",\""\""\""/**\n * The open version in full: details, its MIDI and text files, Play and\n * Download for its mix, and the owner's Approve. A version without a mix has\n * no Play or Download, and says what it carries instead.\n */\""\""\"")\nsub(p,\""\""\""      {node.note && <p className=\""vc-note\"">{node.note}</p>}\n\""\""\"",\""\""\""      {node.note && <p className=\""vc-note\"">{node.note}</p>}\n      <VersionAttachments attachments={node.attachments ?? []} recordingUrl={props.recordingUrl} />\n\""\""\"")\nsub(p,\""\""\""        <div className=\""vc-row\"">\n          <button\n            type=\""button\""\n            className=\""btn\""\n            onClick={props.onTogglePlay}\n            disabled={noRecording}\n            aria-busy={playState === 'loading' || undefined}\n            aria-describedby={noRecording ? `norec-${node.version}` : undefined}\n          >\n            {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}\n            {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}\n          </button>\n          <button\n            type=\""button\""\n            className=\""btn\""\n            onClick={props.onDownload}\n            disabled={noRecording || props.downloading}\n            aria-busy={props.downloading || undefined}\n            aria-describedby={noRecording ? `norec-${node.version}` : undefined}\n          >\n            {props.downloading ? 'Downloading…' : 'Download'}\n          </button>\""\""\"",\""\""\""        <div className=\""vc-row\"">\n          {!noRecording && (\n            <>\n              <button\n                type=\""button\""\n                className=\""btn\""\n                onClick={props.onTogglePlay}\n                aria-busy={playState === 'loading' || undefined}\n              >\n                {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}\n                {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}\n              </button>\n              <button\n                type=\""button\""\n                className=\""btn\""\n                onClick={props.onDownload}\n                disabled={props.downloading}\n                aria-busy={props.downloading || undefined}\n              >\n                {props.downloading ? 'Downloading…' : 'Download'}\n              </button>\n            </>\n          )}\""\""\"")\nsub(p,\""\""\""        {noRecording && (\n          <p className=\""vc-hint\"" id={`norec-${node.version}`}>\n            No recording yet\n          </p>\n        )}\""\""\"",\""\""\""        {noRecording && <p className=\""vc-hint\"">{noAudioNote(node.attachments ?? [])}</p>}\""\""\"")\np='ProjectPage.tsx'\nsub(p,\""import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'\"",\""import { saveFromUrl } from '../recordings/download.ts'\\nimport { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'\"")\nsub(p,\""\""\""    try {\n      // A cross-origin link ignores `download`, so fetch the file and save it locally.\n      const response = await fetch(url)\n      if (!response.ok) throw new Error(`HTTP ${response.status}`)\n      const blob = URL.createObjectURL(await response.blob())\n      const a = document.createElement('a')\n      a.href = blob\n      a.download = `${project.title} v${node.version}`\n      a.click()\n      URL.revokeObjectURL(blob)\n    } catch {\n      window.open(url, '_blank', 'noopener')\n    } finally {\n      setDownloading(false)\n    }\""\""\"",\""\""\""    await saveFromUrl(url, `${project.title} v${node.version}`)\n    setDownloading(false)\""\""\"")\nsub(p,\""\""\""              onDownload={() => void download(openNode)}\n\""\""\"",\""\""\""              onDownload={() => void download(openNode)}\n              recordingUrl={source.recordingUrl}\n\""\""\"")\nsub(p,\""\""\""          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>\n            {mine && (\""\""\"",\""\""\""          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>\n            {!openTrack && <p className=\""hint\"">v{openNode.version} has no audio, so only your recordings play here.</p>}\n            {mine && (\""\""\"")\nEOF\ncd ../.. && npx tsc --noEmit -p . 2>&1 | head""}"
+"3b64b6a1-76bf-42fe-a7bc-94e8d56b4285:0","2026-12-06T23:24:23.618Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"7bcc2f20-92b3-4017-8c5d-07e779b8c3be:0","2026-12-06T23:24:24.042Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && cat client/src/components/attachmentPicker.css"", ""description"": ""Read picker CSS""}"
+"952075db-3bbb-4ee3-9783-99dd886e56da:0","2026-12-06T23:24:24.140Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","/* The MIDI and text picker: a dashed drop area like the mix field, then one
+   row per accepted file with its kind as a tag. */
+.attachment-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.attachment-picker-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.attachment-drop {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 18px 16px;
+  border: 2px dashed var(--control-line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  text-align: center;
+  cursor: pointer;
+}
+
+.attachment-drop:hover,
+.attachment-drop:focus-within {
+  border-color: var(--ink);
+}
+
+.attachment-drop:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.attachment-drop:has(input:disabled) {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.attachment-picker .hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.attachment-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.attachment-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--match-bg);
+  color: var(--match);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.attachment-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.attachment-picker .form-error p {
+  margin: 0;
+}"
+"482930a6-de23-48e8-a8e2-407d46321a6b:0","2026-12-06T23:24:26.056Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Writing the Contribute tests first."
+"c1fbfd46-941e-43e4-8c33-9e542ef52c52:0","2026-12-06T23:24:27.194Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 405,500p projectPage.css""}"
+"72b5dbec-0168-4efa-b532-fe33701beef2:0","2026-12-06T23:24:27.294Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result",".vc-num {
+  font-family: var(--font-data);
+  font-weight: 500;
+}
+
+.vc-meta,
+.vc-note,
+.vc-hint,
+.vc-message {
+  margin: 0;
+}
+
+.vc-meta,
+.vc-hint {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* How the version was made: three short label and value pairs. ""Not stated""
+   is muted and italic, so it differs from a stated step by more than color. */
+.vc-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.vc-levels div {
+  display: flex;
+  gap: 6px;
+}
+
+.vc-levels dt {
+  color: var(--muted);
+}
+
+.vc-levels dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.vc-levels .vc-unstated {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* A version's mix and needs: a label over its chips, and the author's editor. */
+.vc-mix,
+.vc-needs,
+.vc-needs-editor {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.vc-mix .label,
+.vc-needs .label {
+  margin: 0;
+}
+
+.vc-needs-editor {
+  justify-items: stretch;
+}
+
+.vc-message {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--sunken);
+  font-size: 0.88rem;
+}
+
+.vc-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.vc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Narrow screens: the card goes under the tree, and the tree pane is capped
+   so a tall tree cannot trap page scrolling. */
+@media (max-width: 899px) {
+  .vt-pane {
+    max-height: 60vh;
+  }
+
+  .version-card {
+    box-shadow: none;
+  }
+}"
+"e3bc4f38-3428-4fc0-9ad9-bfacf1d575b9:0","2026-12-06T23:24:33.904Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""^\\.version-card {\"" -A8 projectPage.css | head -12; python -I - <<'EOF'\np='projectPage.css'\ns=open(p,encoding='utf-8').read()\na=\""\""\"".vc-actions {\n  display: grid;\n  gap: 8px;\n}\n\""\""\""\nassert s.count(a)==1\ns=s.replace(a,a+\""\""\""\n/* A version's MIDI and text files: a row with the file's kind, name and\n   Download, then its piano roll or lyrics. min-width: 0 lets the piano roll\n   scroll inside the card instead of widening the page. */\n.vc-files {\n  display: grid;\n  gap: 12px;\n  margin: 0;\n  padding: 0;\n  list-style: none;\n  min-width: 0;\n}\n\n.vc-file {\n  display: grid;\n  gap: 6px;\n  min-width: 0;\n}\n\n.vc-file-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n.vc-file-kind {\n  padding: 2px 8px;\n  border-radius: 999px;\n  background: var(--match-bg);\n  color: var(--match);\n  font-size: 0.75rem;\n  font-weight: 600;\n}\n\n.vc-file-name {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n  font-weight: 600;\n}\n\n.vc-file .hint {\n  margin: 0;\n}\n\n.vc-lyrics {\n  display: grid;\n  gap: 4px;\n  justify-items: start;\n}\n\n.vc-lyrics pre {\n  margin: 0;\n  max-width: 100%;\n  padding: 8px 10px;\n  border-radius: 8px;\n  background: var(--sunken);\n  font: inherit;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""\\-\\-match-bg\\|\\-\\-match:\"" ../index.css | head -3""}"
+"16f5d2ee-07fa-450f-b813-a35df006af42:0","2026-12-06T23:24:34.200Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","379:.version-card {
+380-  display: grid;
+381-  gap: 8px;
+382-  padding: 14px;
+383-  border: 1.5px solid var(--ink);
+384-  border-radius: 14px;
+385-  background: var(--surface);
+386-  box-shadow: 0 10px 30px var(--shadow);
+387-}
+20:  --match: #13294b;
+21:  --match-bg: #dfe7f4;
+60:    --match: #c4d5f5;"
+"45398cc0-5b98-4504-a6e0-25dd975fdb0a:0","2026-12-06T23:24:40.053Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/test\"" && cat fakeApi.ts""}"
+"55b1979b-3767-4ab6-b87c-3ba9be452be5:0","2026-12-06T23:24:40.162Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { vi } from 'vitest'
+
+export interface Reply {
+  status: number
+  /** JSON body; omitted for 204. */
+  body?: unknown
+}
+
+/** A reply, or a function of the request that returns one (or never settles). */
+export type Route = Reply | ((init: RequestInit) => Reply | Promise<Reply>)
+
+/** Keys look like 'GET /api/auth/me'. */
+export type Routes = Record<string, Route>
+
+export function envelope(status: number, message: string, data: unknown = null): Reply {
+  return { status, body: { message, data } }
+}
+
+export const HEALTHY = envelope(200, 'OK', { db: 'connected' })
+export const NOT_SIGNED_IN = envelope(401, 'Not signed in')
+
+export function toResponse({ status, body }: Reply): Response {
+  if (body === undefined) return new Response(null, { status })
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+/**
+ * Replaces global fetch with a tiny fake API. Health answers 200 and /me
+ * answers 401 unless overridden; unknown routes answer the server's 404.
+ * Routes can be changed after install through the returned `routes` object.
+ */
+export function fakeApi(overrides: Routes = {}) {
+  const routes: Routes = {
+    'GET /api/health': HEALTHY,
+    'GET /api/auth/me': NOT_SIGNED_IN,
+    ...overrides,
+  }
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const key = `${init.method ?? 'GET'} ${url}`
+    const route = routes[key] ?? envelope(404, 'Endpoint not found')
+    const reply = typeof route === 'function' ? route(init) : route
+    // Like real fetch, a pending request rejects when its signal aborts.
+    const aborted = new Promise<never>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    })
+    return toResponse(await Promise.race([reply, aborted]))
+  })
+  return { fetch, routes }
+}
+
+/** The parsed JSON body of the first call to the given route. */
+export function sentBody(fetch: ReturnType<typeof fakeApi>['fetch'], key: string): unknown {
+  const call = fetch.mock.calls.find(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+  if (!call) throw new Error(`No request to ${key}`)
+  return JSON.parse(String(call[1]?.body))
+}"
+"ef144be4-cc5b-4d48-b2f5-ec2081a4c334:0","2026-12-06T23:24:46.504Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && sed -n 547,600p ProjectPage.test.tsx""}"
+"0dd7cbf9-f0fa-4e27-b0d4-9c69479d747e:0","2026-12-06T23:24:46.615Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","describe('ProjectPage mixer', () => {
+  // v9 has a recording; v3 doesn't.
+  const WITH_RECORDING = VERSIONS.map((v) => (v.version === 9 ? { ...v, recordingId: 'r9' } : v))
+  const mine = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    ownerId: 'u-riley',
+    status: 'ready',
+    contentType: 'audio/flac',
+    size: 9,
+    durationMs: 3000,
+    inProject: false,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    ...extra,
+  })
+  const BASS = mine('rb', { name: 'Dm87 5 Bass' })
+  const KEYS = mine('rk', { name: 'Keys take' })
+  let media: ReturnType<typeof installMedia>
+
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  function mixPage(recordings: unknown[], route = '/projects/p1') {
+    return page(
+      route,
+      {
+        'GET /api/projects/p1/contributions': envelope(200, 'OK', WITH_RECORDING),
+        'GET /api/recordings?mine=true': envelope(200, 'OK', recordings),
+        'GET /api/recordings/r9/playback-url': envelope(200, 'OK', { url: 'https://s3/r9', expiresAt: 'x' }),
+        'GET /api/recordings/rb/playback-url': envelope(200, 'OK', { url: 'https://s3/rb', expiresAt: 'x' }),
+        'GET /api/recordings/rk/playback-url': envelope(200, 'OK', { url: 'https://s3/rk', expiresAt: 'x' }),
+        'GET https://s3/r9': { status: 200, body: 'v9' },
+        'GET https://s3/rb': { status: 200, body: 'bass' },
+        'GET https://s3/rk': { status: 200, body: 'keys' },
+      },
+      RILEY,
+    )
+  }
+
+  const mixer = () => screen.findByRole('region', { name: 'Mixer' })
+  const sliders = () => within(screen.getByRole('region', { name: 'Mixer' })).queryAllByRole('slider')
+  const ctx = () => FakeAudioContext.instances[0]
+
+  it('says the viewer has no recordings to add, and still plays the version alone', async () => {
+    const user = userEvent.setup()
+    mixPage([])
+    const panel = await mixer()
+    expect(await within(panel).findByText('You have no recordings to add')).toBeInTheDocument()
+    expect(sliders().map((s) => s.getAttribute('aria-label'))).toEqual(['Volume for v9 · Player 9'])
+
+    await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(1)"
+"37a883a6-45f7-4424-9aef-79290d727f10:0","2026-12-06T23:24:47.748Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the U8 page tests."
+"54e29de1-a541-40fc-8a07-c811f439e44d:0","2026-12-06T23:24:53.213Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && cat >> ContributePage.test.tsx <<'EOF'\n\ndescribe('Contribute: MIDI and text files', () => {\n  let media: ReturnType<typeof installMedia>\n  beforeEach(() => {\n    media = installMedia()\n  })\n  afterEach(() => media.restore())\n\n  /** A tiny Standard MIDI File: the header, then one track with a single note and the end of track. */\n  const MIDI = new Uint8Array([\n    ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0],\n    ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],\n    ...[0x00, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00],\n  ])\n  const midi = (name = 'bassline.mid') => new File([MIDI], name, { type: 'audio/midi' })\n  const lyrics = () => new File(['Verse one\\nDown by the porch\\n'], 'lyrics.txt', { type: 'text/plain' })\n  const sendNoMix = () => screen.getByRole('button', { name: 'Send to Maya' })\n\n  /** Presigns rec1, rec2, … in turn, one per POST /api/recordings. */\n  function presignInTurn() {\n    let n = 0\n    return () => {\n      n += 1\n      return envelope(201, 'Upload URL created', { recordingId: `rec${n}`, url: S3, fields: { key: `pending/u-jordan/${n}` } })\n    }\n  }\n  const confirmedAs = (id: string) => envelope(200, 'OK', { ...(confirmed.body as { data: object }).data, id })\n  const filePage = (routes: Routes = {}) =>\n    page({\n      'POST /api/recordings': presignInTurn(),\n      'POST /api/recordings/rec2/confirm': confirmedAs('rec2'),\n      'POST /api/recordings/rec3/confirm': confirmedAs('rec3'),\n      ...routes,\n    })\n\n  async function attach(user: User, ...files: File[]) {\n    await user.upload(await screen.findByLabelText('Choose MIDI or text files'), files)\n    for (const file of files) await screen.findByText(file.name)\n  }\n\n  it('sends MIDI files without a mix when MIDI is what you added', async () => {\n    const { fetch } = filePage({\n      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['MIDI'] }),\n      ...baseNeeding(['MIDI', 'Drums']),\n    })\n    const user = userEvent.setup()\n    await screen.findByRole('group', { name: 'What did you add?' })\n    expect(chip('MIDI')).toHaveAttribute('aria-pressed', 'true')\n    await attach(user, midi())\n\n    expect(sendNoMix()).toBeEnabled()\n    await user.click(sendNoMix())\n\n    expect(await screen.findByRole('heading', { level: 1, name: 'Your version is on its way to Maya' })).toBeInTheDocument()\n    expect(calls(fetch, 'GET /api/limits/publish')).toHaveLength(1)\n    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({\n      kind: 'midi',\n      contentType: 'audio/midi',\n      size: MIDI.length,\n      name: 'bassline.mid',\n    })\n    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({\n      attachmentIds: ['rec1'],\n      baseVersion: 3,\n      skillsAdded: ['MIDI'],\n      needs: ['Drums'],\n      needNotes: {},\n    })\n  })\n\n  it('lets lyrics go without a mix when Lyrics is what you added', async () => {\n    page({\n      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Lyrics'] }),\n      ...baseNeeding(['Lyrics']),\n    })\n    const user = userEvent.setup()\n    await attach(user, lyrics())\n    expect(sendNoMix()).toBeEnabled()\n  })\n\n  it('asks for a mix when the files don’t match what you added', async () => {\n    page()\n    const user = userEvent.setup()\n    await screen.findByRole('group', { name: 'What did you add?' })\n    expect(chip('Bass')).toHaveAttribute('aria-pressed', 'true')\n    await attach(user, midi())\n\n    expect(sendNoMix()).toBeDisabled()\n    expect(sendNoMix()).toHaveAccessibleDescription(\n      'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files.',\n    )\n  })\n\n  it('checks the daily publish limit before uploading files sent without a mix', async () => {\n    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'\n    const { fetch } = page({\n      'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['MIDI'] }),\n      ...baseNeeding(['MIDI']),\n      'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }),\n    })\n    const user = userEvent.setup()\n    await attach(user, midi())\n    await user.click(sendNoMix())\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(limit)\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)\n  })\n\n  it('uploads the mix and then each file, showing which file is uploading, and sends every id', async () => {\n    let finish!: () => void\n    const midiConfirm = new Promise<ReturnType<typeof envelope>>((resolve) => {\n      finish = () => resolve(confirmedAs('rec2'))\n    })\n    const { fetch } = filePage({ 'POST /api/recordings/rec2/confirm': () => midiConfirm })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\.mp3/)\n    await attach(user, midi())\n    await user.click(send())\n\n    expect(await screen.findByText('Uploading file 1 of 1… 100%')).toBeInTheDocument()\n    expect(screen.getByLabelText('Choose MIDI or text files')).toBeDisabled()\n    await act(async () => finish())\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(bodies(fetch, 'POST /api/recordings')).toEqual([\n      { contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' },\n      { kind: 'midi', contentType: 'audio/midi', size: MIDI.length, name: 'bassline.mid' },\n    ])\n    expect(FakeXHR.instances).toHaveLength(2)\n    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec2'] })\n  })\n\n  it('sends again on Retry without uploading any file twice when the version fails', async () => {\n    const { fetch, routes } = filePage({ 'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT) })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\.mp3/)\n    await attach(user, midi())\n    await user.click(send())\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)\n    routes['POST /api/projects/p1/contributions'] = CREATED\n    await user.click(screen.getByRole('button', { name: 'Retry' }))\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)\n    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)\n    expect(bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.attachmentIds)).toEqual([['rec2'], ['rec2']])\n  })\n\n  it('resumes at the file that failed, keeping the uploaded mix', async () => {\n    const { fetch } = filePage()\n    const user = userEvent.setup()\n    // The mix reaches S3; the MIDI file is refused.\n    FakeXHR.statuses = [204, 403]\n    await pickMix(user)\n    await screen.findByText(/my-mix\\.mp3/)\n    await attach(user, midi())\n    await user.click(send())\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)\n    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)\n    await user.click(screen.getByRole('button', { name: 'Retry' }))\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(bodies(fetch, 'POST /api/recordings').map((body) => body.kind ?? 'audio')).toEqual(['audio', 'midi', 'midi'])\n    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec3'] })\n  })\n\n  it('leaves out a removed file after a failed send', async () => {\n    const { fetch, routes } = filePage({ 'POST /api/projects/p1/contributions': envelope(409, SAME_MOMENT) })\n    const user = userEvent.setup()\n    await pickMix(user)\n    await screen.findByText(/my-mix\\.mp3/)\n    await attach(user, midi())\n    await user.click(send())\n    expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)\n\n    routes['POST /api/projects/p1/contributions'] = CREATED\n    await user.click(screen.getByRole('button', { name: 'Remove bassline.mid' }))\n    await user.click(send())\n\n    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)\n    expect(bodies(fetch, 'POST /api/projects/p1/contributions')[1]).not.toHaveProperty('attachmentIds')\n  })\n\n  it('says when the base version has no audio to play', async () => {\n    page({\n      'GET /api/projects/p1/contributions': envelope(200, 'OK', [\n        ver(1, null),\n        ver(2, 1),\n        { ...ver(3, 2), recordingId: null },\n        ver(4, 2),\n      ]),\n    })\n    const mixer = await screen.findByRole('region', { name: 'Mixer' })\n    expect(within(mixer).getByText('v3 has no audio to play, so only the part you try plays here.')).toBeInTheDocument()\n  })\n})\nEOF"", ""description"": ""Append Contribute attachment tests""}"
+"2e8a50a4-38fc-49d8-bdda-798216ec5b84:0","2026-12-06T23:24:53.475Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"dcc38d85-3837-4ccc-ba34-f66ce4102d3b:0","2026-12-06T23:24:55.997Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now updating the existing tests whose expectations change with the new label."
+"000ff187-ccc1-4ca7-8903-048da1bd6bc5:0","2026-12-06T23:25:01.201Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python - <<'EOF'\nimport io\np='ContributePage.test.tsx'\ns=io.open(p,encoding='utf-8').read()\nold=\""\""\""    // Bass is preselected, so only the file is missing.\n    expect(send()).toBeDisabled()\n    expect(send()).toHaveAccessibleDescription('Choose your mix file to send it.')\n\""\""\""\nnew=\""\""\""    // Bass is preselected, so only the file is missing.\n    const withoutMix = screen.getByRole('button', { name: 'Send to Maya' })\n    expect(withoutMix).toBeDisabled()\n    expect(withoutMix).toHaveAccessibleDescription('Choose your mix file to send it.')\n\""\""\""\nassert old in s; s=s.replace(old,new)\nold=\""\""\""    await pickMix(user, file)\n    expect(await screen.findByRole('alert')).toHaveTextContent(message)\n    expect(send()).toBeDisabled()\n\""\""\""\nnew=\""\""\""    await pickMix(user, file)\n    expect(await screen.findByRole('alert')).toHaveTextContent(message)\n    expect(screen.getByRole('button', { name: 'Send to Maya' })).toBeDisabled()\n\""\""\""\nassert old in s; s=s.replace(old,new)\nn=s.count(\""name: /Send mix/ })).not.toBeInTheDocument()\"")\nassert n==2\ns=s.replace(\""name: /Send mix/ })).not.toBeInTheDocument()\"",\""name: /^Send/ })).not.toBeInTheDocument()\"")\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../.. && npx vitest run src/projects/ContributePage 2>&1 | grep -E \""✓|×|FAIL|Tests|passed|failed\"" | head -40"", ""description"": ""Update tests and run to see red"", ""timeout"": 300000}"
+"57bdc5f3-a737-4d65-a37c-3a2809c07d7b:0","2026-12-06T23:25:09.158Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python -I - <<'EOF'\np='ProjectPage.test.tsx'\ns=open(p,encoding='utf-8').read()\na=\""describe('demo project', () => {\""\nassert s.count(a)==1\nnew = r\""\""\""describe('ProjectPage files', () => {\n  /** A minimal hand-built Standard MIDI File: one track, middle C then E, a quarter note each. */\n  const MIDI = Uint8Array.from([\n    ...[0x4d, 0x54, 0x68, 0x64], 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0,\n    ...[0x4d, 0x54, 0x72, 0x6b], 0, 0, 0, 20,\n    0x00, 0x90, 60, 90, 0x83, 0x60, 0x80, 60, 0, 0x00, 0x90, 64, 90, 0x83, 0x60, 0x80, 64, 0, 0x00, 0xff, 0x2f, 0x00,\n  ])\n  const LYRICS = 'Porch light on\\nthe screen door hums\\n'\n  const midiFile = { id: 'm1', kind: 'midi', name: 'bass-line.mid', size: MIDI.length }\n  const textFile = { id: 't1', kind: 'text', name: 'lyrics.txt', size: LYRICS.length }\n  let media: ReturnType<typeof installMedia>\n\n  beforeEach(() => {\n    media = installMedia()\n  })\n  afterEach(() => media.restore())\n\n  /** Opens v9 carrying `extra`; the stored files answer with `files`' bytes. */\n  function filesPage(extra: Record<string, unknown>, files: Record<string, BodyInit | number> = {}) {\n    const versions = VERSIONS.map((v) => (v.version === 9 ? { ...v, ...extra } : v))\n    const urls: Routes = {}\n    for (const id of ['r9', 'm1', 't1', 'm2']) {\n      urls[`GET /api/recordings/${id}/playback-url`] = envelope(200, 'OK', { url: `https://s3/${id}`, expiresAt: 'x' })\n    }\n    const app = page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', versions), ...urls })\n    // Stored files are bytes, not the fake API's JSON.\n    const api = app.fetch.getMockImplementation()!\n    app.fetch.mockImplementation(async (input, init) => {\n      const id = String(input).match(/^https:\\/\\/s3\\/(\\w+)$/)?.[1]\n      const file = id === undefined ? undefined : files[id]\n      if (typeof file === 'number') return new Response('denied', { status: file })\n      return file === undefined ? api(input, init) : new Response(file)\n    })\n    return app\n  }\n\n  it('shows Play for the mix and a piano roll with Download for a MIDI file beside it', async () => {\n    filesPage({ recordingId: 'r9', attachments: [midiFile] }, { m1: MIDI })\n    const open = await card()\n    expect(within(open).getByRole('button', { name: 'Play v9' })).toBeInTheDocument()\n    const roll = await within(open).findByRole('region', { name: 'Piano roll of bass-line.mid' })\n    expect(within(roll).getByRole('img', { name: '2 notes · 1 bar · C4–E4' })).toBeInTheDocument()\n    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()\n  })\n\n  it('shows a MIDI-only version with its piano roll, no Play, and says why', async () => {\n    filesPage({ attachments: [midiFile] }, { m1: MIDI })\n    const open = await card()\n    await within(open).findByRole('region', { name: 'Piano roll of bass-line.mid' })\n    expect(within(open).queryByRole('button', { name: 'Play v9' })).not.toBeInTheDocument()\n    expect(within(open).queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()\n    expect(within(open).getByText('MIDI only')).toBeInTheDocument()\n  })\n\n  it('shows a lyrics-only version’s words, and Download saves them under the file’s name', async () => {\n    const user = userEvent.setup()\n    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})\n    filesPage({ attachments: [textFile] }, { t1: LYRICS })\n    const open = await card()\n    expect(await within(open).findByText(/Porch light on/)).toHaveTextContent('Porch light on the screen door hums')\n    expect(within(open).getByText('Lyrics only')).toBeInTheDocument()\n    await user.click(within(open).getByRole('button', { name: 'Download lyrics.txt' }))\n    await waitFor(() => expect(click).toHaveBeenCalled())\n    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('lyrics.txt')\n  })\n\n  it('starts long lyrics collapsed, and Show all expands them', async () => {\n    const user = userEvent.setup()\n    const long = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join('\\n')\n    filesPage({ attachments: [textFile] }, { t1: long })\n    const open = await card()\n    const toggle = await within(open).findByRole('button', { name: 'Show all' })\n    expect(toggle).toHaveAttribute('aria-expanded', 'false')\n    expect(within(open).queryByText(/line 13/)).not.toBeInTheDocument()\n    await user.click(toggle)\n    expect(within(open).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')\n    expect(within(open).getByText(/line 20/)).toBeInTheDocument()\n  })\n\n  it('says a MIDI file it cannot draw can’t be drawn here, and still offers Download', async () => {\n    filesPage({ attachments: [midiFile] }, { m1: Uint8Array.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 2, 0, 1, 0x01, 0xe0]) })\n    const open = await card()\n    expect(await within(open).findByText(/can’t be drawn here/)).toBeInTheDocument()\n    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()\n  })\n\n  it('shows a failed fetch on that file only', async () => {\n    const other = { ...midiFile, id: 'm2', name: 'keys.mid' }\n    filesPage({ attachments: [midiFile, other] }, { m1: 403, m2: MIDI })\n    const open = await card()\n    expect(await within(open).findByText('Couldn’t load bass-line.mid. Download it instead.')).toBeInTheDocument()\n    expect(await within(open).findByRole('region', { name: 'Piano roll of keys.mid' })).toBeInTheDocument()\n    expect(within(open).getByRole('button', { name: 'Download bass-line.mid' })).toBeInTheDocument()\n    expect(within(open).getByRole('button', { name: 'Download keys.mid' })).toBeInTheDocument()\n  })\n\n  it('tells the mixer only the viewer’s recordings play over a version with no audio', async () => {\n    const versions = VERSIONS.map((v) => (v.version === 9 ? { ...v, attachments: [midiFile] } : v))\n    page(\n      '/projects/p1',\n      {\n        'GET /api/projects/p1/contributions': envelope(200, 'OK', versions),\n        'GET /api/recordings?mine=true': envelope(200, 'OK', []),\n      },\n      RILEY,\n    )\n    const panel = await screen.findByRole('region', { name: 'Mixer' })\n    expect(within(panel).getByText('v9 has no audio, so only your recordings play here.')).toBeInTheDocument()\n  })\n})\n\n\""\""\""\ns=s.replace(a,new+a)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../.. && npx vitest run src/projects/ProjectPage.test.tsx 2>&1 | grep -E \""Tests |×|Error:|Unable\"" | head -20""}"
+"a703d2bc-cd94-401b-9726-5101c5f2fb70:0","2026-12-06T23:25:20.004Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," ❯ src/projects/ContributePage.test.tsx (57 tests | 14 failed) 15468ms
+     × keeps Send unavailable until a file and at least one skill are chosen, and says what is missing 80ms
+     × refuses an image before uploading 142ms
+     × refuses a text file, pointing to the MIDI and text files before uploading 142ms
+     × refuses a text file renamed .wav before uploading 138ms
+     × refuses a file over 100 MB before uploading 126ms
+     × sends MIDI files without a mix when MIDI is what you added 1048ms
+     × lets lyrics go without a mix when Lyrics is what you added 1014ms
+     × asks for a mix when the files don’t match what you added 1035ms
+     × checks the daily publish limit before uploading files sent without a mix 1018ms
+     × uploads the mix and then each file, showing which file is uploading, and sends every id 1098ms
+     × sends again on Retry without uploading any file twice when the version fails 1106ms
+     × resumes at the file that failed, keeping the uploaded mix 1090ms
+     × leaves out a removed file after a failed send 1089ms
+     × says when the base version has no audio to play 28ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > keeps Send unavailable until a file and at least one skill are chosen, and says what is missing
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses an image before uploading
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses a text file, pointing to the MIDI and text files before uploading
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses a text file renamed .wav before uploading
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses a file over 100 MB before uploading
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > sends MIDI files without a mix when MIDI is what you added
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > lets lyrics go without a mix when Lyrics is what you added
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > asks for a mix when the files don’t match what you added
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > checks the daily publish limit before uploading files sent without a mix
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > uploads the mix and then each file, showing which file is uploading, and sends every id
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > sends again on Retry without uploading any file twice when the version fails
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > resumes at the file that failed, keeping the uploaded mix
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > leaves out a removed file after a failed send
+ FAIL  src/projects/ContributePage.test.tsx > Contribute: MIDI and text files > says when the base version has no audio to play
+ Test Files  1 failed (1)
+      Tests  14 failed | 43 passed (57)"
+"c5b65de2-7e4d-4278-ae7f-7e5576d24bc4:0","2026-12-06T23:25:21.152Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","The new and changed tests fail as expected. Next I'll implement ContributePage."
+"9ab4e57d-d884-4c5e-9d21-383814c46bbf:0","2026-12-06T23:25:24.428Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × shows Play for the mix and a piano roll with Download for a MIDI file beside it 1032ms
+     × shows a MIDI-only version with its piano roll, no Play, and says why 1021ms
+     × shows a failed fetch on that file only 1063ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+TestingLibraryElementError: Unable to find role=""region"" and name ""Piano roll of bass-line.mid""
+TestingLibraryElementError: Unable to find role=""region"" and name ""Piano roll of bass-line.mid""
+TestingLibraryElementError: Unable to find role=""region"" and name ""Piano roll of keys.mid""
+      Tests  3 failed | 67 passed (70)"
+"20b62b9c-191e-4ab3-8754-876e7e3d8efe:0","2026-12-06T23:25:28.545Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -i 's/    ...\\[0x4d, 0x54, 0x72, 0x6b\\], 0, 0, 0, 20,/    ...[0x4d, 0x54, 0x72, 0x6b], 0, 0, 0, 22,/' src/projects/ProjectPage.test.tsx && npx vitest run src/projects/ProjectPage.test.tsx 2>&1 | grep -E \""Tests |×|Error:|Unable\"" | head -20""}"
+"4bc1f816-bd32-4a98-88f8-901b5803308d:0","2026-12-06T23:25:40.616Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  70 passed (70)"
+"b5d80453-f25f-4266-8e3d-1560516065ea:0","2026-12-06T23:25:45.217Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && npx vitest run src/projects/ProjectPage src/projects/format src/projects/VersionTree src/midi src/App 2>&1 | grep -E \""Tests \""; npx tsc --noEmit -p . 2>&1 | head -5; cd .. && npx oxlint client/src/projects client/src/recordings 2>&1 | tail -3; git status --short""}"
+"bab67527-1866-4b4a-bddc-49dcbda2cba6:0","2026-12-06T23:25:46.665Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python - <<'EOF'\nimport io\np='ContributePage.tsx'\ns=io.open(p,encoding='utf-8').read()\ndef rep(old,new,count=1):\n    global s\n    assert s.count(old)==count,(old,s.count(old))\n    s=s.replace(old,new)\n\nrep(\""\""\""// \""Upload your mix\"": a musician sends the whole song with their part added,\n// built on the version they chose on the project page. The upload follows\n// Start a project (presign → S3 → confirm, resumable), then the contribution\n// is created with that recording. A failed send retries without re-uploading.\n// On success the page turns into the \""sent\"" confirmation.\""\""\"",\n\""\""\""// \""Upload your mix\"": a musician sends the whole song with their part added,\n// built on the version they chose on the project page, and any MIDI or text\n// files. A version that adds MIDI or Lyrics may carry only those files and no\n// mix (see mayOmitMix). The uploads follow Start a project (presign → S3 →\n// confirm, resumable), mix first, then each file; then the contribution is\n// created with them. A failed send retries without re-uploading anything\n// confirmed. On success the page turns into the \""sent\"" confirmation.\""\""\"")\nrep(\""import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\"",\n    \""import { MAX_UPLOAD_MB, MIX_REQUIRED, mayOmitMix } from '@exquisite-chorus/shared/recordings'\"")\nrep(\""import { Icon, SkillIcon } from '../components/Icon.tsx'\"",\n    \""import AttachmentPicker from '../components/AttachmentPicker.tsx'\\nimport { Icon, SkillIcon } from '../components/Icon.tsx'\"")\nrep(\""\""\""import {\n  checkAudioFile,\n  measureDuration,\n  publishLimitMessage,\n  SaveError,\n  saveTake,\n  SESSION_EXPIRED,\n  type SaveFrom,\n} from '../recordings/upload.ts'\""\""\"",\""\""\""import {\n  AttachmentUploadError,\n  checkAudioFile,\n  measureDuration,\n  publishLimitMessage,\n  SaveError,\n  saveTake,\n  SESSION_EXPIRED,\n  uploadAttachments,\n  type AttachmentsFrom,\n  type PickedAttachment,\n  type SaveFrom,\n} from '../recordings/upload.ts'\""\""\"")\nrep(\""\""\""export const NEED_SKILL = 'Pick what you added.'\n\""\""\"",\""\""\""export const NEED_SKILL = 'Pick what you added.'\nexport const NEED_MIX = `${MIX_REQUIRED}.`\n\nconst NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }\n\""\""\"")\nrep(\""\""\""  | { phase: 'uploading'; percent: number }\n  | { phase: 'finalizing' }\""\""\"",\""\""\""  | { phase: 'uploading'; percent: number }\n  | { phase: 'finalizing' }\n  /** A MIDI or text file; index counts from 0. */\n  | { phase: 'uploadingFile'; index: number; count: number; percent: number }\""\""\"")\nrep(\""\""\""  const [mix, setMix] = useState<Mix | null>(null)\n\""\""\"",\""\""\""  const [mix, setMix] = useState<Mix | null>(null)\n  const [files, setFiles] = useState<PickedAttachment[]>([])\n\""\""\"")\nrep(\""\""\""  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })\n\""\""\"",\""\""\""  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })\n  // The same for the picked files: their ids once all are confirmed, and\n  // where their upload resumes after a failure (see uploadAttachments).\n  const attachmentIds = useRef<string[] | null>(null)\n  const filesFrom = useRef<AttachmentsFrom>(NO_FILES_CONFIRMED)\n\""\""\"")\nrep(\""\""\""        <h1 ref={sentHeading} tabIndex={-1}>\n          Your mix is on its way to {owner ?? 'the owner'}\n        </h1>\""\""\"",\""\""\""        <h1 ref={sentHeading} tabIndex={-1}>\n          Your {mix ? 'mix' : 'version'} is on its way to {owner ?? 'the owner'}\n        </h1>\""\""\"")\nrep(\""\""\""  const busy = send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'sending'\n  const missing = !mix ? NEED_FILE : chosen.length === 0 ? NEED_SKILL : null\n\""\""\"",\""\""\""  const busy =\n    send.phase === 'uploading' || send.phase === 'finalizing' || send.phase === 'uploadingFile' || send.phase === 'sending'\n  const missing =\n    !mix && files.length === 0\n      ? NEED_FILE\n      : chosen.length === 0\n        ? NEED_SKILL\n        : !mix && !mayOmitMix(chosen, files.map((f) => f.kind))\n          ? NEED_MIX\n          : null\n\""\""\"")\nrep(\""\""\""  function clearMix() {\""\""\"",\""\""\""  function changeFiles(next: PickedAttachment[]) {\n    // Changed files need a new upload; a confirmed mix is kept.\n    attachmentIds.current = null\n    filesFrom.current = NO_FILES_CONFIRMED\n    setSend({ phase: 'idle' })\n    setFiles(next)\n  }\n\n  function clearMix() {\""\""\"")\n# handleSend / sendOnce\nrep(\""\""\""  async function handleSend() {\n    if (!mix || chosen.length === 0 || busy || sending.current) return\n    sending.current = true\n    try {\n      await sendOnce(mix)\n    } finally {\n      sending.current = false\n    }\n  }\n\n  async function sendOnce(picked: Mix) {\n    let recording = recordingId.current\n    if (!recording) {\n      const from = resumeFrom.current\n      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })\n      const limit = from.step === 'upload' ? await publishLimitMessage() : null\n      if (!mounted.current) return\n      if (limit) {\n        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })\n        return\n      }\n      try {\""\""\"",\""\""\""  async function handleSend() {\n    if (missing !== null || busy || sending.current) return\n    sending.current = true\n    try {\n      await sendOnce(mix, files)\n    } finally {\n      sending.current = false\n    }\n  }\n\n  async function sendOnce(picked: Mix | null, attached: PickedAttachment[]) {\n    const mixLeft = picked !== null && !recordingId.current\n    const filesLeft = attached.length > 0 && !attachmentIds.current\n    // Ask about the daily limit before an upload that starts from scratch,\n    // not before one that only has a confirm left.\n    const firstStep = mixLeft ? resumeFrom.current.step : filesLeft ? filesFrom.current.next.step : null\n    if (firstStep === 'upload') {\n      setSend(mixLeft ? { phase: 'uploading', percent: 0 } : { phase: 'uploadingFile', index: 0, count: attached.length, percent: 0 })\n      const limit = await publishLimitMessage()\n      if (!mounted.current) return\n      if (limit) {\n        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })\n        return\n      }\n    }\n\n    let recording = recordingId.current\n    if (picked && !recording) {\n      const from = resumeFrom.current\n      setSend(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })\n      try {\""\""\"")\nrep(\""\""\""        return\n      }\n      if (!mounted.current) return\n    }\n\n    setSend({ phase: 'sending' })\""\""\"",\""\""\""        return\n      }\n      if (!mounted.current) return\n    }\n\n    let fileIds = attachmentIds.current ?? []\n    if (attached.length > 0 && !attachmentIds.current) {\n      try {\n        fileIds = await uploadAttachments(attached, filesFrom.current, {\n          onProgress: ({ index, count, percent }) =>\n            mounted.current && setSend({ phase: 'uploadingFile', index, count, percent }),\n        })\n        attachmentIds.current = fileIds\n      } catch (err) {\n        if (!mounted.current) return\n        const failure = err instanceof AttachmentUploadError ? err : null\n        filesFrom.current = failure?.resume ?? NO_FILES_CONFIRMED\n        setSend({\n          phase: 'error',\n          message: failure?.message ?? GENERIC_ERROR,\n          sessionExpired: failure?.sessionExpired ?? false,\n          retry: true,\n        })\n        return\n      }\n      if (!mounted.current) return\n    }\n\n    setSend({ phase: 'sending' })\""\""\"")\nrep(\""\""\""      const created = await createContribution(project.id, {\n        recordingId: recording,\n        baseVersion: base,\""\""\"",\""\""\""      const created = await createContribution(project.id, {\n        ...(recording ? { recordingId: recording } : {}),\n        ...(fileIds.length > 0 ? { attachmentIds: fileIds } : {}),\n        baseVersion: base,\""\""\"")\nrep(\""\""\""          {fileNotice && (\n            <p className=\""form-error\"" role=\""alert\"">\n              {fileNotice}\n            </p>\n          )}\n        </div>\n\""\""\"",\""\""\""          {fileNotice && (\n            <p className=\""form-error\"" role=\""alert\"">\n              {fileNotice}\n            </p>\n          )}\n        </div>\n\n        <AttachmentPicker\n          id=\""ct-files\""\n          label={\n            <>\n              MIDI and text files <span className=\""muted\"">(optional)</span>\n            </>\n          }\n          files={files}\n          onChange={changeFiles}\n          disabled={busy}\n        />\n\""\""\"")\nrep(\""\""\""        <Mixer tracks={mixTracks}>\n          <div className=\""ct-try-row\"">\""\""\"",\""\""\""        <Mixer tracks={mixTracks}>\n          {!baseTrack && <p className=\""hint\"">v{base} has no audio to play, so only the part you try plays here.</p>}\n          <div className=\""ct-try-row\"">\""\""\"")\nrep(\""\""\""          {send.phase === 'finalizing' && 'Finishing the upload…'}\n          {send.phase === 'sending' && `Sending your mix to ${owner ?? 'the owner'}…`}\""\""\"",\""\""\""          {send.phase === 'finalizing' && 'Finishing the upload…'}\n          {send.phase === 'uploadingFile' && `Uploading file ${send.index + 1} of ${send.count}… ${send.percent}%`}\n          {send.phase === 'sending' && `Sending your ${mix ? 'mix' : 'version'} to ${owner ?? 'the owner'}…`}\""\""\"")\nrep(\""\""\""              Send mix to {owner ?? 'the owner'}\""\""\"",\""\""\""              {mix ? 'Send mix' : 'Send'} to {owner ?? 'the owner'}\""\""\"")\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""saveTake(picked\"" ContributePage.tsx"", ""description"": ""Implement attachments in ContributePage""}"
+"b0bf8cc1-dcea-4f08-9831-c01c3796f36c:0","2026-12-06T23:25:47.179Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","348:        const saved = await saveTake(picked, from, {"
+"89d7f349-79cd-4ac6-a440-7ce4f13a6831:0","2026-12-06T23:25:51.877Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && npx vitest run src/projects/ContributePage 2>&1 | grep -E \""×|Tests|Error|Expected|Received|Unable\"" | head -40"", ""description"": ""Run Contribute tests"", ""timeout"": 300000}"
+"9cb66cac-6141-4608-a8b0-66535fce6cc9:0","2026-12-06T23:26:02.360Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 161 passed (162)
+ M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/VersionCard.tsx
+ M client/src/projects/format.test.ts
+ M client/src/projects/format.ts
+ M client/src/projects/projectPage.css
+MM llm_logs_raburt3.csv
+?? client/src/projects/VersionAttachments.tsx
+?? client/src/recordings/download.ts"
+"e53f8940-a351-4fe4-8fda-936a6f205977:0","2026-12-06T23:26:03.530Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  57 passed (57)"
+"27f81d25-509b-415e-8fdc-1c85255a6a5d:0","2026-12-06T23:26:04.608Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","All 57 Contribute tests pass. Now the NewProject tests, written first."
+"4479f070-6a5d-49f4-b48b-18b084c5211d:0","2026-12-06T23:26:05.060Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && npx vitest run src/projects/ProjectPage src/projects/format src/projects/VersionTree src/midi src/App 2>&1 | grep -E \""FAIL|Error\"" -A6 | head -30""}"
+"9fafb4f6-d692-4ff9-8fb3-1ca2df478322:0","2026-12-06T23:26:17.212Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," FAIL  src/projects/VersionTree.test.tsx > VersionCard > disables Play and Download without a recording
+TestingLibraryElementError: Unable to find an accessible element with the role ""button"" and name ""Play v3""
+
+Here are the accessible roles:
+
+  article:
+
+  Name ""Open version: v3"":
+--
+ ❯ Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/projects/VersionTree.test.tsx:182:19
+    180|   it('disables Play and Download without a recording', () => {
+    181|     renderCard()"
+"a20b288a-0f18-4db7-8c51-e44d7e90b5a6:0","2026-12-06T23:26:19.292Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && grep -n \""function renderCard\"" -A30 VersionTree.test.tsx | head -40; sed -n 178,192p VersionTree.test.tsx""}"
+"dbb1be7a-4f96-4895-9e5b-ffd234f99c98:0","2026-12-06T23:26:19.430Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","130:function renderCard(props: Partial<VersionCardProps> = {}) {
+131-  const all: VersionCardProps = {
+132-    node: NODE,
+133-    isRoot: false,
+134-    exquisite: false,
+135-    parentVersion: 2,
+136-    childCount: 2,
+137-    ownerName: 'Maya Okafor',
+138-    isOwner: true,
+139-    approvePending: false,
+140-    playState: 'idle',
+141-    downloading: false,
+142-    message: null,
+143-    onTogglePlay: vi.fn(),
+144-    onDownload: vi.fn(),
+145-    onAddPart: vi.fn(),
+146-    onToggleApprove: vi.fn(),
+147-    elements: [],
+148-    ...props,
+149-  }
+150-  render(<VersionCard {...all} />)
+151-  return all
+152-}
+153-
+154-describe('VersionCard', () => {
+155-  it('shows the details and the actions', () => {
+156-    renderCard()
+157-    expect(screen.getByRole('heading', { name: 'Jordan Hale' })).toBeInTheDocument()
+158-    expect(screen.getByText(/built on v2 · 2 built on this/)).toBeInTheDocument()
+159-    expect(screen.getByText('Brushed drums, light on the verses.')).toBeInTheDocument()
+160-    expect(screen.getByText('Approved by Maya')).toBeInTheDocument()
+  })
+
+  it('disables Play and Download without a recording', () => {
+    renderCard()
+    expect(screen.getByRole('button', { name: 'Play v3' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Play v3' })).toHaveAccessibleDescription('No recording yet')
+  })
+
+  it('shows loading and playing states', () => {
+    renderCard({ node: { ...NODE, recordingId: 'r3' }, playState: 'loading' })
+    expect(screen.getByRole('button', { name: 'Loading…' })).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('shows a message', () => {"
+"f37462e3-b2fc-4fdb-b092-57f465eea503:0","2026-12-06T23:26:25.221Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python - <<'EOF'\nimport io\np='NewProjectPage.test.tsx'\ns=io.open(p,encoding='utf-8').read()\ndef rep(old,new):\n    global s\n    assert s.count(old)==1,old\n    s=s.replace(old,new)\n# refresh test: assert the notice wording\nrep(\""\""\""    page({}, '/projects/new?step=details')\n    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()\n\""\""\"",\""\""\""    page({}, '/projects/new?step=details')\n    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()\n    expect(screen.getByRole('status')).toHaveTextContent('Pick the audio file and any MIDI or text files again to continue.')\n\""\""\"")\n# review shows None for files in the every-tag test\nrep(\""\""\""    expect(screen.getByText('Melancholy, Hopeful')).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)\n\""\""\"",\""\""\""    expect(screen.getByText('Melancholy, Hopeful')).toBeInTheDocument()\n    expect(summaryRow('Files')).toBe('None')\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)\n\""\""\"")\n# unsaved work counts picked files\nrep(\""\""\""    await user.click(screen.getByRole('button', { name: 'Remove' }))\n    expect(unload()).toBe(false)\n  })\""\""\"",\""\""\""    await user.click(screen.getByRole('button', { name: 'Remove' }))\n    expect(unload()).toBe(false)\n    await user.upload(screen.getByLabelText('Choose MIDI or text files'), lyrics())\n    await screen.findByText('lyrics.txt')\n    expect(unload()).toBe(true)\n  })\""\""\"")\nrep(\""\""\""const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })\n\""\""\"",\""\""\""const mp3 = () => new File(['ID3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })\n/** A tiny Standard MIDI File: the header, then one track with a single note and the end of track. */\nconst MIDI = new Uint8Array([\n  ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0],\n  ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],\n  ...[0x00, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00],\n])\nconst midi = () => new File([MIDI], 'riff.mid', { type: 'audio/midi' })\nconst lyrics = () => new File(['Porch light on\\\\nNobody home\\\\n'], 'lyrics.txt', { type: 'text/plain' })\n\nasync function attach(user: User, ...files: File[]) {\n  await user.upload(await screen.findByLabelText('Choose MIDI or text files'), files)\n  for (const file of files) await screen.findByText(file.name)\n}\n\n/** Presigns rec1, rec2, … in turn, one per POST /api/recordings, and confirms each. */\nfunction numberedUploads(count: number): Routes {\n  let n = 0\n  const routes: Routes = {\n    'POST /api/recordings': () => {\n      n += 1\n      return envelope(201, 'Upload URL created', { recordingId: `rec${n}`, url: S3, fields: { key: `pending/u1/${n}` } })\n    },\n  }\n  for (let i = 1; i <= count; i++) {\n    routes[`POST /api/recordings/rec${i}/confirm`] = envelope(200, 'OK', { ...(confirmed.body as { data: object }).data, id: `rec${i}` })\n  }\n  return routes\n}\n\""\""\"")\nrep(\""\""\""  it('requires a title and at least one need, and checks the BPM range', async () => {\""\""\"",\""\""\""  it('uploads the track and then each MIDI or text file, and publishes with every id', async () => {\n    const { fetch } = page(numberedUploads(3))\n    const user = userEvent.setup()\n\n    await pickTrack(user)\n    await attach(user, midi(), lyrics())\n    await user.click(screen.getByRole('button', { name: 'Continue' }))\n    await screen.findByRole('heading', { name: 'Describe it' })\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))\n    await user.click(screen.getByRole('button', { name: 'Review' }))\n\n    expect(await screen.findByRole('heading', { name: 'Check and publish' })).toBeInTheDocument()\n    expect(summaryRow('Files')).toBe('riff.mid, lyrics.txt')\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n\n    await screen.findByRole('heading', { name: 'Your project is published' })\n    const presigns = calls(fetch, 'POST /api/recordings').map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)\n    expect(presigns.map((body) => [body.kind ?? 'audio', body.name])).toEqual([\n      ['audio', 'porch.mp3'],\n      ['midi', 'riff.mid'],\n      ['text', 'lyrics.txt'],\n    ])\n    expect(FakeXHR.instances).toHaveLength(3)\n    expect(sentBody(fetch, 'POST /api/projects')).toEqual({\n      title: 'Night Bus',\n      needs: ['Keys'],\n      recordingId: 'rec1',\n      attachmentIds: ['rec2', 'rec3'],\n    })\n  })\n\n  it('shows which file is uploading, and resumes at the file that failed', async () => {\n    const { fetch } = page(numberedUploads(4))\n    const user = userEvent.setup()\n    // The track and the MIDI file reach S3; the lyrics are refused once.\n    FakeXHR.statuses = [204, 204, 403]\n\n    await pickTrack(user)\n    await attach(user, midi(), lyrics())\n    await user.click(screen.getByRole('button', { name: 'Continue' }))\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n\n    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)\n    expect(screen.getByRole('status')).toHaveTextContent('')\n    await user.click(screen.getByRole('button', { name: 'Retry' }))\n\n    await screen.findByRole('heading', { name: 'Your project is published' })\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(4)\n    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)\n    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec2', 'rec4'] })\n  })\n\n  it('shows the file upload in the status line', async () => {\n    page({ ...numberedUploads(2), 'POST /api/recordings/rec2/confirm': () => new Promise(() => {}) })\n    const user = userEvent.setup()\n\n    await pickTrack(user)\n    await attach(user, midi())\n    await user.click(screen.getByRole('button', { name: 'Continue' }))\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n\n    expect(await screen.findByText('Uploading file 1 of 1… 100%')).toBeInTheDocument()\n  })\n\n  it('still needs the audio file when only MIDI or text files are picked', async () => {\n    page()\n    const user = userEvent.setup()\n\n    await attach(user, midi())\n    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()\n  })\n\n  it('requires a title and at least one need, and checks the BPM range', async () => {\""\""\"")\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../.. && npx vitest run src/projects/NewProjectPage 2>&1 | grep -E \""×|Tests \"" | head -40"", ""description"": ""Add NewProject tests and run for red"", ""timeout"": 300000}"
+"19beb249-77df-4688-b5e7-e1e8b66ad5fe:0","2026-12-06T23:26:26.057Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client/src/projects\"" && python -I - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read()\n    assert s.count(a)==1,(p,a)\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b))\np='VersionTree.test.tsx'\nsub(p,\""\""\""    onDownload: vi.fn(),\n    onAddPart: vi.fn(),\""\""\"",\""\""\""    onDownload: vi.fn(),\n    recordingUrl: vi.fn(),\n    onAddPart: vi.fn(),\""\""\"")\nsub(p,\""\""\""  it('disables Play and Download without a recording', () => {\n    renderCard()\n    expect(screen.getByRole('button', { name: 'Play v3' })).toBeDisabled()\n    expect(screen.getByRole('button', { name: 'Download' })).toBeDisabled()\n    expect(screen.getByRole('button', { name: 'Play v3' })).toHaveAccessibleDescription('No recording yet')\n  })\""\""\"",\""\""\""  it('has no Play or Download without a recording, and says so', () => {\n    renderCard()\n    expect(screen.queryByRole('button', { name: 'Play v3' })).not.toBeInTheDocument()\n    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()\n    expect(screen.getByText('No recording yet')).toBeInTheDocument()\n  })\""\""\"")\nEOF\ncd ../.. && npx vitest run src/projects/ProjectPage src/projects/format src/projects/VersionTree src/midi src/App src/projects/demo 2>&1 | grep -E \""Tests \""; grep -n '\""include\""\\|exclude' tsconfig*.json""}"
+"4766b2eb-4c2a-44a5-ac4c-cdba3f85bd9b:0","2026-12-06T23:26:38.566Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  162 passed (162)
+12:  ""include"": [""src"", ""vite.config.ts"", ""vitest.config.ts""]"
+"e1336387-44ed-4320-8c37-c82bbe30bcad:0","2026-12-06T23:26:45.579Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-7.txt\"" <<'EOF'\nfeat(client): show MIDI and lyrics on the version card\n\nThe open version now lists its MIDI and text files. Each one loads when\nthe card opens, through the same playback URLs as a mix: a MIDI file\ndraws as a piano roll, and a text file shows as lyrics, collapsed after\n12 lines with a Show all toggle. Each has its name and a Download button\nnamed for the file. A MIDI file that can't be drawn, or a file that fails\nto load, says so on that file only and keeps its Download.\n\nA version without an audio mix no longer shows a disabled Play and\nDownload: they are gone, and a short note says what it carries instead\n(MIDI only, Lyrics only, MIDI and lyrics, or No recording yet for older\nversions). The mixer says when the open version has no audio, so only the\nviewer's own recordings play. The mix download and the file downloads\nshare one save-from-URL helper.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""client/src/projects/VersionCard.tsx client/src/projects/VersionAttachments.tsx client/src/projects/ProjectPage.tsx client/src/projects/projectPage.css client/src/projects/format.ts client/src/projects/format.test.ts client/src/recordings/download.ts client/src/projects/ProjectPage.test.tsx client/src/projects/VersionTree.test.tsx\"" && git add $F && git commit -q -F \""$S/msg-midi-7.txt\"" -- $F; git log --oneline -1; git status --short""}"

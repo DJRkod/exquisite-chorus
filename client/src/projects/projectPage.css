@@ -480,6 +480,68 @@
   gap: 8px;
 }
 
+/* A version's MIDI and text files: a row with the file's kind, name and
+   Download, then its piano roll or lyrics. min-width: 0 lets the piano roll
+   scroll inside the card instead of widening the page. */
+.vc-files {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.vc-file {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vc-file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-file-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--match-bg);
+  color: var(--match);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vc-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.vc-file .hint {
+  margin: 0;
+}
+
+.vc-lyrics {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.vc-lyrics pre {
+  margin: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sunken);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .vc-row {
   display: flex;
   flex-wrap: wrap;
