@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { envelope } from './test/fakeApi.ts'
@@ -55,6 +55,22 @@ it('starts the tab order with a skip link that moves focus to the page content',
   // The next Tab lands in the page, not back in the header.
   await user.tab()
   expect(main).toContainElement(document.activeElement as HTMLElement)
+})
+
+it('goes back through browser history to the previous page', async () => {
+  const { router } = renderApp('/', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
+    'GET /api/projects?matched=true': envelope(200, 'OK', []),
+  })
+  const user = userEvent.setup()
+  const nav = await screen.findByRole('navigation', { name: 'Main' })
+  await user.click(within(nav).getByRole('link', { name: 'Start a project' }))
+  expect(screen.getByTestId('address')).toHaveTextContent('/projects/new')
+
+  await act(() => router.navigate(-1))
+
+  expect(screen.getByTestId('address')).toHaveTextContent(/^\/$/)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Projects that need you' })).toBeInTheDocument()
 })
 
 it('sends the old /recordings address to the Feed', async () => {
