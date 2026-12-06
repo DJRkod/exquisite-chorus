@@ -2,7 +2,7 @@
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
 import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { GENRES, MOODS, MUSICAL_KEYS, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -16,10 +16,11 @@ import {
   Project,
   type ProjectFields,
   TITLE_MAX,
+  tagList,
   toProjectDto,
 } from '../models/project.model.js'
 import { Recording } from '../recordings/recording.model.js'
-import { keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
+import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 
 const LIST_LIMIT = 50
 
@@ -41,6 +42,16 @@ function optionalTag(body: unknown, name: string, allowed: readonly string[]): s
   return value
 }
 
+/** A list of vocabulary entries, each kept once in the order sent; undefined when not sent. */
+function optionalTagList(body: unknown, name: string, allowed: readonly string[]): string[] | undefined {
+  const value = field(body, name)
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string' || !allowed.includes(tag))) {
+    throw new HttpError(400, `${name} must be selected from the available options`)
+  }
+  return [...new Set(value as string[])]
+}
+
 function parseCreateProject(body: unknown): CreateProjectRequest {
   const rawTitle = field(body, 'title')
   const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
@@ -52,11 +63,13 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
   const recordingId = optionalRecordingId(body)
   const description = optionalText(body, 'description', DESCRIPTION_MAX)
   const musicalKey = optionalTag(body, 'musicalKey', MUSICAL_KEYS)
-  const genre = optionalTag(body, 'genre', GENRES)
-  const mood = optionalTag(body, 'mood', MOODS)
+  const genres = optionalTagList(body, 'genres', GENRES) ?? []
+  const moods = optionalTagList(body, 'moods', MOODS) ?? []
   const needNotes = parseSkillNotes(field(body, 'needNotes'), needs, 'needNotes')
-  const genreNote = tagNoteFor(parseTagNote(field(body, 'genreNote'), 'genreNote'), genre, 'genre')
-  const moodNote = tagNoteFor(parseTagNote(field(body, 'moodNote'), 'moodNote'), mood, 'mood')
+  const genreNote = parseTagNote(field(body, 'genreNote'), 'genreNote')
+  const moodNote = parseTagNote(field(body, 'moodNote'), 'moodNote')
+  checkTagNote(genreNote, genres, 'genres')
+  checkTagNote(moodNote, moods, 'moods')
 
   const bpm = field(body, 'bpm')
   if (bpm !== undefined && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
@@ -69,18 +82,12 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
     ...(description === undefined ? {} : { description }),
     ...(bpm === undefined ? {} : { bpm: bpm as number }),
     ...(musicalKey === undefined ? {} : { musicalKey }),
-    ...(genre === undefined ? {} : { genre }),
-    ...(mood === undefined ? {} : { mood }),
+    ...(genres.length ? { genres } : {}),
+    ...(moods.length ? { moods } : {}),
     ...(needNotes && Object.keys(needNotes).length ? { needNotes } : {}),
     ...(genreNote ? { genreNote } : {}),
     ...(moodNote ? { moodNote } : {}),
   }
-}
-
-/** A genre or mood description is only allowed while that tag is 'Other'. */
-function tagNoteFor(note: string | null | undefined, tag: string | null | undefined, name: string): string | null | undefined {
-  if (note && tag !== 'Other') throw new HttpError(400, `Choose Other as the ${name} to describe it`)
-  return note
 }
 
 function parseNeeds(value: unknown): Skill[] {
@@ -147,7 +154,7 @@ async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Pr
 // PATCH accepts only editable fields. Null clears optional metadata, while
 // absent fields retain their previous values.
 function parseProjectUpdate(body: unknown): UpdateProjectRequest {
-  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genre', 'mood', 'needs', 'status', 'genreNote', 'moodNote', 'needNotes']
+  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'needs', 'status', 'genreNote', 'moodNote', 'needNotes']
   if (!isRecord(body) || Array.isArray(body) || Object.keys(body).length === 0 || Object.keys(body).some((key) => !allowed.includes(key))) {
     throw new HttpError(400, 'Provide one or more editable project fields')
   }
@@ -166,8 +173,8 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
     input.bpm = bpm
   }
   if (body.musicalKey !== undefined) input.musicalKey = body.musicalKey === null ? null : optionalTag(body, 'musicalKey', MUSICAL_KEYS)!
-  if (body.genre !== undefined) input.genre = body.genre === null ? null : optionalTag(body, 'genre', GENRES)!
-  if (body.mood !== undefined) input.mood = body.mood === null ? null : optionalTag(body, 'mood', MOODS)!
+  if (body.genres !== undefined) input.genres = body.genres === null ? null : optionalTagList(body, 'genres', GENRES)!
+  if (body.moods !== undefined) input.moods = body.moods === null ? null : optionalTagList(body, 'moods', MOODS)!
   if (body.needs !== undefined) input.needs = parseNeeds(body.needs)
   const genreNote = parseTagNote(body.genreNote, 'genreNote')
   if (genreNote !== undefined) input.genreNote = genreNote
@@ -268,14 +275,18 @@ export function projectsRouter(): Router {
     const mood = optionalTag(req.query, 'mood', MOODS)
     const musicalKey = optionalTag(req.query, 'musicalKey', MUSICAL_KEYS)
     const rawNeed = req.query.need
-    if (genre !== undefined) filter.genre = genre
-    if (mood !== undefined) filter.mood = mood
+    // Every clause below must hold, so each is its own $and entry and none
+    // overwrites another or the matched feed's own needs clause.
+    const and: QueryFilter<ProjectFields>[] = []
+    // A genre or mood matches any entry of the list, or the single value of a
+    // project saved before the lists.
+    if (genre !== undefined) and.push({ $or: [{ genres: genre }, { genre }] })
+    if (mood !== undefined) and.push({ $or: [{ moods: mood }, { mood }] })
     if (musicalKey !== undefined) filter.musicalKey = musicalKey
-    if (rawNeed !== undefined) {
-      // Keep the matched filter as well: the requested skill must be present
-      // AND at least one of the signed-in user's skills must be present.
-      filter.$and = [{ needs: { $in: matchingSkills(parseNeeds([rawNeed])) } }]
-    }
+    // Keep the matched filter as well: the requested skill must be present
+    // AND at least one of the signed-in user's skills must be present.
+    if (rawNeed !== undefined) and.push({ needs: { $in: matchingSkills(parseNeeds([rawNeed])) } })
+    if (and.length) filter.$and = and
     const rawBpm = req.query.bpm
     if (rawBpm !== undefined) {
       if (typeof rawBpm !== 'string' || !/^\d+$/.test(rawBpm) || Number(rawBpm) < BPM_MIN || Number(rawBpm) > BPM_MAX) {
@@ -305,27 +316,35 @@ export function projectsRouter(): Router {
     const id = projectId(req.params.id)
     const input = parseProjectUpdate(req.body)
     const owner = req.user!._id
-    const existing = await Project.findById(id, { owner: 1, needs: 1, needNotes: 1, genre: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
+    const existing = await Project.findById(id, { owner: 1, needs: 1, needNotes: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
     if (!existing) throw new HttpError(404, 'Project not found')
     if (!existing.owner.equals(owner)) throw new HttpError(403, 'Only the project owner can edit this project')
 
     // Descriptions follow what the project will hold after this write: a sent
-    // set replaces them, a needs change drops those of removed needs, and a
-    // genre or mood that is no longer Other loses its description.
+    // set replaces them, a needs change drops those of removed needs, and
+    // genres or moods that no longer include Other lose their description.
     const needs = input.needs ?? existing.needs
     const sentNeedNotes = parseSkillNotes(field(req.body, 'needNotes'), needs, 'needNotes')
     const needNotes = sentNeedNotes ?? (input.needs ? keptNotes(existing.needNotes, needs) : undefined)
     const update: Omit<UpdateProjectRequest, 'needNotes'> & { needNotes?: SkillNotes | null } = input
     if (needNotes !== undefined) update.needNotes = Object.keys(needNotes).length ? needNotes : null
-    for (const [tag, note] of [['genre', 'genreNote'], ['mood', 'moodNote']] as const) {
-      const value = input[tag] === undefined ? existing[tag] : input[tag]
-      tagNoteFor(input[note], value, tag)
-      if (value !== 'Other' && existing[note]) input[note] = null
+    // A sent list also drops the single value a project saved before the
+    // lists may hold, so clearing the list cannot bring that value back.
+    const legacy: Record<string, 1> = {}
+    for (const [list, single, note] of [['genres', 'genre', 'genreNote'], ['moods', 'mood', 'moodNote']] as const) {
+      const sent = input[list]
+      const tags = sent === undefined ? tagList(existing[list], existing[single]) : sent ?? []
+      checkTagNote(input[note], tags, list)
+      if (!tags.includes(OTHER) && existing[note]) input[note] = null
+      if (sent !== undefined) {
+        legacy[single] = 1
+        if (sent?.length === 0) input[list] = null
+      }
     }
 
     // Allow optional tags to be cleared without storing null in the schema.
     const set = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null))
-    const unset = Object.fromEntries(Object.entries(input).filter(([, value]) => value === null).map(([key]) => [key, 1]))
+    const unset = { ...legacy, ...Object.fromEntries(Object.entries(input).filter(([, value]) => value === null).map(([key]) => [key, 1])) }
     const project = await Project.findOneAndUpdate(
       { _id: id, owner },
       { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) },

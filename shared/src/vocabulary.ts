@@ -87,6 +87,9 @@ export function matchingSkills(skills: readonly Skill[]): Skill[] {
   return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
 }
 
+/** The last genre and the last mood: the owner can type what it means. */
+export const OTHER = 'Other'
+
 /** Project genres. */
 export const GENRES = [
   'Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock',

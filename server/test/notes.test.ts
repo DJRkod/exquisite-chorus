@@ -1,6 +1,7 @@
 // Typed descriptions on Other entries, genres and moods: what is saved, what
 // is rejected, and that a description never changes who matches.
 import session from 'express-session'
+import { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -93,9 +94,9 @@ const shoegaze = {
   title: 'Wall of Sound',
   needs: ['Other Woodwinds', 'Bass'],
   needNotes: { 'Other Woodwinds': 'oboe' },
-  genre: 'Other',
+  genres: ['Other'],
   genreNote: 'Shoegaze',
-  mood: 'Other',
+  moods: ['Other'],
   moodNote: 'Hazy',
 }
 
@@ -103,7 +104,7 @@ describe('project descriptions', () => {
   it('saves need, genre and mood descriptions and returns them in detail and list', async () => {
     const { agent } = await signedIn()
     const created = await agent.post('/api/projects').send(shoegaze).expect(201)
-    expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genre: 'Other', genreNote: 'Shoegaze', mood: 'Other', moodNote: 'Hazy' })
+    expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genres: ['Other'], genreNote: 'Shoegaze', moods: ['Other'], moodNote: 'Hazy' })
     const detail = await agent.get(`/api/projects/${created.body.data.id}`).expect(200)
     expect(detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
     const list = await agent.get('/api/projects?mine=true').expect(200)
@@ -112,17 +113,36 @@ describe('project descriptions', () => {
 
   it('rejects a genre or mood description without the Other choice', async () => {
     const { agent } = await signedIn()
-    await agent.post('/api/projects').send({ ...shoegaze, genre: 'Rock' }).expect(400)
-    await agent.post('/api/projects').send({ ...shoegaze, mood: undefined }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock'] }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, moods: undefined }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, moods: [] }).expect(400)
     await agent.post('/api/projects').send({ ...shoegaze, genreNote: 'x'.repeat(41) }).expect(400)
   })
 
-  it('clears a genre description when the genre changes, and judges a lone description against the stored genre', async () => {
+  it('accepts a genre description alongside Other and other genres', async () => {
+    const { agent } = await signedIn()
+    const created = await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock', 'Other'] }).expect(201)
+    expect(created.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
+  })
+
+  it('clears a genre description when Other leaves the genres, and judges a lone description against the stored genres', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
-    const changed = await agent.patch(`/api/projects/${id}`).send({ genre: 'Rock' }).expect(200)
-    expect(changed.body.data).toMatchObject({ genre: 'Rock', genreNote: null })
+    const kept = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock', 'Other'] }).expect(200)
+    expect(kept.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
+    const changed = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock'] }).expect(200)
+    expect(changed.body.data).toMatchObject({ genres: ['Rock'], genreNote: null })
     await agent.patch(`/api/projects/${id}`).send({ genreNote: 'Shoegaze' }).expect(400)
+  })
+
+  it('accepts a lone genre description on a project saved with a single Other genre', async () => {
+    const { agent, res: signup } = await signedIn()
+    const now = new Date()
+    const { insertedId } = await Project.collection.insertOne({
+      owner: new Types.ObjectId(String(signup.body.data.id)), title: 'Old Other', needs: ['Bass'], genre: 'Other', status: 'open', currentVersion: 1, createdAt: now, updatedAt: now,
+    })
+    const res = await agent.patch(`/api/projects/${insertedId}`).send({ genreNote: 'Shoegaze' }).expect(200)
+    expect(res.body.data).toMatchObject({ genres: ['Other'], genreNote: 'Shoegaze' })
   })
 
   it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {
@@ -140,13 +160,13 @@ describe('project descriptions', () => {
   it('sets, clears and checks a mood description the same way as a genre one', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send({ title: 'Mood', needs: ['Bass'] }).expect(201)).body.data.id
-    const set = await agent.patch(`/api/projects/${id}`).send({ mood: 'Other', moodNote: 'Hazy' }).expect(200)
-    expect(set.body.data).toMatchObject({ mood: 'Other', moodNote: 'Hazy' })
+    const set = await agent.patch(`/api/projects/${id}`).send({ moods: ['Other'], moodNote: 'Hazy' }).expect(200)
+    expect(set.body.data).toMatchObject({ moods: ['Other'], moodNote: 'Hazy' })
     const blank = await agent.patch(`/api/projects/${id}`).send({ moodNote: '' }).expect(200)
     expect(blank.body.data.moodNote).toBeNull()
     await agent.patch(`/api/projects/${id}`).send({ moodNote: 'Hazy' }).expect(200)
-    const cleared = await agent.patch(`/api/projects/${id}`).send({ mood: null }).expect(200)
-    expect(cleared.body.data).toMatchObject({ mood: null, moodNote: null })
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ moods: null }).expect(200)
+    expect(cleared.body.data).toMatchObject({ moods: [], moodNote: null })
   })
 
   it('keeps the descriptions of needs a contribution keeps', async () => {
