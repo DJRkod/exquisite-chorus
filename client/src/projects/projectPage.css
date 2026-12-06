@@ -378,6 +378,36 @@
   font-size: 0.88rem;
 }
 
+/* How the version was made: three short label and value pairs. "Not stated"
+   is muted and italic, so it differs from a stated step by more than color. */
+.vc-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.vc-levels div {
+  display: flex;
+  gap: 6px;
+}
+
+.vc-levels dt {
+  color: var(--muted);
+}
+
+.vc-levels dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.vc-levels .vc-unstated {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 400;
+}
+
 .vc-message {
   padding: 6px 10px;
   border-radius: 8px;

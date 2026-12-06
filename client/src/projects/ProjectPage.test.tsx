@@ -188,6 +188,39 @@ describe('ProjectPage', () => {
 
 })
 
+describe('ProjectPage contribution levels', () => {
+  /** Each level on the open card as [label, value]. */
+  async function levels() {
+    const list = within(await card()).getByLabelText('How it was made')
+    return Array.from(list.querySelectorAll('dt')).map((dt) => [dt.textContent, dt.nextElementSibling!.textContent])
+  }
+
+  it('shows the levels the sender stated, and Not stated for the rest', async () => {
+    page('/projects/p1?v=3', {
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [
+        ...VERSIONS.filter((v) => v.version !== 3),
+        ver(3, 2, { postProcessing: 'Lightly Corrected', effects: 'Light', ai: null }),
+      ]),
+    })
+    expect(await levels()).toEqual([['Post-processing', 'Lightly Corrected'], ['Effects', 'Light'], ['AI', 'Not stated']])
+  })
+
+  it('shows full AI as Full', async () => {
+    page('/projects/p1?v=3', {
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [
+        ...VERSIONS.filter((v) => v.version !== 3),
+        ver(3, 2, { ai: 'Full' }),
+      ]),
+    })
+    expect((await levels())[2]).toEqual(['AI', 'Full'])
+  })
+
+  it('shows a version saved before the levels existed as Not stated three times', async () => {
+    page('/projects/p1?v=3')
+    expect(await levels()).toEqual([['Post-processing', 'Not stated'], ['Effects', 'Not stated'], ['AI', 'Not stated']])
+  })
+})
+
 describe('ProjectPage sharing', () => {
   const link = (version: number) => new URL(`/projects/p1?v=${version}`, window.location.origin).href
 

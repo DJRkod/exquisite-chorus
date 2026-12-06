@@ -1,6 +1,7 @@
+import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
-import { approvedLabel, timeAgo, who } from './format.ts'
+import { approvedLabel, LEVEL_LABELS, levelText, timeAgo, who } from './format.ts'
 import type { VersionNode } from './types.ts'
 
 export type PlayState = 'idle' | 'loading' | 'playing'
@@ -56,6 +57,14 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         {isRoot ? '’s original' : ''}
       </h3>
       <p className="vc-meta">{meta.join(' · ')}</p>
+      <dl className="vc-levels" aria-label="How it was made">
+        {LEVEL_FIELDS.map((field) => (
+          <div key={field}>
+            <dt>{LEVEL_LABELS[field]}</dt>
+            <dd className={node[field] ? undefined : 'vc-unstated'}>{levelText(node[field])}</dd>
+          </div>
+        ))}
+      </dl>
       {node.skillsAdded?.length ? (
         <ul className="chips" aria-label="Added">
           {node.skillsAdded.map((s) => (
