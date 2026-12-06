@@ -285955,3 +285955,775 @@ warning: in the working copy of 'shared/src/projects.ts', CRLF will be replaced 
  M shared/src/vocabulary.ts
 ?? server/src/versionNeeds.ts
 ?? server/test/versionNeeds.test.ts"
+"8cbb8699-d2ee-4a96-bc8e-41c23c32b301:0","2026-12-06T09:22:45.120Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client\"" && cat src/test/setup.ts | head -30; npx tsc --noEmit -p . && npx vitest run src/projects/ProjectStatusButton.test.tsx 2>&1 | tail -25""}"
+"149aef9f-8f2c-4882-8f64-0c0a35ca82f3:0","2026-12-06T09:22:46.830Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now docs/api.md."
+"42970528-6ab9-41b7-a68f-d92272d6a835:0","2026-12-06T09:22:47.992Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && sed -n 8,45p docs/api.md"", ""description"": ""Read api docs table section""}"
+"6e2b492f-6b13-4e4b-90c3-68d8aafd4c64:0","2026-12-06T09:22:48.174Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","- Except for logout and version approval/unapproval (204 with no body), responses use `{ ""message"": ""..."", ""data"": ... }`. Errors use the same envelope with `data: null`. The client helper unwraps successful `data` and throws an `ApiError` for failures.
+- IDs are strings containing 24 hexadecimal characters. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
+- `GET /api/health` and `GET /api/tags` are public. Project and recording routes require login.
+
+## Endpoint reference
+
+| Method and path | Input | Success data |
+| --- | --- | --- |
+| GET `/api/health` | None | 200, `{ db }` |
+| POST `/api/auth/signup` | `SignUpRequest` | 201, `PublicUser` |
+| POST `/api/auth/login` | `SignInRequest` | 200, `PublicUser` |
+| POST `/api/auth/logout` | No body | 204, empty |
+| GET `/api/auth/me` | None | 200, `PublicUser` |
+| PATCH `/api/auth/me` | `UpdateSkillsRequest` (signed in) | 200, updated `PublicUser` |
+| GET `/api/tags` | None | 200, `TagOptionsDto` |
+| POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
+| POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
+| GET `/api/recordings` | Optional `mine=true` | 200, `RecordingDto[]` (up to 100 ready recordings; with `mine=true`, only the caller's) |
+| GET `/api/recordings/:id/playback-url` | None | 200, `PlaybackUrlResponse` |
+| DELETE `/api/recordings/:id` | No body, owner only | 204, empty |
+| POST `/api/projects` | `CreateProjectRequest` | 201, `ProjectDto` |
+| GET `/api/projects` | Optional filters below | 200, `ProjectDto[]` |
+| GET `/api/projects/:id` | Project ID | 200, `ProjectDto` |
+| PATCH `/api/projects/:id` | `UpdateProjectRequest` (owner only) | 200, `ProjectDto` |
+| GET `/api/projects/:id/contributions` | Project ID | 200, `ContributionDto[]`, newest first |
+| GET `/api/contributions?mine=true` | `mine=true` is required | 200, `MyContributionDto[]`, newest first |
+| POST `/api/projects/:id/contributions` | `CreateContributionRequest` | 201, `ContributionDto` |
+| PUT `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
+| DELETE `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
+
+### Authentication and picker options
+
+Signup accepts `email`, `password` (8–128 characters), `displayName` and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+
+`PATCH /api/auth/me` replaces the signed-in user's skills with `{ ""skills"": [...] }`: a nonempty array of vocabulary skills, duplicates removed. An empty list, a non-array or an unknown skill returns 400; signed out returns 401. Other profile fields cannot be changed here.
+
+`GET /api/tags` returns `skills`, `genres`, `moods`, `musicalKeys`, `bpmMin` and `bpmMax`. Use these values in pickers instead of guessing spelling. Alternatively import the runtime vocabulary from `@exquisite-chorus/shared/vocabulary`."
+"94019a7e-ca48-4325-8ad5-fabd146f2a33:0","2026-12-06T09:22:52.622Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+
+ RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  03:22:50
+   Duration  1.79s (environment 56%, tests 20%, setup 15%, import 6%, transform 3%)"
+"1b859edd-e651-42ab-9fd8-ae14f9ed4365:0","2026-12-06T09:22:57.006Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && python - <<'EOF'\np='docs/api.md'\ns=open(p,encoding='utf8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""| GET `/api/recordings` | Optional `mine=true` | 200, `RecordingDto[]` (up to 100 ready recordings; with `mine=true`, only the caller's) |\"",\n    \""| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready recordings) |\"")\nrep(\""| GET `/api/recordings/:id/playback-url` | None | 200, `PlaybackUrlResponse` |\"",\n    \""| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's audio) | 200, `PlaybackUrlResponse` |\"")\nrep(\""5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys.\"",\n    \""5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 \\\""Recording not found\\\"", the same as for a recording that does not exist.\\n6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.\"")\nrep(\""6. To delete a recording, its owner sends\"",\""7. To delete a recording, its owner sends\"")\nrep(\""`mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else.\"",\n    \""`mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.\"")\nrep(\""Omit `needs` to preserve the project-wide list, or send a nonempty skill list to update it (not branch-specific).\"",\n    \""A contribution never changes the project's `needs` or their descriptions; any `needs` sent is ignored. Only the owner changes them, with `PATCH /api/projects/:id`.\"")\nrep(\""The API's audio playback URLs are available to authenticated users for ready recordings; projects are collaborative, not private.\"",\n    \""Playback URLs for audio in published versions are available to every signed-in user; projects are collaborative, not private. A recording outside any published version plays only for its owner.\"")\nopen(p,'w',encoding='utf8',newline='').write(s)\nEOF\ngrep -n \""^[0-9]\\. \"" docs/api.md | sed -n 1,10p"", ""description"": ""Update API docs for recordings and contributions rules""}"
+"46bba337-e6b4-4b7c-805c-7de1b427fe71:0","2026-12-06T09:22:57.289Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","48:1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).
+49:2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes.
+50:3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ ""durationMs"": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: ""ready""`.
+51:4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user.
+52:5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 ""Recording not found"", the same as for a recording that does not exist.
+53:6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
+54:7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 ""Used in a project"". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete."
+"b3a560a7-8da4-487d-abe1-c9b14b8b740c:0","2026-12-06T09:23:00.526Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && grep -rniE \""contribut.{0,60}needs|all users.{0,20}recording|any signed-in user.{0,40}(play|recording)\"" --include=*.md . 2>/dev/null | grep -v node_modules | grep -v \""docs/plans\\|docs/brainstorms\"" | head"", ""description"": ""Check other docs for stale statements""}"
+"432df97e-6956-43da-bbec-69e2fe4d4bc9:0","2026-12-06T09:23:00.958Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && python - <<'EOF'\np='src/projects/routes.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b,1)\nrep(\""import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'\"",\n\""import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'\"")\nrep(\""import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'\"",\n\""import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'\"")\nrep(\""import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'\\n\"",\n\""import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'\\nimport { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'\\n\"")\nrep(\""\""\""function parseNeeds(value: unknown): Skill[] {\n  if (!Array.isArray(value) || value.length === 0 || value.some((need) => typeof need !== 'string' || !(SKILLS as readonly string[]).includes(need))) {\n    throw new HttpError(400, 'Needs must contain at least one skill from the skill picker')\n  }\n  return [...new Set(value)] as Skill[]\n}\n\""\""\"",\""\""\""function parseNeeds(value: unknown): Skill[] {\n  const needs = parseNeedList(value)\n  if (needs.length === 0) throw new HttpError(400, 'Needs must contain at least one skill from the skill picker')\n  return needs\n}\n\n/** A version's needs, each once in the order sent; an empty list means it needs nothing. */\nfunction parseNeedList(value: unknown): Skill[] {\n  if (!Array.isArray(value) || value.some((need) => typeof need !== 'string' || !(SKILLS as readonly string[]).includes(need))) {\n    throw new HttpError(400, 'Needs must be skills from the skill picker')\n  }\n  return [...new Set(value)] as Skill[]\n}\n\""\""\"")\nrep(\""\""\""    ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),\""\""\"",\""\""\""    ...(rawNeeds === undefined ? {} : { needs: parseNeedList(rawNeeds) }),\""\""\"")\nrep(\""\""\""  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'needs', 'status', 'genreNote', 'moodNote', 'needNotes']\""\""\"",\n\""\""\""  // Needs belong to each version, so they are edited per version, not here.\n  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'status', 'genreNote', 'moodNote']\""\""\"")\nrep(\""\""\""  if (body.needs !== undefined) input.needs = parseNeeds(body.needs)\n\""\""\"",\""\"")\nrep(\""\""\""/** The update for new needs and their already-filtered descriptions; no descriptions clears the field. */\nfunction needsUpdate(needs: Skill[], notes: Record<string, string>) {\n  return Object.keys(notes).length\n    ? { $set: { needs, needNotes: notes } }\n    : { $set: { needs }, $unset: { needNotes: 1 } }\n}\n\""\""\"",\""\""\""/** Stored descriptions only when there are some, so a version without any holds no empty map. */\nfunction notesField(needs: VersionNeeds) {\n  return Object.keys(needs.needNotes).length ? { needNotes: needs.needNotes } : {}\n}\n\""\""\"")\n# create project: v1 gets needs\nrep(\""\""\""        skillsAdded: [],\n        note: ORIGINAL_TRACK_NOTE,\""\""\"",\""\""\""        skillsAdded: [],\n        needs: input.needs,\n        ...(input.needNotes ? { needNotes: input.needNotes } : {}),\n        note: ORIGINAL_TRACK_NOTE,\""\""\"")\n# PATCH\nrep(\""\""\""    const existing = await Project.findById(id, { owner: 1, needs: 1, needNotes: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()\""\""\"",\n\""\""\""    const existing = await Project.findById(id, { owner: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()\""\""\"")\nrep(\""\""\""    // Descriptions follow what the project will hold after this write: a sent\n    // set replaces them, a needs change drops those of removed needs, and\n    // genres or moods that no longer include Other lose their description.\n    const needs = input.needs ?? existing.needs\n    const sentNeedNotes = parseSkillNotes(field(req.body, 'needNotes'), needs, 'needNotes')\n    const needNotes = sentNeedNotes ?? (input.needs ? keptNotes(existing.needNotes, needs) : undefined)\n    const update: Omit<UpdateProjectRequest, 'needNotes'> & { needNotes?: SkillNotes | null } = input\n    if (needNotes !== undefined) update.needNotes = Object.keys(needNotes).length ? needNotes : null\n    // A sent list\""\""\"",\""\""\""    // Genres or moods that no longer include Other lose their description.\n    // A sent list\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx tsc --noEmit -p . 2>&1 | head""}"
+"1bee19ab-c94a-424d-8b2b-fe443163d411:0","2026-12-06T09:23:01.072Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src/projects\"" && cat > projectStatusButton.css <<'EOF'\n/* The owner's Close / Reopen button, with any error beside it. */\n.project-status {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n.project-status .btn[aria-disabled='true'] {\n  opacity: 0.6;\n}\nEOF\npython - <<'EOF'\np='ProjectStatusButton.tsx'; s=open(p,encoding='utf-8',newline='').read()\ns=s.replace(\""import { errorMessage } from '../auth/errorMessage.ts'\\n\"",\""import { errorMessage } from '../auth/errorMessage.ts'\\nimport './projectStatusButton.css'\\n\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../../.. && cat > ../owner-msg.txt <<'EOF'\nfeat(client): add a Close / Reopen control for project owners\n\nOne button closes a project after the owner confirms it will leave the\nfeed and stop taking new parts, and reopens a closed one straight away.\nIt shows the new status only after the server stores it, ignores clicks\nwhile the request runs, and shows an error beside itself on failure.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/projects/ProjectStatusButton.tsx client/src/projects/ProjectStatusButton.test.tsx client/src/projects/projectStatusButton.css\""; git add $F && git commit -q -F ../owner-msg.txt -- $F 2>&1 | tail -1""}"
+"868ccdb6-3b7e-43bb-b04d-9d9e33222bd0:0","2026-12-06T09:23:01.409Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","./CONCEPTS.md:13:An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood) and the kinds of contribution it still needs.
+./docs/api.md:116:Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. A contribution never changes the project's `needs` or their descriptions; any `needs` sent is ignored. Only the owner changes them, with `PATCH /api/projects/:id`. Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
+./docs/heuristic-evaluation.md:17:3. **Contribute to a project.** Find a project that needs something you play, get its current mix, and send back your version with your part added.
+./README.md:30:  and say what kind of contribution it needs"
+"40a316a6-751b-4ed3-9b68-86d19410861c:0","2026-12-06T09:23:05.710Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/projects/routes.ts(5,98): error TS6133: 'remainingNeeds' is declared but its value is never read.
+src/projects/routes.ts(24,10): error TS6133: 'effectiveNeeds' is declared but its value is never read.
+src/projects/routes.ts(24,26): error TS6133: 'materializeVersionNeeds' is declared but its value is never read.
+src/projects/routes.ts(24,51): error TS6133: 'refreshNeedsSummary' is declared but its value is never read.
+src/projects/routes.ts(234,10): error TS6133: 'notesField' is declared but its value is never read.
+src/projects/routes.ts(453,29): error TS2304: Cannot find name 'needsUpdate'.
+src/versionNeeds.ts(16,21): error TS6133: 'plainNotes' is declared but its value is never read."
+"56579d07-dd83-428c-bd3c-3723d3acce02:0","2026-12-06T09:23:06.308Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && grep -rn \""Recording\\.\\|recording:\"" server/src/models/seed.ts | head"", ""description"": ""Check seed for recordings without project link""}"
+"271f6f0a-1f8e-4e4a-b9cd-d25e2580e304:0","2026-12-06T09:23:06.469Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","234:    await Recording.updateMany("
+"517040c1-b8dc-4cef-8fa8-20f8d3b1d794:0","2026-12-06T09:23:07.313Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 16273 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+ef55569 fix(client): keep focus on the approve button after toggling
+import { render } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import App from '../App.tsx'
+import { fakeApi, type Routes } from './fakeApi.ts'
+
+function Address() {
+  const location = useLocation()
+  return <p data-testid=""address"">{location.pathname + location.search}</p>
+}
+
+/** The whole app at a route, backed by a fake API (see fakeApi). */
+export function renderApp(route: string, routes: Routes = {}) {
+  const api = fakeApi(routes)
+  const view = render(
+    <MemoryRouter initialEntries={[route]}>
+      <App />
+      <Address />
+    </MemoryRouter>,
+  )
+  return { ...view, ...api }
+}"
+"3404730b-ff9e-4e6f-a653-42f5bef40d9c:0","2026-12-06T09:23:08.387Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && sed -n 220,300p server/src/models/seed.ts"", ""description"": ""Read seed recording handling""}"
+"2ff88913-7daf-48e9-95e4-bc9933343787:0","2026-12-06T09:23:08.515Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const seedProjectKeys = SEED_PROJECTS.flatMap((project) => {
+    const owner = previousIdByEmail.get(project.owner)
+    return owner ? [{ owner, title: project.title }] : []
+  })
+  if (seedProjectKeys.length > 0) {
+    const ownedProjects = await Project.find({ $or: seedProjectKeys }).select({ _id: 1 }).lean()
+    const ownedProjectIds = ownedProjects.map((p) => p._id)
+    const doomed = { project: { $in: ownedProjectIds } }
+    const usedRecordings = await Contribution.distinct('recording', doomed)
+    await Contribution.deleteMany(doomed)
+    await Project.deleteMany({ _id: { $in: ownedProjectIds } })
+    // Release the audio those versions used, or it would stay marked as used
+    // in a project and its owner could never delete it. This runs last, so a
+    // failure part way leaves recordings attached rather than deletable.
+    await Recording.updateMany(
+      { $or: [{ _id: { $in: usedRecordings } }, { project: { $in: ownedProjectIds } }] },
+      { $unset: { project: 1 } },
+    )
+  }
+
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12)
+  const users = await Promise.all(
+    SEED_USERS.map(({ name, email, skills }) =>
+      User.findOneAndUpdate(
+        { email },
+        { displayName: name, skills, passwordHash },
+        { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
+      ).orFail(),
+    ),
+  )
+  const idByEmail = new Map(users.map((user) => [user.email, user._id]))
+
+  const latestVersionByTitle = new Map<string, number>()
+  const latestHoursAgoByTitle = new Map<string, number>()
+  for (const contribution of SEED_CONTRIBUTIONS) {
+    latestVersionByTitle.set(
+      contribution.project,
+      Math.max(latestVersionByTitle.get(contribution.project) ?? 0, contribution.version),
+    )
+    const existing = latestHoursAgoByTitle.get(contribution.project)
+    if (existing === undefined || contribution.hoursAgo < existing) {
+      latestHoursAgoByTitle.set(contribution.project, contribution.hoursAgo)
+    }
+  }
+
+  const projects = await Project.create(
+    SEED_PROJECTS.map((project) => ({
+      owner: idByEmail.get(project.owner),
+      title: project.title,
+      description: project.description,
+      bpm: project.bpm,
+      musicalKey: project.musicalKey,
+      genres: project.genres,
+      moods: project.moods,
+      needs: project.needs,
+      currentVersion: latestVersionByTitle.get(project.title) ?? 1,
+      createdAt: new Date(now - project.createdHoursAgo * HOUR),
+    })),
+  )
+  const idByTitle = new Map(projects.map((project) => [project.title, project._id]))
+
+  // Mongoose takes createdAt from the payload but resets updatedAt on insert,
+  // so the activity time (the last contribution, which the feed sorts on) is
+  // written in a second pass with the automatic timestamp disabled.
+  await Promise.all(
+    SEED_PROJECTS.map((project) => {
+      const hoursAgo = latestHoursAgoByTitle.get(project.title) ?? project.createdHoursAgo
+      return Project.updateOne(
+        { _id: idByTitle.get(project.title) },
+        { updatedAt: new Date(now - hoursAgo * HOUR) },
+        { timestamps: false },
+      )
+    }),
+  )
+
+  await Contribution.create(
+    SEED_CONTRIBUTIONS.map((contribution) => ({
+      project: idByTitle.get(contribution.project),
+      contributor: idByEmail.get(contribution.contributor),
+      version: contribution.version,
+      note: contribution.note,"
+"f15e107b-2202-45c5-8304-60c46fe14df0:0","2026-12-06T09:23:08.870Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -i 's/import { keptNotes, plainNotes } from/import { keptNotes } from/' src/versionNeeds.ts && sed -n 325,345p src/projects/routes.ts""}"
+"e9305d37-ba66-4fe8-84bc-9440014dd6a1:0","2026-12-06T09:23:09.150Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  })
+
+  router.get('/projects/:id', async (req, res) => {
+    const id = projectId(req.params.id)
+    const project = await Project.findById(id).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    const owner = await User.findById(project.owner, { displayName: 1 }).lean()
+    respond<ProjectDto>(res, 200, 'OK', toProjectDto(project, owner?.displayName))
+  })
+
+  router.patch('/projects/:id', async (req, res) => {
+    const id = projectId(req.params.id)
+    const input = parseProjectUpdate(req.body)
+    const owner = req.user!._id
+    const existing = await Project.findById(id, { owner: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
+    if (!existing) throw new HttpError(404, 'Project not found')
+    if (!existing.owner.equals(owner)) throw new HttpError(403, 'Only the project owner can edit this project')
+
+    // Genres or moods that no longer include Other lose their description.
+    // A sent list also drops the single value a project saved before the
+    // lists may hold, so clearing the list cannot bring that value back.
+[This command modified 1 file you've previously read: ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-branch\server\src\versionNeeds.ts. Call Read before editing.]"
+"3c51e86f-5178-475e-96f9-135c4a03327c:0","2026-12-06T09:23:09.947Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the feed, version list, contribution and new needs endpoint."
+"2cfd66eb-d36b-45c9-9470-831d3dec8c80:0","2026-12-06T09:23:10.002Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client/src\"" && sed -n 1,40p App.test.tsx; grep -n \""it(\"" App.test.tsx; sed -n 125,145p index.css""}"
+"4bc9fd29-2959-4db0-b42e-5796ef048eb3:0","2026-12-06T09:23:10.177Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { envelope } from './test/fakeApi.ts'
+import { renderApp } from './test/renderApp.tsx'
+
+it('renders the app name in the signed-in header', async () => {
+  renderApp('/', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: '[redacted-email]', displayName: 'Ada' }),
+  })
+  expect(await screen.findByText('Exquisite Chorus')).toBeInTheDocument()
+})
+
+it('renders the shell: a header landmark holding the main navigation', async () => {
+  renderApp('/friends', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: '[redacted-email]', displayName: 'Ada' }),
+    'GET /api/friends': envelope(200, 'OK', []),
+  })
+  const header = await screen.findByRole('banner')
+  const nav = within(header).getByRole('navigation', { name: 'Main' })
+  // The current page is marked for assistive technology, not by color alone.
+  expect(within(nav).getByRole('link', { name: 'Friends' })).toHaveAttribute('aria-current', 'page')
+  expect(within(nav).getByRole('link', { name: 'Start a project' })).not.toHaveAttribute('aria-current')
+})
+
+it('lists exactly Feed, Start a project, My projects and Friends in the header', async () => {
+  renderApp('/my', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: '[redacted-email]', displayName: 'Ada' }),
+  })
+  const nav = await screen.findByRole('navigation', { name: 'Main' })
+  expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Feed', '/'],
+    ['Start a project', '/projects/new'],
+    ['My projects', '/my'],
+    ['Friends', '/friends'],
+  ])
+  expect(within(nav).getByRole('link', { name: 'My projects' })).toHaveAttribute('aria-current', 'page')
+})
+
+it('sends the old /recordings address to the Feed', async () => {
+  renderApp('/recordings', {
+6:it('renders the app name in the signed-in header', async () => {
+13:it('renders the shell: a header landmark holding the main navigation', async () => {
+25:it('lists exactly Feed, Start a project, My projects and Friends in the header', async () => {
+39:it('sends the old /recordings address to the Feed', async () => {
+
+/* Browser default placeholder grey is under 4.5:1 on the dark theme. */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1[tabindex='-1']:focus,
+h2[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* ---- type helpers ---- */
+
+.data {
+  font-family: var(--font-data);"
+"05d22ae3-34e6-4b52-8acb-f0e2808d53e4:0","2026-12-06T09:23:14.370Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Implementation done and verified. Committing per unit."
+"87872489-a5a3-4b8e-bd38-b9269993ed35:0","2026-12-06T09:23:21.389Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client/src\"" && python - <<'EOF'\np='App.test.tsx'\ns=open(p,encoding='utf-8').read()\ns=s.replace(\""\""\""import { screen, within } from '@testing-library/react'\n\""\""\"",\""\""\""import { screen, within } from '@testing-library/react'\nimport userEvent from '@testing-library/user-event'\n\""\""\"",1)\na=\""\""\""it('sends the old /recordings address to the Feed', async () => {\""\""\""\nb=\""\""\""it('starts the tab order with a skip link that moves focus to the page content', async () => {\n  const user = userEvent.setup()\n  renderApp('/friends', {\n    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: '[redacted-email]', displayName: 'Ada' }),\n    'GET /api/friends': envelope(200, 'OK', []),\n  })\n  await screen.findByRole('banner')\n  await user.tab()\n  const skip = screen.getByRole('link', { name: 'Skip to content' })\n  expect(skip).toHaveFocus()\n  await user.keyboard('{Enter}')\n  const main = screen.getByRole('main')\n  expect(main).toHaveFocus()\n  expect(main).toHaveAttribute('id', 'main-content')\n  expect(skip).toHaveAttribute('href', '#main-content')\n  // The next Tab lands in the page, not back in the header.\n  await user.tab()\n  expect(main).toContainElement(document.activeElement as HTMLElement)\n})\n\nit('puts your name and Sign out before the main links, as phones show them', async () => {\n  renderApp('/my', {\n    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: '[redacted-email]', displayName: 'Ada' }),\n  })\n  const header = await screen.findByRole('banner')\n  const order = within(header)\n    .getAllByRole(/^(link|button)$/)\n    .map((el) => el.textContent)\n  expect(order).toEqual(['Ada (your skills)', 'Sign out', 'Feed', 'Start a project', 'My projects', 'Friends'])\n})\n\n\""\""\"" + a\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd .. && npx vitest run src/App.test.tsx 2>&1 | grep -E \""Tests |×\"" | head""}"
+"b6100e35-386f-454d-8055-64740e162717:0","2026-12-06T09:23:21.531Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; T=\""Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\""\nprintf '%s\\n\\n%s\\n\\n%s\\n' \""fix(server): keep unpublished recordings private to their owner\"" \""GET /api/recordings now lists only the caller's recordings (the mine flag is still accepted). A playback URL goes to the owner, or to anyone once a published version uses the recording; otherwise 404, as if it did not exist.\"" \""$T\"" > \""$S/msg1.txt\""\nprintf '%s\\n\\n%s\\n\\n%s\\n' \""fix(server): contributions no longer change a project's needs\"" \""Any needs in a contribution body is ignored, so a contributor cannot rewrite another owner's needs or their descriptions. Owners still edit needs with PATCH. The demo-audio script now has Sam set Dm87's needs after Kai's version.\"" \""$T\"" > \""$S/msg2.txt\""\nprintf '%s\\n\\n%s\\n\\n%s\\n' \""feat(server): temporary proxy-hop diagnostic for TRUST_PROXY\"" \""GET /api/debug/proxy (signed in) reports the hop count and, for each trust proxy setting, a salted hash of the address Express would take as the client. No raw addresses. Remove it once TRUST_PROXY is set on Render (#50).\"" \""$T\"" > \""$S/msg3.txt\""\nprintf '%s\\n\\n%s\\n' \""docs(api): recording privacy and contribution needs rules\"" \""$T\"" > \""$S/msg4.txt\""\ncd \""$S/ec-privacy\"" && git add server/src/recordings/routes.ts server/test/recordings.test.ts && git commit -q -F \""$S/msg1.txt\"" && git add server/src/projects/routes.ts shared/src/projects.ts server/src/scripts/demoAudio.ts server/test/collaboration.test.ts server/test/notes.test.ts server/test/projects.test.ts && git commit -q -F \""$S/msg2.txt\"" && git add server/src/debug/routes.ts server/src/app.ts server/test/debug.test.ts && git commit -q -F \""$S/msg3.txt\"" && git add docs/api.md && git commit -q -F \""$S/msg4.txt\""; git log --stat --oneline origin/main..HEAD | head -40; git status --short"", ""description"": ""Commit the four units with path-limited staging"", ""timeout"": 300000}"
+"8f54c252-205b-425c-b8d7-6a1994cba780:0","2026-12-06T09:23:22.556Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-newproj/client\"" && python - <<'PYEOF'\np='src/projects/NewProjectPage.test.tsx'\ns=open(p,encoding='utf-8',newline='').read()\ns=s.replace(\""import { fireEvent, screen, within } from '@testing-library/react'\"",\""import { act, fireEvent, screen, within } from '@testing-library/react'\"")\ns=s.replace(\""import { BPM_INVALID, NEEDS_REQUIRED, TITLE_REQUIRED } from './NewProjectPage.tsx'\"",\""import { BPM_INVALID, LEAVE_PROMPT, NEEDS_REQUIRED, REPICK_NOTICE, TITLE_REQUIRED } from './NewProjectPage.tsx'\"")\ns=s.replace(\""\""\""const calls = (fetch\""\""\"",\""\""\""const FEED = 'Projects that need you'\n/** The Feed, as a page New Project can be reached from and left for. */\nconst FEED_ROUTES: Routes = { 'GET /api/projects?matched=true': envelope(200, 'OK', []) }\n\nconst address = () => screen.getByTestId('address')\ntype Router = ReturnType<typeof renderApp>['router']\nconst browserBack = (router: Router) => act(() => router.navigate(-1))\nconst browserForward = (router: Router) => act(() => router.navigate(1))\nconst feedLink = () => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Feed' })\n\n/** A reply held until the test lets it go. */\nfunction held() {\n  let release!: (reply: ReturnType<typeof envelope>) => void\n  const reply = new Promise<ReturnType<typeof envelope>>((resolve) => {\n    release = resolve\n  })\n  return { route: () => reply, release }\n}\n\nconst calls = (fetch\""\""\"")\ns=s.rstrip('\\n')\nassert s.endswith('})')\ns += '''\n\ndescribe('Start a project across history, refresh and leaving', () => {\n  let media: ReturnType<typeof installMedia>\n  beforeEach(() => {\n    media = installMedia()\n  })\n  afterEach(() => media.restore())\n\n  it('walks the steps with browser Back and Forward, keeping the file and the details', async () => {\n    const { router } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    expect(address()).toHaveTextContent('/projects/new?step=details')\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n\n    await browserBack(router)\n    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()\n    expect(screen.getByText(/porch\\\\.mp3/)).toBeInTheDocument()\n\n    await browserForward(router)\n    expect(await screen.findByLabelText('Title')).toHaveValue('Night Bus')\n  })\n\n  it('goes from review back to the details with every field kept', async () => {\n    const { router } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    expect(address()).toHaveTextContent('/projects/new?step=review')\n\n    await browserBack(router)\n    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')\n    expect(screen.getByLabelText('BPM')).toHaveValue('92')\n    expect(tag('Genres', 'Folk')).toBeChecked()\n    expect(screen.getByRole('checkbox', { name: 'Bass' })).toBeChecked()\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new\\\\?step=details$/)\n  })\n\n  it('opens on the first step when a later step has nothing to show', async () => {\n    page({}, '/projects/new?step=review')\n\n    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new$/)\n    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()\n  })\n\n  it('stays on the details with the error when going Forward to review with a cleared title', async () => {\n    const { router } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await browserBack(router)\n    await user.clear(await screen.findByLabelText('Title'))\n    await browserForward(router)\n\n    expect(await screen.findByText(TITLE_REQUIRED)).toBeInTheDocument()\n    expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new\\\\?step=details$/)\n  })\n\n  it('steps back with the on-page buttons without leaving extra history', async () => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)\n    const { router } = page(FEED_ROUTES, '/')\n    const user = userEvent.setup()\n\n    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Edit' }))\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new\\\\?step=details$/)\n    await user.click(screen.getByRole('button', { name: 'Back' }))\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new$/)\n\n    // One more Back leaves the page, rather than repeating a step.\n    await browserBack(router)\n    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()\n    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)\n  })\n\n  it('shows an empty first step on browser Back after publishing', async () => {\n    const { router } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n    await screen.findByRole('heading', { name: 'Your project is published' })\n\n    await browserBack(router)\n    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()\n    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()\n    expect(screen.queryByRole('button', { name: 'Publish project' })).not.toBeInTheDocument()\n  })\n\n  it('restores every typed detail after a refresh and asks for the file again', async () => {\n    const first = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Wall of Sound')\n    await user.type(screen.getByLabelText('BPM'), '120')\n    await user.selectOptions(screen.getByLabelText('Key'), 'D')\n    await user.selectOptions(screen.getByLabelText('Major or minor'), 'minor')\n    await user.click(tag('Genres', 'Other'))\n    await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')\n    await user.click(tag('Moods', 'Other'))\n    await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')\n    await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))\n    await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')\n    fireEvent.change(screen.getByRole('slider', { name: 'Effects' }), { target: { value: '3' } })\n    await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the hiss')\n    first.unmount()\n    first.fetch.mockRestore()\n\n    page({}, '/projects/new?step=details')\n    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()\n    expect(screen.getByRole('heading', { name: 'Start a project' })).toBeInTheDocument()\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new$/)\n\n    await toDetails(user)\n    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()\n    expect(screen.getByLabelText('Title')).toHaveValue('Wall of Sound')\n    expect(screen.getByLabelText('BPM')).toHaveValue('120')\n    expect(screen.getByLabelText('Key')).toHaveValue('D')\n    expect(screen.getByLabelText('Major or minor')).toHaveValue('minor')\n    expect(screen.getByRole('textbox', { name: 'Describe genre' })).toHaveValue('Shoegaze')\n    expect(screen.getByRole('textbox', { name: 'Describe mood' })).toHaveValue('Hazy')\n    expect(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' })).toHaveValue('oboe')\n    expect(screen.getByRole('slider', { name: 'Effects' })).toHaveAttribute('aria-valuetext', 'Heavy')\n    expect(screen.getByLabelText(/note to contributors/i)).toHaveValue('Keep the hiss')\n  })\n\n  it(\""does not show one user's draft to another user on the same tab\"", async () => {\n    const first = page()\n    const user = userEvent.setup()\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    first.unmount()\n    first.fetch.mockRestore()\n\n    page({ 'GET /api/auth/me': envelope(200, 'OK', { ...ADA, id: 'u2', email: '[redacted-email]' }) })\n    await toDetails(user)\n    expect(screen.getByLabelText('Title')).toHaveValue('')\n  })\n\n  it.each([\n    ['publishing', async (user: User) => {\n      await fillDetails(user)\n      await user.click(screen.getByRole('button', { name: 'Publish project' }))\n      await screen.findByRole('heading', { name: 'Your project is published' })\n    }],\n    ['starting over', async (user: User) => {\n      await fillDetails(user)\n      await user.click(screen.getByRole('button', { name: 'Publish project' }))\n      await user.click(await screen.findByRole('button', { name: 'Start another project' }))\n    }],\n  ])('forgets the details after %s', async (_after, finish) => {\n    const first = page()\n    const user = userEvent.setup()\n    await toDetails(user)\n    await finish(user)\n    first.unmount()\n    first.fetch.mockRestore()\n\n    page()\n    await screen.findByRole('heading', { name: 'Start a project' })\n    expect(screen.queryByText(REPICK_NOTICE)).not.toBeInTheDocument()\n    await toDetails(user)\n    expect(screen.getByLabelText('Title')).toHaveValue('')\n  })\n\n  it('asks before leaving with typed details, and keeps them on Cancel', async () => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    page(FEED_ROUTES)\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    await user.click(feedLink())\n    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)\n    expect(screen.getByLabelText('Title')).toHaveValue('Night Bus')\n    expect(address()).toHaveTextContent('/projects/new?step=details')\n\n    confirm.mockReturnValue(true)\n    await user.click(feedLink())\n    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()\n  })\n\n  it('brings the details back on the next visit after leaving', async () => {\n    vi.spyOn(window, 'confirm').mockReturnValue(true)\n    page(FEED_ROUTES)\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    await user.click(feedLink())\n    await screen.findByRole('heading', { name: FEED })\n    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))\n\n    expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()\n    await toDetails(user)\n    expect(screen.getByLabelText('Title')).toHaveValue('Night Bus')\n  })\n\n  it.each([\n    ['with nothing picked or typed', async () => {}],\n    ['after publishing', async (user: User) => {\n      await toDetails(user)\n      await fillDetails(user)\n      await user.click(screen.getByRole('button', { name: 'Publish project' }))\n      await screen.findByRole('heading', { name: 'Your project is published' })\n    }],\n    ['after starting over', async (user: User) => {\n      await toDetails(user)\n      await fillDetails(user)\n      await user.click(screen.getByRole('button', { name: 'Publish project' }))\n      await user.click(await screen.findByRole('button', { name: 'Start another project' }))\n      await screen.findByRole('heading', { name: 'Start a project' })\n    }],\n  ])('leaves without asking %s', async (_when, before: (user: User) => Promise<void>) => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    page(FEED_ROUTES)\n    const user = userEvent.setup()\n    await screen.findByRole('heading', { name: 'Start a project' })\n\n    await before(user)\n    await user.click(feedLink())\n\n    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()\n    expect(confirm).not.toHaveBeenCalled()\n  })\n\n  it('never asks when moving between the steps', async () => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    const { router } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Edit' }))\n    await user.click(await screen.findByRole('button', { name: 'Back' }))\n    await user.click(await screen.findByRole('button', { name: 'Continue' }))\n    await browserBack(router)\n    await browserForward(router)\n\n    expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')\n    expect(confirm).not.toHaveBeenCalled()\n  })\n\n  it('asks when browser Back would leave with a file picked', async () => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    const { router } = page(FEED_ROUTES, '/')\n    const user = userEvent.setup()\n\n    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))\n    await pickTrack(user)\n    await browserBack(router)\n\n    expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)\n    expect(screen.getByText(/porch\\\\.mp3/)).toBeInTheDocument()\n    expect(address()).toHaveTextContent(/^\\\\/projects\\\\/new$/)\n  })\n\n  it('has the browser ask before a refresh or close only while there is unsaved work', async () => {\n    page()\n    const user = userEvent.setup()\n    const unload = () => {\n      const event = new Event('beforeunload', { cancelable: true })\n      window.dispatchEvent(event)\n      return event.defaultPrevented\n    }\n\n    await screen.findByRole('heading', { name: 'Start a project' })\n    expect(unload()).toBe(false)\n    await pickTrack(user)\n    expect(unload()).toBe(true)\n    await user.click(screen.getByRole('button', { name: 'Remove' }))\n    expect(unload()).toBe(false)\n  })\n\n  it('signs out without asking, even with unsaved work', async () => {\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    page({ 'POST /api/auth/logout': { status: 204 } })\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    await user.click(screen.getByRole('button', { name: 'Sign out' }))\n\n    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()\n    expect(address()).toHaveTextContent(/^\\\\/signin$/)\n    expect(confirm).not.toHaveBeenCalled()\n  })\n})\n\ndescribe('Publishing a new project once', () => {\n  let media: ReturnType<typeof installMedia>\n  beforeEach(() => {\n    media = installMedia()\n  })\n  afterEach(() => media.restore())\n\n  /** Two clicks landing before React re-renders, as a fast double-click can. */\n  const doubleClick = (button: HTMLElement) =>\n    act(() => {\n      button.click()\n      button.click()\n    })\n\n  it('creates one project however fast Publish is clicked', async () => {\n    const { fetch } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await doubleClick(screen.getByRole('button', { name: 'Publish project' }))\n\n    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/projects')).toHaveLength(1)\n  })\n\n  it('sends one more create and no new upload for a fast double Retry', async () => {\n    const { fetch, routes } = page({ 'POST /api/projects': envelope(404, 'Endpoint not found') })\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n    await screen.findByRole('alert')\n\n    routes['POST /api/projects'] = envelope(201, 'Project created', PROJECT)\n    await doubleClick(screen.getByRole('button', { name: 'Retry' }))\n\n    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)\n    expect(calls(fetch, 'POST /api/projects')).toHaveLength(2)\n  })\n\n  it('still shows a publish that is running when coming back to review', async () => {\n    const create = held()\n    const { router } = page({ 'POST /api/projects': create.route })\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n    await screen.findByText('Publishing your project…')\n\n    await browserBack(router)\n    await user.click(await screen.findByRole('button', { name: 'Review' }))\n    expect(await screen.findByText('Publishing your project…')).toBeInTheDocument()\n    expect(screen.getByRole('button', { name: 'Publish project' })).toBeDisabled()\n\n    await act(async () => create.release(envelope(201, 'Project created', PROJECT)))\n    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()\n  })\n\n  it('shows a publish that failed while away when coming back to review', async () => {\n    const create = held()\n    const { router, fetch } = page({ 'POST /api/projects': create.route })\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await fillDetails(user)\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n    await screen.findByText('Publishing your project…')\n\n    await browserBack(router)\n    await screen.findByRole('heading', { name: 'Describe it' })\n    await act(async () => create.release(envelope(500, 'The server had a problem')))\n    await user.click(screen.getByRole('button', { name: 'Review' }))\n\n    expect(await screen.findByRole('alert')).toHaveTextContent('The server had a problem')\n    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()\n    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)\n  })\n})\n\ndescribe('BPM on a new project', () => {\n  let media: ReturnType<typeof installMedia>\n  beforeEach(() => {\n    media = installMedia()\n  })\n  afterEach(() => media.restore())\n\n  it.each(['1e', '-'])('shows the BPM error for %s', async (typed) => {\n    page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('BPM'), typed)\n    await user.click(screen.getByRole('button', { name: 'Review' }))\n\n    expect(screen.getByText(BPM_INVALID)).toBeInTheDocument()\n    expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()\n  })\n\n  it.each([\n    ['1e2', 100],\n    [' 92 ', 92],\n  ])('reviews and sends %j as the number %d', async (typed, bpm) => {\n    const { fetch } = page()\n    const user = userEvent.setup()\n\n    await toDetails(user)\n    await user.type(screen.getByLabelText('Title'), 'Night Bus')\n    await user.type(screen.getByLabelText('BPM'), typed)\n    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))\n    await user.click(screen.getByRole('button', { name: 'Review' }))\n\n    expect(await screen.findByRole('heading', { name: 'Check and publish' })).toBeInTheDocument()\n    expect(summaryRow('BPM')).toBe(String(bpm))\n    await user.click(screen.getByRole('button', { name: 'Publish project' }))\n    await screen.findByRole('heading', { name: 'Your project is published' })\n    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ bpm })\n  })\n})\n'''\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\nnpx vitest run src/projects/NewProjectPage.test.tsx src/projects/newProjectDraft.test.ts 2>&1 | grep -E \""✓|×|Tests \"" | head -60"", ""description"": ""Add failing page tests and run them for red"", ""timeout"": 300000}"
+"dc08b602-e4ef-4121-b09e-a7f79ac2274a:0","2026-12-06T09:23:25.650Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","   × starts the tab order with a skip link that moves focus to the page content 90ms
+   × puts your name and Sign out before the main links, as phones show them 14ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 8 passed (10)"
+"940fdbfa-db38-4294-9d98-2c1c24d7dced:0","2026-12-06T09:23:26.200Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 16287 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project"
+"0553441f-62b6-4832-bbda-ab5ccc7213fa:0","2026-12-06T09:23:28.055Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && python - <<'EOF'\np='src/projects/routes.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b,1)\nrep(\""\""\""    const names = new Map(owners.map((user) => [String(user._id), user.displayName]))\n    respond<ProjectDto[]>(res, 200, 'OK', projects.map((project) => toProjectDto(project, names.get(String(project.owner)))))\n  })\""\""\"",\""\""\""    const names = new Map(owners.map((user) => [String(user._id), user.displayName]))\n    const dtos = projects.map((project) => toProjectDto(project, names.get(String(project.owner))))\n    if (matched) {\n      // Point each card at the published versions that need the viewer.\n      const fits = matchingSkills(req.user!.skills)\n      const versions = await Contribution.find(\n        { project: { $in: projects.map((project) => project._id) } },\n        { project: 1, version: 1, parentVersion: 1, skillsAdded: 1, needs: 1, needNotes: 1 },\n      ).lean()\n      projects.forEach((project, i) => {\n        const own = versions.filter((v) => v.project.equals(project._id) && v.version <= project.currentVersion)\n        dtos[i].matchedVersions = [...effectiveNeeds(project, own)]\n          .filter(([, v]) => v.needs.some((need) => fits.includes(need)))\n          .map(([version]) => version)\n          .sort((a, b) => a - b)\n      })\n    }\n    respond<ProjectDto[]>(res, 200, 'OK', dtos)\n  })\""\""\"")\nrep(\""\""\""    const names = new Map(users.map((user) => [String(user._id), user.displayName]))\n    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => toContributionDto(version, names.get(String(version.contributor)))))\n  })\""\""\"",\""\""\""    const names = new Map(users.map((user) => [String(user._id), user.displayName]))\n    const needs = effectiveNeeds(project, versions)\n    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>\n      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))\n  })\""\""\"")\nrep(\""\""\""    // The unique project/version index prevents simultaneous submissions from\n    // creating duplicate versions. The conditional update also checks that\n    // the project is still open and still at the version we read.\n    const contribution = new Contribution({\n      project: id,\n      contributor,\n      version: project.currentVersion + 1,\n      parentVersion,\n      approved: false,\n      skillsAdded: input.skillsAdded ?? [],\n      ...levels,\""\""\"",\""\""\""    // The new version starts from its parent's needs minus what its added\n    // parts fill, unless the contributor said what it needs. No other\n    // version changes, beyond storing the needs older versions derive.\n    const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!\n    const skillsAdded = input.skillsAdded ?? []\n    const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)\n    const needs: VersionNeeds = {\n      needs: needList,\n      needNotes: parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes') ?? keptNotes(parentNeeds.needNotes, needList),\n    }\n\n    // The unique project/version index prevents simultaneous submissions from\n    // creating duplicate versions. The conditional update also checks that\n    // the project is still open and still at the version we read.\n    const contribution = new Contribution({\n      project: id,\n      contributor,\n      version: project.currentVersion + 1,\n      parentVersion,\n      approved: false,\n      skillsAdded,\n      needs: needs.needs,\n      ...notesField(needs),\n      ...levels,\""\""\"")\nrep(\""\""\""      const updated = await Project.updateOne(\n        { _id: id, status: 'open', currentVersion: project.currentVersion },\n        {\n          $inc: { currentVersion: 1 },\n          ...(input.needs ? needsUpdate(input.needs, keptNotes(project.needNotes, input.needs)) : {}),\n        },\n        { runValidators: true },\n      )\n      if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')\n    } catch (err) {\n      if (saved) await Contribution.deleteOne({ _id: contribution._id })\n      if (recording) await releaseRecording(recording, id)\n      throw err\n    }\n    respond<ContributionDto>(res, 201, 'Contribution created', toContributionDto(contribution, req.user!.displayName))\n  })\n\""\""\"",\""\""\""      const updated = await Project.updateOne(\n        { _id: id, status: 'open', currentVersion: project.currentVersion },\n        { $inc: { currentVersion: 1 } },\n      )\n      if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')\n    } catch (err) {\n      if (saved) await Contribution.deleteOne({ _id: contribution._id })\n      if (recording) await releaseRecording(recording, id)\n      throw err\n    }\n    await refreshNeedsSummary(id)\n    respond<ContributionDto>(res, 201, 'Contribution created', toContributionDto(contribution, req.user!.displayName, needs))\n  })\n\n  // A version's needs belong to its author (version 1's is the owner), so\n  // nobody else can change them, the project owner included. Works on closed\n  // projects too, as approvals do.\n  router.put('/projects/:id/contributions/:version/needs', async (req, res) => {\n    const id = projectId(req.params.id)\n    const version = versionNumber(req.params.version)\n    const needList = parseNeedList(field(req.body, 'needs'))\n    const project = await Project.findById(id, { currentVersion: 1 }).lean()\n    if (!project) throw new HttpError(404, 'Project not found')\n    const existing = version <= project.currentVersion ? await Contribution.findOne({ project: id, version }, { contributor: 1 }).lean() : null\n    if (!existing) throw new HttpError(404, 'Version not found')\n    if (!existing.contributor.equals(req.user!._id)) throw new HttpError(403, 'Only the author of this version can change its needs')\n    const sentNotes = parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes')\n\n    const current = (await materializeVersionNeeds(id)).get(version)!\n    const needs: VersionNeeds = { needs: needList, needNotes: sentNotes ?? keptNotes(current.needNotes, needList) }\n    const updated = await Contribution.findOneAndUpdate(\n      { _id: existing._id },\n      Object.keys(needs.needNotes).length\n        ? { $set: { needs: needs.needs, needNotes: needs.needNotes } }\n        : { $set: { needs: needs.needs }, $unset: { needNotes: 1 } },\n      { returnDocument: 'after', runValidators: true },\n    )\n    if (!updated) throw new HttpError(404, 'Version not found')\n    await refreshNeedsSummary(id)\n    respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))\n  })\n\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx tsc --noEmit -p . 2>&1 | head""}"
+"e3324bd4-af84-4a8c-b2bb-3f7d876b122f:0","2026-12-06T09:23:32.561Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"bfbb49f0-b6ae-48c7-a3ec-78f373ff72ea:0","2026-12-06T09:23:33.840Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client/src\"" && python - <<'EOF'\np='App.test.tsx'\ns=open(p,encoding='utf-8').read()\ni=s.index(\""it('puts your name and Sign out\"")\nj=s.index(\""it('sends the old /recordings\"")\ns=s[:i]+s[j:]\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""^a\\b\\|^a {\"" -A5 index.css | head; sed -n 548,580p index.css""}"
+"15e7cb40-c6fc-4fd8-b93e-ae4cf249a1c1:0","2026-12-06T09:23:34.164Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","114:a {
+115-  color: inherit;
+116-}
+117-
+118-button,
+119-input,
+--
+280:a.user-name {
+281-  padding: 6px 10px;
+282-  border-radius: 8px;
+  padding-left: 18px;
+  columns: 2 220px;
+}
+
+/* ---- pages without their own stylesheet ---- */
+
+.auth-page {
+  max-width: 520px;
+  margin: 28px auto 0;
+}
+
+.auth-page form,
+.reauth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-page form .btn {
+  margin-top: 12px;
+}
+
+.auth-page label,
+.reauth label,
+.new-project label:not(.skill-choice, .file-pick),
+.friend-search label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reauth {
+  width: 100%;
+  max-width: 24rem;"
+"d55c25f9-37ab-4a97-b94c-541023aeea91:0","2026-12-06T09:23:34.842Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the SkipLink in Layout plus CSS."
+"7040c3bc-c816-47f4-86a9-c6efbf8f19d1:0","2026-12-06T09:23:37.708Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && npx vitest run 2>&1 | grep -E \""^ +×|Test Files|Tests \"" | head -30"", ""timeout"": 300000}"
+"0fc0de5a-b252-4634-ae93-aa72ddb3a217:0","2026-12-06T09:23:43.181Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client/src\"" && python - <<'EOF'\np='components/Layout.tsx'\ns=open(p,encoding='utf-8').read()\nfor a,b in [(\""\""\""import { useState } from 'react'\n\""\""\"",\""\""\""import { useState, type MouseEvent } from 'react'\n\""\""\""),\n(\""\""\""/** The signed-in shell: header with the main navigation, the user's name (to edit skills), and Sign out. */\""\""\"",\""\""\""const MAIN_ID = 'main-content'\n\n/**\n * Moves focus past the header to the page's <main>. Each page renders its own\n * <main>, so the link gives it the id and tabIndex it needs when used.\n */\nfunction skipToContent(event: MouseEvent<HTMLAnchorElement>) {\n  event.preventDefault()\n  const main = document.querySelector('main')\n  if (!main) return\n  main.id = MAIN_ID\n  main.tabIndex = -1\n  main.focus()\n  main.scrollIntoView?.()\n}\n\n/** The signed-in shell: header with the main navigation, the user's name (to edit skills), and Sign out. */\""\""\""),\n(\""\""\""    <>\n      <header className=\""app-header\"">\""\""\"",\""\""\""    <>\n      <a className=\""skip-link\"" href={`#${MAIN_ID}`} onClick={skipToContent}>\n        Skip to content\n      </a>\n      <header className=\""app-header\"">\""\""\"")]:\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\n\np='index.css'\ns=open(p,encoding='utf-8').read()\na=\""\""\""/* ---- top bar ---- */\n\""\""\""\nb=\""\""\""/* ---- top bar ---- */\n\n/* The first stop for Tab: hidden until focused, then shown over the bar. */\n.skip-link {\n  position: absolute;\n  top: 8px;\n  left: 8px;\n  z-index: 10;\n  padding: 8px 14px;\n  border-radius: 8px;\n  background: var(--surface);\n  color: var(--ink);\n  font-weight: 600;\n  transform: translateY(-200%);\n}\n\n.skip-link:focus {\n  transform: none;\n}\n\n/* The skip link focuses <main> itself; the region needs no ring. */\nmain[tabindex='-1']:focus {\n  outline: none;\n}\n\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\na=\""\""\""  .app-nav {\n    order: 3;\n    width: 100%;\n    margin-left: 0;\n  }\n\n  .app-user {\n    margin-left: auto;\n  }\n\""\""\""\nb=\""\""\""  /* The links take their own row under the name, and your name and Sign out\n     the row below, in the same order Tab visits them. */\n  .app-nav {\n    width: 100%;\n    margin-left: 0;\n  }\n\n  .app-user {\n    margin-left: auto;\n  }\n\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd .. && npx vitest run src/App.test.tsx 2>&1 | grep -E \""Tests |×|Error\"" | head""}"
+"90499baf-fac6-43ab-9369-c0ed1fc7887e:0","2026-12-06T09:23:47.244Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  9 passed (9)"
+"59ea0714-faa0-475e-be48-f418aea5abb7:0","2026-12-06T09:23:48.102Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × replaces, clears and validates need descriptions on PATCH, keeping those of kept needs 22ms
+     × drops a need description when the need goes, through PATCH or a contribution 19ms
+   × connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure 211ms
+     × publishes the next mix and updates requested skills and history 47ms
+     × supports note-only contributions and preserves needs if omitted 28ms
+     × edits owned metadata, clears optional tags and preserves versions 15ms
+     × branches from older versions, records added skills and uses the latest version if no parent is specified 58ms
+     × creates Dm87 with version 1 by Sam and version 2 by Kai 483ms
+     × rejects no needed skills with a validation error 15ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  5 failed | 6 passed (11)
+      Tests  9 failed | 292 passed (301)"
+"34c3c7f3-7335-46d0-a3cb-2f8f587cf3cb:0","2026-12-06T09:23:50.087Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -n 88,230p test/notes.test.ts""}"
+"55536ffa-11f7-4a5a-a026-b9217bfdeb44:0","2026-12-06T09:23:50.208Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    const friends = await agent.get('/api/friends').expect(200)
+    expect(friends.body.data[0].skillNotes).toEqual({ 'Other Strings': 'cello' })
+  })
+})
+
+const shoegaze = {
+  title: 'Wall of Sound',
+  needs: ['Other Woodwinds', 'Bass'],
+  needNotes: { 'Other Woodwinds': 'oboe' },
+  genres: ['Other'],
+  genreNote: 'Shoegaze',
+  moods: ['Other'],
+  moodNote: 'Hazy',
+}
+
+describe('project descriptions', () => {
+  it('saves need, genre and mood descriptions and returns them in detail and list', async () => {
+    const { agent } = await signedIn()
+    const created = await agent.post('/api/projects').send(shoegaze).expect(201)
+    expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genres: ['Other'], genreNote: 'Shoegaze', moods: ['Other'], moodNote: 'Hazy' })
+    const detail = await agent.get(`/api/projects/${created.body.data.id}`).expect(200)
+    expect(detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
+    const list = await agent.get('/api/projects?mine=true').expect(200)
+    expect(list.body.data[0]).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze', moodNote: 'Hazy' })
+  })
+
+  it('rejects a genre or mood description without the Other choice', async () => {
+    const { agent } = await signedIn()
+    await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock'] }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, moods: undefined }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, moods: [] }).expect(400)
+    await agent.post('/api/projects').send({ ...shoegaze, genreNote: 'x'.repeat(41) }).expect(400)
+  })
+
+  it('accepts a genre description alongside Other and other genres', async () => {
+    const { agent } = await signedIn()
+    const created = await agent.post('/api/projects').send({ ...shoegaze, genres: ['Rock', 'Other'] }).expect(201)
+    expect(created.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
+  })
+
+  it('clears a genre description when Other leaves the genres, and judges a lone description against the stored genres', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const kept = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock', 'Other'] }).expect(200)
+    expect(kept.body.data).toMatchObject({ genres: ['Rock', 'Other'], genreNote: 'Shoegaze' })
+    const changed = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock'] }).expect(200)
+    expect(changed.body.data).toMatchObject({ genres: ['Rock'], genreNote: null })
+    await agent.patch(`/api/projects/${id}`).send({ genreNote: 'Shoegaze' }).expect(400)
+  })
+
+  it('accepts a lone genre description on a project saved with a single Other genre', async () => {
+    const { agent, res: signup } = await signedIn()
+    const now = new Date()
+    const { insertedId } = await Project.collection.insertOne({
+      owner: new Types.ObjectId(String(signup.body.data.id)), title: 'Old Other', needs: ['Bass'], genre: 'Other', status: 'open', currentVersion: 1, createdAt: now, updatedAt: now,
+    })
+    const res = await agent.patch(`/api/projects/${insertedId}`).send({ genreNote: 'Shoegaze' }).expect(200)
+    expect(res.body.data).toMatchObject({ genres: ['Other'], genreNote: 'Shoegaze' })
+  })
+
+  it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const kept = await agent.patch(`/api/projects/${id}`).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
+    expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+    const replaced = await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)
+    expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })
+    await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Strings': 'cello' } }).expect(400)
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ needNotes: {} }).expect(200)
+    expect(cleared.body.data.needNotes).toEqual({})
+  })
+
+  it('sets, clears and checks a mood description the same way as a genre one', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send({ title: 'Mood', needs: ['Bass'] }).expect(201)).body.data.id
+    const set = await agent.patch(`/api/projects/${id}`).send({ moods: ['Other'], moodNote: 'Hazy' }).expect(200)
+    expect(set.body.data).toMatchObject({ moods: ['Other'], moodNote: 'Hazy' })
+    const blank = await agent.patch(`/api/projects/${id}`).send({ moodNote: '' }).expect(200)
+    expect(blank.body.data.moodNote).toBeNull()
+    await agent.patch(`/api/projects/${id}`).send({ moodNote: 'Hazy' }).expect(200)
+    const cl
+[... truncated, 8149 characters total]"
+"40291e3e-645c-4770-b50f-09e78f42d1bb:0","2026-12-06T09:23:55.546Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-owner\\client\\src\\projects\\EditProjectForm.tsx"", ""content"": ""// The owner's Edit project form, shown in the project page header. It edits\n// the same details New Project asks for, with the same fields and checks. A\n// failed save keeps the draft; an expired session signs in again in place.\nimport type { ProjectDto, UpdateProjectRequest } from '@exquisite-chorus/shared'\nimport { useEffect, useState, type FormEvent } from 'react'\nimport { ApiError } from '../api/client.ts'\nimport { errorMessage } from '../auth/errorMessage.ts'\nimport { ReauthForm } from '../auth/ReauthForm.tsx'\nimport { SESSION_EXPIRED } from '../recordings/upload.ts'\nimport ProjectDetailsFields from './ProjectDetailsFields.tsx'\nimport {\n  detailsFromProject,\n  updateFromDetails,\n  validateDetails,\n  type ProjectDetailErrors,\n  type ProjectDetails,\n} from './projectDetails.ts'\n\nconst ID = 'pp-edit'\n\ntype Save = { phase: 'idle' } | { phase: 'saving' } | { phase: 'error'; message: string; sessionExpired: boolean }\n\ninterface Props {\n  project: ProjectDto\n  save: (input: UpdateProjectRequest) => Promise<ProjectDto>\n  onSaved: (project: ProjectDto) => void\n  onCancel: () => void\n}\n\nexport default function EditProjectForm({ project, save, onSaved, onCancel }: Props) {\n  const [draft, setDraft] = useState<ProjectDetails>(() => detailsFromProject(project))\n  const [errors, setErrors] = useState<ProjectDetailErrors>({})\n  const [status, setStatus] = useState<Save>({ phase: 'idle' })\n  const saving = status.phase === 'saving'\n\n  useEffect(() => {\n    document.getElementById(`${ID}-title`)?.focus()\n  }, [])\n\n  async function handleSave() {\n    if (saving) return\n    const found = validateDetails(draft)\n    setErrors(found)\n    if (Object.keys(found).length > 0) return\n    setStatus({ phase: 'saving' })\n    try {\n      onSaved(await save(updateFromDetails(draft)))\n    } catch (err) {\n      const expired = err instanceof ApiError && err.status === 401\n      setStatus({\n        phase: 'error',\n        message: expired ? SESSION_EXPIRED : errorMessage(err, \""Couldn't save your changes. Try again.\""),\n        sessionExpired: expired,\n      })\n    }\n  }\n\n  function handleSubmit(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault()\n    void handleSave()\n  }\n\n  const expired = status.phase === 'error' && status.sessionExpired\n\n  return (\n    <div className=\""pp-edit\"">\n      <form aria-label=\""Edit project\"" onSubmit={handleSubmit} noValidate>\n        <ProjectDetailsFields\n          id={ID}\n          value={draft}\n          onChange={(change) => setDraft((d) => ({ ...d, ...change }))}\n          errors={errors}\n        />\n        <p role=\""status\"">{saving && 'Saving…'}</p>\n        {status.phase === 'error' && (\n          <p className=\""form-error\"" role=\""alert\"">\n            {status.message}\n          </p>\n        )}\n        <div className=\""pp-edit-actions\"">\n          <button type=\""button\"" className=\""btn\"" disabled={saving} onClick={onCancel}>\n            Cancel\n          </button>\n          {!expired && (\n            <button type=\""submit\"" className=\""btn primary\"" disabled={saving}>\n              Save\n            </button>\n          )}\n        </div>\n      </form>\n      {/* Outside the edit form: a form cannot hold another form. */}\n      {expired && <ReauthForm label=\""Sign in and save\"" onSignedIn={() => void handleSave()} />}\n    </div>\n  )\n}\n""}"
+"4ee53e37-7ea4-4c0d-acac-660e07ffff69:0","2026-12-06T09:23:55.578Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-owner\client\src\projects\EditProjectForm.tsx (file state is current in your context — no need to Read it back)"
+"d567ee5d-c015-4bf9-895e-1b9f62b0ca28:0","2026-12-06T09:23:57.879Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y\"" && sed -i '/main.scrollIntoView?.()/d' client/src/components/Layout.tsx && npm run typecheck 2>&1 | tail -5; npm run lint 2>&1 | tail -4""}"
+"2bbeeb2d-8b5a-40b7-80ef-1236b4b9abac:0","2026-12-06T09:24:05.795Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+
+
+> [redacted-email] lint
+> oxlint"
+"1b504b3b-7674-429b-9bc0-11c6af5f0209:0","2026-12-06T09:24:07.849Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y\"" && npm run lint 2>&1 | grep -iE \""warning|error|Found\"" | tail -3; npm run typecheck 2>&1 | grep -i error | head""}"
+"0be1dd3d-3a1a-43db-b559-5b48694d1273:0","2026-12-06T09:24:08.009Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src/projects\"" && python - <<'EOF'\np='ProjectPage.tsx'; s=open(p,encoding='utf-8',newline='').read()\npairs=[\n(\""import type { RecordingDto } from '@exquisite-chorus/shared'\"",\""import type { ProjectDto, RecordingDto } from '@exquisite-chorus/shared'\""),\n(\""import Mixer, { type MixerHandle } from '../components/Mixer.tsx'\\n\"",\""import Mixer, { type MixerHandle } from '../components/Mixer.tsx'\\nimport EditProjectForm from './EditProjectForm.tsx'\\n\""),\n(\""import { projectTagList, versionTrack, withNote } from './format.ts'\\n\"",\""import { projectTagList, versionTrack, withNote } from './format.ts'\\nimport ProjectStatusButton from './ProjectStatusButton.tsx'\\n\""),\n(\""\""\""  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())\n  const wide = useWide()\n\""\""\"",\""\""\""  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())\n  const wide = useWide()\n  const [editing, setEditing] = useState(false)\n  const editButton = useRef<HTMLButtonElement>(null)\n  // Set when the edit form closes, so focus goes back to Edit project.\n  const refocusEdit = useRef(false)\n\""\""\""),\n(\""\""\""  useEffect(() => stopPlayback, [stopPlayback])\n\""\""\"",\""\""\""  useEffect(() => stopPlayback, [stopPlayback])\n\n  useEffect(() => {\n    if (editing || !refocusEdit.current) return\n    refocusEdit.current = false\n    editButton.current?.focus()\n  }, [editing])\n\""\""\""),\n(\""\""\""  const isOwner = source.viewerId !== null && source.viewerId === project.ownerId\n\""\""\"",\""\""\""  const isOwner = source.viewerId !== null && source.viewerId === project.ownerId\n  const updateProject = isOwner ? source.updateProject : undefined\n\""\""\""),\n(\""\""\""  async function toggleApprove(\""\""\"",\""\""\""  /** Shows the project as the server returned it after an owner's change. */\n  function setProject(next: ProjectDto) {\n    setLoad((cur) => (cur.status !== 'ready' ? cur : { ...cur, data: { ...cur.data, project: next } }))\n  }\n\n  function closeEdit(saved?: ProjectDto) {\n    if (saved) {\n      setProject(saved)\n      setAnnounce('Project saved.')\n    }\n    refocusEdit.current = true\n    setEditing(false)\n  }\n\n  async function toggleApprove(\""\""\""),\n(\""\""\""        {project.status === 'closed' && <p className=\""pp-owner\"">Closed to new parts.</p>}\n        {project.description && <p className=\""pp-desc\"">{project.description}</p>}\n        {tags.length > 0 && (\n          <ul className=\""pp-tags data\"" aria-label=\""Tags\"">\n            {tags.map((t, i) => (\n              <li key={i}>{t}</li>\n            ))}\n          </ul>\n        )}\n\""\""\"",\""\""\""        {project.status === 'closed' && <p className=\""pp-owner\"">Closed to new parts.</p>}\n        {updateProject && !editing && (\n          <div className=\""pp-owner-tools\"">\n            <button ref={editButton} type=\""button\"" className=\""btn\"" onClick={() => setEditing(true)}>\n              Edit project\n            </button>\n            <ProjectStatusButton project={project} save={(status) => updateProject({ status })} onSaved={setProject} />\n          </div>\n        )}\n        {updateProject && editing ? (\n          <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />\n        ) : (\n          <>\n            {project.description && <p className=\""pp-desc\"">{project.description}</p>}\n            {tags.length > 0 && (\n              <ul className=\""pp-tags data\"" aria-label=\""Tags\"">\n                {tags.map((t, i) => (\n                  <li key={i}>{t}</li>\n                ))}\n              </ul>\n            )}\n          </>\n        )}\n\""\""\""),\n]\nfor a,b in pairs:\n    assert s.count(a)==1,a[:60]; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ncd ../.. && npx tsc --noEmit -p . && echo ok""}"
+"660c3681-4315-4340-ae64-b784e4cc782b:0","2026-12-06T09:24:08.147Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && python - <<'EOF'\np='test/notes.test.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b,1)\nrep(\""\""\""  it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const kept = await agent.patch(`/api/projects/${id}`).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)\n    expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })\n    const replaced = await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)\n    expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })\n    await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Strings': 'cello' } }).expect(400)\n    const cleared = await agent.patch(`/api/projects/${id}`).send({ needNotes: {} }).expect(200)\n    expect(cleared.body.data.needNotes).toEqual({})\n  })\""\""\"",\""\""\""  it('replaces, clears and validates need descriptions on a version needs edit, keeping those of kept needs', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const path = `/api/projects/${id}/contributions/1/needs`\n    const kept = await agent.put(path).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)\n    expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })\n    const replaced = await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)\n    expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })\n    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })\n    await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: { 'Other Strings': 'cello' } }).expect(400)\n    const cleared = await agent.put(path).send({ needs: ['Other Woodwinds'], needNotes: {} }).expect(200)\n    expect(cleared.body.data.needNotes).toEqual({})\n    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({})\n  })\""\""\"")\nrep(\""\""\""    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)\n    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })\n  })\""\""\"",\""\""\""    const v2 = await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)\n    expect(v2.body.data).toMatchObject({ needs: ['Other Woodwinds'], needNotes: { 'Other Woodwinds': 'oboe' } })\n    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })\n  })\""\""\"")\nrep(\""\""\""  it('drops a need description when the need goes, through PATCH or a contribution', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const patched = await agent.patch(`/api/projects/${id}`).send({ needs: ['Bass'] }).expect(200)\n    expect(patched.body.data.needNotes).toEqual({})\n\n    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const { agent: player } = await signedIn()\n    await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)\n    expect((await Project.findById(other).lean())!.needNotes).toBeFalsy()\n  })\""\""\"",\""\""\""  it('drops a need description when the need goes, through a needs edit or a new version', async () => {\n    const { agent } = await signedIn()\n    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const edited = await agent.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'] }).expect(200)\n    expect(edited.body.data.needNotes).toEqual({})\n    expect((await Project.findById(id).lean())!.needNotes).toBeFalsy()\n\n    const other = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id\n    const { agent: player } = await signedIn()\n    const v2 = await player.post(`/api/projects/${other}/contributions`).send({ note: 'Bass line', needs: ['Drums'] }).expect(201)\n    expect(v2.body.data.needNotes).toEqual({})\n    expect((await Contribution.findOne({ project: other, version: 2 }).lean())!.needNotes).toBeFalsy()\n  })\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nsed -n 55,100p test/collaboration.test.ts""}"
+"db2a04a1-6ffa-48a7-9b5a-70bb0c924e4e:0","2026-12-06T09:24:08.507Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const signup = async (agent: request.Agent, displayName: string, skill: string) => {
+    const res = await agent.post('/api/auth/signup').send({
+      email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName, skills: [skill],
+    }).expect(201)
+    return res.body.data.id as string
+  }
+  const guitaristId = await signup(guitarist, 'Guitarist', 'Guitar')
+  const drummerId = await signup(drummer, 'Drummer', 'Drums')
+  await signup(bassist, 'Bassist', 'Bass')
+
+  const original = await uploadRecording(guitarist)
+  const created = await guitarist.post('/api/projects').send({
+    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+  }).expect(201)
+  const id = created.body.data.id as string
+  const path = `/api/projects/${id}`
+  expect(created.body.data).toMatchObject({ ownerId: guitaristId, currentVersion: 1, needs: ['Drums'] })
+  const matched = '/api/projects?matched=true&genre=Rock'
+  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id }])
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
+  const history = await drummer.get(`${path}/contributions`).expect(200)
+  expect(history.body.data).toMatchObject([{ version: 1, recordingId: original, contributorId: guitaristId }])
+  const playback = await drummer.get(`/api/recordings/${original}/playback-url`).expect(200)
+  const originalUrl = new URL(playback.body.data.url)
+  expect(originalUrl.pathname).toMatch(new RegExp(`^/audio/${guitaristId}/`))
+  expect(originalUrl.searchParams.get('X-Amz-Signature')).toMatch(/^[a-f0-9]{64}$/)
+
+  const mix = await uploadRecording(drummer)
+  const contributed = await drummer.post(`${path}/contributions`).send({
+    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],
+  }).expect(201)
+  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })
+  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
+  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])
+  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])
+  expect((await bassist.get(`${path}/contributions`).expect(200)).body.data).toMatchObject([
+    { version: 2, recordingId: mix }, { version: 1, recordingId: original },
+  ])
+  const nextPlayback = await bassist.get(`/api/recordings/${mix}/playback-url`).expect(200)
+  expect(new URL(nextPlayback.body.data.url).pathname).toMatch(new RegExp(`^/audio/${drummerId}/`))
+  expect(await Recording.countDocuments({ project: id, status: 'ready' })).toBe(2)
+  expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(2)
+
+  await drummer.patch(path).send({ status: 'closed' }).expect(403)
+  await guitarist.patch(path).send({ status: 'closed' }).expect(200)
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])"
+"5278ce38-b2cd-492c-a461-5ff21e48cb8b:0","2026-12-06T09:24:12.450Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ok"
+"db0423c0-2e50-419d-bd10-cd9fe44d3759:0","2026-12-06T09:24:13.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × walks the steps with browser Back and Forward, keeping the file and the details 191ms
+     × goes from review back to the details with every field kept 1445ms
+     × opens on the first step when a later step has nothing to show 16ms
+     × stays on the details with the error when going Forward to review with a cleared title 2374ms
+     × steps back with the on-page buttons without leaving extra history 1510ms
+     × shows an empty first step on browser Back after publishing 2411ms
+     × restores every typed detail after a refresh and asks for the file again 2529ms
+     × forgets the details after publishing 1425ms
+     × forgets the details after starting over 1485ms
+     × asks before leaving with typed details, and keeps them on Cancel 387ms
+     × brings the details back on the next visit after leaving 1460ms
+     × asks when browser Back would leave with a file picked 118ms
+     × has the browser ask before a refresh or close only while there is unsaved work 105ms
+     × creates one project however fast Publish is clicked 1367ms
+     × sends one more create and no new upload for a fast double Retry 1451ms
+     × still shows a publish that is running when coming back to review 2483ms
+     × shows a publish that failed while away when coming back to review 2487ms
+     × shows the BPM error for 1e 308ms
+     × shows the BPM error for - 291ms
+     × reviews and sends ""1e2"" as the number 100 585ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  20 failed | 29 passed (49)"
+"a5486dc2-5b46-49ce-8e88-596dcb5f3191:0","2026-12-06T09:24:16.338Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"c0d5f29c-4f8c-4297-895d-86157396df84:0","2026-12-06T09:24:16.367Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && python - <<'EOF'\np='test/collaboration.test.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b,1)\nrep(\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })\n  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])\n  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])\""\""\"",\""\""\""    recordingId: mix, note: 'Added drums', baseVersion: 1, skillsAdded: ['Drums'], needs: ['Bass'],\n  }).expect(201)\n  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix, needs: ['Bass'] })\n  // The original still needs drums; the drummer's version needs bass.\n  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass', 'Drums'] })\n  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id, matchedVersions: [1] }])\n  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2, matchedVersions: [2] }])\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""it(\\|describe(\"" test/projects.test.ts | sed -n 1,80p""}"
+"f3ba1d85-980e-492e-90be-8e0bf5a06705:0","2026-12-06T09:24:16.657Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","52:  await User.init()
+53:  await Project.init()
+54:  await Contribution.init()
+55:  await Recording.init()
+58:describe('POST /api/projects', () => {
+59:  it('requires authentication', async () => {
+65:  it('creates an owned project and its original version', async () => {
+92:  it('accepts projects without optional tags and rejects owner spoofing', async () => {
+137:describe('GET /api/projects', () => {
+138:  it('requires auth and lists open projects with owner names', async () => {
+150:  it('matched=true returns projects requiring the user skills, excluding their own', async () => {
+162:  describe('matched=true with instrument families', () => {
+183:    it('shows a family request to someone who plays a member', async () => {
+187:    it('shows a member request to someone who plays the family, but not to a sibling', async () => {
+192:    it('links Drums with Percussion and Electric guitar with Guitar', async () => {
+197:    it('does not show a Guitar request to a Banjo player', async () => {
+202:  it('mine=true includes closed projects, and invalid flags return 400', async () => {
+212:describe('GET /api/projects/:id', () => {
+213:  it('returns project metadata or useful 400 and 404 errors', async () => {
+242:describe('original audio attachment', () => {
+243:  it('attaches a confirmed recording to version 1 and prevents reuse', async () => {
+257:  it('rejects malformed, missing, foreign and unconfirmed recordings', async () => {
+271:describe('project contributions', () => {
+272:  it('publishes the next mix and updates requested skills and history', async () => {
+292:  it('supports note-only contributions and preserves needs if omitted', async () => {
+301:  it('checks auth, input, ownership, upload status and closed projects', async () => {
+325:  it('keeps version numbers unique for simultaneous branches and permits a conflicted submission to retry', async () => {
+357:describe('contribution levels', () => {
+361:  it('stores the levels a contributor states and returns null for the one left out', async () => {
+373:  it('stores levels sent with a new project on version 1, not on the project', async () => {
+383:  it('accepts full AI without blocking it', async () => {
+390:  it('leaves all three unstated, and unstored, when none are sent', async () => {
+402:  it('rejects an unknown step, a step from another scale, a number and null on both routes without claiming audio', async () => {
+416:  it('cannot be changed after sending, by project edits or by approval', async () => {
+430:describe('GET /api/tags', () => {
+431:  it('returns the shared picker options without requiring a session', async () => {
+437:describe('project tag filters', () => {
+438:  it('combines exact tags, BPM and requested skill', async () => {
+447:  it('preserves skill matching when another requested skill is selected', async () => {
+455:  it('matches a requested family to projects that need one of its instruments', async () => {
+463:  it('combines a family filter with the matched feed', async () => {
+475:  it('filters to projects whose genre is Other', async () => {
+484:  it('rejects invalid or repeated filters', async () => {
+492:describe('genre and mood lists', () => {
+500:  it('creates a project with several genres and moods', async () => {
+506:  it('stores any number of genres, each once', async () => {
+515:  it('finds a project under each of its genres', async () => {
+523:  it('finds a project saved with a single genre and mood, and shows them as lists', async () => {
+534:  it('keeps the requested-skill filter alongside a genre on the matched feed', async () => {
+547:  it('replaces the genres on PATCH', async () => {
+554:  it('clears the genres of a project saved with a single genre for good', async () => {
+566:  it('moves a project saved with a single genre onto the list when its genres change', async () => {
+578:describe('PATCH /api/projects/:id', () => {
+579:  it('edits owned metadata, clears optional tags and preserves versions', async () => {
+589:  it('requires authentication and ownership', async () => {
+601:  it('rejects invalid and noneditable fields', async () => {
+611:  it('closes and reopens projects, controlling browse and contribution access', async () => {
+627:describe('branching history and version approvals', () => {
+628:  it('branches from older versions, records added skills and uses the latest version if no parent is specified', async () => {
+647:  it('rejects malformed or nonexistent parents and invalid skills without claiming audio', async () => {
+660:  it('persists multiple independent approvals, and repeated approve/unapprove calls are idempotent', async () => {
+682:  it('enforces owner authorization and rejects invalid or unpublished versions', async () => {
+706:describe('GET /api/contributions?mine=true', () => {
+707:  it('lists my published versions on other people\'s projects, newest first, with project title and owner', async () => {
+729:  it('leaves out my own projects, version 1, and versions not yet published', 
+[... truncated, 5069 characters total]"
+"76c9d0e4-1bcb-4da9-9405-e3cab7787c04:0","2026-12-06T09:24:17.995Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y\"" && npx oxlint; echo exit $?""}"
+"3599936d-71cf-47e4-a002-f541ae60741b:0","2026-12-06T09:24:18.992Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src/projects\"" && python - <<'EOF'\np='projectPage.css'; s=open(p,encoding='utf-8',newline='').read()\na=\""\""\"".pp-owner,\n.pp-desc {\""\""\""\nassert s.count(a)==1\ns=s.replace(a,\""\""\""/* The owner's Edit project and Close / Reopen, and the edit form that\n   replaces the description and tags while it is open. */\n.pp-owner-tools {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n\n.pp-edit form {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  max-width: 36rem;\n  padding: 20px;\n  background: var(--surface);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n}\n\n.pp-edit-actions {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.75rem;\n  margin-top: 0.5rem;\n}\n\n.pp-edit .reauth {\n  max-width: 36rem;\n  margin-top: 12px;\n}\n\n\""\""\""+a)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""reauth\"" ../index.css ../**/*.css 2>/dev/null | head""}"
+"5b03d68f-6f4e-437f-895c-aaac29d974b6:0","2026-12-06T09:24:19.024Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -n 20,136p test/projects.test.ts; sed -n 271,325p test/projects.test.ts; sed -n 578,660p test/projects.test.ts; sed -n 706,760p test/projects.test.ts""}"
+"7ef804d4-ac63-4c81-924f-a16136a3fbb1:0","2026-12-06T09:24:19.268Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  app = createApp(loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' }), {
+    clientDist: null,
+    bcryptRounds: 4,
+    // These API tests verify auth cookies, not MongoDB session persistence.
+    sessionStore: new session.MemoryStore(),
+  })
+})
+
+const alice = {
+  email: '[redacted-email]',
+  password: 'correct horse',
+  displayName: 'Alice',
+  skills: ['Bass', 'Vocals'],
+}
+
+async function signedIn(profile = alice) {
+  const agent = request.agent(app)
+  await agent.post('/api/auth/signup').send(profile).expect(201)
+  return agent
+}
+
+const validProject = {
+  title: '  Indie Guitar Riff  ',
+  description: 'Need drums and bass!',
+  bpm: 120,
+  musicalKey: 'G major',
+  genres: ['Indie'],
+  moods: ['Upbeat'],
+  needs: ['Drums', 'Bass', 'Bass'],
+}
+
+beforeAll(async () => {
+  await User.init()
+  await Project.init()
+  await Contribution.init()
+  await Recording.init()
+})
+
+describe('POST /api/projects', () => {
+  it('requires authentication', async () => {
+    const res = await request(app).post('/api/projects').send(validProject)
+    expect(res.status).toBe(401)
+    expect(await Project.countDocuments()).toBe(0)
+  })
+
+  it('creates an owned project and its original version', async () => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send(validProject)
+    expect(res.status).toBe(201)
+    expect(res.body).toMatchObject({
+      message: 'Project created',
+      data: {
+        title: 'Indie Guitar Riff',
+        ownerDisplayName: 'Alice',
+        status: 'open',
+        currentVersion: 1,
+        needs: ['Drums', 'Bass'],
+        bpm: 120,
+        genres: ['Indie'],
+        moods: ['Upbeat'],
+      },
+    })
+    const user = await User.findOne({ email: alice.email })
+    expect(res.body.data.ownerId).toBe(String(user!._id))
+    const saved = await Project.findById(res.body.data.id)
+    expect(saved?.owner.toString()).toBe(String(user!._id))
+    const versions = await Contribution.find({ project: saved!._id })
+    expect(versions).toHaveLength(1)
+    expect(versions[0]).toMatchObject({ version: 1, note: ORIGINAL_TRACK_NOTE })
+    expect(versions[0].contributor.toString()).toBe(String(user!._id))
+  })
+
+  it('accepts projects without optional tags and rejects owner spoofing', async () => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send({
+      title: 'Minimal Idea',
+      needs: ['Keys'],
+      owner: '000000000000000000000000',
+      status: 'closed',
+      currentVersion: 999,
+    })
+    expect(res.status).toBe(201)
+    expect(res.body.data).toMatchObject({
+      title: 'Minimal Idea',
+      status: 'open',
+      currentVersion: 1,
+      description: null,
+      bpm: null,
+      musicalKey: null,
+      genres: [],
+      moods: [],
+    })
+    expect(res.body.data.ownerId).not.toBe('000000000000000000000000')
+  })
+
+  it.each([
+    ['missing title', { ...validProject, title: '   ' }],
+    ['oversized title', { ...validProject, title: 'x'.repeat(141) }],
+    ['missing needs', { ...validProject, needs: undefined }],
+    ['empty needs', { ...validProject, needs: [] }],
+    ['unknown skills', { ...validProject, needs: ['Triangle'] }],
+    ['invalid BPM', { ...validProject, bpm: 120.5 }],
+    ['BPM out of range', { ...validProject, bpm: 401 }],
+    ['unknown genre', { ...validProject, genres: ['Polka'] }],
+    ['unknown mood', { ...validProject, moods: ['Hopeful', 'Wistful'] }],
+    ['a genre that is not a list', { ...validProject, genres: 'Rock' }],
+    ['a genre that is not text', { ...validProject, genres: [1] }],
+    ['invalid description', { ...validProject, description: 123 }],
+  ])('rejects %s with 400', async (_label, body) => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send(body)
+    expect(res.status).toBe(400)
+    expect(res.body.data).toBeNull()
+    expect(await Project.countDocuments()).toBe(0)
+  })
+})
+
+describe('project contributions', () => {
+  it('publishes the next mix and updates requested skills and history', async () => {
+    const owner = await signedIn()
+    const contributor = await signedIn(bob)
+    const original = await recordingFor(alice.email)
+    const project = await owner.post('/api/projects').send({ ...validProject, recordingId: original.id }).expect(201)
+    const id = project.body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    const mix = await recordingFor(bob.email)
+    const submitted = await contributor.post(path).send({ recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }).expect(201)
+    expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob' })
+    expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Vocals'] })
+    const history = await owner.get(path).expect(200)
+    expect(history.body.data.map((v: {version: number}) => v.version)).toEqual([2, 1])
+    expe
+[... truncated, 16180 characters total]"
+"5ec85635-4d27-4c6b-bd7c-af0a5b4ede22:0","2026-12-06T09:24:19.354Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","../index.css:560:.reauth {
+../index.css:571:.reauth label,
+../index.css:578:.reauth {
+../projects/projectPage.css:98:.pp-edit .reauth {"
+"3bc034b1-5cf3-4943-a9ee-e790c9f6a444:0","2026-12-06T09:24:19.456Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","exit 0"
+"042b7685-5bdb-4ff7-94f9-d33832125eb2:0","2026-12-06T09:24:21.559Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src\"" && sed -n 555,590p index.css""}"
+"7467582d-458e-486c-a0a1-45e66db5f7e2:0","2026-12-06T09:24:21.603Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""// A failed step retries from where it stopped: a confirmed recording is never\n// uploaded twice.\nimport type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'\nimport { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\nimport { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'\nimport { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'\nimport { Link } from 'react-router-dom'\nimport { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'\nimport { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'\nimport { ReauthForm } from '../auth/ReauthForm.tsx'"", ""new_string"": ""// A failed step retries from where it stopped: a confirmed recording is never\n// uploaded twice.\n//\n// Each step is its own history entry (?step=details, ?step=review), so browser\n// Back and Forward walk the steps. Typed details are kept for the tab (see\n// newProjectDraft) and leaving with unsaved work asks first.\nimport type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'\nimport { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'\nimport { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'\nimport { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'\nimport { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'\nimport { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'\nimport { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'\nimport { ReauthForm } from '../auth/ReauthForm.tsx'\nimport { useAuth } from '../auth/useAuth.ts'""}"
+"28be23be-794e-4f4f-b057-7a0644803d05:0","2026-12-06T09:24:21.643Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"5d183bca-de85-4793-9021-cac3d1322c82:0","2026-12-06T09:24:21.676Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  max-width: 520px;
+  margin: 28px auto 0;
+}
+
+.auth-page form,
+.reauth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-page form .btn {
+  margin-top: 12px;
+}
+
+.auth-page label,
+.reauth label,
+.new-project label:not(.skill-choice, .file-pick),
+.friend-search label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reauth {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.wake-banner p {
+  margin: 1rem 0;
+}
+
+.file-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;"
+"4633b4ed-978d-489f-b0c9-4bfa633325ef:0","2026-12-06T09:24:23.553Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""import { customTags, filledNotes, formatDuration, withNote } from './format.ts'\nimport './newProjectPage.css'"", ""new_string"": ""import { customTags, filledNotes, formatDuration, withNote } from './format.ts'\nimport { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'\nimport './newProjectPage.css'""}"
+"17b37e96-9fa3-4ccc-8364-d5dce3f75d88:0","2026-12-06T09:24:23.578Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
+"5cf756d0-3551-4b5b-923d-f7e599d55346:0","2026-12-06T09:24:24.805Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\"" && cat > msg-d4.txt <<'EOF'\nfix(client): add a skip link and match the phone header's tab order\n\nA \""Skip to content\"" link is now the first Tab stop in the signed-in\nshell. It shows on focus and moves focus to the page's <main> (given\nid=\""main-content\"" and tabIndex=-1 when used, since each page renders its\nown <main>).\n\nAt 560px and below the main links no longer jump below your name and\nSign out; the bar shows name, links, then your name and Sign out, the\norder Tab visits them. The desktop bar is unchanged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd ec-a11y && F=\""client/src/components/Layout.tsx client/src/index.css client/src/App.test.tsx\"" && git add $F && git commit -q -F ../msg-d4.txt -- $F; git log --oneline -5""}"
+"0d6f37d0-92e2-4d67-b425-a05b36d8a4fc:0","2026-12-06T09:24:26.571Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client/src\"" && grep -n \""label\"" components/TagPicker.tsx components/NoteInput.tsx | head; python - <<'EOF'\np='projects/projectPage.css'; s=open(p,encoding='utf-8',newline='').read()\na=\""\""\"".pp-edit .reauth {\n  max-width: 36rem;\n  margin-top: 12px;\n}\n\""\""\""\nassert a in s\ns=s.replace(a,\""\""\"".pp-edit label:not(.skill-choice) {\n  font-weight: 600;\n  font-size: 0.9rem;\n}\n\n.pp-edit .reauth {\n  margin-top: 12px;\n}\n\""\""\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF""}"
+"ed40fa31-f7ef-41bb-95b8-238cf8d18bc1:0","2026-12-06T09:24:26.882Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","components/TagPicker.tsx:16:  /** What one entry is called, e.g. ""genre""; used in the warning and the description label. */
+components/TagPicker.tsx:48:          <label key={tag} className=""skill-choice"">
+components/TagPicker.tsx:51:          </label>
+components/NoteInput.tsx:2:// (""cello"", ""Shoegaze""). It is a label only: matching ignores it.
+components/NoteInput.tsx:18:      <label htmlFor={id}>Describe {entry}</label>"
+"acf3738f-ca69-4c87-962a-3e1b3bb97dfc:0","2026-12-06T09:24:27.515Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-newproj\\client\\src\\projects\\NewProjectPage.tsx"", ""old_string"": ""export const BPM_INVALID = `BPM must be a whole number from ${BPM_MIN} to ${BPM_MAX}.`\n\ntype Step = 'track' | 'details' | 'review' | 'published'"", ""new_string"": ""export const BPM_INVALID = `BPM must be a whole number from ${BPM_MIN} to ${BPM_MAX}.`\nexport const REPICK_NOTICE = 'Your details are kept. Pick the audio file again to continue.'\nexport const LEAVE_PROMPT =\n  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file again.'\n\ntype Step = 'track' | 'details' | 'review' | 'published'\n\n/** The step the address asks for; the first step has no ?step. */\nfunction requestedStep(step: string | null): Step {\n  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'\n}\n\nconst stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)\n\n/** Marks a history entry this page pushed, so its own Back can go back to it. */\ninterface StepState {\n  pushedByPage?: boolean\n}""}"
+"135f69b7-e051-44b3-8760-f8d76557f8b2:0","2026-12-06T09:24:27.547Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-newproj\client\src\projects\NewProjectPage.tsx has been updated successfully."
