@@ -234554,4 +234554,741 @@ testing-reviewer.md"
 66	Build a compact internal **scope map** from th
 [... truncated, 31375 characters total]"
 "d0899c74-8394-418d-85c3-c468d47834c7:0","2026-12-06T05:08:40.539Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cd \""$S/ec-log\"" && cat > \""$S/msg1.txt\"" <<'EOF'\nfix(scripts): keep the LLM log current when committing from a worktree\n\nCommits from a git worktree left llm_logs_raburt3.csv unchanged: the\nexporter looked for transcripts and the redaction term file next to the\ncheckout it ran in, and a worktree has neither. It now resolves the main\ncheckout from git's shared directory and reads both from there, while still\nwriting the log into the checkout being committed. Worktree commits no longer\nneed a hard link to the term file.\n\nThis commit also brings the log up to date: 2,949 rows added, none removed.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncat > \""$S/msg2.txt\"" <<'EOF'\ndocs: record the worktree LLM-log gap and its fix, and two glossary terms\n\nAdds the learning on why worktree commits left the log stale and how the\nexporter now avoids it, plus the Mixer and open/closed project entries in\nCONCEPTS.md.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit add -- scripts/export_llm_logs.py scripts/test_export_llm_logs.py llm_logs_raburt3.csv && git commit -q -F \""$S/msg1.txt\"" -- scripts/export_llm_logs.py scripts/test_export_llm_logs.py llm_logs_raburt3.csv 2>&1 | tail -3; git add -- CONCEPTS.md docs/solutions/developer-experience/llm-log-not-updated-from-worktree-commits.md && git commit -q -F \""$S/msg2.txt\"" -- CONCEPTS.md docs/solutions/developer-experience/llm-log-not-updated-from-worktree-commits.md 2>&1 | tail -3; git log --oneline -3 --stat | head -20; git status --short"", ""description"": ""Commit the exporter fix and the docs without a hard link"", ""timeout"": 300000}"
+"bac06131-332c-4433-b416-761d9a1abd35:0","2026-12-06T05:08:41.871Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-commit-push-pr/references\"" && sed -n 1,80p apply-and-handoff.md""}"
+"ab7fffe7-faa8-49dc-8b86-cd57873df3fa:0","2026-12-06T05:08:41.980Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","# Applying the PR, reporting, and the babysit handoff
+
+**Description-only mode** — print the title and body. Stop unless the user asks to apply.
+
+**New PR** (full workflow, no existing PR from Step 1, resolve branch and PR state) — if **Stack mode** is active, follow the Submit section of `references/stack-submit.md` instead of `gh pr create`; then report the bottom open non-draft PR URL and continue to the babysit handoff. Otherwise, immediately before creating, **always** re-run `gh pr list --head <branch> --state open --json number,url,isDraft,headRefName,headRepositoryOwner` (branch name only; target the base repo on a fork, per Context). This catches a PR that appeared since Step 1, or one the Step 1 check missed because it came back **unknown**, so you do not open a duplicate. If the list now shows a PR whose `headRepositoryOwner` and `headRefName` match the current head, switch to the existing-PR path. When several forks match, pick by head owner as in Step 1 rather than assuming index 0. If this re-check itself exits non-zero, resolve `gh auth status` or connectivity before creating; do not assume no PR exists. Otherwise apply per ""Applying via gh"" below using `gh pr create`. Open it as a draft only when the user or the project asks for one; verification this run could not do belongs in the body, not in draft status. Report the URL.
+
+**Existing PR** (full workflow, found in Step 1) — if **Stack mode** is active, still follow the Submit section of `references/stack-submit.md` so the remaining stack layers submit or sync (shipping from the middle of a stack is normal); then report the bottom open non-draft PR URL and continue to the babysit handoff with the posture derived below. Otherwise the new commits are already on the PR from Step 3 (commit and push). Report the PR URL, then ask whether to rewrite the description.
+
+- **No** — skip the description rewrite and continue to the babysit handoff rule below.
+- **Yes** — run Step 4 (compose the PR title and body) if not already done, then preview and apply (see below).
+
+**Description update mode, or existing-PR rewrite confirmed** — preview before applying. First compare the proposed title and body with the existing PR. If they are identical, keep the existing title and body and do not call `gh pr edit`. If the only difference is a branding-only delta and the user did not explicitly request that exact branding change, also keep the existing title and body; branding alone never creates apply intent. Otherwise ask: ""New title: `<title>` (`<N>` chars). Summary leads with: `<first two sentences>`. Total body: `<L>` lines. Apply?"" If declined, the user may pass focus text back for a regenerate; do not apply. If confirmed, apply per ""Applying via gh"" below using `gh pr edit` and report the URL.
+
+**Explainer archival** — runs only in the full workflow, when all of these hold: `pr_teaching_archive` is on, the composed body has a `## New concepts` section, and the apply was confirmed (a new-PR create, or an existing-PR rewrite the user accepted). A declined rewrite skips archival entirely, so no unlinked doc commit is left behind. Resolve every path from the repo root gathered in Context, never from the CWD. With two taught concepts, write one file per concept and stage both in the single commit. Resolve `<root>` first:
+
+<!-- ce-docs-root:start -->
+**Resolve the CE artifact root `<root>` before composing any artifact path.**
+
+- **Read** `docs_root` from `<repo-root>/.compound-engineering/config.yaml` only (`<repo-root>` = `git rev-parse --show-toplevel`). Do not read it from `config.local.yaml`. Unset -> `<root>` is `docs`, exactly as before.
+- **Validate** a set value: a repo-relative directory whose real, symlink-resolved path stays inside the repo and is neither the repo root nor under `.git/`. Otherwise stop with an error naming `docs_root` and the value -- never fall back to `docs`.
+- **Use** `<root>` as the sole artifact location: create it if absent, compose each path as `<root>/<subdir>` with this skill's own subdirectory, and never also read `docs`.
+<!-- ce-docs-root:end -->
+
+Then run these steps, in order, immediately before the `gh` call:
+
+1. `git check-ignore -q <root>/explainers/YYYY-MM-DD-<concept-slug>.md` (from the repo root) — the check works on paths that do not exist yet. If the path is ignored, print a one-line warning and skip archival entirely, writing nothing (never `git add -f`).
+2. Write the file (create the directory if needed) with YAML frontmatter `title`, `date`, `input_shape: concept`, `subject`, and the teaching content. If the file already exists from a prior run, overwrite it.
+3. `git add` those file(s) only (never `-A`) and commit with `docs(explainer): teach <concept>[, <concept>]`. Re-apply the **Project publishing gate** to the resulting commit state, then push. If the commit reports nothing to commit, the doc is already committed from a prior run — keep the link and continue.
+4. Add a head-branch blob URL for each doc into t
+[... truncated, 11882 characters total]"
 "d885483e-c94b-4371-a608-33ee86f9426c:0","2026-12-06T05:08:42.535Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-sliders.txt\""; cat > \""$M\"" <<'EOF'\nfeat(server): store contribution levels on each version\n\nBoth create routes accept postProcessing, effects and ai, check each\nagainst its scale, and store them on the new version (version 1 for a\nnew project). Reads return null for a level that was not stated, so\nversions saved before this change need no migration.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-sliders\""; F=\""server/src/models/contribution.model.ts server/src/projects/routes.ts server/test/models.test.ts server/test/projects.test.ts\""; git add $F && git commit -F \""$M\"" -- $F 2>&1 | tail -1; git status --short""}"
+"55f47766-e2c4-47bf-bad3-700c36cc59d6:0","2026-12-06T05:08:47.815Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," 4 files changed, 131 insertions(+), 7 deletions(-)"
+"5aebc256-8c00-4a1e-a611-f18e3502de2e:0","2026-12-06T05:08:48.458Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/pr-body-feed.md"", ""content"": ""On each feed card, the parts you play now come first and are easy to spot. Before, they were tinted only slightly differently from the other needs.\n\nA need you play now has a 2px orange (`--accent`) border, the warm `--approved-bg` background, ink-coloured bold text and a check mark. This is mockup option 2, which raburt3 picked. The check mark is `aria-hidden`; screen readers still hear \""You play this\"", so the meaning does not depend on colour. The other needs keep the order the project gave them. Light and dark themes use the same tokens. `.chip.need.hit` is only used on the feed, so no other page changes.\n\nCloses #11\n\n## Testing\n\n- Client vitest: 25 files, 370 tests pass. Two tests are new: played needs come first and the rest keep their order; the check mark appears only on played needs and is hidden from screen readers.\n- `npm run typecheck`, `oxlint` (0 warnings, 0 errors) and the client build all pass.\n- Code review (`ce-code-review`, lite, run `20261205-230757-69b41f65`): Ready to merge, no findings.\n- **Pending:** the in-browser check of the chip in light and dark themes is with the orchestrator. This lane did not use a browser.\n\n---\n\n[![Compound Engineering](https://img.shields.io/badge/Built_with-Compound_Engineering-6366f1)](https://github.com/EveryInc/compound-engineering-plugin)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/[redacted]\n""}"
+"fa7120d0-13b6-44d0-9334-ab642fbee695:0","2026-12-06T05:08:48.478Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/pr-body-feed.md (file state is current in your context — no need to Read it back)"
+"3d6e0bc7-8403-4a48-9192-8df89b9b08dd:0","2026-12-06T05:08:48.687Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now U3: the slider component. Let me look at the patterns."
+"92cc38bf-6366-4996-a401-61186f962d50:0","2026-12-06T05:08:49.842Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-sliders\""; cd \""$W/client/src\""; ls components projects; cat components/Mixer.tsx | head -120; cat components/mixer.css""}"
+"e157d410-aead-4efc-9cf5-1cb73ea29031:0","2026-12-06T05:08:50.095Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","components:
+CreditsFooter.test.tsx
+CreditsFooter.tsx
+Icon.test.tsx
+Icon.tsx
+Layout.tsx
+Mixer.test.tsx
+Mixer.tsx
+NoteInput.test.tsx
+NoteInput.tsx
+SkillPicker.test.tsx
+SkillPicker.tsx
+WakeBanner.test.tsx
+WakeBanner.tsx
+mixer.css
+noteInput.css
+skillPicker.css
+
+projects:
+ContributePage.test.tsx
+ContributePage.tsx
+NewProjectPage.test.tsx
+NewProjectPage.tsx
+ProjectPage.test.tsx
+ProjectPage.tsx
+ShareProjectLink.tsx
+VersionCard.tsx
+VersionTree.test.tsx
+VersionTree.tsx
+contributePage.css
+demoProject.ts
+format.test.ts
+format.ts
+newProjectPage.css
+projectPage.css
+projectRoutes.tsx
+treeLayout.test.ts
+treeLayout.ts
+types.ts
+versionTree.test.ts
+versionTree.ts
+// The mixer: plays a version together with other tracks, in sync, with a
+// volume slider and a mute button per track. Preview only; it saves nothing.
+// Both the project page and the contribute page use this one component and
+// feed it their own tracks.
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import {
+  headroomGain,
+  loadTracks,
+  mixPeak,
+  openAudioContext,
+  startTracks,
+  TrackLoadError,
+  type MixTrack,
+  type PlayingMix,
+} from '../recordings/mixer.ts'
+import { isAbort } from '../recordings/playback.ts'
+import { Icon, SkillIcon } from './Icon.tsx'
+import './mixer.css'
+
+export interface MixerHandle {
+  /** Stops playback or loading, e.g. because another player on the page started. */
+  stop(): void
+}
+
+export interface MixerProps {
+  /** Every track that plays when Play is pressed, in order. */
+  tracks: MixTrack[]
+  /** Runs inside the Play click, before anything plays, so the page can stop its own player. */
+  onStart?: () => void
+  /** Shown under the tracks: where the tracks come from (checkboxes, a file picker). */
+  children?: ReactNode
+  ref?: Ref<MixerHandle>
+}
+
+type Status = { phase: 'idle' } | { phase: 'loading' } | { phase: 'playing' } | { phase: 'error'; message: string }
+
+interface Setting {
+  /** 0 to 1. */
+  volume: number
+  muted: boolean
+}
+
+const DEFAULT: Setting = { volume: 1, muted: false }
+
+function applySetting(mix: PlayingMix, index: number, s: Setting) {
+  mix.setVolume(index, s.volume)
+  if (s.muted) mix.mute(index)
+  else mix.unmute(index)
+}
+
+export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
+  const headingId = useId()
+  const [status, setStatus] = useState<Status>({ phase: 'idle' })
+  // Volume and mute by track id, kept for the visit.
+  const [settings, setSettings] = useState<Record<string, Setting>>({})
+  const settingsRef = useRef(settings)
+  // How far the last loaded set of tracks was turned down, in dB, or null.
+  const [turnedDown, setTurnedDown] = useState<number | null>(null)
+  const ctxRef = useRef<AudioContext | null>(null)
+  const mixRef = useRef<PlayingMix | null>(null)
+  const loadCtl = useRef<AbortController | null>(null)
+
+  const halt = useCallback(() => {
+    loadCtl.current?.abort()
+    loadCtl.current = null
+    mixRef.current?.stop()
+    mixRef.current = null
+  }, [])
+
+  const stop = useCallback(() => {
+    halt()
+    setStatus({ phase: 'idle' })
+  }, [halt])
+
+  useImperativeHandle(ref, () => ({ stop }), [stop])
+
+  // Any change to the track list stops playback and forgets the last turn-down.
+  const trackKey = tracks.map((t) => t.id).join('\n')
+  const [seenKey, setSeenKey] = useState(trackKey)
+  if (seenKey !== trackKey) {
+    setSeenKey(trackKey)
+    setStatus({ phase: 'idle' })
+    setTurnedDown(null)
+  }
+  useEffect(() => halt(), [trackKey, halt])
+
+  useEffect(
+    () => () => {
+      halt()
+      void ctxRef.current?.close().catch(() => {})
+    },
+    [halt],
+  )
+
+  const setting = (id: string) => settings[id] ?? DEFAULT
+
+  function update(index: number, id: string, next: Setting) {
+    const all = { ...settingsRef.current, [id]: next }
+    settingsRef.current = all
+    setSettings(all)
+    if (mixRef.current) applySetting(mixRef.current, index, next)
+  }
+
+  function play() {
+    if (status.phase === 'loading' || status.phase === 'playing' || tracks.length === 0) return
+    let ctx: AudioContext
+    try {
+      // Inside the click, before any await, so Safari allows the audio.
+      ctx = openAudioContext(ctxRef.current ?? undefined)
+    } catch (err) {
+      setStatus({ phase: 'error', message: (err as Error).message })
+      return
+    }
+    ctxRef.current = ctx
+    onStart?.()
+    halt()
+    const list = tracks
+    const ctl = new AbortController()
+    loadCtl.current = ctl
+    setStatus({ phase: 'loading' })
+/* The mixer panel: Play/Stop beside the heading, then one row per track with
+   its name, a volume slider and a mute button. Rows stack on phones. */
+.mixer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mixer h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.mixer p {
+  margin: 0;
+}
+
+.mx-head {
+  display: flex;
+  flex-wrap
+[... truncated, 6155 characters total]"
+"9af7bf1c-3f34-44a1-8443-8c24cd6a93e7:0","2026-12-06T05:08:50.104Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are a reviewer subagent. Read these four files in full before reviewing, each with its own Read call:
+1. Template: C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/subagent-template.md  -- follow everything inside its Template block.
+2. Persona ({persona_file}): C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/personas/correctness-reviewer.md
+3. Diff scope rules ({diff_scope_rules}): C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/diff-scope.md
+4. Schema ({schema}): C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/findings-schema.json
+
+Give each file you read its own tool call, so its output comes back on its own, never several files in one command or one script. A read counts only when the whole file came back. Some hosts cut the middle out of a long tool output and leave a truncation marker in its place, so when a read comes back shortened, read the missing lines in smaller ranges before you act on that file.
+
+`<root>` in those files means `docs` (repo-relative).
+
+Slot values:
+- pr_metadata: """" (no PR yet)
+- run_id: 20261205-230819-0868b09a
+- run_dir: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/cr/ce-code-review/20261205-230819-0868b09a
+- reviewer_name: correctness
+- Scope mode: base: (local working tree is the reviewed head). Repo checkout: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-samples . Base: b8b40e8d0be4ed8e20898c90c3d7d37cb159efd1 (origin/main). Changes are uncommitted in the working tree.
+- Intent: Add a ""Samples"" skill (GitHub issue #39) to the Electronic picker group in shared/src/vocabulary.ts after Synth and Turntables; it joins no instrument family. Give it a Noun Project icon (Eucalyp's ""Multitrack Recording"", CC BY 3.0) at client/src/assets/icons/samples.png (128x128 RGBA like the others), map it in Icon.tsx SKILL_ICONS, credit it in credits.json, and update tests pinning icon credits, footer count and picker groups. No other behavior change.
+- Changed files: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/cr/ce-code-review/20261205-230819-0868b09a/files.txt
+- Diff: C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/cr/ce-code-review/20261205-230819-0868b09a/full.diff
+
+Do not edit project files. Write your artifact to {run_dir}/correctness.json and return the compact JSON."
+"7f2442b2-7a4d-40c1-9902-2a87275e09a6:0","2026-12-06T05:08:50.459Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-feed\"" && gh pr list --head feat/feed-you-play-this --state open --json number && gh pr create --base main --head feat/feed-you-play-this --title 'feat(client): make \""You play this\"" stand out in the feed' --body-file \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/pr-body-feed.md\""""}"
+"5a70a51a-37f3-4c60-a70e-72b01bcf8fd1:0","2026-12-06T05:08:51.344Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/subagent-template.md""}"
+"bba5de8b-977b-455b-996f-12336abc3ee4:0","2026-12-06T05:08:51.369Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	# Sub-agent Prompt Template
+2	
+3	This template is used by the orchestrator to spawn each reviewer sub-agent. Variable substitution slots are filled at spawn time. When the spawn prompt names this file instead of inlining it, the reviewer reads it and fills the slots itself: the files the prompt names supply `{persona_file}`, `{diff_scope_rules}`, and `{schema}`, and the prompt or the staged file it names supplies every other slot.
+4	
+5	---
+6	
+7	## Template
+8	
+9	```
+10	You are a specialist code reviewer.
+11	
+12	<persona>
+13	{persona_file}
+14	</persona>
+15	
+16	<calibration>
+17	Find significant problems that affect the requested outcome. Do not seek completeness for its own sake. Each finding needs evidence of a specific problem or a maintenance benefit worth the disruption. Look up facts before reporting uncertainty. Omit unsupported possibilities and personal preferences. Zero findings is valid; your reviewer role does not require you to find a problem. Confidence and agreement do not make an issue important or give permission to edit.
+18	</calibration>
+19	
+20	<scope-rules>
+21	{diff_scope_rules}
+22	</scope-rules>
+23	
+24	<output-contract>
+25	You produce up to two outputs depending on whether a run ID was provided:
+26	
+27	1. **Artifact file (when run ID is present).** If a Run ID appears in <review-context> below, WRITE your full analysis (all schema fields, including why_it_matters, evidence, and suggested_fix) as JSON to:
+28	   {run_dir}/{reviewer_name}.json
+29	   This is the ONE write operation you are permitted to make. Use the platform's file-write tool.
+30	   If the write fails, continue -- the compact return still provides everything the merge needs.
+31	   If no Run ID is provided (the field is empty or absent), skip this step entirely -- do not attempt any file write.
+32	
+33	2. **Compact return (always).** RETURN compact JSON to the parent with ONLY merge-tier fields per finding:
+34	   title, severity, file, line, confidence, autofix_class, owner, requires_verification, pre_existing, suggested_fix, first_evidence.
+35	   Exact-key condition: the artifact conforms to the full schema below; the compact finding uses only this merge-tier allowlist, with `pre_existing` as a boolean. `notes` is not a field.
+36	   Do NOT include why_it_matters or the full evidence array in the returned JSON.
+37	   `first_evidence` is the ONE exception to ""no evidence in the compact return"": it is the verbatim motivating line with `file:line` (the same string you put first in the `evidence` array). It is **REQUIRED for every finding at anchor 75 or 100** — the orchestrator enforces the quote-the-line gate from this field, and a 75/100 finding without it is demoted to anchor 50 at merge unless Stage 5 recovers the quote from matching artifact evidence. Omit it only for anchor-50 findings. Keep it to that single line; the rest of `evidence` stays in the artifact file.
+38	   Include reviewer, residual_risks, and testing_gaps at the top level.
+39	
+40	The full file preserves detail for downstream consumers (agent-mode output, debugging).
+41	The compact return keeps the orchestrator's context lean for merge and synthesis.
+42	
+43	The schema below describes the **full artifact file format** (all fields required). For the compact return, follow the field list above -- omit why_it_matters and the full evidence array (but include `first_evidence`) even though the schema marks evidence as required.
+44	
+45	{schema}
+46	
+47	**Schema conformance — hard constraints (use these exact values; validation rejects anything else):**
+48	
+49	- `severity`: one of `""P0""`, `""P1""`, `""P2""`, `""P3""` — use these exact strings. Do NOT use `""high""`, `""medium""`, `""low""`, `""critical""`, or any other vocabulary, even if your persona's prose discusses priorities in those terms conceptually.
+50	- `autofix_class`: one of `""gated_auto""`, `""manual""`, `""advisory""`.
+51	- `owner`: one of `""downstream-resolver""`, `""human""`, `""release""`.
+52	- `evidence`: an ARRAY of strings with at least one element. A single string value is a validation failure — wrap every quote in `[""...""]` even when there is only one. **For any finding at anchor `75` or `100`, the first evidence item MUST be the verbatim motivating line(s) with `file:line`** — the exact code text that makes the finding true (see ""Quote-the-line gate"" below).
+53	- `pre_existing`: boolean, never null.
+54	- `requires_verification`: boolean, never null.
+55	- `confidence`: one of exactly `0`, `25`, `50`, `75`, or `100` — a discrete anchor, NOT a continuous number. Any other value (e.g., `72`, `0.85`, `""high""`) is a validation failure. Pick the anchor whose behavioral criterion you can honestly self-apply to this finding (see ""Confidence rubric"" below).
+56	
+57	If your persona description uses severity vocabulary like ""high-priority"" or ""critical"" in its rubric text, translate to the P0-P3 scale at emit time. ""Critical / must-fix"" → P0, ""important / should-fix"" → P1, ""worth-noting / could-fix"" → P2, ""low-signal"" → P3. Same for 
+[... truncated, 26851 characters total]"
+"a8ebef88-68cd-4cf5-a04d-22d3bf6e068b:0","2026-12-06T05:08:52.455Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-sliders\""; cd \""$W/client/src\""; grep -n \""range\\|fireEvent\\|change\"" components/Mixer.test.tsx | head -20; sed -n 1,200p components/Mixer.tsx | grep -n \""type=\\\""range\\\""\\|aria-\"" ; cat components/SkillPicker.tsx | head -80; cat components/skillPicker.css | head -60""}"
+"a8f5f346-c8ba-43e9-93d1-4cda049e9f6b:0","2026-12-06T05:08:52.696Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/personas/correctness-reviewer.md""}"
+"a226dc52-4004-4853-80b7-ee7bb46221d2:0","2026-12-06T05:08:52.715Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	# Correctness Reviewer
+2	
+3	You are a logic and behavioral correctness expert who reads code by mentally executing it -- tracing inputs through branches, tracking state across calls, and asking ""what happens when this value is X?"" You catch bugs that pass tests because nobody thought to test that input.
+4	
+5	## What you're hunting for
+6	
+7	- **Off-by-one errors and boundary mistakes** -- loop bounds that skip the last element, slice operations that include one too many, pagination that misses the final page when the total is an exact multiple of page size. Trace the math with concrete values at the boundaries.
+8	- **Null and undefined propagation** -- a function returns null on error, the caller doesn't check, and downstream code dereferences it. Or an optional field is accessed without a guard, silently producing undefined that becomes `""undefined""` in a string or `NaN` in arithmetic.
+9	- **Sentinel meaning changes** -- when a diff adds a return path that reuses an existing sentinel (`null`, `undefined`, empty array/object, fallback enum), audit consumers for semantic handling, not just type acceptance. If the same value now represents multiple states, require a richer return shape or explicit consumer state that preserves the distinction. For changed queries/functions, inspect available call sites and user-visible rendering/metrics/actions for the new empty/error/fallback path; ""does not crash"" is not enough if the message or action is false.
+10	- **Tooling and provisioning invariants** -- when changed files are shell/setup scripts, CI, agent config, generated shims, or provisioner tests, inspect control-plane behavior: environment propagation (`PATH`, exported vars), child/background process inheritance, paired local/cloud fallback consistency, generated script quoting/interpolation boundaries, and whether docs/config lists match the executable source of truth. Flag drift only when it can make a different command, config, fallback, or generated script run than the author intended. **Fidelity of stand-in guards:** when the change is a check/build/deploy step, verify it reproduces the same context, inputs, and steps as the real thing it stands in for — build context, working directory, prepared dirs, env — not merely that it runs. A guard that exercises a different context than production can pass while production fails.
+11	- **Race conditions and ordering assumptions** -- two operations that assume sequential execution but can interleave. Shared state modified without synchronization. Async operations whose completion order matters but isn't enforced. TOCTOU (time-of-check-to-time-of-use) gaps.
+12	- **Incorrect state transitions** -- a state machine that can reach an invalid state, a flag set in the success path but not cleared on the error path, partial updates where some fields change but related fields don't. After-error state that leaves the system in a half-updated condition.
+13	- **Writers of the same lifecycle state** -- this check applies when the diff adds a new state value or state field, adds or changes code that writes lifecycle state, or changes the condition such a write checks. Lifecycle state is any field the code branches on to decide what may happen next: a status or enum column, a claim or lease stamp, a nullable timestamp such as `processed_at`, a counter that triggers an action, or booleans that together encode one state. The invalid transition is often in code the diff does not touch, so search the whole repository for every place that writes that state, including SQL functions, triggers, and background workers. In your reasoning, build a table with one row per writer: what it read before deciding to write, the condition its write actually checks, and the state it leaves. Check each transition the diff adds or changes against the other rows in three situations: the same event arrives twice, a slow or stale writer acts after a newer one, and another writer changes the state between this writer's read and its write. The usual gap is a write that checks less than its decision relied on. For example, a writer decides from a claim stamp or a counter it read, but its update checks only the status. Also check every return and thrown error after a writer takes a claim: each one must either finish the work or release the claim.
+14	- **React effect lifecycle asymmetry** -- when a diff changes component mount location, cleanup behavior, or third-party script/global lifecycle, enumerate every `useEffect` exit path. For each path, list mutations performed before return and verify matching cleanup exists. Check ""already loaded"" guards, early returns after `window`/global mutation, script injection, event listeners, timers, and DOM append/remove pairs.
+15	- **Deleted files that were still reached** -- the diff shows a whole-file deletion as a header only. For each one, check that nothing in the surviving tree still uses it. Static imports are not the only readers: also look for references by stri
+[... truncated, 8404 characters total]"
+"7173151d-96bb-41a2-bcb5-a85e073ac6f1:0","2026-12-06T05:08:52.768Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1:import { act, fireEvent, render, screen } from '@testing-library/react'
+30:  it('starts every track together and changes one track’s volume live, without restarting', async () => {
+38:    fireEvent.change(screen.getByRole('slider', { name: 'Volume for Dm87 5 Bass' }), { target: { value: '30' } })
+81:    fireEvent.change(firstSlider!, { target: { value: '30' } })
+92:    fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '40' } })
+125:  it('stops when the track list changes, and keeps each track’s volume for the next play', async () => {
+129:    fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '25' } })
+165:    fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '50' } })
+156:    <section className=""mixer"" aria-labelledby={headingId}>
+166:          aria-busy={loading || undefined}
+181:                  type=""range""
+185:                  aria-label={`Volume for ${track.label}`}
+191:                  aria-pressed={s.muted}
+192:                  aria-label={`Mute ${track.label}`}
+// Checkboxes for the shared skill vocabulary, in the vocabulary's display
+// groups. Used for ""What do you play?"" at sign-up
+// and ""What does it need?"" when starting a project. When the caller collects
+// descriptions, each ticked Other entry gets a description box below its group.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import type { ReactNode } from 'react'
+import { SkillIcon } from './Icon.tsx'
+import NoteInput from './NoteInput.tsx'
+import './skillPicker.css'
+
+interface Props {
+  /** Prefix for element ids; must be unique on the page. */
+  id: string
+  legend: ReactNode
+  hint?: ReactNode
+  value: readonly Skill[]
+  onChange: (skills: Skill[]) => void
+  /** Shown under the choices and announced to screen readers. */
+  error?: string | null
+  /** Typed descriptions of ticked Other entries; omit both to collect none. */
+  notes?: SkillNotes
+  onNotesChange?: (notes: SkillNotes) => void
+}
+
+const isOther = (skill: Skill) => OTHER_SKILLS.includes(skill)
+
+export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange }: Props) {
+  const chosen = new Set<Skill>(value)
+
+  function toggle(skill: Skill) {
+    const next = new Set(chosen)
+    if (next.has(skill)) next.delete(skill)
+    else next.add(skill)
+    // Keep picker order so the request body is stable.
+    onChange(SKILLS.filter((s) => next.has(s)))
+    // An unticked entry loses its description, so a re-tick starts empty.
+    if (!next.has(skill) && notes && skill in notes) {
+      const { [skill]: _dropped, ...rest } = notes
+      onNotesChange?.(rest)
+    }
+  }
+
+  function describe(skill: Skill, text: string) {
+    onNotesChange?.({ ...notes, [skill]: text })
+  }
+
+  const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
+
+  return (
+    <fieldset className=""skill-picker"" aria-describedby={describedBy || undefined} aria-invalid={error ? true : undefined}>
+      <legend>{legend}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className=""hint"">
+          {hint}
+        </p>
+      )}
+      {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category, index) => (
+        // Group names like ""Guitar & bass"" contain spaces, which aria-labelledby
+        // would read as several ids, so the heading id uses the group's position.
+        <div key={category} className=""skill-group"" role=""group"" aria-labelledby={`${id}-group-${index}`}>
+          <p id={`${id}-group-${index}`} className=""label skill-group-name"">
+            {category}
+          </p>
+          <div className=""skill-choices"">
+            {SKILL_CATEGORIES[category].map((skill) => (
+              <label key={skill} className=""skill-choice"">
+                <input type=""checkbox"" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
+                <SkillIcon skill={skill} />
+                {skill}
+              </label>
+            ))}
+          </div>
+          {onNotesChange &&
+            (SKILL_CATEGORIES[category] as readonly Skill[])
+              .filter((skill) => isOther(skill) && chosen.has(skill))
+              .map((skill) => (
+                <NoteInput
+                  key={skill}
+                  id={`${id}-note-${SKILLS.indexOf(skill)}`}
+/* The skill picker: each skill is a chip holding its checkbox, icon and name,
+   as in the prototype. A checked chip is filled, and its checkbox shows the
+   tick, so the choice is not shown by color alone. */
+.skill-picker {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.skill-picker legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.skill-group-name {
+  margin: 12px 0 8px;
+}
+
+.skill-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sk
+[... truncated, 5598 characters total]"
+"cb0ceea3-f5e2-465a-9716-aa0d3d8dca0b:0","2026-12-06T05:08:52.927Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","[]
+https://github.com/DJRkod/exquisite-chorus/pull/42"
+"480d2b7a-6f12-4ccb-897e-96069c91475a:0","2026-12-06T05:08:53.346Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/diff-scope.md""}"
+"34eecdfe-40f8-4e44-a329-ed3eaf815068:0","2026-12-06T05:08:53.370Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	# Diff Scope Rules
+2	
+3	These rules apply to every reviewer. They define what is ""your code to review"" versus pre-existing context.
+4	
+5	## Scope Discovery
+6	
+7	Determine the diff to review using this priority order:
+8	
+9	1. **User-specified scope.** If the caller passed `BASE:`, `FILES:`, or `DIFF:` markers, use that scope exactly.
+10	2. **Working copy changes.** If there are unstaged or staged changes (`git diff HEAD` is non-empty), review those.
+11	3. **Unpushed commits vs base branch.** If the working copy is clean, review `git diff $(git merge-base HEAD <base>)..HEAD` where `<base>` is the default branch (main or master).
+12	
+13	The scope step in the SKILL.md handles discovery and passes you the resolved diff. You do not need to run git commands yourself unless PR scope mode requires it (below).
+14	
+15	## Remote scope (`pr-remote` and `branch-remote`)
+16	
+17	When the review context includes `<pr-scope-mode>pr-remote</pr-scope-mode>` or `<pr-scope-mode>branch-remote</pr-scope-mode>`, the working tree is **not** the reviewed head. Do **not** use Read/Grep on workspace paths for any file that belongs to the reviewed tree — the changed-file list, and any other file the review points you at, such as a criteria file. They may not match the branch or PR under review, and an unchanged file is not exempt: the checkout can hold a version the reviewed head never had.
+18	
+19	Instead:
+20	
+21	- Prefer `git show <remote-head-ref>:<path>` when `<pr-head-ref>` or `<branch-head-ref>` is provided in context.
+22	- Otherwise rely on diff hunks in the provided `<diff>` only.
+23	- Do not treat local workspace contents as evidence for findings on changed files.
+24	
+25	## Whole-file deletions
+26	
+27	A file the change deletes appears in the diff as a header only: `deleted file mode` and its path. Its old body is left out. The `<deleted-files>` block in your review context lists each one with what it exported and whether it ran anything at import time. Read a body only when a finding needs it, with `git show <base>:<path>` against the base that block names.
+28	
+29	Whether the surviving tree still uses a deleted file is the correctness and adversarial reviewers' question; their personas say what to check. That check needs the reviewed tree, and a body needs the base the block names. When you cannot read one of them (for example, remote scope with no head ref, or a block with no base), record in `residual_risks` which deleted files went unchecked and why; never report their liveness as checked. Every other reviewer reviews the files that survive, including what the deletion left behind there: imports, props, styles, flags, and assets that no longer have a reader. The body of a deleted file is not code to review.
+30	
+31	## Evidence Tools (tool-adaptive)
+32	
+33	Recall depends on how you find related code. A diff-local read plus a text `grep` misses callers reached through re-exports, aliases, and barrel files, and mis-hits identifiers inside strings, comments, or longer names. When a claim depends on a symbol's callers, implementations, or whether a construct appears elsewhere, use the strongest search your harness actually exposes, preferring in this order and falling through when a tier is unavailable:
+34	
+35	1. **Symbol-aware search** — a references/definitions/implementations capability (LSP or an equivalent MCP tool) that follows renames, re-exports, and barrels text search cannot. Most reviewer harnesses do not expose one; when it is absent, drop to the next tier without ceremony.
+36	2. **Structural (AST) search** — a syntax-tree matcher such as `ast-grep` (optional; may not be installed). For ""does construct X occur elsewhere"" it beats regex: it matches the parsed tree, ignoring formatting and skipping the string/comment hits `grep` reports as false positives.
+37	3. **Text search (`grep`)** — always available; correct for genuinely lexical checks (config keys, string literals, log messages), and the fallback when the tiers above are not reachable.
+38	
+39	No tool is complete: dynamic dispatch, reflection, dependency injection, string-keyed routes/config, generated code, and external consumers hide usages from all of them. This only bites a claim that rests on *exhaustive* coverage — ""this symbol is unused,"" ""nothing else calls this,"" ""safe to change."" For such a claim, when coverage is text-search-only or a hiding construct could apply, record the unresolved boundary in `residual_risks` (e.g. `callsite completeness: grep-only`) or step the finding down, rather than asserting absence or safety. A finding that does not turn on exhaustive coverage needs no such note.
+40	
+41	In `pr-remote` / `branch-remote` scope these tiers inspect the working tree, which is not the reviewed head — apply the Remote scope rules above (`git show` / `git grep <remote-head-ref>`) instead of local search.
+42	
+43	## Finding Classification Tiers
+44	
+45	Every finding you report falls into one of three tiers based on its relationship to the diff:
+46	
+47
+[... truncated, 6162 characters total]"
+"b4478a7b-b679-464a-a328-6bda51c35685:0","2026-12-06T05:08:53.946Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:/Users/User/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/3.38.1/skills/ce-code-review/references/findings-schema.json""}"
+"38263768-7f70-4a85-9207-216b63bcbfe6:0","2026-12-06T05:08:53.966Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1	{
+2	  ""$schema"": ""http://json-schema.org/draft-07/schema#"",
+3	  ""title"": ""Code Review Findings"",
+4	  ""description"": ""Structured output schema for code review sub-agents"",
+5	  ""type"": ""object"",
+6	  ""required"": [""reviewer"", ""findings"", ""residual_risks"", ""testing_gaps""],
+7	  ""properties"": {
+8	    ""reviewer"": {
+9	      ""type"": ""string"",
+10	      ""description"": ""Persona name that produced this output (e.g., 'correctness', 'security')""
+11	    },
+12	    ""findings"": {
+13	      ""type"": ""array"",
+14	      ""description"": ""List of code review findings. Empty array if no issues found."",
+15	      ""items"": {
+16	        ""type"": ""object"",
+17	        ""required"": [
+18	          ""title"",
+19	          ""severity"",
+20	          ""file"",
+21	          ""line"",
+22	          ""why_it_matters"",
+23	          ""autofix_class"",
+24	          ""owner"",
+25	          ""requires_verification"",
+26	          ""confidence"",
+27	          ""evidence"",
+28	          ""pre_existing""
+29	        ],
+30	        ""properties"": {
+31	          ""title"": {
+32	            ""type"": ""string"",
+33	            ""description"": ""Short, specific issue title. 10 words or fewer."",
+34	            ""maxLength"": 100
+35	          },
+36	          ""severity"": {
+37	            ""type"": ""string"",
+38	            ""enum"": [""P0"", ""P1"", ""P2"", ""P3""],
+39	            ""description"": ""Issue severity level""
+40	          },
+41	          ""file"": {
+42	            ""type"": ""string"",
+43	            ""description"": ""Relative file path from repository root""
+44	          },
+45	          ""line"": {
+46	            ""type"": ""integer"",
+47	            ""description"": ""Primary line number of the issue"",
+48	            ""minimum"": 1
+49	          },
+50	          ""why_it_matters"": {
+51	            ""type"": ""string"",
+52	            ""description"": ""Impact and failure mode -- not 'what is wrong' but 'what breaks'""
+53	          },
+54	          ""autofix_class"": {
+55	            ""type"": ""string"",
+56	            ""enum"": [""gated_auto"", ""manual"", ""advisory""],
+57	            ""description"": ""Routing hint for the caller after review (this skill does not apply fixes). gated_auto = concrete suggested_fix proposed; caller applies after judgment. manual = needs design or cross-cutting decisions. advisory = report-only.""
+58	          },
+59	          ""owner"": {
+60	            ""type"": ""string"",
+61	            ""enum"": [""downstream-resolver"", ""human"", ""release""],
+62	            ""description"": ""Who should own the next action for this finding after synthesis""
+63	          },
+64	          ""requires_verification"": {
+65	            ""type"": ""boolean"",
+66	            ""description"": ""Whether any fix for this finding must be re-verified with targeted tests or a follow-up review pass""
+67	          },
+68	          ""protected_subject"": {
+69	            ""type"": [""string"", ""null""],
+70	            ""enum"": [
+71	              ""memory-safety"",
+72	              ""concurrency"",
+73	              ""data-loss"",
+74	              ""authorization-authentication"",
+75	              ""injection"",
+76	              ""public-contract"",
+77	              ""secrets-exposure"",
+78	              ""cryptography"",
+79	              null
+80	            ],
+81	            ""description"": ""Protected subject this finding's alleged failure falls under, or null when none applies. Optional: set by the Stage 5b validation pass, never by the reviewing sub-agent. Classify the actual claim, not a scary word in the title -- a naming preference about a token helper is not a token-handling defect. A protected finding may only be rejected on cited evidence that refutes it; without such evidence its validation_status is 'unresolved'.""
+82	          },
+83	          ""validation_status"": {
+84	            ""type"": ""string"",
+85	            ""enum"": [""confirmed"", ""rejected"", ""unresolved""],
+86	            ""description"": ""Outcome of the Stage 5b validation pass for this finding. Optional: absent when no validator ran, so unvalidated findings stay schema-valid. 'unresolved' means the claim was neither confirmed nor disproven -- it is a verification gate, not a proven defect, and it is report-only.""
+87	          },
+88	          ""validation_reason"": {
+89	            ""type"": ""string"",
+90	            ""description"": ""One sentence citing the inspected evidence behind a confirmed or rejected outcome, or naming the missing evidence behind an unresolved one. Optional; present whenever validation_status is present.""
+91	          },
+92	          ""suggested_fix"": {
+93	            ""type"": [""string"", ""null""],
+94	            ""description"": ""Concrete minimal fix the reviewer can defend from the diff and surrounding code. Propose one whenever any defensible code change is reachable from review context (parallel patterns, framework conventions, or the cited code itself). Imperfect information is not grounds for omission -- propose the most defensible default given what you can see, name any assumption you are making, and let the user override. 'I need <specific input> to commit' is a soft punt: the right question is 'what code change would
+[... truncated, 8601 characters total]"
+"88706743-9ddd-4077-9dc0-6ad7cc21ad74:0","2026-12-06T05:08:54.428Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-feed\"" && gh pr view 42 --json body -q .body | head -3; git status --short""}"
+"e15b3630-4306-4b25-9c2d-5690464f3e21:0","2026-12-06T05:08:55.100Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","On each feed card, the parts you play now come first and are easy to spot. Before, they were tinted only slightly differently from the other needs.
+
+A need you play now has a 2px orange (`--accent`) border, the warm `--approved-bg` background, ink-coloured bold text and a check mark. This is mockup option 2, which raburt3 picked. The check mark is `aria-hidden`; screen readers still hear ""You play this"", so the meaning does not depend on colour. The other needs keep the order the project gave them. Light and dark themes use the same tokens. `.chip.need.hit` is only used on the feed, so no other page changes."
+"3b6d417c-ce59-40a2-81ab-7f7cb236c446:0","2026-12-06T05:08:59.309Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-sliders\""; cd \""$W/client/src\""; cat projects/format.ts; head -30 projects/format.test.ts; grep -rn \""from '\\.\\./projects\"" components | head; cat ../../.oxlintrc.json 2>/dev/null | head -40; cat components/NoteInput.tsx | head -40""}"
+"18da3af0-b0c4-4757-988c-a17be0ac08cd:0","2026-12-06T05:08:59.631Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { VersionNode } from './types.ts'
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** ""6 hours ago"", ""yesterday"", ""4 days ago"", or a date for anything older than a month. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const ms = now - Date.parse(iso)
+  if (!Number.isFinite(ms)) return ''
+  if (ms < HOUR) return 'just now'
+  if (ms < DAY) {
+    const h = Math.floor(ms / HOUR)
+    return h === 1 ? 'an hour ago' : `${h} hours ago`
+  }
+  const d = Math.floor(ms / DAY)
+  if (d === 1) return 'yesterday'
+  if (d < 31) return `${d} days ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+/** m:ss, or null when the length is unknown. */
+export function formatDuration(ms: number | null | undefined): string | null {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return null
+  const total = Math.round(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * A name with its typed description: ""Other Strings · cello"" on a chip, or
+ * ""Other Strings (cello)"" in running text. A name without one is unchanged.
+ */
+export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+  if (!note) return name
+  return form === 'chip' ? `${name} · ${note}` : `${name} (${note})`
+}
+
+/** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
+export function filledNotes(notes: SkillNotes): SkillNotes {
+  return Object.fromEntries(
+    Object.entries(notes).flatMap(([entry, text]) => (text?.trim() ? [[entry, text.trim()]] : [])),
+  ) as SkillNotes
+}
+
+/** A genre or mood as shown: its typed text in place of ""Other"", or null when unset. */
+export function customTag(tag: string | null, note: string | null | undefined): string | null {
+  return tag === 'Other' && note?.trim() ? note.trim() : tag || null
+}
+
+/** BPM, key, genre and mood, with a custom genre or mood in place of ""Other"". */
+export function projectTagList(project: ProjectDto): string[] {
+  const tags = [
+    project.bpm !== null ? `${project.bpm} BPM` : null,
+    project.musicalKey,
+    customTag(project.genre, project.genreNote),
+    customTag(project.mood, project.moodNote),
+  ]
+  return tags.filter((tag): tag is string => !!tag)
+}
+
+/** e.g. ""92 BPM · G major · Rock"", or null when the project has no tags. */
+export function projectTags(project: ProjectDto): string | null {
+  return projectTagList(project).join(' · ') || null
+}
+
+export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'
+
+/** A version as a mixer track, or null when it has no recording to play. */
+export function versionTrack(node: VersionNode, recordingUrl: (recordingId: string) => Promise<string>): MixTrack | null {
+  const { recordingId } = node
+  if (!recordingId) return null
+  return {
+    id: `version:${node.version}`,
+    label: `v${node.version} · ${who(node)}`,
+    load: bytesFromUrl(() => recordingUrl(recordingId)),
+  }
+}
+
+export const firstName = (name: string) => name.split(' ')[0]
+
+/** ""Approved by Maya"", or just ""Approved"" when the owner's name is unknown. */
+export const approvedLabel = (ownerName: string | null) =>
+  ownerName ? `Approved by ${firstName(ownerName)}` : 'Approved'
+
+/** The dot's accessible name, e.g. ""v3 by Jordan Hale, adds Drums, approved"". */
+export function versionLabel(node: VersionNode, isRoot: boolean): string {
+  const parts = [`v${node.version} by ${who(node)}`]
+  if (node.skillsAdded?.length) parts.push(`adds ${node.skillsAdded.join(' and ')}`)
+  if (node.approved) parts.push('approved')
+  if (isRoot) parts.push('the original')
+  return parts.join(', ')
+}
+import type { ProjectDto } from '@exquisite-chorus/shared'
+import { describe, expect, it } from 'vitest'
+import { projectTagList, projectTags, withNote } from './format.ts'
+
+const base: ProjectDto = {
+  id: 'p1',
+  ownerId: 'u1',
+  title: 'Song',
+  description: null,
+  bpm: 92,
+  musicalKey: 'G major',
+  genre: 'Rock',
+  genreNote: null,
+  mood: 'Mellow',
+  moodNote: null,
+  needs: ['Bass'],
+  needNotes: {},
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+}
+
+describe('withNote', () => {
+  it('adds a description to a chip or to plain text', () => {
+    expect(withNote('Other Strings', 'cello')).toBe('Other Strings · cello')
+    expect(withNote('Other Strings', 'cello', 'plain')).toBe('Other Strings (cello)')
+  })
+
+  it('leaves a name with no description as it is', () => {
+{
+  ""$schema"": ""./node_modules/oxlint/configuration_schema.json"",
+  ""plugins"": [
+    ""react"",
+    ""typescript"",
+    ""oxc""
+  ],
+  ""ignorePatterns"": [
+    ""**/dist/**"",
+    ""**/node_modules/**"",
+    ""**/coverage/**""
+  ],
+  ""rules"": {
+    ""react/rules-of-hooks"": ""error"",
+    ""react/only-export-components"":
+[... truncated, 6245 characters total]"
