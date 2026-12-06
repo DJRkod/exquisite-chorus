@@ -163,6 +163,32 @@ describe('versions with MIDI and text files', () => {
     expect(await projectOf(midi)).toBeUndefined()
   })
 
+  it('lets go of the original track when a new project’s attachment cannot be claimed', async () => {
+    const owner = await signedIn()
+    const mix = await readyFile(owner)
+    const audio = await readyFile(owner)
+    const midi = await readyFile(owner, 'midi')
+    const res = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] })
+    expect(res.status).toBe(409)
+    expect(await Project.countDocuments()).toBe(0)
+    expect(await Contribution.countDocuments()).toBe(0)
+    expect(await projectOf(mix)).toBeUndefined()
+    expect(await projectOf(midi)).toBeUndefined()
+  })
+
+  it('still lets go of the other files and answers with the original error when one release fails', async () => {
+    const owner = await signedIn()
+    const mix = await readyFile(owner)
+    const audio = await readyFile(owner)
+    const midi = await readyFile(owner, 'midi')
+    // The first release (the mix) fails; the MIDI file's release must still run.
+    vi.spyOn(Recording, 'updateOne').mockImplementationOnce((() => Promise.reject(new Error('database hiccup'))) as unknown as typeof Recording.updateOne)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] })
+    expect(res.status).toBe(409)
+    expect(await projectOf(midi)).toBeUndefined()
+  })
+
   it('treats a recording saved before kinds existed as audio: a mix, never an attachment', async () => {
     const { contributor, path } = await projectWithContributor()
     const legacy = await readyFile(contributor)

@@ -125,6 +125,11 @@ describe('parseMidi', () => {
     expect(parseMidi(bytes).notes.map((n) => n.pitch)).toEqual([60, 67])
   })
 
+  it('ignores a few padding bytes after the last track', () => {
+    const midi = parseMidi(file(header(0, 1), track(on(0, 60), off(5, 60)), [0, 0, 0]))
+    expect(midi.notes).toHaveLength(1)
+  })
+
   it('skips unknown chunks', () => {
     const unknown = [...ascii('XXXX'), ...u32(3), 1, 2, 3]
     const midi = parseMidi(file(header(0, 1), unknown, track(on(0, 60), off(5, 60))))

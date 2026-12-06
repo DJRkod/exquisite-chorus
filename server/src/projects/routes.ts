@@ -258,6 +258,19 @@ async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Pr
   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 }, $set: { sweepAt: sweepIn(SWEEP_UNUSED_MS) } })
 }
 
+/**
+ * Lets go of every file a failed send claimed. Each release runs whatever
+ * happens to the others, so one database error cannot leave the rest
+ * attached to a version that does not exist, and the send's own error is
+ * the one the caller sees.
+ */
+async function releaseClaimed(claimed: Types.ObjectId[], project: Types.ObjectId): Promise<void> {
+  const results = await Promise.allSettled(claimed.map((id) => releaseRecording(id, project)))
+  for (const [i, result] of results.entries()) {
+    if (result.status === 'rejected') console.error(`Could not release recording ${String(claimed[i])}.`, result.reason)
+  }
+}
+
 // PATCH accepts only editable fields. Null clears optional metadata, while
 // absent fields retain their previous values.
 function parseProjectUpdate(body: unknown): UpdateProjectRequest {
@@ -360,7 +373,7 @@ export function projectsRouter(): Router {
       // Compensate if any write fails; the current test DB is standalone.
       await Project.deleteOne({ _id: project._id })
       await Contribution.deleteMany({ project: project._id })
-      for (const id of claimed) await releaseRecording(id, project._id)
+      await releaseClaimed(claimed, project._id)
       await releaseDaily(usage)
       throw err
     }
@@ -616,7 +629,7 @@ export function projectsRouter(): Router {
       }
     } catch (err) {
       if (saved) await Contribution.deleteOne({ _id: contribution._id })
-      for (const claimedId of claimed) await releaseRecording(claimedId, id)
+      await releaseClaimed(claimed, id)
       await releaseDaily(usage)
       throw err
     }

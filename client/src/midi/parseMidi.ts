@@ -90,7 +90,8 @@ export function parseMidi(input: Uint8Array | ArrayBuffer): ParsedMidi {
   let timeSignature: ParsedMidi['timeSignature'] = null
   let trackIndex = 0
 
-  while (!file.done) {
+  // A chunk needs an 8-byte header; a few trailing padding bytes are not one.
+  while (data.length - file.pos >= 8) {
     const tag = file.tag()
     const length = file.u32()
     if (file.pos + length > data.length) throw new MidiParseError('The MIDI data ends unexpectedly.')

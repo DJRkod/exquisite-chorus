@@ -24,19 +24,16 @@ import SkillPicker from '../components/SkillPicker.tsx'
 import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import {
-  AttachmentUploadError,
   checkAudioFile,
   measureDuration,
-  NO_FILES_CONFIRMED,
   publishLimitMessage,
   SaveError,
   saveTake,
   SESSION_EXPIRED,
-  uploadAttachments,
-  type AttachmentsFrom,
   type PickedAttachment,
   type SaveFrom,
 } from '../recordings/upload.ts'
+import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { uploadType } from '../recordings/uploadType.ts'
 import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
@@ -87,7 +84,8 @@ export default function ContributePage() {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [mix, setMix] = useState<Mix | null>(null)
-  const [files, setFiles] = useState<PickedAttachment[]>([])
+  const uploads = useAttachmentUploads()
+  const { files } = uploads
   const [fileNotice, setFileNotice] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   // null until the project loads; then the needs the user plays.
@@ -111,10 +109,6 @@ export default function ContributePage() {
   const recordingId = useRef<string | null>(null)
   // Where the upload resumes after a failure (see saveTake).
   const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
-  // The same for the picked files: their ids once all are confirmed, and
-  // where their upload resumes after a failure (see uploadAttachments).
-  const attachmentIds = useRef<string[] | null>(null)
-  const filesFrom = useRef<AttachmentsFrom>(NO_FILES_CONFIRMED)
   // Set before the first await of a send, so a second click in the same
   // frame (before `busy` re-renders) can't start a second upload and version.
   const sending = useRef(false)
@@ -301,10 +295,8 @@ export default function ContributePage() {
 
   function changeFiles(next: PickedAttachment[]) {
     // Changed files need a new upload; a confirmed mix is kept.
-    attachmentIds.current = null
-    filesFrom.current = NO_FILES_CONFIRMED
+    uploads.change(next)
     setSend({ phase: 'idle' })
-    setFiles(next)
   }
 
   function clearMix() {
@@ -326,10 +318,9 @@ export default function ContributePage() {
 
   async function sendOnce(picked: Mix | null, attached: PickedAttachment[]) {
     const mixLeft = picked !== null && !recordingId.current
-    const filesLeft = attached.length > 0 && !attachmentIds.current
     // Ask about the daily limit before an upload that starts from scratch,
     // not before one that only has a confirm left.
-    const firstStep = mixLeft ? resumeFrom.current.step : filesLeft ? filesFrom.current.next.step : null
+    const firstStep = mixLeft ? resumeFrom.current.step : uploads.nextStep(attached)
     if (firstStep === 'upload') {
       setSend(mixLeft ? { phase: 'uploading', percent: 0 } : { phase: 'uploadingFile', index: 0, count: attached.length, percent: 0 })
       const limit = await publishLimitMessage()
@@ -366,28 +357,15 @@ export default function ContributePage() {
       if (!mounted.current) return
     }
 
-    let fileIds = attachmentIds.current ?? []
-    if (filesLeft) {
-      try {
-        fileIds = await uploadAttachments(attached, filesFrom.current, {
-          onProgress: ({ index, count, percent }) =>
-            mounted.current && setSend({ phase: 'uploadingFile', index, count, percent }),
-        })
-        attachmentIds.current = fileIds
-      } catch (err) {
-        if (!mounted.current) return
-        const failure = err instanceof AttachmentUploadError ? err : null
-        filesFrom.current = failure?.resume ?? NO_FILES_CONFIRMED
-        setSend({
-          phase: 'error',
-          message: failure?.message ?? GENERIC_ERROR,
-          sessionExpired: failure?.sessionExpired ?? false,
-          retry: true,
-        })
-        return
-      }
-      if (!mounted.current) return
+    const uploaded = await uploads.upload(attached, ({ index, count, percent }) =>
+      mounted.current && setSend({ phase: 'uploadingFile', index, count, percent }),
+    )
+    if (!mounted.current) return
+    if ('message' in uploaded) {
+      setSend({ phase: 'error', message: uploaded.message, sessionExpired: uploaded.sessionExpired, retry: true })
+      return
     }
+    const fileIds = uploaded.ids
 
     setSend({ phase: 'sending' })
     const trimmed = visibleText(note)
