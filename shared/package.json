@@ -20,6 +20,10 @@
       "types": "./src/recordings.ts",
       "default": "./src/recordings.ts"
     },
+    "./messages": {
+      "types": "./src/messages.ts",
+      "default": "./src/messages.ts"
+    },
     "./text": {
       "types": "./src/text.ts",
       "default": "./src/text.ts"

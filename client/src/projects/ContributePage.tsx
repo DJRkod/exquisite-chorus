@@ -5,7 +5,8 @@
 // On success the page turns into the "sent" confirmation.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { clipText, visibleText } from '@exquisite-chorus/shared/text'
+import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -28,8 +29,6 @@ import './contributePage.css'
 export const NOTE_MAX = 500
 export const NEED_FILE = 'Choose your mix file to send it.'
 export const NEED_SKILL = 'Pick what you added.'
-/** The server's reply when another version landed first; sending again is safe. */
-const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
 
 interface Mix extends Take {
   name: string
@@ -415,7 +414,7 @@ export default function ContributePage() {
             placeholder="What you played, anything you changed in the mix"
             value={note}
             disabled={busy}
-            onChange={(e) => setNote(clipText(e.target.value, NOTE_MAX))}
+            onChange={(e) => setNote(limitText(e.target.value, note, NOTE_MAX))}
           />
         </div>
 

@@ -1,6 +1,6 @@
 // /api/auth: sign up, sign in, sign out, and the current user.
 import type { PublicUser, SignInRequest, SignUpRequest, Skill } from '@exquisite-chorus/shared'
-import { charCount, visibleText } from '@exquisite-chorus/shared/text'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import bcrypt from 'bcryptjs'
 import { Router, type Request, type Response } from 'express'
@@ -59,7 +59,7 @@ function parseSignUp(body: unknown): SignUpRequest {
   if (typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
     throw new HttpError(400, `Password must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`)
   }
-  if (!displayName || charCount(displayName) > DISPLAY_NAME_MAX) {
+  if (!displayName || !fitsChars(displayName, DISPLAY_NAME_MAX)) {
     throw new HttpError(400, `Display name must be 1 to ${DISPLAY_NAME_MAX} characters`)
   }
   return {

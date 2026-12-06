@@ -24,6 +24,15 @@ it('counts an emoji as one character, never cutting one in half', async () => {
   expect(box).toHaveAccessibleDescription('Optional, up to 40 characters.')
 })
 
+it('refuses typing into a full field instead of dropping its last character', async () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  const full = 'a'.repeat(39) + 'z'
+  fireEvent.change(box, { target: { value: full } })
+  fireEvent.change(box, { target: { value: 'X' + full } })
+  expect(box).toHaveValue(full)
+})
+
 it('stops typing at 40 characters', async () => {
   render(<Harness />)
   const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })

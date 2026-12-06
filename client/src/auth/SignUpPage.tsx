@@ -2,7 +2,7 @@
 // you play?". The account is created only after the second step, so the skills
 // travel in the same POST /api/auth/signup request.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { clipText, visibleText } from '@exquisite-chorus/shared/text'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
@@ -134,7 +134,7 @@ export default function SignUpPage() {
           aria-describedby={nameError ? 'signup-name-error' : undefined}
           value={displayName}
           onChange={(e) => {
-            setDisplayName(clipText(e.target.value, DISPLAY_NAME_MAX))
+            setDisplayName(limitText(e.target.value, displayName, DISPLAY_NAME_MAX))
             setNameError(null)
           }}
         />

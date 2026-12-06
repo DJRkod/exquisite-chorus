@@ -3,7 +3,7 @@
 // to and from the API. New Project and Edit project both use these, so the two
 // forms keep the same rules.
 import type { ProjectDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { charCount, visibleText } from '@exquisite-chorus/shared/text'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { KEY_MODES, OTHER } from '@exquisite-chorus/shared/vocabulary'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -62,7 +62,7 @@ export function validateDetails(d: ProjectDetails): ProjectDetailErrors {
   const errors: ProjectDetailErrors = {}
   const title = visibleText(d.title)
   if (!title) errors.title = TITLE_REQUIRED
-  else if (charCount(title) > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
+  else if (!fitsChars(title, TITLE_MAX)) errors.title = `Keep the title under ${TITLE_MAX + 1} characters.`
   const bpm = bpmOf(d)
   if (bpm !== undefined && (!Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) errors.bpm = BPM_INVALID
   return errors

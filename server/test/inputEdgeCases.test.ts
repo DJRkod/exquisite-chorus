@@ -3,8 +3,9 @@
 // gets a reply that says to send again.
 import { randomUUID } from 'node:crypto'
 import session from 'express-session'
+import { Types } from 'mongoose'
 import request from 'supertest'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
@@ -76,6 +77,13 @@ describe('project title and description', () => {
     const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
     await agent.patch(`/api/projects/${id}`).send({ title: INVISIBLE }).expect(400)
     expect((await Project.findById(id).orFail()).title).toBe('Night Drive')
+  })
+
+  it('refuses a title of one letter padded out with combining marks', async () => {
+    const { agent } = await signedIn()
+    await agent.post('/api/projects').send({ ...project, title: `a${'́'.repeat(3000)}` }).expect(400)
+    await agent.post('/api/projects').send({ ...project, description: `a${'́'.repeat(40000)}` }).expect(400)
+    await expect(Project.create({ owner: (await User.findOne().orFail())._id, title: `a${'́'.repeat(3000)}`, needs: ['Bass'] })).rejects.toThrow()
   })
 
   it('takes 140 emoji as a title, and refuses 141', async () => {
@@ -164,20 +172,39 @@ describe('the schemas count characters too', () => {
 })
 
 describe('two versions sent at the same moment', () => {
-  it('tells the later sender to send again, and the resend works with the same recording', async () => {
-    const { agent } = await signedIn()
-    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function readyRecording() {
     const user = await User.findOne({ email: `user${signups}@example.com` }).orFail()
     const uuid = randomUUID()
-    const recording = await Recording.create({
+    return Recording.create({
       owner: user._id,
       status: 'ready',
       pendingKey: `pending/${user._id}/${uuid}`,
       key: `audio/${user._id}/${uuid}`,
       contentType: 'audio/wav',
     })
+  }
+
+  /**
+   * Runs `between` after the route has saved its version and just before it
+   * counts it on the project, the window another request can hit. Writes go
+   * through the raw collection, as a separate request's would.
+   */
+  function interleaveBeforeCount(between: () => Promise<unknown>) {
+    const original = Project.updateOne.bind(Project)
+    vi.spyOn(Project, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      between().then(() => original(...args))) as unknown as typeof Project.updateOne)
+  }
+
+  it('tells the later sender to send again, and the resend works with the same recording', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const recording = await readyRecording()
     // The other sender's v2 is saved but the project has not counted it yet.
-    const rival = await Contribution.create({ project: id, contributor: user._id, version: 2, parentVersion: 1, note: 'Rival' })
+    const rival = await Contribution.create({ project: id, contributor: recording.owner, version: 2, parentVersion: 1, note: 'Rival' })
 
     const lost = await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: String(recording._id), baseVersion: 1 })
     expect(lost.status).toBe(409)
@@ -189,5 +216,21 @@ describe('two versions sent at the same moment', () => {
     const resent = await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: String(recording._id), baseVersion: 1 }).expect(201)
     expect(resent.body.data).toMatchObject({ version: 3, parentVersion: 1 })
     expect(await Contribution.exists({ _id: rival._id })).toBeTruthy()
+  })
+
+  it.each([
+    ['another version is counted first', { $inc: { currentVersion: 1 } }, 'Someone sent a version at the same moment. Send again to add yours.'],
+    ['the owner closes the project', { $set: { status: 'closed' } }, 'This project is closed'],
+  ])('says so and undoes the send when %s in the meantime', async (_label, change, message) => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(project).expect(201)).body.data.id as string
+    const recording = await readyRecording()
+    interleaveBeforeCount(() => Project.collection.updateOne({ _id: new Types.ObjectId(id) }, change))
+
+    const res = await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: String(recording._id), baseVersion: 1 })
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe(message)
+    expect(await Contribution.countDocuments({ project: id })).toBe(1)
+    expect((await Recording.findById(recording._id).orFail()).project).toBeUndefined()
   })
 })

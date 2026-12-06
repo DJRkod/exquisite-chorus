@@ -1,6 +1,6 @@
 import type { MusicianDto } from '@exquisite-chorus/shared'
 import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
-import { clipText, visibleText } from '@exquisite-chorus/shared/text'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
@@ -190,7 +190,7 @@ export default function FriendsPage() {
         <h2 id="find-musicians">Find musicians</h2>
         <form onSubmit={search} className="friend-search">
           <label htmlFor="friend-query">Search by display name</label>
-          <div><input id="friend-query" ref={searchInput} value={query} onChange={(event) => setQuery(clipText(event.target.value, 50))} />
+          <div><input id="friend-query" ref={searchInput} value={query} onChange={(event) => setQuery(limitText(event.target.value, query, 50))} />
             <button type="submit" className="btn primary" disabled={!visibleText(query)} aria-disabled={searching}>Search</button></div>
         </form>
         {searching && <p role="status">Searching…</p>}

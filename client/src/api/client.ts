@@ -23,6 +23,8 @@ import type {
   UpdateVersionNeedsRequest,
 } from '@exquisite-chorus/shared'
 
+import { INVALID_PROJECT_ID } from '@exquisite-chorus/shared/messages'
+
 export const DEFAULT_TIMEOUT_MS = 15_000
 /** Render's free tier can take most of a minute to wake from a cold start. */
 export const HEALTH_TIMEOUT_MS = 90_000
@@ -132,7 +134,7 @@ export const getProject = (id: string) => request<ProjectDto>('GET', projectPath
 
 /** The project is not there: no such project, or an id that could never be one. */
 export function isMissingProject(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message === 'Invalid project id'))
+  return err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message === INVALID_PROJECT_ID))
 }
 export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
 export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')

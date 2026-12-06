@@ -38,10 +38,36 @@ export function charCount(text: string): number {
   return characters(text).length
 }
 
-/** The first `max` characters, never splitting one. */
+// One character can carry any number of combining marks or tag characters, so
+// a limit of N characters also allows at most N * UNITS_PER_CHAR UTF-16 units.
+// Emoji sequences in use stay well under 16 units per character on average.
+export const UNITS_PER_CHAR = 16
+
+/** Whether the text fits in `max` characters, without being padded out with marks. */
+export function fitsChars(text: string, max: number): boolean {
+  return text.length <= max * UNITS_PER_CHAR && charCount(text) <= max
+}
+
+/** The longest start of the text that fits in `max` characters, never splitting one. */
 export function clipText(text: string, max: number): string {
   // A string never has more characters than UTF-16 units, so short text needs no segmenting.
   if (text.length <= max) return text
-  const parts = characters(text)
-  return parts.length <= max ? text : parts.slice(0, max).join('')
+  let clipped = ''
+  let count = 0
+  for (const part of characters(text)) {
+    if (count === max || clipped.length + part.length > max * UNITS_PER_CHAR) break
+    clipped += part
+    count += 1
+  }
+  return clipped
+}
+
+/**
+ * What a text field holds after an edit from `prev` to `next`: the edit when
+ * it fits, nothing new when the field was already full (as the maxLength
+ * attribute behaves), else the edit clipped to fit.
+ */
+export function limitText(next: string, prev: string, max: number): string {
+  if (fitsChars(next, max)) return next
+  return fitsChars(prev, max) && charCount(prev) >= max ? prev : clipText(next, max)
 }

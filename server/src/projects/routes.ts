@@ -2,7 +2,8 @@
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
 import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { charCount, visibleText } from '@exquisite-chorus/shared/text'
+import { INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
@@ -25,14 +26,13 @@ import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
 
 const LIST_LIMIT = 50
-export const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
 
 /** Trimmed text, '' when nothing in it is visible, or undefined when not sent. */
 function optionalText(body: unknown, name: string, max: number): string | undefined {
   const value = field(body, name)
   if (value === undefined) return undefined
   const text = typeof value === 'string' ? visibleText(value) : ''
-  if (typeof value !== 'string' || charCount(text) > max) {
+  if (typeof value !== 'string' || !fitsChars(text, max)) {
     throw new HttpError(400, `${name} must be text of at most ${max} characters`)
   }
   return text
@@ -41,7 +41,7 @@ function optionalText(body: unknown, name: string, max: number): string | undefi
 /** A title with something visible, of at most TITLE_MAX characters. */
 function parseTitle(raw: unknown): string {
   const title = typeof raw === 'string' ? visibleText(raw) : ''
-  if (!title || charCount(title) > TITLE_MAX) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)
+  if (!title || !fitsChars(title, TITLE_MAX)) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)
   return title
 }
 
@@ -210,7 +210,7 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
 
 function projectId(raw: string | string[] | undefined): Types.ObjectId {
   if (typeof raw !== 'string' || !/^[a-f\d]{24}$/i.test(raw)) {
-    throw new HttpError(400, 'Invalid project id')
+    throw new HttpError(400, INVALID_PROJECT_ID)
   }
   return new Types.ObjectId(raw)
 }

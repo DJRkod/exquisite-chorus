@@ -1,6 +1,6 @@
 // How typed text is measured. The helper lives in the shared package, which has
 // no test runner of its own, so it is tested here.
-import { charCount, clipText, hasVisibleText, visibleText } from '@exquisite-chorus/shared/text'
+import { charCount, clipText, fitsChars, hasVisibleText, limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { describe, expect, it } from 'vitest'
 
 const FAMILY = '👨‍👩‍👧‍👦' // four people joined by zero-width joiners: 11 UTF-16 units
@@ -49,5 +49,32 @@ describe('clipText', () => {
 
   it('cuts to whole characters, never inside an emoji', () => {
     expect(clipText(`ab${FAMILY}${FLAG}`, 3)).toBe(`ab${FAMILY}`)
+  })
+})
+
+describe('fitsChars', () => {
+  it('fits emoji by character count', () => {
+    expect(fitsChars(FAMILY.repeat(40), 40)).toBe(true)
+    expect(fitsChars(FAMILY.repeat(41), 40)).toBe(false)
+  })
+
+  it('refuses one character padded out with thousands of combining marks', () => {
+    const zalgo = `a${'\u0301'.repeat(3000)}`
+    expect(charCount(zalgo)).toBe(1)
+    expect(fitsChars(zalgo, 140)).toBe(false)
+  })
+})
+
+describe('limitText', () => {
+  it('keeps an edit that fits', () => {
+    expect(limitText('abcd', 'abc', 4)).toBe('abcd')
+  })
+
+  it('refuses typing into a full field instead of dropping its end', () => {
+    expect(limitText('abXc', 'abc', 3)).toBe('abc')
+  })
+
+  it('clips a paste into a field with room left', () => {
+    expect(limitText(`a${FAMILY}${FAMILY}`, 'a', 2)).toBe(`a${FAMILY}`)
   })
 })

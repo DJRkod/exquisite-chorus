@@ -1,7 +1,7 @@
 // Friends are one-way bookmarks, not mutual requests. All routes need a session.
 import type { MusicianDto, Skill } from '@exquisite-chorus/shared'
 import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
-import { charCount, visibleText } from '@exquisite-chorus/shared/text'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { Router } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -70,7 +70,7 @@ export function friendsRouter(): Router {
   router.get('/users', requireAuth, async (req, res) => {
     const raw = req.query.search
     const search = typeof raw === 'string' ? visibleText(raw) : ''
-    if (!search || charCount(search) > DISPLAY_NAME_MAX) {
+    if (!search || !fitsChars(search, DISPLAY_NAME_MAX)) {
       throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)
     }
     const users = await User.find({
