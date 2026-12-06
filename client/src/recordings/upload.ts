@@ -4,7 +4,7 @@
 import type { CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { ApiError, confirmUpload, createUpload } from '../api/client.ts'
+import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { audioContextClass } from './playback.ts'
 import { toDurationMs, type Take } from './recorder.ts'
@@ -151,6 +151,20 @@ export function postToS3(
     xhr.addEventListener('abort', fail)
     xhr.send(form)
   })
+}
+
+/**
+ * The server's daily-limit message when no new project or version can be
+ * published today, else null. Asked before a long upload, so the wait is
+ * known straight away. A failed check answers null: publishing still enforces it.
+ */
+export async function publishLimitMessage(): Promise<string | null> {
+  try {
+    const allowance = await getPublishAllowance()
+    return allowance.remaining > 0 ? null : allowance.message
+  } catch {
+    return null
+  }
 }
 
 /** Where saveTake starts: from scratch, or at confirm for an uploaded take. */

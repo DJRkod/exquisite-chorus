@@ -10,6 +10,7 @@ import type {
   CreateUploadRequest,
   CreateProjectRequest,
   CreateUploadResponse,
+  DailyAllowanceDto,
   MusicianDto,
   MyContributionDto,
   PlaybackUrlResponse,
@@ -115,6 +116,8 @@ export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
   request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
 export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
 export const deleteRecording = (id: string) => request<void>('DELETE', recordingPath(id))
+/** New projects and versions the caller may still publish today; uses none. */
+export const getPublishAllowance = () => request<DailyAllowanceDto>('GET', '/api/limits/publish')
 
 // Projects. The server routes are not built yet; these follow the paths
 // shared/src/projects.ts anticipates, plus a proposed approval route.

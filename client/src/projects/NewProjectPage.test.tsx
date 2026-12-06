@@ -47,6 +47,7 @@ function page(routes: Routes = {}, at = '/projects/new') {
     'POST /api/recordings': presigned,
     'POST /api/recordings/rec1/confirm': confirmed,
     'POST /api/projects': envelope(201, 'Project created', PROJECT),
+    'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
     ...routes,
   })
 }
@@ -305,6 +306,21 @@ describe('Start a project', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects')).toHaveLength(2)
+  })
+
+  it('says when the daily publish limit is reached, before uploading anything', async () => {
+    const limit = 'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 3 hours.'
+    const { fetch } = page({ 'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 0, message: limit }) })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(limit)
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect(FakeXHR.instances).toHaveLength(0)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)
   })
 
   it('retries the upload when S3 refuses it', async () => {
