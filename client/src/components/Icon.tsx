@@ -36,6 +36,7 @@ import percussion from '../assets/icons/percussion.png'
 import play from '../assets/icons/play.png'
 import production from '../assets/icons/production.png'
 import recorder from '../assets/icons/recorder.png'
+import samples from '../assets/icons/samples.png'
 import saxophone from '../assets/icons/saxophone.png'
 import strings from '../assets/icons/strings.png'
 import synth from '../assets/icons/synth.png'
@@ -73,6 +74,7 @@ const SKILL_ICONS: Record<Skill, string> = {
   'Other Keys': otherKeys,
   Synth: synth,
   Turntables: turntables,
+  Samples: samples,
   Strings: strings,
   Violin: strings,
   Harp: harp,
