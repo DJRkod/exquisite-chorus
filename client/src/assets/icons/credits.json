@@ -295,6 +295,16 @@
   },
   {
     "used_for": [
+      "Samples"
+    ],
+    "icon_title": "Multitrack Recording",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/multitrack-recording-3158991/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/sound-studio-glyph-000007-104812/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
       "Choir"
     ],
     "icon_title": "choir",

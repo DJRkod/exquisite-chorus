@@ -67,8 +67,8 @@ interface SeedProject {
   description: string
   bpm: number
   musicalKey: string
-  genre: string
-  mood: string
+  genres: string[]
+  moods: string[]
   needs: Skill[]
 }
 
@@ -81,8 +81,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Fingerpicked acoustic, recorded on my porch. It wants a walking bass line and a soft lead vocal, no lyrics yet so go wild.',
     bpm: 92,
     musicalKey: 'G major',
-    genre: 'Folk',
-    mood: 'Mellow',
+    genres: ['Folk'],
+    moods: ['Mellow'],
     needs: ['Bass', 'Vocals'],
   },
   {
@@ -92,8 +92,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Tape-warped guitar loop. Looking for Rhodes chords and a lazy beat.',
     bpm: 84,
     musicalKey: 'F♯ minor',
-    genre: 'Lo-fi',
-    mood: 'Dreamy',
+    genres: ['Lo-fi'],
+    moods: ['Dreamy'],
     needs: ['Keys', 'Drums'],
   },
   {
@@ -103,8 +103,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Full instrumental is done. Needs a topline and words about leaving a city.',
     bpm: 128,
     musicalKey: 'A minor',
-    genre: 'Electronic',
-    mood: 'Driving',
+    genres: ['Electronic'],
+    moods: ['Driving'],
     needs: ['Vocals', 'Lyrics'],
   },
   {
@@ -114,8 +114,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Piano trio sketch in 3/4. A muted trumpet melody would make it.',
     bpm: 104,
     musicalKey: 'D minor',
-    genre: 'Jazz',
-    mood: 'Dark',
+    genres: ['Jazz'],
+    moods: ['Dark'],
     needs: ['Brass', 'Bass'],
   },
   {
@@ -125,8 +125,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Slow jam with a drum machine and pads. Clean guitar fills and harmonies wanted.',
     bpm: 70,
     musicalKey: 'E♭ major',
-    genre: 'R&B',
-    mood: 'Mellow',
+    genres: ['R&B'],
+    moods: ['Mellow'],
     needs: ['Guitar', 'Vocals'],
   },
   {
@@ -136,8 +136,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Beat is finished. Looking for a verse, 16 bars.',
     bpm: 140,
     musicalKey: 'C minor',
-    genre: 'Hip-hop',
-    mood: 'Dark',
+    genres: ['Hip-hop'],
+    moods: ['Dark'],
     needs: ['Lyrics', 'Vocals'],
   },
   {
@@ -147,8 +147,8 @@ const SEED_PROJECTS: SeedProject[] = [
     description: 'Two guitars and a scratch vocal. Needs a real rhythm section.',
     bpm: 156,
     musicalKey: 'E major',
-    genre: 'Rock',
-    mood: 'Upbeat',
+    genres: ['Rock'],
+    moods: ['Upbeat'],
     needs: ['Drums', 'Bass'],
   },
 ]
@@ -189,8 +189,12 @@ function validateVocabulary(): void {
   const moods = MOODS as readonly string[]
   const keys = MUSICAL_KEYS as readonly string[]
   for (const project of SEED_PROJECTS) {
-    if (!genres.includes(project.genre)) throw new Error(`Unknown genre in seed data: ${project.genre}`)
-    if (!moods.includes(project.mood)) throw new Error(`Unknown mood in seed data: ${project.mood}`)
+    for (const genre of project.genres) {
+      if (!genres.includes(genre)) throw new Error(`Unknown genre in seed data: ${genre}`)
+    }
+    for (const mood of project.moods) {
+      if (!moods.includes(mood)) throw new Error(`Unknown mood in seed data: ${mood}`)
+    }
     if (!keys.includes(project.musicalKey)) throw new Error(`Unknown key in seed data: ${project.musicalKey}`)
     for (const need of project.needs) {
       if (!skills.includes(need)) throw new Error(`Unknown needed skill in seed data: ${need}`)
@@ -265,8 +269,8 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
       description: project.description,
       bpm: project.bpm,
       musicalKey: project.musicalKey,
-      genre: project.genre,
-      mood: project.mood,
+      genres: project.genres,
+      moods: project.moods,
       needs: project.needs,
       currentVersion: latestVersionByTitle.get(project.title) ?? 1,
       createdAt: new Date(now - project.createdHoursAgo * HOUR),

@@ -31,7 +31,7 @@ export const SKILL_CATEGORIES = {
   Folk: ['Banjo', 'Mandolin', 'Harmonica'],
   'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
   Keys: ['Keys', 'Organ', 'Accordion', 'Other Keys'],
-  Electronic: ['Synth', 'Turntables'],
+  Electronic: ['Synth', 'Turntables', 'Samples'],
   Strings: ['Strings', 'Violin', 'Harp', 'Other Strings'],
   Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
   Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
@@ -87,11 +87,14 @@ export function matchingSkills(skills: readonly Skill[]): Skill[] {
   return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
 }
 
+/** The last genre and the last mood: the owner can type what it means. */
+export const OTHER = 'Other'
+
 /** Project genres. */
 export const GENRES = [
   'Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock',
   'Pop', 'Soul', 'Funk', 'Blues', 'Country', 'Metal', 'Punk', 'Classical', 'Ambient', 'Reggae',
-  'Other',
+  OTHER,
 ] as const
 
 export type Genre = (typeof GENRES)[number]
@@ -100,7 +103,7 @@ export type Genre = (typeof GENRES)[number]
 export const MOODS = [
   'Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving',
   'Melancholy', 'Romantic', 'Epic', 'Playful', 'Tense', 'Hopeful', 'Aggressive',
-  'Other',
+  OTHER,
 ] as const
 
 export type Mood = (typeof MOODS)[number]

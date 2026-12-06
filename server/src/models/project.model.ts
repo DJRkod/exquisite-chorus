@@ -1,6 +1,6 @@
 // A project: an unfinished musical idea the owner wants others to add to.
 // Structure follows the clickable prototype's demo content (prototype/README.md):
-// an owner, optional tags (BPM, key, genre, mood), and the kinds of
+// an owner, optional tags (BPM, key, genres, moods), and the kinds of
 // contribution it needs, matched against the shared vocabulary.
 //
 // The feed lists open projects a signed-in user's skills match, most recently
@@ -24,12 +24,14 @@ export interface ProjectFields {
   bpm?: number
   /** Note + mode, e.g. 'G major'. Named musicalKey to not collide with the Keys instrument. */
   musicalKey?: string
-  genre?: string
-  /** Typed genre, only when genre is 'Other'. */
+  genres?: string[]
+  /** Typed genre, only when the genres include 'Other'. */
   genreNote?: string
-  mood?: string
-  /** Typed mood, only when mood is 'Other'. */
+  moods?: string[]
+  /** Typed mood, only when the moods include 'Other'. */
   moodNote?: string
+  genre?: string
+  mood?: string
   /** Skills the project is asking for; drives the skills-matched feed. */
   needs: Skill[]
   /** Typed descriptions of Other entries in `needs`, keyed by entry. */
@@ -56,6 +58,11 @@ const projectSchema = new Schema<ProjectFields>(
       },
     },
     musicalKey: { type: String, enum: [...MUSICAL_KEYS] },
+    genres: { type: [String], enum: [...GENRES], default: undefined },
+    moods: { type: [String], enum: [...MOODS], default: undefined },
+    // Legacy single values on projects saved before the lists. They stay
+    // declared because strict mode would otherwise drop the $unset that every
+    // list write sends; nothing sets them any more.
     genre: { type: String, enum: [...GENRES] },
     mood: { type: String, enum: [...MOODS] },
     genreNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },
@@ -100,8 +107,10 @@ export function toProjectDto(
     | 'description'
     | 'bpm'
     | 'musicalKey'
+    | 'genres'
     | 'genre'
     | 'genreNote'
+    | 'moods'
     | 'mood'
     | 'moodNote'
     | 'needs'
@@ -121,9 +130,9 @@ export function toProjectDto(
     description: project.description ?? null,
     bpm: project.bpm ?? null,
     musicalKey: project.musicalKey ?? null,
-    genre: project.genre ?? null,
+    genres: tagList(project.genres, project.genre),
     genreNote: project.genreNote ?? null,
-    mood: project.mood ?? null,
+    moods: tagList(project.moods, project.mood),
     moodNote: project.moodNote ?? null,
     needs: project.needs,
     needNotes: plainNotes(project.needNotes),
@@ -132,4 +141,13 @@ export function toProjectDto(
     createdAt: new Date(project.createdAt).toISOString(),
     updatedAt: new Date(project.updatedAt).toISOString(),
   }
+}
+
+/**
+ * A project's genres or moods from either stored shape: the list when it has
+ * entries, else the legacy single value as a one-item list, else empty.
+ */
+export function tagList(list: readonly string[] | undefined, legacy: string | undefined): string[] {
+  if (list?.length) return [...list]
+  return legacy ? [legacy] : []
 }

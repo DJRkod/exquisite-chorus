@@ -6,7 +6,7 @@
 // uploaded twice.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
@@ -14,11 +14,11 @@ import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
-import NoteInput from '../components/NoteInput.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
+import TagPicker from '../components/TagPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { customTag, filledNotes, formatDuration, withNote } from './format.ts'
+import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
 import './newProjectPage.css'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -43,10 +43,10 @@ interface Details {
   bpm: string
   keyNote: string
   keyMode: (typeof KEY_MODES)[number]
-  genre: string
-  /** Typed genre, kept only while genre is 'Other'. */
+  genres: string[]
+  /** Typed genre, kept only while the genres include 'Other'. */
   genreNote: string
-  mood: string
+  moods: string[]
   moodNote: string
   needs: Skill[]
   needNotes: SkillNotes
@@ -60,9 +60,9 @@ const EMPTY_DETAILS: Details = {
   bpm: '',
   keyNote: '',
   keyMode: 'major',
-  genre: '',
+  genres: [],
   genreNote: '',
-  mood: '',
+  moods: [],
   moodNote: '',
   needs: [],
   needNotes: {},
@@ -100,8 +100,8 @@ function validate(d: Details): DetailErrors {
 function toRequest(d: Details, recordingId?: string): NewProjectRequest {
   const description = d.description.trim()
   const needNotes = filledNotes(d.needNotes)
-  const genreNote = d.genre === 'Other' ? d.genreNote.trim() : ''
-  const moodNote = d.mood === 'Other' ? d.moodNote.trim() : ''
+  const genreNote = d.genres.includes(OTHER) ? d.genreNote.trim() : ''
+  const moodNote = d.moods.includes(OTHER) ? d.moodNote.trim() : ''
   return {
     title: d.title.trim(),
     needs: d.needs,
@@ -110,9 +110,9 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     ...(description ? { description } : {}),
     ...(d.bpm.trim() ? { bpm: Number(d.bpm) } : {}),
     ...(d.keyNote ? { musicalKey: `${d.keyNote} ${d.keyMode}` } : {}),
-    ...(d.genre ? { genre: d.genre } : {}),
+    ...(d.genres.length ? { genres: d.genres } : {}),
     ...(genreNote ? { genreNote } : {}),
-    ...(d.mood ? { mood: d.mood } : {}),
+    ...(d.moods.length ? { moods: d.moods } : {}),
     ...(moodNote ? { moodNote } : {}),
     ...d.levels,
   }
@@ -159,11 +159,6 @@ export default function NewProjectPage() {
 
   function update<K extends keyof Details>(key: K, value: Details[K]) {
     setDetails((d) => ({ ...d, [key]: value }))
-  }
-
-  // Leaving Other discards its description, so it can't come back by surprise.
-  function chooseTag(tag: 'genre' | 'mood', value: string) {
-    setDetails((d) => ({ ...d, [tag]: value, ...(value === 'Other' ? {} : { [`${tag}Note`]: '' }) }))
   }
 
   // ---- step 1: the track ----
@@ -294,8 +289,8 @@ export default function NewProjectPage() {
       ['Title', details.title.trim()],
       ['BPM', details.bpm.trim() || null],
       ['Key', key],
-      ['Genre', customTag(details.genre, details.genreNote)],
-      ['Mood', customTag(details.mood, details.moodNote)],
+      ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
+      ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
       ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
       ['Note to contributors', details.description.trim() || null],
       ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
@@ -414,31 +409,28 @@ export default function NewProjectPage() {
                 </select>
               </div>
             </div>
-            <div>
-              <label htmlFor="np-genre">Genre</label>
-              <select id="np-genre" value={details.genre} onChange={(e) => chooseTag('genre', e.target.value)}>
-                <option value="">None</option>
-                {GENRES.map((genre) => (
-                  <option key={genre}>{genre}</option>
-                ))}
-              </select>
-              {details.genre === 'Other' && (
-                <NoteInput id="np-genre-note" entry="genre" value={details.genreNote} onChange={(text) => update('genreNote', text)} />
-              )}
-            </div>
-            <div>
-              <label htmlFor="np-mood">Mood</label>
-              <select id="np-mood" value={details.mood} onChange={(e) => chooseTag('mood', e.target.value)}>
-                <option value="">None</option>
-                {MOODS.map((mood) => (
-                  <option key={mood}>{mood}</option>
-                ))}
-              </select>
-              {details.mood === 'Other' && (
-                <NoteInput id="np-mood-note" entry="mood" value={details.moodNote} onChange={(text) => update('moodNote', text)} />
-              )}
-            </div>
           </div>
+
+          <TagPicker
+            id="np-genres"
+            legend="Genres"
+            noun="genre"
+            options={GENRES}
+            value={details.genres}
+            onChange={(genres) => update('genres', genres)}
+            note={details.genreNote}
+            onNoteChange={(text) => update('genreNote', text)}
+          />
+          <TagPicker
+            id="np-moods"
+            legend="Moods"
+            noun="mood"
+            options={MOODS}
+            value={details.moods}
+            onChange={(moods) => update('moods', moods)}
+            note={details.moodNote}
+            onNoteChange={(text) => update('moodNote', text)}
+          />
 
           <SkillPicker
             id="np-needs"

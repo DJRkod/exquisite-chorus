@@ -61,8 +61,8 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
   "title": "Guitar riff",
   "description": "Looking for a drummer",
   "recordingId": "<confirmed recording id>",
-  "genre": "Rock",
-  "mood": "Driving",
+  "genres": ["Rock", "Indie"],
+  "moods": ["Driving"],
   "musicalKey": "G major",
   "bpm": 120,
   "needs": ["Drums"],
@@ -70,9 +70,9 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 }
 ```
 
-Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), genre, mood, musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history.
+Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), `genres` and `moods` (arrays of vocabulary values, any length; duplicates are removed), `genreNote` and `moodNote` (up to 40 characters, only when the matching list includes `Other`), musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history.
 
-`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genre`, `mood`, `needs`, `status`, `currentVersion`, `createdAt`, `updatedAt`.
+`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
 
 ### Browse and filter projects
 
@@ -82,8 +82,8 @@ Required: title (1–140 characters) and at least one valid skill in `needs`. Op
 | --- | --- |
 | `matched=true` | Open projects needing at least one of the session user's skills, excluding their own projects |
 | `mine=true` | The session user's own projects, including closed ones |
-| `genre` | Exact genre from vocabulary |
-| `mood` | Exact mood from vocabulary |
+| `genre` | One genre from vocabulary; matches projects whose `genres` include it |
+| `mood` | One mood from vocabulary; matches projects whose `moods` include it |
 | `musicalKey` | Exact key from vocabulary |
 | `bpm` | Exact integer BPM |
 | `need` | One requested skill; when matched is true, both conditions must hold |
@@ -132,7 +132,7 @@ Send `PUT /api/projects/:id/contributions/:version/approval` to approve and `DEL
 
 ### Edit, close or reopen
 
-`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genre`, `mood`, `needs`, `status`. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. There is no delete endpoint.
+`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `needs`, `needNotes`, `status`. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. There is no delete endpoint.
 
 ## Error handling
 

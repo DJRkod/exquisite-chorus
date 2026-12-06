@@ -5,7 +5,7 @@ import type { AiLevel, EffectsLevel, PostProcessingLevel, Skill, SkillNotes } fr
 
 export type ProjectStatus = 'open' | 'closed'
 
-/** A project as the API returns it. Tags are null when the owner left them out. */
+/** A project as the API returns it. Tags are null, or lists empty, when the owner left them out. */
 export interface ProjectDto {
   id: string
   ownerId: string
@@ -17,11 +17,12 @@ export interface ProjectDto {
   bpm: number | null
   /** e.g. 'G major'. */
   musicalKey: string | null
-  genre: string | null
-  /** The typed genre when genre is 'Other', else null. */
+  /** Every genre the owner picked, in vocabulary order when picked in the app. */
+  genres: string[]
+  /** The typed genre when the genres include 'Other', else null. */
   genreNote: string | null
-  mood: string | null
-  /** The typed mood when mood is 'Other', else null. */
+  moods: string[]
+  /** The typed mood when the moods include 'Other', else null. */
   moodNote: string | null
   /** What kinds of contribution the project is asking for. */
   needs: Skill[]
@@ -90,11 +91,11 @@ export interface CreateProjectRequest extends ContributionLevels {
   description?: string
   bpm?: number
   musicalKey?: string
-  genre?: string
-  /** Only with genre 'Other'. */
+  genres?: string[]
+  /** Only when the genres include 'Other'. */
   genreNote?: string
-  mood?: string
-  /** Only with mood 'Other'. */
+  moods?: string[]
+  /** Only when the moods include 'Other'. */
   moodNote?: string
   /** At least one: the project must say what it needs. */
   needs: Skill[]
@@ -119,9 +120,10 @@ export interface UpdateProjectRequest {
   description?: string | null
   bpm?: number | null
   musicalKey?: string | null
-  genre?: string | null
-  mood?: string | null
-  /** Judged against the genre the project has after the update; null or '' clears it. */
+  /** Replaces the whole list; [] or null clears it. */
+  genres?: string[] | null
+  moods?: string[] | null
+  /** Judged against the genres the project has after the update; null or '' clears it. */
   genreNote?: string | null
   moodNote?: string | null
   needs?: Skill[]

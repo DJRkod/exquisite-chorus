@@ -16,8 +16,8 @@ const PROJECT = {
   description: null,
   bpm: 84,
   musicalKey: 'G major',
-  genre: null,
-  mood: 'Mellow',
+  genres: [],
+  moods: ['Mellow'],
   needs: ['Bass', 'Drums'],
   status: 'open',
   currentVersion: 9,
@@ -78,7 +78,7 @@ describe('ProjectPage', () => {
     page('/projects/p1', {
       'GET /api/projects/p1': envelope(200, 'OK', {
         ...PROJECT,
-        genre: 'Other',
+        genres: ['Other'],
         genreNote: 'Shoegaze',
         needs: ['Other Woodwinds', 'Bass'],
         needNotes: { 'Other Woodwinds': 'oboe' },

@@ -495,8 +495,9 @@ input[type='file'] {
 }
 
 .chip.need.hit {
-  background: var(--match-bg);
-  color: var(--match);
+  border: 2px solid var(--accent);
+  background: var(--approved-bg);
+  color: var(--ink);
   font-weight: 600;
 }
 

@@ -16,12 +16,34 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = REPO_ROOT / "llm_logs_raburt3.csv"
+
+
+def main_checkout(start):
+    """The main checkout of the repository holding `start`.
+
+    Run from a git worktree, the script still has to read the transcripts and
+    the term file of the main checkout: Claude Code files sessions under the
+    folder it was started in, and the term file is gitignored, so a worktree
+    has neither. Outside git, `start` itself is used.
+    """
+    try:
+        common = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=start, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return start
+    return Path(common).resolve().parent
+
+
+MAIN_CHECKOUT = main_checkout(REPO_ROOT)
 FIELDS = ["entry_id", "timestamp", "session_id", "model", "role", "kind", "content"]
 # Bulky, machine-generated kinds are capped; prompts, responses and tool calls
 # (which hold the generated code) are always logged in full.
@@ -30,7 +52,7 @@ DEFAULT_CAP = 5000
 # The log is committed to a public repo. Literal terms listed one per line in
 # this gitignored file are scrubbed from every row on every run, as is any
 # email address not in the allowlist of addresses that are already public.
-REDACT_FILE = REPO_ROOT / ".llm_log_redact.txt"
+REDACT_FILE = MAIN_CHECKOUT / ".llm_log_redact.txt"
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 PUBLIC_EMAILS = {"uiuc.web.programming@gmail.com", "noreply@anthropic.com", "git@github.com"}
 # Credentials a command might print. A false match only replaces text in a log,
@@ -53,7 +75,7 @@ csv.field_size_limit(2**31 - 1)
 
 
 def transcript_dir():
-    slug = re.sub(r"[^A-Za-z0-9]", "-", str(REPO_ROOT))
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(MAIN_CHECKOUT))
     return Path.home() / ".claude" / "projects" / slug
 
 

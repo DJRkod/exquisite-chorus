@@ -1,7 +1,7 @@
 // The signed-in home: open projects that need at least one of your skills,
 // most recently active first (the server's order), filtered by genre chips.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
-import { GENRES, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, OTHER, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, listProjects } from '../api/client.ts'
@@ -24,6 +24,9 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
   const owner = project.ownerDisplayName ?? 'Someone'
   // Every skill that fits one of yours, so a Woodwinds need counts for a saxophonist.
   const fits = matchingSkills(skills)
+  // The parts you play come first; each group keeps the project's own order.
+  const played = project.needs.filter((need) => fits.includes(need))
+  const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
   return (
     <article className="card feed-card" aria-labelledby={titleId}>
       <div className="feed-card-top">
@@ -41,10 +44,11 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
           Needs
         </span>
         <ul className="chips" aria-labelledby={`${titleId}-needs`}>
-          {project.needs.map((need) => {
-            const hit = fits.includes(need)
+          {needs.map((need) => {
+            const hit = played.includes(need)
             return (
               <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
+                {hit && <span aria-hidden="true">✓</span>}
                 <SkillIcon skill={need} />
                 {withNote(need, project.needNotes?.[need])}
                 {hit && <span> · You play this</span>}
@@ -176,7 +180,7 @@ export default function FeedPage() {
       )}
       {load.status === 'ready' && load.projects.length === 0 && genre !== null && (
         <div className="panel">
-          <h2>No open {genre === 'Other' ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
+          <h2>No open {genre === OTHER ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
           <div className="feed-empty-actions">
             <button
               type="button"
