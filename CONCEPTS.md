@@ -12,11 +12,16 @@ A recording is unfinished until its upload is confirmed, and it may be rejected 
 ### Project
 An unfinished musical idea an owner shares so other musicians can add to it, with optional tags (tempo, key, genre, mood) and the kinds of contribution it still needs.
 
+A project is either open or closed, and its owner can switch it either way. A closed project takes no new versions and drops out of other musicians' listings, but its owner still sees it among their own projects, and its existing versions stay viewable.
+
 ### Version
 One mix of a project, built on an earlier version of the same project, and usually carrying a recording.
 *Avoid:* using "contribution" for all versions (see Flagged ambiguities)
 
 Version 1 is the owner's original track and has no parent. Every later version names the version it was built on, so a project's versions form a branching tree rather than a line, and anyone can branch from any version. There is no canonical version: the owner may approve any number of versions and withdraw approval later.
+
+### Mixer
+A preview that plays a project version together with the listener's own recordings, each at its own volume, so a contributor can hear a part against the version before uploading. It saves nothing; a contribution is still one uploaded mix.
 
 ### Version tree
 The branching history of a project's versions, shown on the project page, where each version is a child of the version it was built on.

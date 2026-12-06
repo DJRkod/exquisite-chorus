@@ -17,7 +17,7 @@ import {
 const INSTRUMENTS = [
   'Vocals', 'Choir', 'Guitar', 'Electric guitar', 'Bass', 'Banjo', 'Mandolin', 'Harmonica',
   'Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Keys', 'Organ', 'Accordion',
-  'Synth', 'Turntables', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
+  'Synth', 'Turntables', 'Samples', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
   'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes',
 ]
 const OTHERS = [
@@ -27,9 +27,9 @@ const OTHERS = [
 const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
 
 describe('skill list', () => {
-  it('has the 30 instruments, 8 Other entries and 4 studio skills, each once', () => {
-    expect(INSTRUMENTS).toHaveLength(30)
-    expect(SKILLS).toHaveLength(42)
+  it('has the 31 instruments, 8 Other entries and 4 studio skills, each once', () => {
+    expect(INSTRUMENTS).toHaveLength(31)
+    expect(SKILLS).toHaveLength(43)
     expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
   })
 
@@ -68,6 +68,11 @@ describe('skill list', () => {
       'Strings', 'Brass', 'Woodwinds', 'Other', 'Studio',
     ])
     expect(SKILLS).toEqual(Object.values(SKILL_CATEGORIES).flat())
+  })
+
+  it('lists Samples in the Electronic group, after Synth and Turntables, in no family', () => {
+    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples'])
+    expect(matchingSkills(['Samples'])).toEqual(['Samples'])
   })
 
   it('puts each family and its members in the same picker group, the family first', () => {
