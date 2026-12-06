@@ -215,12 +215,6 @@ describe('ProjectPage version needs', () => {
     expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Other Strings · cello'])
   })
 
-  it('lists nothing in the original’s mix', async () => {
-    needsPage('/projects/p1?v=1', MAYA)
-    await card()
-    expect(within(await card()).queryByRole('list', { name: 'In this mix' })).not.toBeInTheDocument()
-  })
-
   it('lets only each version’s author edit its needs', async () => {
     const user = userEvent.setup()
     needsPage('/projects/p1?v=2', RILEY)

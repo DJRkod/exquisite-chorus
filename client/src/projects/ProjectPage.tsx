@@ -5,11 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
-import { SkillIcon } from '../components/Icon.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { filledNotes, projectTagList, versionTrack, withNote } from './format.ts'
+import { filledNotes, projectTagList, versionTrack } from './format.ts'
+import NeedChips from './NeedChips.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -316,14 +316,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         <div className="pp-needs">
           <span className="label">Needs</span>
           {needed.needs.length ? (
-            <ul className="chips" aria-label="Needs">
-              {needed.needs.map((n) => (
-                <li key={n} className="chip static need">
-                  <SkillIcon skill={n} />
-                  {withNote(n, needed.needNotes?.[n])}
-                </li>
-              ))}
-            </ul>
+            <NeedChips needs={needed.needs} needNotes={needed.needNotes} aria-label="Needs" />
           ) : (
             <p className="pp-needs-none">Nothing needed right now</p>
           )}

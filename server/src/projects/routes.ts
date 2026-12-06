@@ -329,8 +329,10 @@ export function projectsRouter(): Router {
         { project: { $in: projects.map((project) => project._id) } },
         { project: 1, version: 1, parentVersion: 1, skillsAdded: 1, needs: 1, needNotes: 1 },
       ).lean()
+      const byProject = new Map<string, typeof versions>()
+      for (const v of versions) byProject.set(String(v.project), [...(byProject.get(String(v.project)) ?? []), v])
       projects.forEach((project, i) => {
-        const own = versions.filter((v) => v.project.equals(project._id) && v.version <= project.currentVersion)
+        const own = (byProject.get(String(project._id)) ?? []).filter((v) => v.version <= project.currentVersion)
         dtos[i].matchedVersions = [...effectiveNeeds(project, own)]
           .filter(([, v]) => v.needs.some((need) => fits.includes(need)))
           .map(([version]) => version)

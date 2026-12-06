@@ -4,9 +4,8 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../auth/errorMessage.ts'
-import { SkillIcon } from '../components/Icon.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
-import { withNote } from './format.ts'
+import NeedChips from './NeedChips.tsx'
 
 interface Props {
   version: number
@@ -58,14 +57,7 @@ export default function VersionNeedsEditor({ version, needs, needNotes, onSave }
         Needs
       </p>
       {needs.length ? (
-        <ul className="chips" aria-labelledby={`vc-needs-${version}`}>
-          {needs.map((need) => (
-            <li key={need} className="chip static need">
-              <SkillIcon skill={need} />
-              {withNote(need, needNotes[need])}
-            </li>
-          ))}
-        </ul>
+        <NeedChips needs={needs} needNotes={needNotes} aria-labelledby={`vc-needs-${version}`} />
       ) : (
         <p className="vc-hint">Needs nothing right now</p>
       )}
