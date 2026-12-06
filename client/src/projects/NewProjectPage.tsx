@@ -15,7 +15,7 @@ import NoteInput from '../components/NoteInput.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
-import { filledNotes, formatDuration, withNote } from './format.ts'
+import { customTag, filledNotes, formatDuration, withNote } from './format.ts'
 import './newProjectPage.css'
 
 // Mirror the server's project limits (server/src/models/project.model.ts);
@@ -110,9 +110,6 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     ...(moodNote ? { moodNote } : {}),
   }
 }
-
-/** A genre or mood as the review shows it: the typed text in place of "Other". */
-const shownTag = (tag: string, note: string) => (tag === 'Other' && note.trim() ? note.trim() : tag || null)
 
 const orList = (skills: readonly string[]) => skills.join(' or ')
 
@@ -289,8 +286,8 @@ export default function NewProjectPage() {
       ['Title', details.title.trim()],
       ['BPM', details.bpm.trim() || null],
       ['Key', key],
-      ['Genre', shownTag(details.genre, details.genreNote)],
-      ['Mood', shownTag(details.mood, details.moodNote)],
+      ['Genre', customTag(details.genre, details.genreNote)],
+      ['Mood', customTag(details.mood, details.moodNote)],
       ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
       ['Note to contributors', details.description.trim() || null],
     ]

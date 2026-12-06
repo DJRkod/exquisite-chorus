@@ -42,14 +42,18 @@ export function filledNotes(notes: SkillNotes): SkillNotes {
   ) as SkillNotes
 }
 
+/** A genre or mood as shown: its typed text in place of "Other", or null when unset. */
+export function customTag(tag: string | null, note: string | null | undefined): string | null {
+  return tag === 'Other' && note?.trim() ? note.trim() : tag || null
+}
+
 /** BPM, key, genre and mood, with a custom genre or mood in place of "Other". */
 export function projectTagList(project: ProjectDto): string[] {
-  const custom = (tag: string | null, note: string | null) => (tag === 'Other' && note ? note : tag)
   const tags = [
     project.bpm !== null ? `${project.bpm} BPM` : null,
     project.musicalKey,
-    custom(project.genre, project.genreNote),
-    custom(project.mood, project.moodNote),
+    customTag(project.genre, project.genreNote),
+    customTag(project.mood, project.moodNote),
   ]
   return tags.filter((tag): tag is string => !!tag)
 }

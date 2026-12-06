@@ -1,7 +1,7 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
@@ -205,7 +205,7 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
   if (result.matchedCount !== 1) throw new HttpError(404, 'Version not found')
 }
 
-/** Set new needs, keeping only the descriptions of needs that remain. */
+/** The update for new needs and their already-filtered descriptions; no descriptions clears the field. */
 function needsUpdate(needs: Skill[], notes: Record<string, string>) {
   return Object.keys(notes).length
     ? { $set: { needs, needNotes: notes } }
@@ -315,7 +315,8 @@ export function projectsRouter(): Router {
     const needs = input.needs ?? existing.needs
     const sentNeedNotes = parseSkillNotes(field(req.body, 'needNotes'), needs, 'needNotes')
     const needNotes = sentNeedNotes ?? (input.needs ? keptNotes(existing.needNotes, needs) : undefined)
-    if (needNotes !== undefined) (input as Record<string, unknown>).needNotes = Object.keys(needNotes).length ? needNotes : null
+    const update: Omit<UpdateProjectRequest, 'needNotes'> & { needNotes?: SkillNotes | null } = input
+    if (needNotes !== undefined) update.needNotes = Object.keys(needNotes).length ? needNotes : null
     for (const [tag, note] of [['genre', 'genreNote'], ['mood', 'moodNote']] as const) {
       const value = input[tag] === undefined ? existing[tag] : input[tag]
       tagNoteFor(input[note], value, tag)

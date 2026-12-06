@@ -9,7 +9,7 @@ export interface AuthState {
   signUp: (input: SignUpRequest) => Promise<void>
   signOut: () => Promise<void>
   /** Replaces the signed-in user's skills and descriptions and keeps the returned user. */
-  updateSkills: (skills: Skill[], skillNotes?: SkillNotes) => Promise<void>
+  updateSkills: (skills: Skill[], skillNotes: SkillNotes) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

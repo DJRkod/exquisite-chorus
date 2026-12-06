@@ -39,7 +39,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signedOut', user: null })
   }, [])
 
-  const updateSkills = useCallback(async (skills: Skill[], skillNotes: SkillNotes = {}) => {
+  const updateSkills = useCallback(async (skills: Skill[], skillNotes: SkillNotes) => {
     const user = await api.updateSkills(skills, skillNotes)
     setState({ status: 'signedIn', user })
   }, [])
