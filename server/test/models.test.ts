@@ -143,7 +143,6 @@ describe('Project model', () => {
     expect(toProjectDto(saved)).toMatchObject({ genres: ['Folk', 'Ambient'], moods: ['Hopeful'] })
   })
 
-  // Projects saved before genres and moods became lists hold one string each.
   async function insertLegacy(fields: Record<string, unknown>) {
     const owner = await User.create({ email: 'legacy@example.com', displayName: 'Legacy', passwordHash: 'x' })
     const now = new Date()

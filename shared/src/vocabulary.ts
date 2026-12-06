@@ -94,7 +94,7 @@ export const OTHER = 'Other'
 export const GENRES = [
   'Indie', 'Folk', 'Lo-fi', 'Hip-hop', 'R&B', 'Jazz', 'Electronic', 'Rock',
   'Pop', 'Soul', 'Funk', 'Blues', 'Country', 'Metal', 'Punk', 'Classical', 'Ambient', 'Reggae',
-  'Other',
+  OTHER,
 ] as const
 
 export type Genre = (typeof GENRES)[number]
@@ -103,7 +103,7 @@ export type Genre = (typeof GENRES)[number]
 export const MOODS = [
   'Mellow', 'Dreamy', 'Upbeat', 'Dark', 'Driving',
   'Melancholy', 'Romantic', 'Epic', 'Playful', 'Tense', 'Hopeful', 'Aggressive',
-  'Other',
+  OTHER,
 ] as const
 
 export type Mood = (typeof MOODS)[number]

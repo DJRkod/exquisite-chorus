@@ -30,9 +30,7 @@ export interface ProjectFields {
   moods?: string[]
   /** Typed mood, only when the moods include 'Other'. */
   moodNote?: string
-  /** Legacy single genre, from before genres became a list. Read, never written. */
   genre?: string
-  /** Legacy single mood, from before moods became a list. Read, never written. */
   mood?: string
   /** Skills the project is asking for; drives the skills-matched feed. */
   needs: Skill[]

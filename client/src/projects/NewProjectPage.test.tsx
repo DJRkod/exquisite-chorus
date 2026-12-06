@@ -51,7 +51,6 @@ function page(routes: Routes = {}, at = '/projects/new') {
   })
 }
 
-/** A genre or mood checkbox; both lists have an Other. */
 const tag = (list: 'Genres' | 'Moods', name: string) =>
   within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
 
