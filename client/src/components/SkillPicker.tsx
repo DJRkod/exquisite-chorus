@@ -1,10 +1,12 @@
 // Checkboxes for the shared skill vocabulary, in the vocabulary's display
 // groups. Used for "What do you play?" at sign-up
-// and "What does it need?" when starting a project.
-import type { Skill } from '@exquisite-chorus/shared'
-import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+// and "What does it need?" when starting a project. When the caller collects
+// descriptions, each ticked Other entry gets a description box below its group.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
 import { SkillIcon } from './Icon.tsx'
+import NoteInput from './NoteInput.tsx'
 import './skillPicker.css'
 
 interface Props {
@@ -16,9 +18,14 @@ interface Props {
   onChange: (skills: Skill[]) => void
   /** Shown under the choices and announced to screen readers. */
   error?: string | null
+  /** Typed descriptions of ticked Other entries; omit both to collect none. */
+  notes?: SkillNotes
+  onNotesChange?: (notes: SkillNotes) => void
 }
 
-export default function SkillPicker({ id, legend, hint, value, onChange, error }: Props) {
+const isOther = (skill: Skill) => OTHER_SKILLS.includes(skill)
+
+export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange }: Props) {
   const chosen = new Set<Skill>(value)
 
   function toggle(skill: Skill) {
@@ -27,6 +34,15 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error }
     else next.add(skill)
     // Keep picker order so the request body is stable.
     onChange(SKILLS.filter((s) => next.has(s)))
+    // An unticked entry loses its description, so a re-tick starts empty.
+    if (!next.has(skill) && notes && skill in notes) {
+      const { [skill]: _dropped, ...rest } = notes
+      onNotesChange?.(rest)
+    }
+  }
+
+  function describe(skill: Skill, text: string) {
+    onNotesChange?.({ ...notes, [skill]: text })
   }
 
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
@@ -55,6 +71,18 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error }
               </label>
             ))}
           </div>
+          {onNotesChange &&
+            (SKILL_CATEGORIES[category] as readonly Skill[])
+              .filter((skill) => isOther(skill) && chosen.has(skill))
+              .map((skill) => (
+                <NoteInput
+                  key={skill}
+                  id={`${id}-note-${SKILLS.indexOf(skill)}`}
+                  entry={skill}
+                  value={notes?.[skill] ?? ''}
+                  onChange={(text) => describe(skill, text)}
+                />
+              ))}
         </div>
       ))}
       {error && (

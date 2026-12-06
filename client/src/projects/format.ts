@@ -1,4 +1,4 @@
-import type { ProjectDto } from '@exquisite-chorus/shared'
+import type { ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
 import type { VersionNode } from './types.ts'
 
 const HOUR = 3_600_000
@@ -33,6 +33,13 @@ export function formatDuration(ms: number | null | undefined): string | null {
 export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
   if (!note) return name
   return form === 'chip' ? `${name} · ${note}` : `${name} (${note})`
+}
+
+/** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
+export function filledNotes(notes: SkillNotes): SkillNotes {
+  return Object.fromEntries(
+    Object.entries(notes).flatMap(([entry, text]) => (text?.trim() ? [[entry, text.trim()]] : [])),
+  ) as SkillNotes
 }
 
 /** BPM, key, genre and mood, with a custom genre or mood in place of "Other". */

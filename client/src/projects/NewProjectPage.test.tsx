@@ -152,6 +152,53 @@ describe('Start a project', () => {
     expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1' })
   })
 
+  it('describes a custom genre, mood and need, shows them in the review, and sends them', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Wall of Sound')
+    expect(screen.queryByRole('textbox', { name: 'Describe genre' })).toBeNull()
+    await user.selectOptions(screen.getByLabelText('Genre'), 'Other')
+    await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
+    await user.selectOptions(screen.getByLabelText('Mood'), 'Other')
+    await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByText('Shoegaze')).toBeInTheDocument()
+    expect(screen.getByText('Other Woodwinds · oboe')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({
+      title: 'Wall of Sound',
+      needs: ['Other Woodwinds'],
+      needNotes: { 'Other Woodwinds': 'oboe' },
+      recordingId: 'rec1',
+      genre: 'Other',
+      genreNote: 'Shoegaze',
+      mood: 'Other',
+    })
+  })
+
+  it('drops a genre description when the genre changes away from Other', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.selectOptions(screen.getByLabelText('Genre'), 'Other')
+    await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
+    await user.selectOptions(screen.getByLabelText('Genre'), 'Rock')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1', genre: 'Rock' })
+  })
+
   it('needs an audio file before continuing', async () => {
     const { fetch } = page()
     const user = userEvent.setup({ applyAccept: false })

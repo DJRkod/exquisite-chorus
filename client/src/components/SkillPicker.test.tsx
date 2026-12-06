@@ -1,6 +1,8 @@
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import SkillPicker from './SkillPicker.tsx'
 
@@ -39,4 +41,43 @@ it('reports choices in picker order', async () => {
   rerender(<SkillPicker id="t" legend="Your skills" value={onChange.mock.lastCall![0]} onChange={onChange} />)
   await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
   expect(onChange).toHaveBeenLastCalledWith(['Vocals', 'Saxophone'])
+})
+
+function NotesHarness({ initial = [], initialNotes = {} }: { initial?: Skill[]; initialNotes?: SkillNotes }) {
+  const [value, setValue] = useState<Skill[]>(initial)
+  const [notes, setNotes] = useState<SkillNotes>(initialNotes)
+  return (
+    <>
+      <SkillPicker id="t" legend="Your skills" value={value} onChange={setValue} notes={notes} onNotesChange={setNotes} />
+      <output data-testid="notes">{JSON.stringify(notes)}</output>
+    </>
+  )
+}
+
+it('reveals a description box under its group when an Other entry is ticked, without moving focus', async () => {
+  render(<NotesHarness />)
+  const user = userEvent.setup()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  const box = screen.getByRole('checkbox', { name: 'Other Strings' })
+  await user.click(box)
+  expect(box).toHaveFocus()
+  const strings = screen.getByRole('group', { name: 'Strings' })
+  await user.type(within(strings).getByRole('textbox', { name: 'Describe Other Strings' }), 'cello')
+  expect(screen.getByTestId('notes')).toHaveTextContent('{"Other Strings":"cello"}')
+})
+
+it('discards the description when its entry is unticked, so a re-tick starts empty', async () => {
+  render(<NotesHarness initial={['Other Strings']} initialNotes={{ 'Other Strings': 'cello' }} />)
+  const user = userEvent.setup()
+  expect(screen.getByRole('textbox', { name: 'Describe Other Strings' })).toHaveValue('cello')
+  await user.click(screen.getByRole('checkbox', { name: 'Other Strings' }))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByTestId('notes')).toHaveTextContent('{}')
+  await user.click(screen.getByRole('checkbox', { name: 'Other Strings' }))
+  expect(screen.getByRole('textbox', { name: 'Describe Other Strings' })).toHaveValue('')
+})
+
+it('shows no description boxes when the caller does not collect descriptions', async () => {
+  render(<SkillPicker id="t" legend="Your skills" value={['Other Strings']} onChange={() => {}} />)
+  expect(screen.queryByRole('textbox')).toBeNull()
 })
