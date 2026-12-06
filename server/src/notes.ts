@@ -10,7 +10,6 @@ import { HttpError, isRecord } from './http.js'
 /** The stored shape: a Mongoose Map on a document, a plain object from `.lean()`. */
 export type StoredNotes = Map<string, string> | Record<string, string> | null | undefined
 
-/** The trimmed description, '' when nothing in it is visible. */
 function noteText(raw: unknown, label: string): string {
   const text = typeof raw === 'string' ? visibleText(raw) : ''
   if (typeof raw !== 'string' || charCount(text) > SKILL_NOTE_MAX) {

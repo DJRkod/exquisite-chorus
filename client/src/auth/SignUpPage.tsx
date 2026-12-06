@@ -55,7 +55,6 @@ export default function SignUpPage() {
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // A name of only spaces or zero-width characters passes `required`.
     if (!visibleText(displayName)) {
       setNameError(NAME_REQUIRED)
       return

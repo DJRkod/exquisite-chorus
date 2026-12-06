@@ -22,7 +22,6 @@ export default function NoteInput({ id, entry, value, onChange }: Props) {
         type="text"
         value={value}
         aria-describedby={`${id}-hint`}
-        // Not maxLength, which counts UTF-16 units: an emoji is one character here.
         onChange={(event) => onChange(clipText(event.target.value, SKILL_NOTE_MAX))}
       />
       <span id={`${id}-hint`} className="hint">

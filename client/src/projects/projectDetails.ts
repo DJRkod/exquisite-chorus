@@ -73,7 +73,7 @@ export function musicalKey(d: ProjectDetails): string | null {
   return d.keyNote ? `${d.keyNote} ${d.keyMode}` : null
 }
 
-/** The typed Other description, trimmed; empty unless the tags include Other and it shows something. */
+/** The typed Other description, trimmed; empty unless the tags include Other. */
 export function otherNote(tags: readonly string[], note: string): string {
   return tags.includes(OTHER) ? visibleText(note) : ''
 }

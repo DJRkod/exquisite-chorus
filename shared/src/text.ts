@@ -40,6 +40,8 @@ export function charCount(text: string): number {
 
 /** The first `max` characters, never splitting one. */
 export function clipText(text: string, max: number): string {
+  // A string never has more characters than UTF-16 units, so short text needs no segmenting.
+  if (text.length <= max) return text
   const parts = characters(text)
   return parts.length <= max ? text : parts.slice(0, max).join('')
 }

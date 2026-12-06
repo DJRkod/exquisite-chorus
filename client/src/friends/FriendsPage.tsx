@@ -94,8 +94,9 @@ export default function FriendsPage() {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (searching || !visibleText(query)) return
-    void runSearch(visibleText(query))
+    const text = visibleText(query)
+    if (searching || !text) return
+    void runSearch(text)
   }
 
   async function runSearch(text: string) {

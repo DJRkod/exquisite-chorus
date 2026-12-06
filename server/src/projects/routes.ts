@@ -25,7 +25,6 @@ import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
 
 const LIST_LIMIT = 50
-/** Another version took the next number first; the client offers to send again. */
 export const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'
 
 /** Trimmed text, '' when nothing in it is visible, or undefined when not sent. */
@@ -488,7 +487,6 @@ export function projectsRouter(): Router {
       try {
         await contribution.save()
       } catch (err) {
-        // The unique project/version index: another version took this number.
         if (isRecord(err) && err.code === 11000) throw new HttpError(409, SENT_AT_SAME_MOMENT)
         throw err
       }
