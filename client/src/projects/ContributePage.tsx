@@ -19,6 +19,7 @@ import SkillPicker from '../components/SkillPicker.tsx'
 import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
 import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
@@ -234,14 +235,14 @@ export default function ContributePage() {
     }
     setFileNotice(null)
     setPreparing(true)
-    const durationMs = await measureDuration(file)
+    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
     if (!mounted.current) return
     setPreparing(false)
     // A new file needs a new upload.
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
     setSend({ phase: 'idle' })
-    setMix({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+    setMix({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
   }
 
   function handleTry(event: ChangeEvent<HTMLInputElement>) {

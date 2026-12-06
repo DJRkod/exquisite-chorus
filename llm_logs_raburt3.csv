@@ -363116,3 +363116,521 @@ Received: ""A record with that value already exists""
 256:    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })"
 "799f731b-8797-44f1-9114-6026ec60c243:0","2026-12-06T22:11:23.207Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client\"" && npx vitest run src/recordings/upload.test.ts src/projects/ContributePage.test.tsx 2>&1 | grep -E \""✓|✗|×|FAIL|Tests|passed|failed\"" | head -20""}"
 "eb02adb9-0473-43ef-ae23-65ff009f6938:0","2026-12-06T22:11:23.948Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('src/projects/routes.ts',[\n(\""const LIST_LIMIT = 50\\n\"",\""\""\""const LIST_LIMIT = 50\n/** Another version took the next number first; the client offers to send again. */\nexport const SENT_AT_SAME_MOMENT = 'Someone sent a version at the same moment. Send again to add yours.'\n\""\""\""),\n(\""\""\""      await contribution.save()\n      saved = true\""\""\"",\""\""\""      try {\n        await contribution.save()\n      } catch (err) {\n        // The unique project/version index: another version took this number.\n        if (isRecord(err) && err.code === 11000) throw new HttpError(409, SENT_AT_SAME_MOMENT)\n        throw err\n      }\n      saved = true\""\""\""),\n(\""\""\""      if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')\""\""\"",\""\""\""      if (updated.modifiedCount !== 1) {\n        const closed = !(await Project.exists({ _id: id, status: 'open' }))\n        throw new HttpError(409, closed ? 'This project is closed' : SENT_AT_SAME_MOMENT)\n      }\""\""\""),\n])\nEOF\nnpx vitest run test/inputEdgeCases.test.ts 2>&1 | grep -E \""Tests \""""}"
+"96e9032a-2389-4eb7-9f7c-18b3901e9d1c:0","2026-12-06T22:11:27.354Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  10 passed (10)"
+"53501455-de72-4a21-9477-cdc3f6609482:0","2026-12-06T22:11:30.915Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && sed -n 1,12p src/friends/routes.ts; sed -n 64,80p src/friends/routes.ts""}"
+"fab8eba9-de13-480a-8f73-d0ae9905bf0b:0","2026-12-06T22:11:31.043Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Friends are one-way bookmarks, not mutual requests. All routes need a session.
+import type { MusicianDto, Skill } from '@exquisite-chorus/shared'
+import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'
+import { Router } from 'express'
+import { Types } from 'mongoose'
+import { requireAuth } from '../auth/guards.js'
+import { DISPLAY_NAME_MAX, User } from '../auth/user.model.js'
+import { HttpError, respond } from '../http.js'
+import { plainNotes, type StoredNotes } from '../notes.js'
+
+function musician(user: { _id: unknown; displayName: string; skills?: Skill[]; skillNotes?: StoredNotes }): MusicianDto {
+  return { id: String(user._id), displayName: user.displayName, skills: user.skills ?? [], skillNotes: plainNotes(user.skillNotes) }
+}
+
+export function friendsRouter(): Router {
+  const router = Router()
+
+  router.get('/users', requireAuth, async (req, res) => {
+    const raw = req.query.search
+    if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > DISPLAY_NAME_MAX) {
+      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)
+    }
+    const users = await User.find({
+      _id: { $ne: req.user!._id },
+      displayName: { $regex: searchPattern(raw.trim()), $options: 'i' },
+    }).select('displayName skills skillNotes').sort({ displayName: 1, _id: 1 }).limit(MUSICIAN_SEARCH_LIMIT).lean()
+    respond<MusicianDto[]>(res, 200, 'OK', users.map(musician))
+  })"
+"1b6c9ad5-1970-434c-92f6-ed784804d188:0","2026-12-06T22:11:31.570Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-sonnet-5-5","assistant","subagent_response","An ALAC file now uploads with `audio/mp4;codecs=alac` (or `audio/x-m4a;codecs=alac`) from both the Contribute and New Project pages. The focused tests and the typecheck pass.
+
+**(a) Files changed**
+- New: `client/src/recordings/uploadType.ts` and `client/src/recordings/uploadType.test.ts`.
+- Edited: `client/src/projects/ContributePage.tsx`, `client/src/projects/NewProjectPage.tsx` and `client/src/projects/ContributePage.test.tsx`.
+- Under `client/src/projects/`, only the two page files and `ContributePage.test.tsx` changed. In `client/src/recordings/`, `uploadType.ts` and its test are new. Nothing else in the worktree was touched.
+
+**How it works**
+- `uploadType(blob)` returns `blob.type` unchanged unless the base type is in `MP4_AUDIO_TYPES`. The check is case-insensitive.
+- For MP4 types it reads each top-level box header with `Blob.slice`. It handles 64-bit sizes and skips `mdat` and other boxes by size. Only the `moov` box is read, with a 32 MB cap.
+- It then walks `trak`, `mdia`, `minf`, `stbl`, `stsd` and checks the first sample entry. Any parse failure or missing box falls back to `blob.type` without throwing.
+- Both `handlePick` functions now run it alongside `measureDuration` with `Promise.all`. The `mounted.current` check still comes after the await. Recorded takes and `handleTry` are untouched.
+
+**(b) Evidence**
+- **Tests written first:** `uploadType.test.ts` has 7 tests built from hand-made byte arrays. They covered `alac`, `mp4a`, `x-m4a`, `moov` after a large `mdat`, a 64-bit box size, truncated or malformed files, and flac/wav returned unread.
+- **Red run:** before the helper existed, the run failed because the module could not be resolved.
+- **Skipped `mdat`:** the large-`mdat` test spies on `Blob.prototype.slice` and asserts no slice overlaps the 5000-byte `mdat` body.
+- **No reads for other types:** flac and wav are asserted to make no slice calls.
+- **Contribute page:** I added a test in `ContributePage.test.tsx` that picks an ALAC `.m4a`, sends the mix, and checks `POST /api/recordings` carries `audio/mp4;codecs=alac`.
+- **Results:** `npx vitest run` on `uploadType.test.ts`, `ContributePage.test.tsx` and `NewProjectPage.test.tsx` gave 3 files and 93 tests passing. `npx tsc --noEmit -p .` printed nothing.
+
+**(c) Deviations and things not built**
+- My first draft read 16 bytes at each box start, which pulled 8 `mdat` body bytes into the read. I changed it to read an 8-byte header, with a second 8-byte read only for a 64-bit size.
+- `File` lowercases its type in jsdom, so my first mixed-case test expected the wrong string. I rewrote it to use the `x-m4a` type. Case-insensitive matching is in the code but not tested separately.
+- It only checks the first `trak` that has a complete `stsd`. It does not scan later tracks, to keep it simple.
+- I did not add a New Project page test, because it shares the same helper. Say if you want one.
+- `git diff --stat` also shows `llm_logs_raburt3.csv` as changed. That was already modified before I started, and I didn't touch it."
+"ea62b750-4051-4d21-94e4-c215c23685ac:0","2026-12-06T22:11:33.768Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," ❯ src/recordings/upload.test.ts (16 tests | 1 failed) 20ms
+     × refuses an audio-typed file whose contents are not audio 3ms
+ ❯ src/projects/ContributePage.test.tsx (41 tests | 1 failed) 6971ms
+     × refuses a text file renamed .wav before uploading 1083ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/projects/ContributePage.test.tsx > Contribute > refuses a text file renamed .wav before uploading
+ FAIL  src/recordings/upload.test.ts > checkAudioFile > refuses an audio-typed file whose contents are not audio
+ Test Files  2 failed (2)
+      Tests  2 failed | 55 passed (57)"
+"885a8522-f77e-4428-8db9-b22c61aeeffa:0","2026-12-06T22:11:34.449Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red as expected. Implement."
+"110d9a49-fa15-4f9f-909d-12a1cab891fc:0","2026-12-06T22:11:34.478Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Also applying it to the friend search (a display-name max), for consistency with sign-up."
+"ec3610b8-a82c-47ed-b5d0-47e99fd46c2f:0","2026-12-06T22:11:38.457Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.ts"", ""old_string"": ""/** A message to show, or null when the file may be uploaded. */\nexport function checkAudioFile(file: { type: string; size: number }): string | null {\n  if (!file.type.startsWith('audio/')) return NOT_AUDIO\n  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE\n  if (file.size < 1) return EMPTY_FILE\n  return null\n}"", ""new_string"": ""/**\n * A message to show, or null when the file may be uploaded. The contents are\n * checked too, so a text file renamed `.wav` is refused; the server checks\n * the stored file the same way.\n */\nexport async function checkAudioFile(file: Blob): Promise<string | null> {\n  if (!file.type.startsWith('audio/')) return NOT_AUDIO\n  if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE\n  if (file.size < 1) return EMPTY_FILE\n  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())\n  if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO\n  return null\n}""}"
+"43c91639-a2c3-4983-99a4-48422e3c292b:0","2026-12-06T22:11:38.485Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.ts has been updated successfully."
+"d1a5ed6c-5e0f-40b7-9dda-441639030eaf:0","2026-12-06T22:11:40.706Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-harden\\client\\src\\recordings\\upload.ts"", ""old_string"": ""import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'"", ""new_string"": ""import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'\nimport { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'""}"
+"011ae699-4c4c-48ee-b55f-5ddeddea7200:0","2026-12-06T22:11:40.728Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-harden\client\src\recordings\upload.ts has been updated successfully."
+"ecd405c5-67a3-4b00-9c31-6acbfddccfab:0","2026-12-06T22:11:42.041Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/server\"" && python - <<'EOF'\ndef edit(p, pairs):\n    s=open(p,encoding='utf-8').read()\n    for a,b in pairs:\n        assert s.count(a)==1,(p,a,s.count(a))\n        s=s.replace(a,b)\n    open(p,'w',encoding='utf-8',newline='\\n').write(s)\nedit('src/friends/routes.ts',[\n(\""import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'\\n\"",\""import { MUSICIAN_SEARCH_LIMIT } from '@exquisite-chorus/shared/friends'\\nimport { charCount, visibleText } from '@exquisite-chorus/shared/text'\\n\""),\n(\""\""\""    const raw = req.query.search\n    if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > DISPLAY_NAME_MAX) {\n      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)\n    }\""\""\"",\""\""\""    const raw = req.query.search\n    const search = typeof raw === 'string' ? visibleText(raw) : ''\n    if (!search || charCount(search) > DISPLAY_NAME_MAX) {\n      throw new HttpError(400, `Enter a name of 1 to ${DISPLAY_NAME_MAX} characters`)\n    }\""\""\""),\n(\""displayName: { $regex: searchPattern(raw.trim()), $options: 'i' },\"",\""displayName: { $regex: searchPattern(search), $options: 'i' },\""),\n])\nedit('test/inputEdgeCases.test.ts',[\n(\""\""\""    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()\n\""\""\"",\""\""\""    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()\n    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Other Strings'], needNotes: { 'Other Strings': 'x'.repeat(41) } })).rejects.toThrow()\n\""\""\""),\n(\""\""\""describe('project title and description', () => {\""\""\"",\""\""\""describe('musician search', () => {\n  it('counts an emoji as one character and refuses a search with nothing visible', async () => {\n    const { agent } = await signedIn()\n    await agent.get('/api/users').query({ search: FAMILY.repeat(50) }).expect(200)\n    await agent.get('/api/users').query({ search: FAMILY.repeat(51) }).expect(400)\n    await agent.get('/api/users').query({ search: ZWSP }).expect(400)\n  })\n})\n\ndescribe('project title and description', () => {\""\""\""),\n])\nEOF\nnpx vitest run 2>&1 | grep -E \""×|FAIL|Test Files|Tests \"" | head -30""}"
+"70914746-7241-4700-ba01-f7362e28ea57:0","2026-12-06T22:11:42.765Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden/client/src/projects\"" && sed -i 's/    const problem = checkAudioFile(file)/    const problem = await checkAudioFile(file)/' ContributePage.tsx NewProjectPage.tsx && grep -n \""checkAudioFile(file)\"" ContributePage.tsx NewProjectPage.tsx && cd ../.. && npx vitest run 2>&1 | grep -E \""×|FAIL|Tests |Test Files\"" | head -20""}"
+"be80a8b5-1cfb-43c9-a4d9-6dc096204ced:0","2026-12-06T22:11:42.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/NewProjectPage.tsx
+MM llm_logs_raburt3.csv
+ M server/src/projects/routes.ts
+ M shared/src/exquisite.ts
+?? client/src/recordings/uploadType.test.ts
+?? client/src/recordings/uploadType.ts
+?? server/test/exquisiteBadge.test.ts
+ 4 files changed, 2753 insertions(+), 6 deletions(-)
+ create mode 100644 server/test/exquisiteBadge.test.ts"
+"a6140094-963f-4495-ba9f-96975629e97b:0","2026-12-06T22:11:44.871Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; cat client/src/recordings/uploadType.ts; git diff client/src/projects/""}"
+"b7ef993d-b9d0-4639-a5eb-2f7cad2a0792:0","2026-12-06T22:11:45.617Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { MP4_AUDIO_TYPES } from '@exquisite-chorus/shared/exquisite'
+
+/** The largest moov box read; real ones are far smaller. */
+const MAX_MOOV_BYTES = 32 * 1024 * 1024
+
+const decoder = new TextDecoder('latin1')
+
+async function read(blob: Blob, start: number, end: number): Promise<DataView> {
+  return new DataView(await blob.slice(start, end).arrayBuffer())
+}
+
+const fourcc = (view: DataView, at: number) => decoder.decode(new Uint8Array(view.buffer, view.byteOffset + at, 4))
+
+/** The body range of the first child box of this type inside [start, end), or null. */
+function child(view: DataView, start: number, end: number, type: string): [number, number] | null {
+  let at = start
+  while (at + 8 <= end) {
+    const size = view.getUint32(at)
+    if (size < 8 || at + size > end) return null
+    if (fourcc(view, at + 4) === type) return [at + 8, at + size]
+    at += size
+  }
+  return null
+}
+
+/** The first sample entry type in the moov box, found through trak/mdia/minf/stbl/stsd. */
+function firstSampleEntry(moov: DataView): string | null {
+  let range: [number, number] | null = [8, moov.byteLength]
+  let from = 8
+  for (const type of ['trak', 'mdia', 'minf', 'stbl', 'stsd']) {
+    range = child(moov, from, range[1], type)
+    if (!range) return null
+    from = range[0]
+  }
+  // stsd body: version and flags, entry count, then the first entry's size and type.
+  return range[0] + 16 <= range[1] ? fourcc(moov, range[0] + 12) : null
+}
+
+/** Reads the top-level boxes by header only, returning the moov box's bytes. */
+async function readMoov(blob: Blob): Promise<DataView | null> {
+  let at = 0
+  while (at + 8 <= blob.size) {
+    const header = await read(blob, at, at + 8)
+    let size = header.getUint32(0)
+    if (size === 1) {
+      if (at + 16 > blob.size) return null
+      const large = await read(blob, at + 8, at + 16)
+      size = large.getUint32(0) * 2 ** 32 + large.getUint32(4)
+    } else if (size === 0) {
+      size = blob.size - at
+    }
+    if (size < 8 || at + size > blob.size) return null
+    if (fourcc(header, 4) === 'moov') {
+      return size <= MAX_MOOV_BYTES ? read(blob, at, at + size) : null
+    }
+    at += size
+  }
+  return null
+}
+
+/**
+ * The content type to upload a picked file with. ALAC and AAC share the MP4
+ * types, so an MP4 file whose first sample entry is alac is declared as
+ * `;codecs=alac`. Anything unreadable keeps the file's own type.
+ */
+export async function uploadType(blob: Blob): Promise<string> {
+  const base = blob.type.split(';')[0].trim().toLowerCase()
+  if (!MP4_AUDIO_TYPES.includes(base)) return blob.type
+  try {
+    const moov = await readMoov(blob)
+    if (moov && firstSampleEntry(moov) === 'alac') return `${blob.type};codecs=alac`
+  } catch {
+    // Not a readable MP4: keep the declared type.
+  }
+  return blob.type
+}
+diff --git a/client/src/projects/ContributePage.test.tsx b/client/src/projects/ContributePage.test.tsx
+index ce873ff..e8e91d1 100644
+--- a/client/src/projects/ContributePage.test.tsx
++++ b/client/src/projects/ContributePage.test.tsx
+@@ -239,6 +239,23 @@ describe('Contribute', () => {
+     expect(screen.getByRole('link', { name: 'Find another project' })).toHaveAttribute('href', '/')
+   })
+ 
++  it('declares ALAC in the content type when the picked MP4 file holds ALAC', async () => {
++    const { fetch } = page()
++    const user = userEvent.setup()
++    const box = (type: string, ...body: number[][]) => {
++      const bytes = body.flat()
++      return [0, 0, 0, 8 + bytes.length, ...[...type].map((c) => c.charCodeAt(0)), ...bytes]
++    }
++    const stsd = box('stsd', [0, 0, 0, 0, 0, 0, 0, 1], box('alac', new Array(28).fill(0)))
++    const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
++    await pickMix(user, new File([new Uint8Array(moov)], 'lossless.m4a', { type: 'audio/mp4' }))
++    await screen.findByText(/lossless\.m4a/)
++    await user.click(send())
++
++    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
++    expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })
++  })
++
+   it('leaves the note out when it is blank, and opens the new version from the confirmation', async () => {
+     const { fetch } = page()
+     const user = userEvent.setup()
+diff --git a/client/src/projects/ContributePage.tsx b/client/src/projects/ContributePage.tsx
+index 3fb75d8..9db77c3 100644
+--- a/client/src/projects/ContributePage.tsx
++++ b/client/src/projects/ContributePage.tsx
+@@ -19,6 +19,7 @@ import SkillPicker from '../components/SkillPicker.tsx'
+ import type { MixTrack } from '../recordings/mixer.ts'
+ import type { Take } from '../recordings/recorder.ts'
+ import { checkAudioFile, measureDuration, SaveError, saveTake, SESSION_EXPIRED, type SaveFrom } from '../recordings/upload.ts'
++import { uploadType } from '../recordings/uploadType.ts'
+ import { filledNotes, firstName
+[... truncated, 7403 characters total]"
+"c81ca94f-bdc6-4369-81d0-9e576ed407be:0","2026-12-06T22:11:51.189Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; grep -n \""contentType\\|audio/\"" server/src/recordings/routes.ts | head -20; grep -n \""type\\b\\|audio/\"" client/src/recordings/upload.ts | grep -in \""check\\|startsWith\\|audio\"" | head""}"
+"ffdc0b3e-b2d2-45c9-bcf8-40a141500de8:0","2026-12-06T22:11:51.487Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","30:  return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
+38:  const contentType = field(body, 'contentType')
+40:  if (!isAudioType(contentType)) {
+41:    throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)
+47:  return { contentType, size, ...(name === undefined ? {} : { name }) }
+76:  return isValidSize(info.size) && isAudioType(info.contentType)
+121:      contentType: input.contentType,
+124:    const { url, fields } = await storage.presignUpload({ key: pendingKey, contentType: input.contentType })
+138:    const key = `audio/${String(owner)}/${pendingKey.split('/').pop()}`
+180:        contentType: info.contentType,
+3:27:export function checkAudioFile(file: { type: string; size: number }): string | null {
+4:28:  if (!file.type.startsWith('audio/')) return NOT_AUDIO"
+"190790d0-531c-4fc7-8b0d-bb62cc8bfd5c:0","2026-12-06T22:11:53.802Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge/client\""; npx vitest run src/recordings src/projects/ContributePage.test.tsx src/projects/NewProjectPage.test.tsx 2>&1 | grep -E \""×|Tests|Test Files\""; npx tsc --noEmit -p . && echo ok""}"
+"34b05865-ed1d-41f8-b22f-9b12b9274938:0","2026-12-06T22:11:53.955Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  15 passed (15)
+      Tests  358 passed (358)"
+"eed77537-9bf1-4ff8-be0a-6698fa3c501f:0","2026-12-06T22:11:56.550Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Server suite green (358). Typecheck and lint before committing this unit."
+"dfe6c99a-251b-4c6a-b18f-eabeb4b34575:0","2026-12-06T22:11:57.700Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && npm run typecheck 2>&1 | grep -E \""error|ERR\"" | head; npx oxlint 2>&1 | tail -3""}"
+"8c6468f0-928c-4a15-a8d5-4a9e02832964:0","2026-12-06T22:12:05.426Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"2b18198d-aac6-43bb-844b-d1d9522be193:0","2026-12-06T22:12:07.864Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && npm run typecheck 2>&1 | tail -5; npm run lint 2>&1 | tail -3; git log --format='%s%n%b' -5 | head -30; ls .husky .githooks 2>/dev/null; git config core.hooksPath""}"
+"68b06981-658d-4215-992f-fc7398fe3089:0","2026-12-06T22:12:15.023Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","> @exquisite-chorus/[redacted-email] typecheck
+> tsc --noEmit -p .
+
+> [redacted-email] lint
+> oxlint
+
+Merge pull request #63 from DJRkod/chore/remove-proxy-diagnostic
+fix: trust Render's three proxy hops and remove the proxy diagnostic
+fix: trust Render's three proxy hops and remove the proxy diagnostic
+Login and signup rate limits counted requests by a rotating Render/Cloudflare
+proxy address, because production trusted one proxy hop and requests pass
+three. Measured on production with the temporary diagnostic: only three hops
+gives a visitor address that is stable across requests and that a made-up
+X-Forwarded-For cannot change. TRUST_PROXY=3 is now set on Render and
+verified (one rate-limit key per visitor, counting down, spoofing ignored).
+
+This makes 3 the production default everywhere it was 1 (the config
+fallback, the Render deploy helper and its test, and the setup guide), so a
+later deploy can't quietly put it back, and removes GET /api/debug/proxy.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/[redacted]
+
+Merge pull request #62 from DJRkod/feat/branch-needs
+feat: give each version its own needs, controlled by its author
+Merge main into feat/branch-needs
+Resolved against the privacy (#59), sign-up/accessibility (#58), owner
+tools (#60) and New Project (#61) changes now on main:
+- Contributions: this branch's per-version needs replace #59's interim
+  ""ignore needs"" fix (routes, shared request type, API docs, and the
+  collaboration/notes/projects tests that described the interim rule). The
+  needs read in parseContribution, dropped by the automatic merge, is back.
+- Demo audio script: Kai's version 2 states its own needs again, replacing
+  #59's owner PATCH, which this branch refuses.
+- ProjectPage: both sides' imports and handlers kept, so the header has
+  #60's Edit project and Close/Reopen next to this branch's combined needs,
+.githooks:
+pre-commit*
+.githooks"
+"8cd3cb3c-41d8-4ece-88fa-c65a13746bb6:0","2026-12-06T22:12:15.606Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Commit the server unit."
+"0368e1b7-46d9-4826-a8b6-890d37d25490:0","2026-12-06T22:12:20.997Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges\"" && cat > ../ec-msg1.txt <<'EOF'\nfix(server): count characters as people see them and treat invisible text as empty\n\nTitles, display names, descriptions, contribution notes, Other descriptions\nand the musician search now share one rule from @exquisite-chorus/shared/text:\nan emoji counts as one character, and text with nothing visible (only spaces,\nzero-width or other format characters) is empty. A title of only U+200B is\nrefused; a description or note of only invisible characters is stored as\nnone. The Mongoose schemas use the same count instead of minlength/maxlength,\nwhich counted UTF-16 units and refused emoji text the routes accepted.\n\nA version that loses the race for the next version number now gets 409\n\""Someone sent a version at the same moment. Send again to add yours.\"" instead\nof the generic duplicate-key reply, and its recording is released so a resend\nneeds no new upload.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""shared/package.json shared/src/text.ts server/src/text.ts server/src/notes.ts server/src/auth/routes.ts server/src/auth/user.model.ts server/src/friends/routes.ts server/src/models/project.model.ts server/src/models/contribution.model.ts server/src/projects/routes.ts server/test/text.test.ts server/test/inputEdgeCases.test.ts\""\ngit add $F && git commit -F ../ec-msg1.txt -- $F 2>&1 | tail -5; git status --short""}"
+"2e9a57cc-dcb7-42a7-b8c1-7a4bcd611d9c:0","2026-12-06T22:12:36.328Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ContributePage.tsx:230:    const problem = await checkAudioFile(file)
+NewProjectPage.tsx:249:    const problem = await checkAudioFile(file)
+ Test Files  31 passed (31)
+      Tests  517 passed (517)"
+"a62e7d19-9bdd-47cf-b81b-51e16fc5e081:0","2026-12-06T22:12:42.202Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-harden\"" && npm run typecheck -w client 2>&1 | tail -3 && M=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/msg-harden.txt\"" && cat > \""$M\"" <<'EOF'\nfix(client): refuse a picked file whose contents aren't audio\n\nA text file renamed .wav passed the old type-only check and was published\nas a version nobody could play. Picking it now shows \""That isn't an audio\nfile\"" on New Project and Contribute, before any upload.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/recordings/upload.ts client/src/recordings/upload.test.ts client/src/projects/ContributePage.tsx client/src/projects/NewProjectPage.tsx client/src/projects/ContributePage.test.tsx client/src/projects/NewProjectPage.test.tsx\""; git add $F && git commit -q -F \""$M\"" -- $F && git log --stat -1 --format=%s | tail -9""}"
+"b4d1ab30-817a-401a-8896-d3f37250fa9f:0","2026-12-06T22:12:43.082Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," 13 files changed, 32565 insertions(+), 31 deletions(-)
+ create mode 100644 server/src/text.ts
+ create mode 100644 server/test/inputEdgeCases.test.ts
+ create mode 100644 server/test/text.test.ts
+ create mode 100644 shared/src/text.ts
+MM llm_logs_raburt3.csv"
+"fdbf073e-7cdd-44d5-8e03-6175c9bec695:0","2026-12-06T22:12:47.060Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  6 passed (6)
+      Tests  132 passed (132)
+ok"
+"26ef1f2d-53b8-41c1-bf0d-7333009474b6:0","2026-12-06T22:12:47.828Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Server unit committed (the hook staged the log as expected). Now the client."
+"07377049-b14a-40cd-bf94-e51884dca6ba:0","2026-12-06T22:12:49.575Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && sed -n 1,100p auth/SignUpPage.tsx; sed -n 110,160p auth/SignUpPage.tsx; sed -n 85,110p projects/NewProjectPage.tsx; sed -n 35,55p projects/format.ts""}"
+"825df0c3-96a9-45ff-89a7-4816f66ab0b3:0","2026-12-06T22:12:49.777Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Sign-up in two steps, as in the prototype: the account form, then ""What do
+// you play?"". The account is created only after the second step, so the skills
+// travel in the same POST /api/auth/signup request.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ApiError } from '../api/client.ts'
+import SkillPicker from '../components/SkillPicker.tsx'
+import { filledNotes } from '../projects/format.ts'
+import { errorMessage } from './errorMessage.ts'
+import { returnTo, useAuth } from './useAuth.ts'
+
+// Mirrors the server's limits (server/src/auth/routes.ts) so most mistakes are
+// caught before a round trip; the server still decides.
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
+
+type Step = 'account' | 'skills'
+
+export default function SignUpPage() {
+  const { status, signUp } = useAuth()
+  const location = useLocation()
+  const [step, setStep] = useState<Step>('account')
+  const [displayName, setDisplayName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [skills, setSkills] = useState<Skill[]>([])
+  const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
+  const [error, setError] = useState<string | null>(null)
+  // A taken email belongs to step 1, so it is shown (and fixed) there.
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const emailInput = useRef<HTMLInputElement>(null)
+  const firstRender = useRef(true)
+
+  // Move focus to the new step's heading so screen readers announce it, or to
+  // the email field when the step changed because that email is taken.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    if (step === 'account' && emailError) emailInput.current?.focus()
+    else heading.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
+
+  if (status === 'loading') return <p role=""status"">Loading…</p>
+  if (status === 'signedIn') return <Navigate to={returnTo(location.state)} replace />
+
+  function handleContinue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setStep('skills')
+  }
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (skills.length === 0) return
+    setError(null)
+    setSubmitting(true)
+    try {
+      const notes = filledNotes(skillNotes)
+      await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
+    } catch (err) {
+      setSubmitting(false)
+      if (err instanceof ApiError && err.status === 409) {
+        setEmailError(errorMessage(err))
+        setStep('account')
+      } else {
+        setError(errorMessage(err))
+      }
+    }
+  }
+
+  if (step === 'skills') {
+    return (
+      <main className=""auth-page"">
+        <p className=""label"">Step 2 of 2</p>
+        <h1 ref={heading} tabIndex={-1}>
+          What do you play?
+        </h1>
+        <form className=""panel"" onSubmit={handleCreate}>
+          <SkillPicker
+            id=""signup-skills""
+            legend=""Your skills""
+            hint=""Pick everything you could add to someone’s track. Your feed shows projects that need these.""
+            value={skills}
+            onChange={setSkills}
+            notes={skillNotes}
+            onNotesChange={setSkillNotes}
+          />
+          <p className=""hint"" role=""status"">
+            {skills.length ? `${skills.length} selected` : 'Pick at least one'}
+          </p>
+          {error && (
+            <p className=""form-error"" role=""alert"">
+              {error}
+            </p>
+    )
+  }
+
+  return (
+    <main className=""auth-page"">
+      <p className=""label"">Step 1 of 2</p>
+      <h1 ref={heading} tabIndex={-1}>
+        Create an account
+      </h1>
+      <form className=""panel"" onSubmit={handleContinue}>
+        <label htmlFor=""signup-name"">Display name</label>
+        <input
+          id=""signup-name""
+          autoComplete=""nickname""
+          required
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+        />
+        <label htmlFor=""signup-email"">Email</label>
+        <input
+          id=""signup-email""
+          type=""email""
+          autoComplete=""email""
+          required
+          ref={emailInput}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? 'signup-email-error' : undefined}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setEmailError(null)
+          }}
+        />
+        {emailError && (
+          <p className=""form-error"">
+            <span id=""signup-email-error"">{emailError}</span>{' '}
+            <Link to=""/signin"" state={location.state}>
+[... truncated, 7402 characters total]"
+"740ad754-5a86-4e6e-87c6-49c4314d8268:0","2026-12-06T22:12:51.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-badge\""; M=../ec-badge-msg.txt; cat > $M <<'EOF'\nfeat(client): declare ALAC when a picked MP4 file holds it\n\nALAC and AAC share the MP4 audio types, so the type a browser reports\ncan't say whether a .m4a is lossless. When the picked file has an MP4\ntype, the Contribute and New project pages now read its sample\ndescription by box headers (never the audio data) and upload with\n`;codecs=alac` when the codec is ALAC. Other files keep their own type.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/recordings/uploadType.ts client/src/recordings/uploadType.test.ts client/src/projects/ContributePage.tsx client/src/projects/NewProjectPage.tsx client/src/projects/ContributePage.test.tsx\""; git add $F && git commit -F $M -- $F 2>&1 | tail -1""}"
+"cbcebb05-318c-46b2-a79c-9eb1a324dc5c:0","2026-12-06T22:12:54.587Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-edges/client/src\"" && cat components/NoteInput.test.tsx; sed -n 1,60p projects/projectDetails.test.ts; grep -n \""describe\\|it(\"" auth/auth.test.tsx | head -40""}"
+"464df55a-0d5f-4e5b-aa87-fc3fc184af51:0","2026-12-06T22:12:54.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, it } from 'vitest'
+import NoteInput from './NoteInput.tsx'
+
+function Harness() {
+  const [value, setValue] = useState('')
+  return <NoteInput id=""t"" entry=""Other Strings"" value={value} onChange={setValue} />
+}
+
+it('is labelled for its entry and marked optional', () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  expect(box).toHaveAccessibleDescription(/optional/i)
+})
+
+it('stops typing at 40 characters', async () => {
+  render(<Harness />)
+  const box = screen.getByRole('textbox', { name: 'Describe Other Strings' })
+  await userEvent.setup().type(box, 'x'.repeat(45))
+  expect(box).toHaveValue('x'.repeat(40))
+})
+import type { ProjectDto } from '@exquisite-chorus/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  BPM_INVALID,
+  detailsFromProject,
+  EMPTY_PROJECT_DETAILS,
+  TITLE_REQUIRED,
+  updateFromDetails,
+  validateDetails,
+} from './projectDetails.ts'
+
+const PROJECT: ProjectDto = {
+  id: 'p1',
+  ownerId: 'u1',
+  title: 'Porch Song',
+  description: null,
+  bpm: null,
+  musicalKey: null,
+  genres: [],
+  genreNote: null,
+  moods: [],
+  moodNote: null,
+  needs: ['Bass'],
+  needNotes: {},
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+
+const details = (extra: Partial<typeof EMPTY_PROJECT_DETAILS>) => ({ ...EMPTY_PROJECT_DETAILS, title: 'Song', ...extra })
+
+describe('validateDetails', () => {
+  it.each(['', '   '])('asks for a title when it is %j', (title) => {
+    expect(validateDetails(details({ title })).title).toBe(TITLE_REQUIRED)
+  })
+
+  it.each(['19', '401', '92.5'])('refuses BPM %s', (bpm) => {
+    expect(validateDetails(details({ bpm })).bpm).toBe(BPM_INVALID)
+  })
+
+  it.each(['20', '400', ''])('accepts BPM %j', (bpm) => {
+    expect(validateDetails(details({ bpm }))).toEqual({})
+  })
+})
+
+describe('detailsFromProject', () => {
+  it('splits a key on its last space', () => {
+    const d = detailsFromProject({ ...PROJECT, musicalKey: 'C♯ minor' })
+    expect([d.keyNote, d.keyMode]).toEqual(['C♯', 'minor'])
+  })
+
+  it('turns a missing key into no note and major', () => {
+    const d = detailsFromProject(PROJECT)
+    expect([d.keyNote, d.keyMode]).toEqual(['', 'major'])
+  })
+
+  it('turns null fields into empty text', () => {
+    expect(detailsFromProject({ ...PROJECT, bpm: 84, description: null })).toMatchObject({ bpm: '84', description: '' })
+  })
+3:import { describe, expect, it } from 'vitest'
+23:describe('auth flows', () => {
+24:  it('signs up with valid input and lands on the app home with the name shown', async () => {
+45:  it('sends a typed description for an Other skill, and none when left blank', async () => {
+64:  it('shows the server message on a failed sign-up', async () => {
+77:  it('sends a taken email back to the email field, with a way to sign in', async () => {
+107:  it('asks what you play before creating the account, and needs at least one skill', async () => {
+131:  it('goes back from the skills step with the account details and picked skills kept', async () => {
+147:  it('shows the server message on wrong credentials and keeps the entered email', async () => {
+162:  it('sends unknown routes to home', async () => {
+169:  it('redirects a signed-out visit to sign-in, then returns to the original route', async () => {
+185:  it('keeps the original route across a detour to sign-up', async () => {
+201:  it('shows the home page directly when the session is already signed in', async () => {
+208:  it('sends a signed-in visit to /signin on to home', async () => {
+215:  it('signs out from home, clearing the user and showing Welcome', async () => {
+230:  it('waits for health before asking who is signed in', async () => {
+239:  it('links sign-in and sign-up pages to each other', async () => {"
