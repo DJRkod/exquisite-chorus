@@ -2,6 +2,9 @@
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
 import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
+import { INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
@@ -27,13 +30,22 @@ import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type Vers
 
 const LIST_LIMIT = 50
 
+/** Trimmed text, '' when nothing in it is visible, or undefined when not sent. */
 function optionalText(body: unknown, name: string, max: number): string | undefined {
   const value = field(body, name)
   if (value === undefined) return undefined
-  if (typeof value !== 'string' || value.trim().length > max) {
+  const text = typeof value === 'string' ? visibleText(value) : ''
+  if (typeof value !== 'string' || !fitsChars(text, max)) {
     throw new HttpError(400, `${name} must be text of at most ${max} characters`)
   }
-  return value.trim()
+  return text
+}
+
+/** A title with something visible, of at most TITLE_MAX characters. */
+function parseTitle(raw: unknown): string {
+  const title = typeof raw === 'string' ? visibleText(raw) : ''
+  if (!title || !fitsChars(title, TITLE_MAX)) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)
+  return title
 }
 
 function optionalTag(body: unknown, name: string, allowed: readonly string[]): string | undefined {
@@ -66,11 +78,7 @@ function optionalTagList(body: unknown, name: string, allowed: readonly string[]
 }
 
 function parseCreateProject(body: unknown): CreateProjectRequest {
-  const rawTitle = field(body, 'title')
-  const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
-  if (title.length < 1 || title.length > TITLE_MAX) {
-    throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)
-  }
+  const title = parseTitle(field(body, 'title'))
 
   const needs = parseNeeds(field(body, 'needs'))
   const recordingId = optionalRecordingId(body)
@@ -92,7 +100,7 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
     title,
     needs,
     ...(recordingId === undefined ? {} : { recordingId }),
-    ...(description === undefined ? {} : { description }),
+    ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm: bpm as number }),
     ...(musicalKey === undefined ? {} : { musicalKey }),
     ...(genres.length ? { genres } : {}),
@@ -167,6 +175,11 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
   return claimed._id
 }
 
+async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
+  const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()
+  return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
+}
+
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 }, $set: { sweepAt: sweepIn(SWEEP_UNUSED_MS) } })
 }
@@ -180,12 +193,8 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
     throw new HttpError(400, 'Provide one or more editable project fields')
   }
   const input: UpdateProjectRequest = {}
-  if (body.title !== undefined) {
-    const title = typeof body.title === 'string' ? body.title.trim() : ''
-    if (title.length < 1 || title.length > TITLE_MAX) throw new HttpError(400, `Title must be 1 to ${TITLE_MAX} characters`)
-    input.title = title
-  }
-  if (body.description !== undefined) input.description = body.description === null ? null : optionalText(body, 'description', DESCRIPTION_MAX)!
+  if (body.title !== undefined) input.title = parseTitle(body.title)
+  if (body.description !== undefined) input.description = body.description === null ? null : optionalText(body, 'description', DESCRIPTION_MAX) || null
   if (body.bpm !== undefined) {
     const bpm = body.bpm
     if (bpm !== null && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
@@ -209,7 +218,7 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
 
 function projectId(raw: string | string[] | undefined): Types.ObjectId {
   if (typeof raw !== 'string' || !/^[a-f\d]{24}$/i.test(raw)) {
-    throw new HttpError(400, 'Invalid project id')
+    throw new HttpError(400, INVALID_PROJECT_ID)
   }
   return new Types.ObjectId(raw)
 }
@@ -347,6 +356,25 @@ export function projectsRouter(): Router {
           .sort((a, b) => a - b)
       })
     }
+    const tagged = dtos.filter(hasExquisiteTags)
+    const candidates = tagged.length
+      ? await Contribution.find(
+        { project: { $in: tagged.map((dto) => dto.id) } },
+        { project: 1, version: 1, recording: 1, postProcessing: 1, effects: 1, ai: 1 },
+      ).sort({ version: 1 }).lean()
+      : []
+    const lossless = await losslessRecordings(candidates.map((v) => v.recording))
+    const versionsOf = new Map<string, typeof candidates>()
+    for (const v of candidates) {
+      const key = String(v.project)
+      if (!versionsOf.has(key)) versionsOf.set(key, [])
+      versionsOf.get(key)!.push(v)
+    }
+    for (const dto of dtos) {
+      dto.exquisiteVersions = (versionsOf.get(dto.id) ?? [])
+        .filter((v) => v.version <= dto.currentVersion && isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
+        .map((v) => v.version)
+    }
     respond<ProjectDto[]>(res, 200, 'OK', dtos)
   })
 
@@ -433,8 +461,11 @@ export function projectsRouter(): Router {
     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
     const needs = effectiveNeeds(project, versions)
-    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>
-      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))
+    const lossless = await losslessRecordings(versions.map((version) => version.recording))
+    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
+      ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
+      losslessAudio: lossless.has(String(version.recording)),
+    })))
   })
 
   router.post('/projects/:id/contributions', async (req, res) => {
@@ -486,14 +517,22 @@ export function projectsRouter(): Router {
         recording = await claimRecording(input.recordingId, contributor, id)
         contribution.recording = recording
       }
-      await contribution.save()
+      try {
+        await contribution.save()
+      } catch (err) {
+        if (isRecord(err) && err.code === 11000) throw new HttpError(409, SENT_AT_SAME_MOMENT)
+        throw err
+      }
       saved = true
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
         { $inc: { currentVersion: 1 } },
         { runValidators: true },
       )
-      if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')
+      if (updated.modifiedCount !== 1) {
+        const closed = !(await Project.exists({ _id: id, status: 'open' }))
+        throw new HttpError(409, closed ? 'This project is closed' : SENT_AT_SAME_MOMENT)
+      }
     } catch (err) {
       if (saved) await Contribution.deleteOne({ _id: contribution._id })
       if (recording) await releaseRecording(recording, id)

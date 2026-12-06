@@ -41,7 +41,7 @@ describe('SkillIcon', () => {
 })
 
 describe('Icon', () => {
-  it.each(['play', 'pause', 'check'] as const)('draws the %s icon', (name) => {
+  it.each(['play', 'pause', 'check', 'laurel'] as const)('draws the %s icon', (name) => {
     const { container } = render(<Icon name={name} />)
     expect(iconOf(container)!.style.getPropertyValue('--icon')).toMatch(/^url\(".+"\)$/)
   })

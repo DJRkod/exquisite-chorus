@@ -32,6 +32,9 @@ A preview that plays a project version together with the listener's own recordin
 ### Version tree
 The branching history of a project's versions, shown on the project page, where each version is a child of the version it was built on.
 
+### Exquisite version
+A version whose audio is a lossless upload, whose sender stated all three how-it-was-made answers with AI "None", and whose project has a key, a BPM, a genre and a mood. It is worked out on every read and never stored, so it changes as soon as any of those facts does.
+
 ## Flagged ambiguities
 
 - "Contribution" and "version" have been used for the same record. A version is any mix of a project, the original included. A contribution is any version after the original, built on an earlier one.

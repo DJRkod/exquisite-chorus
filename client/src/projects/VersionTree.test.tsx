@@ -131,6 +131,7 @@ function renderCard(props: Partial<VersionCardProps> = {}) {
   const all: VersionCardProps = {
     node: NODE,
     isRoot: false,
+    exquisite: false,
     parentVersion: 2,
     childCount: 2,
     ownerName: 'Maya Okafor',

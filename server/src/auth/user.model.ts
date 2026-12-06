@@ -6,6 +6,7 @@ import type { PublicUser, Skill } from '@exquisite-chorus/shared'
 import { SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 import { plainNotes } from '../notes.js'
+import { textLimit } from '../text.js'
 
 export const DISPLAY_NAME_MAX = 50
 
@@ -23,10 +24,10 @@ export interface UserFields {
 const userSchema = new Schema<UserFields>(
   {
     email: { type: String, required: true, lowercase: true, trim: true, unique: true },
-    displayName: { type: String, required: true, trim: true, minlength: 1, maxlength: DISPLAY_NAME_MAX },
+    displayName: { type: String, required: true, trim: true, validate: textLimit(DISPLAY_NAME_MAX, { required: true }) },
     passwordHash: { type: String, required: true },
     skills: { type: [String], enum: [...SKILLS], default: [] },
-    skillNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },
+    skillNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
     friendIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
   },
   {

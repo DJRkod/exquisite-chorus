@@ -6,7 +6,8 @@ This is the server contract for the project, feed and contribution screens. All 
 
 - Use JSON for API request bodies and the `ec.sid` session cookie (the browser handles the cookie; use same-origin credentials). Signup and login establish a session. The server rejects disallowed origins on writes.
 - Except for logout and version approval/unapproval (204 with no body), responses use `{ "message": "...", "data": ... }`. Errors use the same envelope with `data: null`. The client helper unwraps successful `data` and throws an `ApiError` for failures.
-- IDs are strings containing 24 hexadecimal characters. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
+- Text limits (titles, display names, descriptions, notes) count characters as a person sees them, using `@exquisite-chorus/shared/text`: an emoji, a flag or an accented letter is one character, however many UTF-16 units it takes. A limit of N characters also allows at most 16 × N UTF-16 units, so one letter padded out with thousands of combining marks is refused. Text is trimmed, and text with nothing visible (only spaces, zero-width or other format characters such as U+200B or U+FEFF) counts as empty: a required field refuses it and an optional one stores nothing.
+- IDs are strings containing 24 hexadecimal characters. A malformed project ID in a path returns 400 `Invalid project id`; the client shows it as a missing project, like a 404. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
 - `GET /api/health` and `GET /api/tags` are public. Project and recording routes require login.
 
 ## Endpoint reference
@@ -39,7 +40,7 @@ This is the server contract for the project, feed and contribution screens. All 
 
 ### Authentication and picker options
 
-Signup accepts `email`, `password` (8–128 characters), `displayName` and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+Signup accepts `email`, `password` (8–128 characters), `displayName` (1–50 characters) and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
 
 `PATCH /api/auth/me` replaces the signed-in user's skills with `{ "skills": [...] }`: a nonempty array of vocabulary skills, duplicates removed. An empty list, a non-array or an unknown skill returns 400; signed out returns 401. Other profile fields cannot be changed here.
 
@@ -47,8 +48,8 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 
 ### Audio upload (before project or contribution submission)
 
-1. `POST /api/recordings` with `{ "contentType": "audio/mp4", "size": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes).
-2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after two minutes, so start the POST as soon as the response arrives.
+1. `POST /api/recordings` with `{ "contentType": "audio/mp4", "size": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). The stored type decides whether a version's audio counts as lossless (see Exquisite versions below). ALAC and AAC files share `audio/mp4` and `audio/x-m4a`, so when an MP4 file holds ALAC, declare it as `audio/mp4;codecs=alac`; the app's upload pages read the file to do this.
+2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes, so start the POST as soon as the response arrives.
 3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ "durationMs": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: "ready"`. Confirm checks the stored file's first bytes as well as its size and type: anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type.
 4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user. An unused upload does not last: one never confirmed is removed an hour after the upload request, and a ready recording no version uses is removed 48 hours after confirm (or after a failed project or contribution let it go).
 5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 "Recording not found", the same as for a recording that does not exist.
@@ -81,7 +82,7 @@ Each account may make at most 50 upload requests (`POST /api/recordings`) and pu
 
 Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), `genres` and `moods` (arrays of vocabulary values, any length; duplicates are removed), `genreNote` and `moodNote` (up to 40 characters, only when the matching list includes `Other`), musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history, and `needs` and `needNotes` become version 1's needs.
 
-`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`, and on the matched feed only `matchedVersions`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
+`ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genres`, `genreNote`, `moods`, `moodNote`, `needs`, `needNotes`, `status`, `currentVersion`, `createdAt`, `updatedAt`, on the matched feed only `matchedVersions`, and on every `GET /api/projects` list `exquisiteVersions`. `genres` and `moods` are always arrays, empty when the owner picked none; a project saved before they were lists returns its single genre or mood as a one-item array.
 
 The project's `needs` is a summary the server keeps: everything any published version still needs, in vocabulary order, empty when no version needs anything. `needNotes` describes its Other entries as the lowest-numbered version describes them. No request sets the summary directly; it follows each version's needs (see Version needs below).
 
@@ -99,13 +100,15 @@ The project's `needs` is a summary the server keeps: everything any published ve
 | `bpm` | Exact integer BPM |
 | `need` | One requested skill; when matched is true, both conditions must hold |
 
+Every list response gives each project `exquisiteVersions`: the published version numbers, ascending, that are Exquisite right now, or `[]`. `GET /api/projects/:id` leaves it out.
+
 `mine` and `matched` cannot both be true. Boolean values must be `true` or `false`. For example, `/api/projects?matched=true&genre=Rock&need=Drums`.
 
 ### Open a project and show version history
 
 `GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.
 
-Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`, `needs` and `needNotes`. `needs` and `needNotes` (the version's own needs, see Version needs below) are present on this list and on the create and needs-edit responses, and left out of `GET /api/contributions?mine=true`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
+Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`, `needs`, `needNotes` and `losslessAudio`. `losslessAudio` is present only on this list: `true` when the version's recording has a lossless declared type, `false` otherwise, including for versions with no recording. `needs` and `needNotes` (the version's own needs, see Version needs below) are present on this list and on the create and needs-edit responses, and left out of `GET /api/contributions?mine=true`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
 
 ### Submit a contribution
 
@@ -124,7 +127,7 @@ Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contr
 }
 ```
 
-Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. `needs` (a possibly empty skill list) and `needNotes` set only the new version's needs and never change any other version. Omit `needs` to start from the base version's needs minus the ones `skillsAdded` fills (see Version needs); omit `needNotes` to keep the base version's descriptions of the needs that stay. Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
+Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. `needs` (a possibly empty skill list) and `needNotes` set only the new version's needs and never change any other version. Omit `needs` to start from the base version's needs minus the ones `skillsAdded` fills (see Version needs); omit `needNotes` to keep the base version's descriptions of the needs that stay. Successful submission increments `currentVersion`; reload the project and feed. When another version is sent at the same moment and takes the next number first, the later one gets 409 `Someone sent a version at the same moment. Send again to add yours.` and its recording is released, so sending the same request again (same `recordingId` and `baseVersion`) adds it as the next version without a new upload. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
 
 ### Contribution levels
 
@@ -137,6 +140,10 @@ Both create routes accept three optional fields describing how the version being
 | `ai` | `None`, `Minimal`, `Medium`, `Full` |
 
 Omit a field to leave it not stated. An unknown step, a step from another scale, `null` or a non-string returns 400. The levels belong to that version and cannot be changed after it is sent; `PATCH /api/projects/:id` does not accept them. Reads return each one as a step name or `null`.
+
+### Exquisite versions
+
+A version is Exquisite when all of these hold: its recording's declared type is lossless (`audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave`, `audio/flac`, `audio/x-flac`, `audio/aiff`, `audio/x-aiff`, or `audio/mp4` / `audio/x-m4a` with `codecs=alac`; case and spaces don't matter); its `postProcessing`, `effects` and `ai` are all stated and `ai` is `None`; and its project has a `musicalKey`, a `bpm`, at least one genre and at least one mood. Nothing is stored: the server works it out on every read, so clearing a tag removes the badge at once. Browser recordings (`audio/webm`, `audio/ogg`) never qualify. The rule is `isExquisite` in `@exquisite-chorus/shared/exquisite`; the project page runs it with `losslessAudio` and the page's current project.
 
 ### Approve or unapprove a version
 
@@ -162,7 +169,7 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 | 401 | Prompt for sign-in |
 | 403 | Show permission denied (owner-only edits or disallowed origin) |
 | 404 | Show missing project/recording/version; a recording not owned by the submitter also returns 404 on attachment |
-| 409 | Refresh after a concurrent write, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
+| 409 | Offer to send again after a same-moment version, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
 | 415 | Send JSON for API writes |
 | 422 | Recording upload rejected |
 | 429 | Wait before retrying signup or login, or show the daily-limit message (see Daily limits) |

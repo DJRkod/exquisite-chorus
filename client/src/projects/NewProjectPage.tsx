@@ -10,6 +10,7 @@
 // newProjectDraft) and leaving with unsaved work asks first.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { visibleText } from '@exquisite-chorus/shared/text'
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -30,6 +31,7 @@ import {
   SESSION_EXPIRED,
   type SaveFrom,
 } from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
 import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
@@ -101,14 +103,14 @@ function validate(d: Details): DetailErrors {
 
 /** The request body: blank optional fields are left out, as the API expects. */
 function toRequest(d: Details, recordingId?: string): NewProjectRequest {
-  const description = d.description.trim()
+  const description = visibleText(d.description)
   const needNotes = filledNotes(d.needNotes)
   const key = musicalKey(d)
   const genreNote = otherNote(d.genres, d.genreNote)
   const moodNote = otherNote(d.moods, d.moodNote)
   const bpm = bpmOf(d)
   return {
-    title: d.title.trim(),
+    title: visibleText(d.title),
     needs: d.needs,
     ...(Object.keys(needNotes).length ? { needNotes } : {}),
     ...(recordingId ? { recordingId } : {}),
@@ -261,14 +263,14 @@ export default function NewProjectPage() {
     }
     setTrackNotice(null)
     setPreparing(true)
-    const durationMs = await measureDuration(file)
+    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
     if (!mounted.current) return
     setPreparing(false)
     setRepick(false)
     // A new file needs a new upload.
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
-    setTrack({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+    setTrack({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
   }
 
   function clearTrack() {
@@ -392,13 +394,13 @@ export default function NewProjectPage() {
     // [label, value, what an empty value shows as]
     const rows: [string, string | null, string?][] = [
       ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
-      ['Title', details.title.trim()],
+      ['Title', visibleText(details.title)],
       ['BPM', bpmOf(details)?.toString() ?? null],
       ['Key', key],
       ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
       ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
-      ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
-      ['Note to contributors', details.description.trim() || null],
+      ['Needs', details.needs.map((need) => withNote(need, visibleText(details.needNotes[need] ?? ''))).join(', ')],
+      ['Note to contributors', visibleText(details.description) || null],
       ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
         LEVEL_LABELS[field],
         details.levels[field] ?? null,

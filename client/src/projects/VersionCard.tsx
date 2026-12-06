@@ -1,6 +1,7 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
+import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import { approvedLabel, timeAgo, who } from './format.ts'
@@ -13,6 +14,7 @@ export type PlayState = 'idle' | 'loading' | 'playing'
 export interface VersionCardProps {
   node: VersionNode
   isRoot: boolean
+  exquisite: boolean
   parentVersion: number | null
   childCount: number
   ownerName: string | null
@@ -59,6 +61,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         {node.approved && (
           <span className="badge">{approvedLabel(ownerName)}</span>
         )}
+        {props.exquisite && <ExquisiteBadge />}
       </div>
       <h3>
         {who(node)}

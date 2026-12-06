@@ -118,8 +118,8 @@ describe('POST /api/recordings (presign)', () => {
     expect(policy.conditions).toContainEqual({ key: fields.key })
     expect(policy.conditions).toContainEqual({ bucket: BUCKET })
     const expiresIn = Date.parse(policy.expiration) - Date.now()
-    expect(expiresIn).toBeGreaterThan(110_000)
-    expect(expiresIn).toBeLessThanOrEqual(120_000)
+    expect(expiresIn).toBeGreaterThan(290_000)
+    expect(expiresIn).toBeLessThanOrEqual(300_000)
 
     const doc = await Recording.findById(recordingId)
     expect(doc?.status).toBe('pending')

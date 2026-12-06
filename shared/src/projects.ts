@@ -37,6 +37,11 @@ export interface ProjectDto {
    * versions, ascending, whose needs fit the signed-in user's skills.
    */
   matchedVersions?: number[]
+  /**
+   * Only on project lists (GET /api/projects): the published versions,
+   * ascending, that are Exquisite right now (see shared/src/exquisite.ts).
+   */
+  exquisiteVersions?: number[]
   status: ProjectStatus
   /** Highest published version number, not a canonical mix; 1 is the original. */
   currentVersion: number
@@ -86,6 +91,11 @@ export interface ContributionDto {
   note: string | null
   /** The recording behind this version, once the upload is confirmed. */
   recordingId: string | null
+  /**
+   * Only on a project's version list: whether the recording's declared type is
+   * lossless. False when there is no recording.
+   */
+  losslessAudio?: boolean
   /** ISO 8601. */
   createdAt: string
 }

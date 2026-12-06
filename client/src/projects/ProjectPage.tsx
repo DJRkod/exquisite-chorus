@@ -1,9 +1,10 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
 import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiError } from '../api/client.ts'
+import { isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
@@ -86,7 +87,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       },
       (err: unknown) => {
         if (ctl.signal.aborted || isAbort(err)) return
-        if (err instanceof ApiError && err.status === 404) setLoad({ status: 'notFound' })
+        if (isMissingProject(err)) setLoad({ status: 'notFound' })
         else setLoad({ status: 'error', message: errorMessage(err) })
       },
     )
@@ -376,6 +377,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             <VersionCard
               node={openNode}
               isRoot={open === tree.root!.version}
+              exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
               parentVersion={tree.parentOf(open)}
               childCount={tree.children(open).length}
               ownerName={ownerName}

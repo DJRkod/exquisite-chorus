@@ -5,10 +5,12 @@
 // On success the page turns into the "sent" confirmation.
 import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, createContribution, getPlaybackUrl, getProject, listVersions } from '../api/client.ts'
+import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
@@ -27,6 +29,7 @@ import {
   SESSION_EXPIRED,
   type SaveFrom,
 } from '../recordings/upload.ts'
+import { uploadType } from '../recordings/uploadType.ts'
 import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
@@ -35,8 +38,6 @@ import './contributePage.css'
 export const NOTE_MAX = 500
 export const NEED_FILE = 'Choose your mix file to send it.'
 export const NEED_SKILL = 'Pick what you added.'
-/** The server's reply when another version landed first; sending again is safe. */
-const PROJECT_CHANGED = 'Project changed; refresh before contributing'
 
 interface Mix extends Take {
   name: string
@@ -60,7 +61,7 @@ type Send =
 function canRetry(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.kind !== 'http') return true
   if (err.status === 404) return false
-  if (err.status === 409) return err.message === PROJECT_CHANGED
+  if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
   return true
 }
 
@@ -120,7 +121,7 @@ export default function ContributePage() {
       },
       (err: unknown) => {
         if (!live) return
-        if (err instanceof ApiError && err.status === 404) setLoad({ status: 'projectNotFound' })
+        if (isMissingProject(err)) setLoad({ status: 'projectNotFound' })
         else setLoad({ status: 'error', message: errorMessage(err) })
       },
     )
@@ -245,14 +246,14 @@ export default function ContributePage() {
     }
     setFileNotice(null)
     setPreparing(true)
-    const durationMs = await measureDuration(file)
+    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
     if (!mounted.current) return
     setPreparing(false)
     // A new file needs a new upload.
     recordingId.current = null
     resumeFrom.current = { step: 'upload' }
     setSend({ phase: 'idle' })
-    setMix({ blob: file, contentType: file.type, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+    setMix({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
   }
 
   function handleTry(event: ChangeEvent<HTMLInputElement>) {
@@ -324,7 +325,7 @@ export default function ContributePage() {
     }
 
     setSend({ phase: 'sending' })
-    const trimmed = note.trim()
+    const trimmed = visibleText(note)
     try {
       const created = await createContribution(project.id, {
         recordingId: recording,
@@ -436,11 +437,10 @@ export default function ContributePage() {
           <textarea
             id="ct-note"
             rows={3}
-            maxLength={NOTE_MAX}
             placeholder="What you played, anything you changed in the mix"
             value={note}
             disabled={busy}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => setNote(limitText(e.target.value, note, NOTE_MAX))}
           />
         </div>
 

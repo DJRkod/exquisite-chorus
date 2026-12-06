@@ -14,6 +14,7 @@ import { Usage, type UsageKind } from '../src/limits/usage.model.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
 
 const HOUR = 60 * 60 * 1000
 const s3 = new S3Client({
@@ -177,7 +178,7 @@ describe('publish limit', () => {
 
     const res = await agent.post(`/api/projects/${project.id}/contributions`).send({ note: 'Bass line' })
     expect(res.status).toBe(409)
-    expect(res.body.message).toBe('Project changed; refresh before contributing')
+    expect(res.body.message).toBe(SENT_AT_SAME_MOMENT)
     expect(await Usage.countDocuments({ owner: userId, kind: 'publish' })).toBe(before)
   })
 

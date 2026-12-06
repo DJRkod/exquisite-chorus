@@ -14,8 +14,12 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { MAX_UPLOAD_BYTES } from '@exquisite-chorus/shared/recordings'
 import type { Config } from '../config.js'
 
-/** Short, because the browser starts the upload as soon as it has the link. */
-export const UPLOAD_POLICY_SECONDS = 2 * 60
+/**
+ * How long an upload link lasts. The browser starts the upload as soon as it has
+ * the link. Kept at 5 minutes until a throttled upload on the dev bucket shows
+ * S3 lets a POST that started before expiry finish after it; then 2 minutes.
+ */
+export const UPLOAD_POLICY_SECONDS = 5 * 60
 export const PLAYBACK_URL_SECONDS = 60 * 60
 
 /** One client per app. Explicit keys if configured, else the default provider chain. */
