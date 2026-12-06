@@ -285055,3 +285055,583 @@ npm error command C:\WINDOWS\system32\cmd.exe /d /s /c tsc --noEmit -p ."
 "34bbf5ce-119f-4cb3-a85b-7ed9866aeb98:0","2026-12-06T09:20:21.693Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Typecheck passed. Now running the New Project and model tests."
 "18875bdf-8d89-4e23-9f04-5fc54604ae03:0","2026-12-06T09:20:22.194Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\"" && cat > msg-d1.txt <<'EOF'\nfix(client): send a taken sign-up email back to the email field\n\nA 409 on sign-up now returns to step 1, shows the server's message under\nthe email field (aria-describedby, aria-invalid), moves focus there, and\noffers a \""Sign in instead\"" link. Editing the email clears the message;\npicked skills are kept. Other failures still show on step 2.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd ec-a11y && git add client/src/auth/SignUpPage.tsx client/src/auth/auth.test.tsx && git commit -q -F ../msg-d1.txt -- client/src/auth/SignUpPage.tsx client/src/auth/auth.test.tsx; git log --stat -1 | tail -6""}"
 "44e9c385-4867-4dc8-9270-7ba394837f3d:0","2026-12-06T09:20:23.092Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client\"" && npx vitest run src/projects/NewProjectPage.test.tsx src/projects/projectDetails.test.ts 2>&1 | tail -8; git diff --stat -- src/projects/NewProjectPage.test.tsx""}"
+"d07d2c1d-aaee-4441-b7b6-7abd793762f9:0","2026-12-06T09:20:29.587Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server/src\"" && python - <<'EOF'\np='recordings/routes.ts'\ns=open(p,encoding='utf8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""\""\""// /api/recordings: presign an upload, confirm it against S3, list the\n// caller's ready recordings, issue playback URLs (KTD7–KTD9), and let owners\n// delete their own. Every route needs a session.\""\""\"",\""\""\""// /api/recordings: presign an upload, confirm it against S3, list the\n// caller's ready recordings, issue playback URLs, and let owners delete their\n// own. Every route needs a session.\""\""\"")\nrep(\""\""\""    const ownerIds = [...new Set(recs.map((rec) => String(rec.owner)))]\n    const owners = await User.find({ _id: { $in: ownerIds } }, { displayName: 1 }).lean()\n    const names = new Map(owners.map((user) => [String(user._id), user.displayName]))\n    const viewerId = String(req.user!._id)\n    const data = recs.map((rec) =>\n      toRecordingDto(rec, { ownerDisplayName: names.get(String(rec.owner)) ?? '', viewerId }),\n    )\""\""\"",\""\""\""    const { displayName, _id } = req.user!\n    const data = recs.map((rec) => toRecordingDto(rec, { ownerDisplayName: displayName, viewerId: String(_id) }))\""\""\"")\nrep(\""import { User } from '../auth/user.model.js'\\n\"",\""\"")\nopen(p,'w',encoding='utf8',newline='').write(s)\nEOF\nsed -n 195,210p recordings/routes.ts"", ""description"": ""Simplify list owner names to the caller""}"
+"5609306b-2c35-41e6-9c5a-cc8948a36d9c:0","2026-12-06T09:20:29.909Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  // Always the caller's own recordings. `mine` is still validated so older
+  // clients keep working, but it no longer changes the result.
+  router.get('/recordings', async (req, res) => {
+    flag(req.query.mine, 'mine')
+    const recs = await Recording.find({ status: 'ready', owner: req.user!._id })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(LIST_LIMIT)
+      .lean()
+    const { displayName, _id } = req.user!
+    const data = recs.map((rec) => toRecordingDto(rec, { ownerDisplayName: displayName, viewerId: String(_id) }))
+    respond<RecordingDto[]>(res, 200, 'OK', data)
+  })
+
+  // Only the owner, and only while no project version uses it. Marking it
+  // `deleting` first hides it and stops the projects API claiming it (that"
+"e4a247f5-f96e-41ec-a521-43b1e7a32df7:0","2026-12-06T09:20:30.588Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now projects (#47) and the shared type."
+"5605176c-39e4-468e-b6fa-f7c7ae1ea19a:0","2026-12-06T09:20:35.321Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","warning: in the working copy of 'client/src/App.test.tsx', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'client/src/main.tsx', CRLF will be replaced by LF the next time Git touches it
+llm_logs_raburt3.csv: 16169 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+[fix/new-project-robustness 3fb4fbe] refactor(client): run the app under a data router
+ 4 files changed, 29520 insertions(+), 13 deletions(-)
+MM llm_logs_raburt3.csv
+?? docs/plans/2026-12-06-0251-fix-new-project-robustness-plan.md
+
+ client/src/App.test.tsx       |    19 +-
+ client/src/main.tsx           |    10 +-
+ client/src/test/renderApp.tsx |    29 +-
+ llm_logs_raburt3.csv          | 29475 ++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 29520 insertions(+), 13 deletions(-)"
+"8f31035e-cca4-4812-9ce0-219f51b43f82:0","2026-12-06T09:20:35.641Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && python - <<'EOF'\np='server/src/projects/routes.ts'\ns=open(p,encoding='utf8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""\""\""  const rawNeeds = field(body, 'needs')\n  const rawSkillsAdded\""\""\"",\""\""\""  // Any `needs` sent is ignored: only the owner changes needs, through PATCH.\n  const rawSkillsAdded\""\""\"")\nrep(\""\""\""    ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),\n\""\""\"",\""\"")\nrep(\""\""\""/** The update for new needs and their already-filtered descriptions; no descriptions clears the field. */\nfunction needsUpdate(needs: Skill[], notes: Record<string, string>) {\n  return Object.keys(notes).length\n    ? { $set: { needs, needNotes: notes } }\n    : { $set: { needs }, $unset: { needNotes: 1 } }\n}\n\n\""\""\"",\""\"")\nrep(\""\""\""        {\n          $inc: { currentVersion: 1 },\n          ...(input.needs ? needsUpdate(input.needs, keptNotes(project.needNotes, input.needs)) : {}),\n        },\""\""\"",\""\""\""        { $inc: { currentVersion: 1 } },\""\""\"")\nopen(p,'w',encoding='utf8',newline='').write(s)\n\np='shared/src/projects.ts'\ns=open(p,encoding='utf8').read()\nrep(\""\""\""  skillsAdded?: Skill[]\n  /** Skills requested for the next version; omit to keep the existing needs. */\n  needs?: Skill[]\n}\""\""\"",\""\""\""  skillsAdded?: Skill[]\n}\""\""\"")\nopen(p,'w',encoding='utf8',newline='').write(s)\nEOF\nsed -n 395,410p server/src/projects/routes.ts"", ""description"": ""Stop contributions from changing project needs""}"
+"9d4854b7-3820-43c8-b6b0-8a636ba308b1:0","2026-12-06T09:20:35.967Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      .sort({ version: -1 })
+      .lean()
+    const contributorIds = [...new Set(versions.map((version) => String(version.contributor)))]
+    const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
+    const names = new Map(users.map((user) => [String(user._id), user.displayName]))
+    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => toContributionDto(version, names.get(String(version.contributor)))))
+  })
+
+  router.post('/projects/:id/contributions', async (req, res) => {
+    const id = projectId(req.params.id)
+    const input = parseContribution(req.body)
+    const levels = parseLevels(req.body)
+    const contributor = req.user!._id
+    const project = await Project.findById(id).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    if (project.status !== 'open') throw new HttpError(409, 'This project is closed')"
+"195c7e9f-7a34-4fa8-b9f7-41948a3224c2:0","2026-12-06T09:20:37.110Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the temporary debug endpoint."
+"dcc6437a-055a-47a9-a193-644846931d0c:0","2026-12-06T09:20:43.681Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner/client
+
+
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+   Start at  03:20:24
+   Duration  18.58s (tests 82%, environment 12%, setup 3%, transform 2%, import 1%)"
+"7d573ee3-6425-446e-9723-176c1209ae38:0","2026-12-06T09:20:46.071Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""mkdir -p \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server/src/debug\"" && cat > \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server/src/debug/routes.ts\"" <<'EOF'\n// TEMPORARY: GET /api/debug/proxy shows how many proxy hops reach the server,\n// so TRUST_PROXY can be set to the real count (issue #50). Remove this router\n// and its mount in app.ts once TRUST_PROXY is set on Render.\n//\n// For each trust proxy setting k from 0 to the hop count, it names the\n// address Express would treat as the client, hashed with a salt made at\n// startup. Raw addresses never leave the server.\nimport { createHash, randomBytes } from 'node:crypto'\nimport { Router } from 'express'\nimport { requireAuth } from '../auth/guards.js'\nimport { respond } from '../http.js'\n\ninterface ProxyCandidate {\n  trustProxy: number\n  ip: string\n}\n\nexport function debugRouter(): Router {\n  const router = Router()\n  const salt = randomBytes(32)\n  const hash = (address: string) => createHash('sha256').update(salt).update(address).digest('hex').slice(0, 10)\n\n  router.get('/debug/proxy', requireAuth, (req, res) => {\n    // Nearest first, as Express walks them: the socket peer, then\n    // X-Forwarded-For from right to left.\n    const forwarded = (req.get('X-Forwarded-For') ?? '')\n      .split(',')\n      .map((address) => address.trim())\n      .filter((address) => address !== '')\n    const chain = [req.socket.remoteAddress ?? '', ...forwarded.reverse()]\n    // Trusting k hops makes the address k steps from the socket the client,\n    // stopping at the leftmost one.\n    const candidates: ProxyCandidate[] = chain.concat(chain.at(-1)!).map((_, k) => ({\n      trustProxy: k,\n      ip: hash(chain[Math.min(k, chain.length - 1)]!),\n    }))\n    respond(res, 200, 'OK', { hops: chain.length, candidates })\n  })\n\n  return router\n}\nEOF\ncd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server/src\"" && python - <<'EOF'\np='app.ts'\ns=open(p,encoding='utf8').read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nrep(\""import { dbState } from './db.js'\\n\"",\""import { dbState } from './db.js'\\nimport { debugRouter } from './debug/routes.js'\\n\"")\nrep(\""  app.use('/api', projectsRouter())\\n\"",\""  app.use('/api', projectsRouter())\\n  // Temporary, until TRUST_PROXY is set on Render (#50).\\n  app.use('/api', debugRouter())\\n\"")\nopen(p,'w',encoding='utf8',newline='').write(s)\nEOF"", ""description"": ""Add temporary proxy debug router and mount it""}"
+"2ea2705a-9879-40ae-a8db-5c427d88f2cb:0","2026-12-06T09:20:46.445Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"8b251e68-78ee-4220-bf8d-75e6c92bf3b0:0","2026-12-06T09:20:48.365Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 16179 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ client/src/auth/SignUpPage.tsx |    35 +-
+ client/src/auth/auth.test.tsx  |    31 +-
+ llm_logs_raburt3.csv           | 29557 +++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 29618 insertions(+), 5 deletions(-)"
+"5bb457d7-05e0-46c8-a4e9-e187b678bc23:0","2026-12-06T09:20:49.235Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-privacy\\server\\src\\debug\\routes.ts"", ""old_string"": ""    const candidates: ProxyCandidate[] = chain.concat(chain.at(-1)!).map((_, k) => ({"", ""new_string"": ""    const candidates: ProxyCandidate[] = Array.from({ length: chain.length + 1 }, (_, k) => ({""}"
+"9403c48b-0d3b-4908-9abf-8b1a6437c771:0","2026-12-06T09:20:49.265Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-owner\"" && git log --format=%s -8 origin/main; cat > ../owner-msg.txt <<'EOF'\nrefactor(client): share project detail fields between New Project and edits\n\nTitle, BPM, key, genres, moods and the note to contributors, with their\nlimits and checks, move into one component and model module so a later\nEdit project form uses the same rules as New Project. New Project keeps\nits needs and contribution levels and renders them in the same place.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/projects/projectDetails.ts client/src/projects/projectDetails.test.ts client/src/projects/ProjectDetailsFields.tsx client/src/projects/projectDetails.css client/src/projects/NewProjectPage.tsx client/src/projects/newProjectPage.css docs/plans/2026-12-06-0250-feat-owner-tools-approval-status-plan.md\""; git add $F && git commit -q -F ../owner-msg.txt -- $F && git log --stat -1 | tail -12""}"
+"3642e768-2e08-477a-9259-fb84152b5c2f:0","2026-12-06T09:20:49.298Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-privacy\server\src\debug\routes.ts has been updated successfully."
+"27be56e8-ba2e-4d64-b9ac-0ab3570d86db:0","2026-12-06T09:20:50.666Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client/src/components\"" && sed -n 170,200p Mixer.tsx""}"
+"b09f7cb6-02a2-4d57-8725-4e224e51e943:0","2026-12-06T09:20:50.796Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","        </button>
+      </div>
+
+      {tracks.length > 0 && (
+        <ul className=""mx-tracks"">
+          {tracks.map((track, index) => {
+            const s = setting(track.id)
+            return (
+              <li key={track.id} className=""mx-track"">
+                <span className=""mx-label"">{track.label}</span>
+                <input
+                  type=""range""
+                  min={0}
+                  max={100}
+                  value={Math.round(s.volume * 100)}
+                  aria-label={`Volume for ${track.label}`}
+                  onChange={(e) => update(index, track.id, { ...s, volume: Number(e.target.value) / 100 })}
+                />
+                <button
+                  type=""button""
+                  className=""btn mx-mute""
+                  aria-pressed={s.muted}
+                  aria-label={`Mute ${track.label}`}
+                  onClick={() => update(index, track.id, { ...s, muted: !s.muted })}
+                >
+                  Mute
+                </button>
+              </li>
+            )
+          })}
+        </ul>"
+"6c3487e0-6445-47b6-9cad-014c79455077:0","2026-12-06T09:20:50.831Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy\"" && npm test -w server 2>&1 | grep -E \""×|FAIL|Test Files|Tests \"" | head -30"", ""description"": ""Run server test suite"", ""timeout"": 400000}"
+"d00c0b7b-a3db-40f1-bec1-97e2c22f3f94:0","2026-12-06T09:20:54.826Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.test.tsx'\ns=open(p,encoding='utf-8').read()\na=\""\""\""  it('names every slider and mute button after its track', () => {\""\""\""\nb=\""\""\""  it('reads each volume as a percentage', () => {\n    render(<Mixer tracks={[V1]} />)\n    const slider = screen.getByRole('slider', { name: `Volume for ${V1.label}` })\n    expect(slider).toHaveAttribute('aria-valuetext', '100%')\n    fireEvent.change(slider, { target: { value: '80' } })\n    expect(slider).toHaveAttribute('aria-valuetext', '80%')\n  })\n\n\""\""\"" + a\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests|✗|×|FAIL\"" | head""}"
+"ad91a5b8-402a-40bd-859e-1564b69fa643:0","2026-12-06T09:21:01.183Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × reads each volume as a percentage 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/Mixer.test.tsx > Mixer > reads each volume as a percentage
+      Tests  1 failed | 11 passed (12)"
+"94221b73-be60-4f73-8e1e-e31a660262cd:0","2026-12-06T09:21:01.937Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","   × connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure 501ms
+     × creates Dm87 with version 1 by Sam and version 2 by Kai 536ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/collaboration.test.ts > connects signup, audio confirmation, publishing, matched discovery, contribution, playback and closure
+ FAIL  test/demoAudio.test.ts > runDemoAudio > creates Dm87 with version 1 by Sam and version 2 by Kai
+ Test Files  2 failed | 9 passed (11)
+      Tests  2 failed | 282 passed (284)"
+"b4226274-19ff-4669-83ac-4c0c9abfd559:0","2026-12-06T09:21:03.127Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && grep -n \""needs\\|needNotes\\|skillsAdded\\|Contribution\\.\\|Project\\.\\|loadSeedEnvFile\\|function main\\|import.meta\"" src/scripts/demoAudio.ts src/models/seed.ts | head -60; cat package.json | sed -n 1,30p; sed -n 80,120p test/demoAudio.test.ts""}"
+"ed0547b6-c608-4470-8409-dad0475d78c9:0","2026-12-06T09:21:03.402Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/scripts/demoAudio.ts:128:/** Runs whichever steps the instance still needs. Throws DemoAudioError at the first failed step. */
+src/scripts/demoAudio.ts:144:      description: 'A drum and 303 groove in D minor that needs a bass line.',
+src/scripts/demoAudio.ts:147:      needs: ['Bass'],
+src/scripts/demoAudio.ts:165:    skillsAdded: ['Bass'],
+src/scripts/demoAudio.ts:166:    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+src/scripts/demoAudio.ts:171:async function main(): Promise<void> {
+src/scripts/demoAudio.ts:186:if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+src/models/seed.ts:3:// projects, tags, needs, and version histories the heuristic evaluators saw.
+src/models/seed.ts:72:  needs: Skill[]
+src/models/seed.ts:86:    needs: ['Bass', 'Vocals'],
+src/models/seed.ts:97:    needs: ['Keys', 'Drums'],
+src/models/seed.ts:108:    needs: ['Vocals', 'Lyrics'],
+src/models/seed.ts:119:    needs: ['Brass', 'Bass'],
+src/models/seed.ts:130:    needs: ['Guitar', 'Vocals'],
+src/models/seed.ts:141:    needs: ['Lyrics', 'Vocals'],
+src/models/seed.ts:152:    needs: ['Drums', 'Bass'],
+src/models/seed.ts:199:    for (const need of project.needs) {
+src/models/seed.ts:225:    const ownedProjects = await Project.find({ $or: seedProjectKeys }).select({ _id: 1 }).lean()
+src/models/seed.ts:228:    const usedRecordings = await Contribution.distinct('recording', doomed)
+src/models/seed.ts:229:    await Contribution.deleteMany(doomed)
+src/models/seed.ts:230:    await Project.deleteMany({ _id: { $in: ownedProjectIds } })
+src/models/seed.ts:265:  const projects = await Project.create(
+src/models/seed.ts:274:      needs: project.needs,
+src/models/seed.ts:287:      return Project.updateOne(
+src/models/seed.ts:295:  await Contribution.create(
+src/models/seed.ts:320:export function loadSeedEnvFile(
+src/models/seed.ts:329:    file = fileURLToPath(new URL('../../../.env', import.meta.url))
+src/models/seed.ts:332:    if (!given || given.startsWith('--')) throw new Error('--env-file needs a path, e.g. --env-file .env.production')
+src/models/seed.ts:341:async function main(): Promise<void> {
+src/models/seed.ts:351:      loadSeedEnvFile(process.argv)
+src/models/seed.ts:367:if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+{
+  ""name"": ""@exquisite-chorus/server"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""scripts"": {
+    ""dev"": ""tsx watch src/index.ts"",
+    ""build"": ""tsc -p tsconfig.build.json"",
+    ""start"": ""node dist/index.js"",
+    ""typecheck"": ""tsc --noEmit -p ."",
+    ""test"": ""vitest run"",
+    ""test:watch"": ""vitest"",
+    ""seed"": ""tsx src/models/seed.ts --"",
+    ""demo:audio"": ""tsx src/scripts/demoAudio.ts --""
+  },
+  ""dependencies"": {
+    ""@aws-sdk/client-s3"": ""3.1169.0"",
+    ""@aws-sdk/s3-presigned-post"": ""3.1169.0"",
+    ""@aws-sdk/s3-request-presigner"": ""3.1169.0"",
+    ""bcryptjs"": ""^3.0.3"",
+    ""connect-mongo"": ""^6.0.0"",
+    ""dotenv"": ""^18.0.10"",
+    ""express"": ""^5.3.0"",
+    ""express-rate-limit"": ""^8.7.4"",
+    ""express-session"": ""^1.19.0"",
+    ""helmet"": ""^8.3.0"",
+    ""mongoose"": ""^9.12.1""
+  },
+  ""devDependencies"": {
+    ""@exquisite-chorus/shared"": ""*"",
+  folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-'))
+  await writeFiles(folder)
+  await seedUsers()
+})
+
+async function cleanup() {
+  await rm(folder, { recursive: true, force: true })
+}
+
+function collect() {
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  it('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    const kai = await User.findOne({ email: '[redacted-email]' })
+    expect(String(versions[1].contributor)).toBe(String(kai!._id))
+
+    const recordings = await Recording.find({ status: 'ready' })
+    expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())
+    expect(s3Posts).toBe(5)
+    expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
+    await cleanup()
+  })
+
+  it('creates nothing on a second run and says version 2 exists', async () => {"
+"dbe2a586-17c2-4b71-a933-26db268d3c43:0","2026-12-06T09:21:04.421Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.tsx'\ns=open(p,encoding='utf-8').read()\na=\""\""\""                  value={Math.round(s.volume * 100)}\n                  aria-label={`Volume for ${track.label}`}\""\""\""\nb=\""\""\""                  value={Math.round(s.volume * 100)}\n                  aria-label={`Volume for ${track.label}`}\n                  aria-valuetext={`${Math.round(s.volume * 100)}%`}\""\""\""\nassert s.count(a)==1\ns=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests \"" ""}"
+"d45eccf3-f93f-4864-9aa1-e1f93662e93f:0","2026-12-06T09:21:04.565Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && npx vitest run test/collaboration.test.ts test/demoAudio.test.ts 2>&1 | grep -E \""AssertionError|Expected|Received|❯ test.*:[0-9]+\"" -A3 | head -50"", ""description"": ""Show failure details of the two failing tests"", ""timeout"": 300000}"
+"081ffb17-4b5e-4193-b7ac-8b46c281ed29:0","2026-12-06T09:21:08.657Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-branch/server\"" && sed -n 1,70p test/models.test.ts; sed -n 85,100p test/models.test.ts; cat vitest.config.* 2>/dev/null""}"
+"f12e57cc-4353-47d6-afe6-fe89bc612c61:0","2026-12-06T09:21:08.921Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Model-layer tests: the shared vocabulary, the Project and Contribution
+// schemas, user skills, and the demo seed data. Everything runs against the
+// in-memory MongoDB from test/setup.ts; seeding is exercised directly through
+// seedDatabase() the way the routes will use it.
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Types } from 'mongoose'
+import request from 'supertest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Skill } from '@exquisite-chorus/shared'
+import {
+  GENRES,
+  KEY_NOTE_NAMES,
+  MOODS,
+  MUSICAL_KEYS,
+  SKILL_CATEGORIES,
+  SKILLS,
+} from '@exquisite-chorus/shared/vocabulary'
+import { createApp } from '../src/app.js'
+import { User, toPublicUser } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution, ORIGINAL_TRACK_NOTE, toContributionDto } from '../src/models/contribution.model.js'
+import { Project, toProjectDto } from '../src/models/project.model.js'
+import { DEMO_PASSWORD, loadSeedEnvFile, seedDatabase } from '../src/models/seed.js'
+import { Recording } from '../src/recordings/recording.model.js'
+
+const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' })
+
+beforeAll(async () => {
+  // Build the unique indexes so duplicate versions hit a real E11000.
+  await User.init()
+  await Project.init()
+  await Contribution.init()
+})
+
+describe('shared vocabulary', () => {
+  it('has no duplicate skills, genres, moods, or keys', () => {
+    expect(new Set(SKILLS).size).toBe(SKILLS.length)
+    expect(new Set(GENRES).size).toBe(GENRES.length)
+    expect(new Set(MOODS).size).toBe(MOODS.length)
+    expect(new Set(MUSICAL_KEYS).size).toBe(MUSICAL_KEYS.length)
+  })
+
+  it('lists every skill under exactly one category', () => {
+    const categorized = Object.values(SKILL_CATEGORIES).flat()
+    expect([...categorized].sort()).toEqual([...SKILLS].sort())
+  })
+
+  it('covers all 12 notes in major and minor', () => {
+    expect(MUSICAL_KEYS).toHaveLength(KEY_NOTE_NAMES.length * 2)
+    for (const note of KEY_NOTE_NAMES) {
+      expect(MUSICAL_KEYS).toContain(`${note} major`)
+      expect(MUSICAL_KEYS).toContain(`${note} minor`)
+    }
+    // Spellings the prototype shows on its cards.
+    expect(MUSICAL_KEYS).toContain('G major')
+    expect(MUSICAL_KEYS).toContain('F♯ minor')
+    expect(MUSICAL_KEYS).toContain('E♭ major')
+  })
+})
+
+describe('Project model', () => {
+  function projectInput(overrides: Record<string, unknown> = {}) {
+    return {
+      title: 'Porch Chords',
+      description: 'Fingerpicked acoustic, recorded on my porch.',
+      bpm: 92,
+      musicalKey: 'G major',
+      genres: ['Folk'],
+    expect(project.currentVersion).toBe(1)
+    expect(project.needs).toEqual(['Bass', 'Vocals'])
+  })
+
+  it.each([
+    ['an unknown genre', { genres: ['Folk', 'Polka'] }],
+    ['an unknown mood', { moods: ['Wistful'] }],
+    ['an unknown key', { musicalKey: 'H minor' }],
+    ['an out-of-range bpm', { bpm: 401 }],
+    ['a non-integer bpm', { bpm: 92.5 }],
+    ['an unknown needed skill', { needs: ['Triangle'] }],
+    ['no needed skills', { needs: [] }],
+    ['a missing title', { title: undefined }],
+    ['an over-long title', { title: 'x'.repeat(141) }],
+  ])('rejects %s with a validation error', async (_name, overrides) => {
+    const owner = await User.create({
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
+    // mongodb-memory-server downloads a mongod binary on its first run.
+    hookTimeout: 120_000,
+    testTimeout: 30_000,
+  },
+})"
+"0e1dc356-dd34-4251-b00e-9ae53d1c213e:0","2026-12-06T09:21:09.549Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  12 passed (12)"
+"ed0582f7-2b00-4008-9887-1308c42902fc:0","2026-12-06T09:21:10.291Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","AssertionError: expected { …(17) } to match object { Object (currentVersion, needs) }
+(15 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    ""currentVersion"": 2,
+--
+ ❯ test/collaboration.test.ts:87:61
+     85|   }).expect(201)
+     86|   expect(contributed.body.data).toMatchObject({ version: 2, contributo…
+     87|   expect((await guitarist.get(path).expect(200)).body.data).toMatchObj…
+--
+AssertionError: expected [ 'Bass' ] to deeply equal [ Array(4) ]
+
+- Expected
++ Received
+
+  [
+-   ""Guitar"",
+--
+ ❯ test/demoAudio.test.ts:103:27
+    101|     const [project] = projects
+    102|     expect(project.currentVersion).toBe(2)
+    103|     expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics…"
+"2f854120-e27b-4904-b4e2-210468e86034:0","2026-12-06T09:21:13.105Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && grep -n \""needs\"" src/scripts/demoAudio.ts src/models/seed.ts test/demoAudio.test.ts test/collaboration.test.ts; sed -n 76,92p test/collaboration.test.ts; git log --format=\""%an %s\"" -3 -- src/scripts/demoAudio.ts"", ""description"": ""Find needs usage in demo script and collaboration test""}"
+"a305905d-e5b6-47ad-acc2-cb274d6e432c:0","2026-12-06T09:21:13.419Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/scripts/demoAudio.ts:128:/** Runs whichever steps the instance still needs. Throws DemoAudioError at the first failed step. */
+src/scripts/demoAudio.ts:144:      description: 'A drum and 303 groove in D minor that needs a bass line.',
+src/scripts/demoAudio.ts:147:      needs: ['Bass'],
+src/scripts/demoAudio.ts:166:    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+src/models/seed.ts:3:// projects, tags, needs, and version histories the heuristic evaluators saw.
+src/models/seed.ts:72:  needs: Skill[]
+src/models/seed.ts:86:    needs: ['Bass', 'Vocals'],
+src/models/seed.ts:97:    needs: ['Keys', 'Drums'],
+src/models/seed.ts:108:    needs: ['Vocals', 'Lyrics'],
+src/models/seed.ts:119:    needs: ['Brass', 'Bass'],
+src/models/seed.ts:130:    needs: ['Guitar', 'Vocals'],
+src/models/seed.ts:141:    needs: ['Lyrics', 'Vocals'],
+src/models/seed.ts:152:    needs: ['Drums', 'Bass'],
+src/models/seed.ts:199:    for (const need of project.needs) {
+src/models/seed.ts:274:      needs: project.needs,
+src/models/seed.ts:332:    if (!given || given.startsWith('--')) throw new Error('--env-file needs a path, e.g. --env-file .env.production')
+test/demoAudio.test.ts:103:    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+test/collaboration.test.ts:67:    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+test/collaboration.test.ts:71:  expect(created.body.data).toMatchObject({ ownerId: guitaristId, currentVersion: 1, needs: ['Drums'] })
+test/collaboration.test.ts:84:    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],
+test/collaboration.test.ts:87:  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
+  expect(history.body.data).toMatchObject([{ version: 1, recordingId: original, contributorId: guitaristId }])
+  const playback = await drummer.get(`/api/recordings/${original}/playback-url`).expect(200)
+  const originalUrl = new URL(playback.body.data.url)
+  expect(originalUrl.pathname).toMatch(new RegExp(`^/audio/${guitaristId}/`))
+  expect(originalUrl.searchParams.get('X-Amz-Signature')).toMatch(/^[a-f0-9]{64}$/)
+
+  const mix = await uploadRecording(drummer)
+  const contributed = await drummer.post(`${path}/contributions`).send({
+    recordingId: mix, note: 'Added drums', baseVersion: 1, needs: ['Bass'],
+  }).expect(201)
+  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix })
+  expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass'] })
+  expect((await drummer.get(matched).expect(200)).body.data).toEqual([])
+  expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2 }])
+  expect((await bassist.get(`${path}/contributions`).expect(200)).body.data).toMatchObject([
+    { version: 2, recordingId: mix }, { version: 1, recordingId: original },
+  ])
+Raymond Burt refactor(client): share abort helpers and the version mixer track
+Raymond Burt feat(server): demo-audio script puts Dm87 on a running site"
+"94becd79-021e-4ea9-9c29-3eda58db59aa:0","2026-12-06T09:21:15.274Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-a11y/client\"" && python - <<'EOF'\np='src/components/Mixer.tsx'\ns=open(p,encoding='utf-8').read()\nfor a,b in [(\""\""\""            const s = setting(track.id)\n            return (\""\""\"",\""\""\""            const s = setting(track.id)\n            const percent = Math.round(s.volume * 100)\n            return (\""\""\""),(\""\""\""                  value={Math.round(s.volume * 100)}\""\""\"",\""\""\""                  value={percent}\""\""\""),(\""\""\""aria-valuetext={`${Math.round(s.volume * 100)}%`}\""\""\"",\""\""\""aria-valuetext={`${percent}%`}\""\""\"")]:\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/components/Mixer.test.tsx 2>&1 | grep -E \""Tests \""\ncd .. && cat > ../msg-d2.txt <<'EOF'\nfix(client): read mixer volume as a percentage\n\nThe volume slider now sets aria-valuetext (\""80%\"") so screen readers\nannounce a level instead of a bare number.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit add client/src/components/Mixer.tsx client/src/components/Mixer.test.tsx && git commit -q -F ../msg-d2.txt -- client/src/components/Mixer.tsx client/src/components/Mixer.test.tsx; git log --oneline -1""}"
+"b4f8bbb5-ad1e-4c27-9ad0-f98b44945cf6:0","2026-12-06T09:21:15.590Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && sed -n 130,185p src/scripts/demoAudio.ts; sed -n 90,110p test/demoAudio.test.ts; sed -n 55,75p test/collaboration.test.ts; sed -n 92,105p test/collaboration.test.ts"", ""description"": ""Read demo script contribution step and tests""}"
+"4ab89a7d-f2ec-48e5-866a-deef908a0fb9:0","2026-12-06T09:21:15.857Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const base = baseUrl.replace(/\/+$/, '')
+  for (const name of Object.values(FILES)) {
+    const found = await stat(path.join(folder, name)).then((s) => s.isFile(), () => false)
+    if (!found) throw new Error(`Missing file in ${folder}: ${name}`)
+  }
+
+  log('sign in as Sam')
+  const sam = await signIn(base, SAM, 'sign in as Sam')
+  let project = await findProject(sam)
+  if (!project) {
+    const recordings = []
+    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) recordings.push(await upload(sam, folder, name, log))
+    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {
+      title: PROJECT_TITLE,
+      description: 'A drum and 303 groove in D minor that needs a bass line.',
+      musicalKey: 'D minor',
+      bpm: 87,
+      needs: ['Bass'],
+      recordingId: recordings[2],
+    })
+    log('create Dm87: version 1')
+  }
+
+  if (project.currentVersion >= 2) {
+    log(`Dm87 already has version ${project.currentVersion}; nothing to do`)
+    return
+  }
+
+  log('sign in as Kai')
+  const kai = await signIn(base, KAI, 'sign in as Kai')
+  await upload(kai, folder, FILES.bass, log)
+  const mix = await upload(kai, folder, FILES.mixTwo, log)
+  const added = await kai.call<ContributionDto>('post Dm87 version 2', 'POST', `/projects/${project.id}/contributions`, {
+    baseVersion: 1,
+    recordingId: mix,
+    skillsAdded: ['Bass'],
+    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
+  })
+  log(`post Dm87 version 2: version ${added.version}`)
+}
+
+async function main(): Promise<void> {
+  const [baseUrl, folder] = process.argv.slice(2).filter((arg) => arg !== '--')
+  if (!baseUrl || !folder) {
+    console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>')
+    process.exitCode = 2
+    return
+  }
+  try {
+    await runDemoAudio(baseUrl, path.resolve(folder), (line) => console.log(line))
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'Failed')
+    process.exitCode = 1
+  }
+}
+
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  it('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    expect(project.needs).toEqual(['Guitar', 'Keys', 'Vocals', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    const kai = await User.findOne({ email: '[redacted-email]' })
+  const signup = async (agent: request.Agent, displayName: string, skill: string) => {
+    const res = await agent.post('/api/auth/signup').send({
+      email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName, skills: [skill],
+    }).expect(201)
+    return res.body.data.id as string
+  }
+  const guitaristId = await signup(guitarist, 'Guitarist', 'Guitar')
+  const drummerId = await signup(drummer, 'Drummer', 'Drums')
+  await signup(bassist, 'Bassist', 'Bass')
+
+  const original = await uploadRecording(guitarist)
+  const created = await guitarist.post('/api/projects').send({
+    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+  }).expect(201)
+  const id = created.body.data.id as string
+  const path = `/api/projects/${id}`
+  expect(created.body.data).toMatchObject({ ownerId: guitaristId, currentVersion: 1, needs: ['Drums'] })
+  const matched = '/api/projects?matched=true&genre=Rock'
+  expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id }])
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
+  const history = await drummer.get(`${path}/contributions`).expect(200)
+  ])
+  const nextPlayback = await bassist.get(`/api/recordings/${mix}/playback-url`).expect(200)
+  expect(new URL(nextPlayback.body.data.url).pathname).toMatch(new RegExp(`^/audio/${drummerId}/`))
+  expect(await Recording.countDocuments({ project: id, status: 'ready' })).toBe(2)
+  expect(s3Mock.commandCalls(CopyObjectCommand)).toHaveLength(2)
+
+  await drummer.patch(path).send({ status: 'closed' }).expect(403)
+  await guitarist.patch(path).send({ status: 'closed' }).expect(200)
+  expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
+  expect((await guitarist.get('/api/projects?mine=true').expect(200)).body.data).toMatchObject([{ id, status: 'closed' }])
+  await bassist.post(`${path}/contributions`).send({ note: 'Bass idea', baseVersion: 2 }).expect(409)
+  await guitarist.post('/api/auth/logout').expect(204)
+  await guitarist.get(path).expect(401)
+})"
+"cc602452-4eaa-4462-969c-ea6aa508dcf7:0","2026-12-06T09:21:17.558Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","Merge pull request #46 from DJRkod/feat/contribution-sliders
+Merge main into feat/contribution-sliders
+Merge pull request #45 from DJRkod/feat/multiple-genres-moods
+Merge remote-tracking branch 'origin/main' into feat/multiple-genres-moods
+Merge pull request #42 from DJRkod/feat/feed-you-play-this
+Merge remote-tracking branch 'origin/main' into feat/feed-you-play-this
+Merge pull request #44 from DJRkod/feat/samples-instrument
+Merge remote-tracking branch 'origin/main' into feat/samples-instrument
+llm_logs_raburt3.csv: 16196 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/[redacted]
+
+ client/src/projects/NewProjectPage.tsx             |   194 +-
+ client/src/projects/ProjectDetailsFields.tsx       |   127 +
+ client/src/projects/newProjectPage.css             |    18 -
+ client/src/projects/projectDetails.css             |    18 +
+ client/src/projects/projectDetails.test.ts         |    91 +
+ client/src/projects/projectDetails.ts              |   109 +
+ ...6-0250-feat-owner-tools-approval-status-plan.md |   292 +
+ llm_logs_raburt3.csv                               | 29657 +++++++++++++++++++
+ 8 files changed, 30333 insertions(+), 173 deletions(-)"
+"88e60654-8df4-411b-b3ab-63cd1445e749:0","2026-12-06T09:21:22.381Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && grep -n \""call\\b\\|call<\\|async call\\|method\"" src/scripts/demoAudio.ts | head; grep -n \""log\\|lines\"" test/demoAudio.test.ts | sed -n 1,40p | grep -n \""toEqual\\|toContain\"" "", ""description"": ""Check demo script call helper and log assertions""}"
+"7f327384-d121-4095-9faa-a903d9e5b62d:0","2026-12-06T09:21:22.635Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","42:  call<T>(step: string, method: string, apiPath: string, body?: unknown): Promise<T>
+58:    method: 'POST',
+64:    async call<T>(callStep: string, method: string, apiPath: string, body?: unknown): Promise<T> {
+66:        method,
+96:  const mine = await session.call<RecordingDto[]>(step, 'GET', '/recordings?mine=true')
+103:  const target = await session.call<CreateUploadResponse>(step, 'POST', '/recordings', {
+111:  await send(step, target.url, { method: 'POST', body: form })
+113:  await session.call<RecordingDto>(
+124:  const mine = await session.call<ProjectDto[]>('find Dm87', 'GET', '/projects?mine=true')
+142:    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {
+5:116:    expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
+8:130:    expect(lines.join('\n')).toContain('already has version 2')
+11:187:      expect(lines).toContain(`upload ${name}: already uploaded`)
+15:211:    expect(`${(err as Error).message}\n${lines.join('\n')}`).not.toContain(DEMO_PASSWORD)"
+"d4821022-a621-475c-9cd1-4424e5389513:0","2026-12-06T09:21:26.755Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-privacy/server\"" && sed -n 1,60p test/demoAudio.test.ts | grep -n \""baseUrl\\|listen\\|createApp\\|fetch\"" ; sed -n 175,215p test/demoAudio.test.ts"", ""description"": ""Check how demo test serves the app""}"
+"08f4ffce-7fd8-480f-a211-59178d4215d2:0","2026-12-06T09:21:26.962Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","10:import { createApp } from '../src/app.js'
+23:let baseUrl: string
+28:function listen(server: http.Server): Promise<string> {
+30:    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+55:  const s3Url = await listen(s3Server)
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toMatchObject({ status: 500 })
+    failCreate.mockRestore()
+    expect(await Project.countDocuments()).toBe(0)
+    expect(s3Posts).toBe(3)
+
+    s3Posts = 0
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
+    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) {
+      expect(await Recording.countDocuments({ name })).toBe(1)
+      expect(lines).toContain(`upload ${name}: already uploaded`)
+    }
+    // Only Kai's two files went up on the second run.
+    expect(s3Posts).toBe(2)
+    await cleanup()
+  })
+
+  it('stops before any request when a file is missing, naming it', async () => {
+    await rm(path.join(folder, FILES.synth))
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.synth)
+    expect(s3Posts).toBe(0)
+    expect(await Recording.countDocuments()).toBe(0)
+    // No sign-in happened: a login would have counted against the rate limiter and made a session.
+    expect(await (await import('mongoose')).default.connection.db!.collection('sessions').countDocuments()).toBe(0)
+    await cleanup()
+  })
+
+  it('stops on a failed sign-in with the status and never prints the password', async () => {
+    await User.deleteMany({})
+    const { log, lines } = collect()
+    const err = await runDemoAudio(baseUrl, folder, log).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DemoAudioError)
+    expect(err).toMatchObject({ step: 'sign in as Sam', status: 401 })
+    expect((err as Error).message).toContain('401')
+    expect(`${(err as Error).message}\n${lines.join('\n')}`).not.toContain(DEMO_PASSWORD)
+    await cleanup()
+  })
+})"
