@@ -14,7 +14,7 @@ import {
   type PlayingMix,
 } from '../recordings/mixer.ts'
 import { isAbort } from '../recordings/playback.ts'
-import { Icon } from './Icon.tsx'
+import { Icon, SkillIcon } from './Icon.tsx'
 import './mixer.css'
 
 export interface MixerHandle {
@@ -156,7 +156,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
     <section className="mixer" aria-labelledby={headingId}>
       <div className="mx-head">
         <h2 id={headingId}>
-          <Icon name="mixing" /> Mixer
+          <SkillIcon skill="Mixing" /> Mixer
         </h2>
         <button
           type="button"

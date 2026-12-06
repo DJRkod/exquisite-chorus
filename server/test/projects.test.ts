@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Skill } from '@exquisite-chorus/shared'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import session from 'express-session'
 import { Types } from 'mongoose'
@@ -150,6 +151,46 @@ describe('GET /api/projects', () => {
     const res = await agent.get('/api/projects?matched=true')
     expect(res.status).toBe(200)
     expect(res.body.data.map((p: {title:string}) => p.title)).toEqual(['Bass wanted'])
+  })
+
+  describe('matched=true with instrument families', () => {
+    let signups = 0
+    async function feedFor(skills: Skill[]) {
+      signups += 1
+      const agent = await signedIn({ ...alice, email: `player${signups}@example.com`, skills })
+      const res = await agent.get('/api/projects?matched=true').expect(200)
+      return res.body.data.map((p: { title: string }) => p.title).sort()
+    }
+
+    beforeEach(async () => {
+      const other = await User.create({ email: 'owner@example.com', displayName: 'Owner', passwordHash: 'unused' })
+      const wanted = (title: string, need: Skill) => ({ owner: other._id, title, needs: [need] })
+      await Project.create(
+        wanted('Woodwinds wanted', 'Woodwinds'),
+        wanted('Saxophone wanted', 'Saxophone'),
+        wanted('Percussion wanted', 'Percussion'),
+        wanted('Guitar wanted', 'Guitar'),
+        { ...wanted('Closed woodwinds', 'Woodwinds'), status: 'closed' },
+      )
+    })
+
+    it('shows a family request to someone who plays a member', async () => {
+      expect(await feedFor(['Saxophone'])).toEqual(['Saxophone wanted', 'Woodwinds wanted'])
+    })
+
+    it('shows a member request to someone who plays the family, but not to a sibling', async () => {
+      expect(await feedFor(['Woodwinds'])).toEqual(['Saxophone wanted', 'Woodwinds wanted'])
+      expect(await feedFor(['Clarinet'])).toEqual(['Woodwinds wanted'])
+    })
+
+    it('links Drums with Percussion and Electric guitar with Guitar', async () => {
+      expect(await feedFor(['Drums'])).toEqual(['Percussion wanted'])
+      expect(await feedFor(['Electric guitar'])).toEqual(['Guitar wanted'])
+    })
+
+    it('does not show a Guitar request to a Banjo player', async () => {
+      expect(await feedFor(['Banjo'])).toEqual([])
+    })
   })
 
   it('mine=true includes closed projects, and invalid flags return 400', async () => {
@@ -330,6 +371,26 @@ describe('project tag filters', () => {
     await Project.create({ owner: other._id, title: 'Both', needs: ['Bass', 'Drums'] }, { owner: other._id, title: 'Only drums', needs: ['Drums'] }, { owner: other._id, title: 'Only bass', needs: ['Bass'] })
     const res = await agent.get('/api/projects?matched=true&need=Drums').expect(200)
     expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Both'])
+  })
+
+  it('matches a requested family to projects that need one of its instruments', async () => {
+    const agent = await signedIn()
+    const other = await User.create({ email: 'family@example.com', displayName: 'Other', passwordHash: 'unused' })
+    await Project.create({ owner: other._id, title: 'Sax', needs: ['Saxophone'] }, { owner: other._id, title: 'Clarinet', needs: ['Clarinet'] }, { owner: other._id, title: 'Violin', needs: ['Violin'] })
+    const res = await agent.get('/api/projects?need=Woodwinds').expect(200)
+    expect(res.body.data.map((p: {title: string}) => p.title).sort()).toEqual(['Clarinet', 'Sax'])
+  })
+
+  it('combines a family filter with the matched feed', async () => {
+    const agent = await signedIn({ ...alice, email: 'sax@example.com', skills: ['Saxophone'] })
+    const other = await User.create({ email: 'band@example.com', displayName: 'Other', passwordHash: 'unused' })
+    await Project.create(
+      { owner: other._id, title: 'Sax and bass', needs: ['Saxophone', 'Bass'] },
+      { owner: other._id, title: 'Clarinet only', needs: ['Clarinet'] },
+      { owner: other._id, title: 'Bass only', needs: ['Bass'] },
+    )
+    const res = await agent.get('/api/projects?matched=true&need=Woodwinds').expect(200)
+    expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Sax and bass'])
   })
 
   it('rejects invalid or repeated filters', async () => {

@@ -15,8 +15,15 @@ describe('SkillIcon', () => {
     expect(icon!.style.getPropertyValue('--icon')).toMatch(/^url\(".+"\)$/)
   })
 
-  it.each(SKILLS)('credits the icon drawn for %s', (skill) => {
-    expect(credits.map((c) => c.skill)).toContain(skill.toLowerCase())
+  it.each(SKILLS)('credits the icon drawn for %s exactly once', (skill) => {
+    expect(credits.filter((c) => c.used_for.includes(skill))).toHaveLength(1)
+  })
+
+  it('draws Violin and Trumpet with their family icon', () => {
+    const src = (skill: string) => iconOf(render(<SkillIcon skill={skill} />).container)!.style.getPropertyValue('--icon')
+    expect(src('Violin')).toBe(src('Strings'))
+    expect(src('Trumpet')).toBe(src('Brass'))
+    expect(src('Saxophone')).not.toBe(src('Woodwinds'))
   })
 
   it('draws nothing for a skill it does not know', () => {

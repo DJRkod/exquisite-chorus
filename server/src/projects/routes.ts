@@ -2,7 +2,7 @@
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
 import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, MOODS, MUSICAL_KEYS, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -238,7 +238,7 @@ export function projectsRouter(): Router {
     const filter: QueryFilter<ProjectFields> = mine
       ? { owner: req.user!._id }
       : matched
-        ? { status: 'open', needs: { $in: req.user!.skills }, owner: { $ne: req.user!._id } }
+        ? { status: 'open', needs: { $in: matchingSkills(req.user!.skills) }, owner: { $ne: req.user!._id } }
         : { status: 'open' }
     const genre = optionalTag(req.query, 'genre', GENRES)
     const mood = optionalTag(req.query, 'mood', MOODS)
@@ -250,7 +250,7 @@ export function projectsRouter(): Router {
     if (rawNeed !== undefined) {
       // Keep the matched filter as well: the requested skill must be present
       // AND at least one of the signed-in user's skills must be present.
-      filter.$and = [{ needs: { $in: parseNeeds([rawNeed]) } }]
+      filter.$and = [{ needs: { $in: matchingSkills(parseNeeds([rawNeed])) } }]
     }
     const rawBpm = req.query.bpm
     if (rawBpm !== undefined) {

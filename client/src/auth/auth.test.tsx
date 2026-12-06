@@ -65,7 +65,8 @@ describe('auth flows', () => {
     expect(fetch.mock.calls.some(([url]) => url === '/api/auth/signup')).toBe(false)
     expect(screen.getByText('Pick at least one')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
-    expect(screen.getByRole('group', { name: 'Instruments' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Voice' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Woodwinds' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Studio' })).toBeInTheDocument()
 
     // Picked out of order; sent in picker order.

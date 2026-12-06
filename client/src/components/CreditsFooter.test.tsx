@@ -8,11 +8,11 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
 
   const items = within(footer).getAllByRole('listitem')
-  expect(items).toHaveLength(14)
+  expect(items).toHaveLength(34)
   for (const item of items) {
     const link = within(item).getByRole('link')
     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
-    expect(item).toHaveTextContent(/ by (Eucalyp|Meko)$/)
+    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project)$/)
   }
 
   const microphone = within(footer).getByRole('link', { name: 'Microphone' })
@@ -20,6 +20,9 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   expect(microphone.closest('li')).toHaveTextContent('Microphone by Eucalyp')
   const check = within(footer).getByRole('link', { name: 'Check Mark' })
   expect(check.closest('li')).toHaveTextContent('Check Mark by Meko')
+  const organ = within(footer).getByRole('link', { name: 'organ' })
+  expect(organ).toHaveAttribute('href', 'https://thenounproject.com/icon/organ-8495923/')
+  expect(organ.closest('li')).toHaveTextContent('organ by Side Project')
 })
 
 it('links the Noun Project and the CC BY 3.0 license', () => {

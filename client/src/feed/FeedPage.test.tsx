@@ -83,6 +83,19 @@ describe('Feed', () => {
     expect(within(card('Low Tide')).getByRole('listitem')).toHaveTextContent('You play this')
   })
 
+  it('marks a family need for someone who plays one of its instruments', async () => {
+    const reed = project('p3', 'Reed Section', 'Kai', { needs: ['Woodwinds', 'Bass'] })
+    renderApp('/', {
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Saxophone'] }),
+      [MATCHED]: envelope(200, 'OK', [reed]),
+    })
+
+    const needs = within(await screen.findByRole('article', { name: 'Reed Section' })).getByRole('list', { name: 'Needs' })
+    const [woodwinds, bass] = within(needs).getAllByRole('listitem')
+    expect(woodwinds).toHaveTextContent('Woodwinds · You play this')
+    expect(bass).not.toHaveTextContent('You play this')
+  })
+
   it('filters by a genre chip, encoding the genre, and clears it when the chip is pressed again', async () => {
     const { fetch } = feed({ [RNB]: envelope(200, 'OK', [LOW_TIDE]) })
     const user = userEvent.setup()

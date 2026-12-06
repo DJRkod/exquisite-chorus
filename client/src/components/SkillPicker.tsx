@@ -1,5 +1,5 @@
-// Checkboxes for the shared skill vocabulary, grouped as the prototype's
-// skill picker (Instruments, Studio). Used for "What do you play?" at sign-up
+// Checkboxes for the shared skill vocabulary, in the vocabulary's display
+// groups. Used for "What do you play?" at sign-up
 // and "What does it need?" when starting a project.
 import type { Skill } from '@exquisite-chorus/shared'
 import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
@@ -39,9 +39,11 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error }
           {hint}
         </p>
       )}
-      {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category) => (
-        <div key={category} className="skill-group" role="group" aria-labelledby={`${id}-${category}`}>
-          <p id={`${id}-${category}`} className="label skill-group-name">
+      {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category, index) => (
+        // Group names like "Guitar & bass" contain spaces, which aria-labelledby
+        // would read as several ids, so the heading id uses the group's position.
+        <div key={category} className="skill-group" role="group" aria-labelledby={`${id}-group-${index}`}>
+          <p id={`${id}-group-${index}`} className="label skill-group-name">
             {category}
           </p>
           <div className="skill-choices">
