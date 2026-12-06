@@ -399431,3 +399431,371 @@ const SIGNATURES: readonly Signature[] = [
   { kind: 'audio', format: 'ogg', matches: (h) => hasText(h, 0, 'OggS') },
       Tests  59 passed (59)"
 "e1d84207-9f85-449c-9302-2f20681acebb:0","2026-12-06T23:07:02.411Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-2.txt\"" <<'EOF'\nfeat(shared): recognize MIDI and text files and when a mix may be skipped\n\nThe shared sniffer now names Standard MIDI Files (an MThd header with\nformat 0 to 2 and at least one track, then an MTrk chunk) and plain UTF-8\ntext with no control characters but tabs and line ends. Text is tried\nlast, so every binary signature gets its chance first, and a character\ncut off at the end of the 4 KB head still passes.\n\nRecordings gain a kind (audio, MIDI or text) with its own size limit:\n100 MB, 1 MB and 100 KB. mayOmitMix holds the one rule for a version\nwithout audio: it needs attachments, and each one's kind must match an\nadded part (MIDI files need MIDI, text files need Lyrics).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && F=\""shared/src/fileSniff.ts shared/src/recordings.ts server/test/fileSniff.test.ts server/test/fileKinds.test.ts\"" && git add $F && git commit -q -F \""$S/msg-midi-2.txt\"" -- $F; git log --oneline -1; git status --short""}"
+"8937ade8-9bd4-41cb-a44d-c22f03cca80e:0","2026-12-06T23:07:26.811Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","llm_logs_raburt3.csv: 22530 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+bc9c72a feat(shared): recognize MIDI and text files and when a mix may be skipped
+MM llm_logs_raburt3.csv
+?? client/src/midi/"
+"9330e792-869f-47b8-9382-4daad7287b36:0","2026-12-06T23:07:29.006Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && wc -l src/midi/*; cat src/midi/parseMidi.ts src/midi/PianoRoll.tsx src/midi/pianoRoll.css""}"
+"8c72d950-64f6-4fb6-bec3-dac5b1ff4633:0","2026-12-06T23:07:29.264Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","   55 src/midi/PianoRoll.test.tsx
+   53 src/midi/PianoRoll.tsx
+  144 src/midi/parseMidi.test.ts
+  159 src/midi/parseMidi.ts
+   47 src/midi/pianoRoll.css
+   92 src/midi/pianoRollLayout.test.ts
+   87 src/midi/pianoRollLayout.ts
+  637 total
+// A small Standard MIDI File reader: just enough to draw the notes.
+export interface MidiNote {
+  pitch: number
+  /** Start, in ticks. */
+  start: number
+  /** Length, in ticks. */
+  length: number
+  velocity: number
+  /** Index of the track chunk the note came from. */
+  track: number
+}
+
+export interface ParsedMidi {
+  ticksPerQuarter: number
+  notes: MidiNote[]
+  /** The first time signature found, or null. */
+  timeSignature: { numerator: number; denominator: number } | null
+}
+
+/** The bytes are not a MIDI file we can draw (damaged, format 2, or SMPTE timing). */
+export class MidiParseError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'MidiParseError'
+  }
+}
+
+class Reader {
+  pos = 0
+  private readonly data: Uint8Array
+  readonly end: number
+
+  constructor(data: Uint8Array, end = data.length) {
+    this.data = data
+    this.end = end
+  }
+
+  get done() {
+    return this.pos >= this.end
+  }
+
+  u8() {
+    if (this.pos >= this.end) throw new MidiParseError('The MIDI data ends unexpectedly.')
+    return this.data[this.pos++]
+  }
+
+  u16() {
+    return (this.u8() << 8) | this.u8()
+  }
+
+  u32() {
+    return ((this.u8() << 24) | (this.u8() << 16) | (this.u8() << 8) | this.u8()) >>> 0
+  }
+
+  vlq() {
+    let value = 0
+    for (let i = 0; i < 4; i++) {
+      const b = this.u8()
+      value = (value << 7) | (b & 0x7f)
+      if (!(b & 0x80)) return value
+    }
+    throw new MidiParseError('A MIDI delta time is malformed.')
+  }
+
+  skip(n: number) {
+    if (this.pos + n > this.end) throw new MidiParseError('The MIDI data ends unexpectedly.')
+    this.pos += n
+  }
+
+  tag() {
+    return String.fromCharCode(this.u8(), this.u8(), this.u8(), this.u8())
+  }
+}
+
+export function parseMidi(input: Uint8Array | ArrayBuffer): ParsedMidi {
+  const data = input instanceof Uint8Array ? input : new Uint8Array(input)
+  const file = new Reader(data)
+  if (data.length < 14 || file.tag() !== 'MThd') throw new MidiParseError('This is not a MIDI file.')
+  const headerLength = file.u32()
+  if (headerLength < 6) throw new MidiParseError('The MIDI header is malformed.')
+  const format = file.u16()
+  file.u16() // track count: the chunks themselves are authoritative
+  const division = file.u16()
+  file.skip(headerLength - 6)
+  if (format > 1) throw new MidiParseError('Only MIDI format 0 and 1 files can be drawn.')
+  if (division & 0x8000) throw new MidiParseError('MIDI files with SMPTE timing cannot be drawn.')
+  if (division === 0) throw new MidiParseError('The MIDI timing is malformed.')
+
+  const notes: MidiNote[] = []
+  let timeSignature: ParsedMidi['timeSignature'] = null
+  let trackIndex = 0
+
+  while (!file.done) {
+    const tag = file.tag()
+    const length = file.u32()
+    if (file.pos + length > data.length) throw new MidiParseError('The MIDI data ends unexpectedly.')
+    const chunkEnd = file.pos + length
+    if (tag !== 'MTrk') {
+      file.skip(length)
+      continue
+    }
+    const r = new Reader(data, chunkEnd)
+    r.pos = file.pos
+    file.pos = chunkEnd
+    const open = new Map<number, { start: number; velocity: number }[]>()
+    let tick = 0
+    let status = 0
+
+    const close = (key: number, at: number) => {
+      const start = open.get(key)?.shift()
+      if (start) notes.push({ pitch: key & 0x7f, start: start.start, length: at - start.start, velocity: start.velocity, track: trackIndex })
+    }
+
+    while (!r.done) {
+      tick += r.vlq()
+      const lead = r.u8()
+      if (lead & 0x80) status = lead
+      else if (!status || status >= 0xf0) throw new MidiParseError('A MIDI event has no status.')
+
+      if (status === 0xff) {
+        const type = r.u8()
+        const len = r.vlq()
+        if (type === 0x58 && len >= 2 && !timeSignature) {
+          const numerator = r.u8()
+          const denominator = 2 ** r.u8()
+          r.skip(len - 2)
+          timeSignature = { numerator, denominator }
+        } else {
+          r.skip(len)
+        }
+        continue
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        r.skip(r.vlq())
+        continue
+      }
+
+      if (status > 0xf0) throw new MidiParseError('A MIDI event is not supported.')
+      const type = status & 0xf0
+      const channel = status & 0x0f
+      const first = lead & 0x80 ? r.u8() : lead
+      if (type === 0xc0 || type === 0xd0) continue
+      const second = r.u8()
+      if (type === 0x90 && second > 0) {
+        const key = (channel << 8) | first
+        const list = open.get(key) ?? []
+        list.push({ start: tick, velocity: second })
+        open.set(key, list)
+      } else if (type === 0x80 || type === 0x90) {
+        close((channel <
+[... truncated, 8047 characters total]"
+"f478e59d-65ba-4f50-9a97-d3adfd8a3aaa:0","2026-12-06T23:07:35.644Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && cat src/midi/pianoRollLayout.ts; grep -n \""it(\"" src/midi/*.test.ts*""}"
+"4d7a1a9b-f02f-4f32-9524-591e20d03144:0","2026-12-06T23:07:35.778Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Turns parsed MIDI into plain rectangles. Time is ticks scaled by a fixed
+// width per beat, so tempo never changes the picture.
+import type { ParsedMidi } from './parseMidi.ts'
+
+export const MAX_DRAWN_NOTES = 10_000
+
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+const MIN_NOTE_WIDTH = 2
+
+export function noteName(pitch: number) {
+  return `${NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`
+}
+
+export interface PianoRollOptions {
+  /** Pixels per quarter note. */
+  pixelsPerBeat?: number
+  rowHeight?: number
+}
+
+export interface NoteRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  pitch: number
+  track: number
+}
+
+export interface PianoRollLayout {
+  rects: NoteRect[]
+  /** x of every bar line, from the start to the end of the last bar. */
+  barLines: number[]
+  width: number
+  height: number
+  summary: { noteCount: number; barCount: number; lowest: string | null; highest: string | null }
+  /** More notes than MAX_DRAWN_NOTES, so only the first ones are in rects. */
+  truncated: boolean
+}
+
+export function pianoRollLayout(midi: ParsedMidi, options: PianoRollOptions = {}): PianoRollLayout {
+  const { pixelsPerBeat = 48, rowHeight = 8 } = options
+  const { notes, ticksPerQuarter } = midi
+  const px = pixelsPerBeat / ticksPerQuarter
+
+  if (notes.length === 0) {
+    return {
+      rects: [],
+      barLines: [],
+      width: 0,
+      height: 0,
+      summary: { noteCount: 0, barCount: 0, lowest: null, highest: null },
+      truncated: false,
+    }
+  }
+
+  let low = 127
+  let high = 0
+  let end = 0
+  for (const n of notes) {
+    low = Math.min(low, n.pitch)
+    high = Math.max(high, n.pitch)
+    end = Math.max(end, n.start + n.length)
+  }
+
+  const { numerator, denominator } = midi.timeSignature ?? { numerator: 4, denominator: 4 }
+  const ticksPerBar = (numerator * ticksPerQuarter * 4) / denominator
+  const barCount = Math.max(1, Math.ceil(end / ticksPerBar))
+  const barLines = Array.from({ length: barCount + 1 }, (_, i) => i * ticksPerBar * px)
+
+  const rects = notes.slice(0, MAX_DRAWN_NOTES).map((n) => ({
+    x: n.start * px,
+    y: (high - n.pitch) * rowHeight,
+    width: Math.max(MIN_NOTE_WIDTH, n.length * px),
+    height: rowHeight,
+    pitch: n.pitch,
+    track: n.track,
+  }))
+
+  return {
+    rects,
+    barLines,
+    width: barLines[barCount],
+    height: (high - low + 1) * rowHeight,
+    summary: { noteCount: notes.length, barCount, lowest: noteName(low), highest: noteName(high) },
+    truncated: notes.length > MAX_DRAWN_NOTES,
+  }
+}
+src/midi/PianoRoll.test.tsx:17:  it('draws one rectangle per note', () => {
+src/midi/PianoRoll.test.tsx:22:  it('is a focusable scroll region named for the file', () => {
+src/midi/PianoRoll.test.tsx:28:  it('shows the summary and gives it to the drawing as its name', () => {
+src/midi/PianoRoll.test.tsx:34:  it('pluralises bars and handles a single note', () => {
+src/midi/PianoRoll.test.tsx:39:  it('says so when a file has no notes', () => {
+src/midi/PianoRoll.test.tsx:44:  it('tells the reader when only the first 10,000 notes are drawn', () => {
+src/midi/PianoRoll.test.tsx:51:  it('says nothing about truncation for a normal file', () => {
+src/midi/parseMidi.test.ts:28:  it('reads three notes from a format-0 file', () => {
+src/midi/parseMidi.test.ts:43:  it('accepts an ArrayBuffer', () => {
+src/midi/parseMidi.test.ts:49:  it('parses running status like explicit status', () => {
+src/midi/parseMidi.test.ts:63:  it('treats note-on with velocity 0 as a note-off', () => {
+src/midi/parseMidi.test.ts:68:  it('skips sysex and meta events without shifting timing, and captures the time signature', () => {
+src/midi/parseMidi.test.ts:91:  it('skips program and channel-pressure events that have one data byte', () => {
+src/midi/parseMidi.test.ts:96:  it('merges format-1 tracks and keeps their track index', () => {
+src/midi/parseMidi.test.ts:110:  it('closes a note with no note-off at the end of its track', () => {
+src/midi/parseMidi.test.ts:116:  it('sorts notes by start then pitch', () => {
+src/midi/parseMidi.test.ts:121:  it('skips unknown chunks', () => {
+src/midi/parseMidi.test.ts:127:  it('throws a typed error for a truncated track', () => {
+src/midi/parseMidi.test.ts:133:  it('throws a typed error for format 2', () => {
+src/midi/parseMidi.test.ts:137:  it('throws a typed error for SMPTE timing', () => {
+src/midi/parseMidi.test.ts:141:  it('throws a typed error when the file is not MIDI', () => {
+src/midi/pianoRollLayout.test.ts:14:  it('names middle C as C4 and uses sharps', () => {
+src/midi/pianoRollLayout.test.ts:25:  it('spans only the pitches used, one row per semitone, highest on top', () => {
+src/midi/pianoRollLayout.test.ts:36:  it('scales x and width with ticks at a fixed pixels per beat', () => {
+src/midi/pianoRollLayout.test.ts:44:  it('draws bar lines every four beats by default', () => {
+src/midi/pianoRollLayout.test.ts:51:  it('follows a 3/4 time signature', () => {
+src/midi/pianoRollLayout.test.ts:57:  it('counts beats by the 
+[... truncated, 5483 characters total]"
+"0181b0c2-ce61-41c8-b790-f01e95f23ea1:0","2026-12-06T23:07:40.641Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -n 1,70p src/midi/parseMidi.test.ts""}"
+"796adbab-346b-4852-88c3-49f5a1421c2e:0","2026-12-06T23:07:40.743Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { describe, expect, it } from 'vitest'
+import { MidiParseError, parseMidi } from './parseMidi.ts'
+
+function vlq(n: number): number[] {
+  const out = [n & 0x7f]
+  while ((n >>= 7) > 0) out.unshift((n & 0x7f) | 0x80)
+  return out
+}
+
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0))
+const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+const u16 = (n: number) => [(n >> 8) & 255, n & 255]
+
+function header(format: number, tracks: number, division = 96) {
+  return [...ascii('MThd'), ...u32(6), ...u16(format), ...u16(tracks), ...u16(division)]
+}
+
+function track(...events: number[][]) {
+  const body = [...events.flat(), ...vlq(0), 0xff, 0x2f, 0x00]
+  return [...ascii('MTrk'), ...u32(body.length), ...body]
+}
+
+const on = (delta: number, pitch: number, vel = 90, ch = 0) => [...vlq(delta), 0x90 | ch, pitch, vel]
+const off = (delta: number, pitch: number, ch = 0) => [...vlq(delta), 0x80 | ch, pitch, 0]
+const file = (...parts: number[][]) => new Uint8Array(parts.flat())
+
+describe('parseMidi', () => {
+  it('reads three notes from a format-0 file', () => {
+    const bytes = file(
+      header(0, 1, 480),
+      track(on(0, 60), off(480, 60), on(0, 64, 100), off(240, 64), on(240, 67, 50), off(960, 67)),
+    )
+    const midi = parseMidi(bytes)
+    expect(midi.ticksPerQuarter).toBe(480)
+    expect(midi.timeSignature).toBeNull()
+    expect(midi.notes).toEqual([
+      { pitch: 60, start: 0, length: 480, velocity: 90, track: 0 },
+      { pitch: 64, start: 480, length: 240, velocity: 100, track: 0 },
+      { pitch: 67, start: 960, length: 960, velocity: 50, track: 0 },
+    ])
+  })
+
+  it('accepts an ArrayBuffer', () => {
+    const bytes = file(header(0, 1), track(on(0, 60), off(10, 60)))
+    const midi = parseMidi(bytes.buffer)
+    expect(midi.notes).toHaveLength(1)
+  })
+
+  it('parses running status like explicit status', () => {
+    const explicit = file(header(0, 1), track(on(0, 60), on(10, 62), off(10, 60), off(10, 62)))
+    const running = file(
+      header(0, 1),
+      track([0, 0x90, 60, 90], [10, 62, 90], [10, 0x80, 60, 0], [10, 62, 0]),
+    )
+    const expected = parseMidi(explicit).notes
+    expect(parseMidi(running).notes).toEqual(expected)
+    expect(expected.map((n) => [n.pitch, n.start, n.length])).toEqual([
+      [60, 0, 20],
+      [62, 10, 20],
+    ])
+  })
+
+  it('treats note-on with velocity 0 as a note-off', () => {
+    const midi = parseMidi(file(header(0, 1), track(on(0, 60), on(100, 60, 0))))
+    expect(midi.notes).toEqual([{ pitch: 60, start: 0, length: 100, velocity: 90, track: 0 }])
+  })
+
+  it('skips sysex and meta events without shifting timing, and captures the time signature', () => {
+    const bytes = file(
+      header(0, 1, 96),"
+"762aa589-c7a6-4333-b387-87259b080e61:0","2026-12-06T23:07:44.847Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && cat > ../../fixrs.py <<'PYEOF'\np='src/midi/parseMidi.test.ts'\ns=open(p,encoding='utf-8').read()\na=\""  it('treats note-on with velocity 0 as a note-off', () => {\""\nassert s.count(a)==1\ns=s.replace(a,\""\""\""  it('keeps running status across a meta event, as many sequencers write it', () => {\n    const midi = parseMidi(\n      file(header(0, 1), track([0, 0x90, 60, 90], [0, 0xff, 0x01, 0x01, 0x41], [10, 60, 0])),\n    )\n    expect(midi.notes).toEqual([{ pitch: 60, start: 0, length: 10, velocity: 90, track: 0 }])\n  })\n\n\""\""\""+a)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../../fixrs.py && npx vitest run src/midi/parseMidi.test.ts 2>&1 | grep -E \""Tests |×\""""}"
+"49666bd6-979f-43df-9600-9621bf453997:0","2026-12-06T23:07:47.828Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × keeps running status across a meta event, as many sequencers write it 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 14 passed (15)"
+"b9313ee6-c119-4f9c-a568-9c2039a68c0b:0","2026-12-06T23:07:53.065Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && cat > ../../fixrs2.py <<'PYEOF'\np='src/midi/parseMidi.ts'\ns=open(p,encoding='utf-8').read()\na=\""\""\""      const lead = r.u8()\n      if (lead & 0x80) status = lead\n      else if (!status || status >= 0xf0) throw new MidiParseError('A MIDI event has no status.')\n\n      if (status === 0xff) {\""\""\""\nb=\""\""\""      const lead = r.u8()\n\n      // Meta and sysex events leave the running status of channel events alone.\n      if (lead === 0xff) {\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\na=\""\""\""      if (status === 0xf0 || status === 0xf7) {\n        r.skip(r.vlq())\n        continue\n      }\n\n      if (status > 0xf0) throw new MidiParseError('A MIDI event is not supported.')\n\""\""\""\nb=\""\""\""      if (lead === 0xf0 || lead === 0xf7) {\n        r.skip(r.vlq())\n        continue\n      }\n\n      if (lead >= 0xf0) throw new MidiParseError('A MIDI event is not supported.')\n      if (lead & 0x80) status = lead\n      else if (!status) throw new MidiParseError('A MIDI event has no status.')\n\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='').write(s)\nPYEOF\npython ../../fixrs2.py && npx vitest run src/midi 2>&1 | grep -E \""Tests |×\""; npx tsc --noEmit -p . && npx oxlint src/midi""}"
+"42e43611-6eb6-48f0-a2f6-bdd08b8d2e9c:0","2026-12-06T23:08:00.857Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  33 passed (33)
+src/midi/PianoRoll.tsx:13:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components."
+"2e619b39-c12d-4fc8-844e-6948f4a8951d:0","2026-12-06T23:08:03.549Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && grep -rn \""summaryText\"" src; npx oxlint . 2>&1 | tail -3; grep -n \""export default\\|^export function\"" src/projects/VersionTree.tsx | head""}"
+"b67ed014-0ab6-409f-aa1f-2650de915948:0","2026-12-06T23:08:04.952Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/midi/PianoRoll.tsx:13:export function summaryText({ summary }: PianoRollLayout) {
+src/midi/PianoRoll.tsx:22:  const summary = summaryText(layout)
+src/midi/PianoRoll.tsx:13:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+31:export default function VersionTree({ tree, layout, open, lineage, ownerName, onSelect, card, wide }: VersionTreeProps) {"
+"9f09e57f-df07-4073-b38d-09b94169698c:0","2026-12-06T23:08:07.169Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi/client\"" && sed -i 's/^export function summaryText(/function summaryText(/' src/midi/PianoRoll.tsx && npx oxlint . 2>&1 | tail -2; cd .. && npx oxlint 2>&1 | tail -2""}"
+"c1a1a441-7259-4747-bc2e-189dbe2a3e8c:0","2026-12-06T23:08:09.683Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"1fd74629-1bd5-4424-b138-387b57d239ce:0","2026-12-06T23:08:11.540Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-midi\"" && npx oxlint; echo \""exit $?\""""}"
+"58eb1605-d7af-4bb6-af76-708b65f3bbc5:0","2026-12-06T23:08:12.781Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","exit 0"
+"48de2e94-8f04-47af-932d-f2f1f09e176e:0","2026-12-06T23:08:18.693Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; cat > \""$S/msg-midi-3.txt\"" <<'EOF'\nfeat(client): read MIDI files and draw them as a piano roll\n\nA small Standard MIDI File reader returns ticks per quarter note, the\nnotes (pitch, start, length, velocity, track) and the first time\nsignature. It handles running status (kept across meta events, as many\nsequencers write it), note-on with velocity 0, sysex and meta events, and\nnotes left open at a track's end. Format 2 files, SMPTE timing and damaged\ndata throw a MidiParseError so the caller can offer the download instead.\n\nThe piano roll lays notes on a beat grid, so tempo never distorts them,\nspans only the pitches used, and draws at most 10,000 notes. It sits in a\nfixed-height, focusable, horizontally scrolling region named for the file,\nwith a summary line such as \""3 notes · 1 bar · C4–E4\"", in the app's theme\ncolors.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ncd \""$S/ec-midi\"" && git add client/src/midi && git commit -q -F \""$S/msg-midi-3.txt\"" -- client/src/midi; git log --oneline -1 --stat | tail -9""}"
