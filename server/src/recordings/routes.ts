@@ -76,11 +76,6 @@ function isAcceptableObject(info: ObjectInfo): boolean {
   return isValidSize(info.size) && isAudioType(info.contentType)
 }
 
-/**
- * The owner may always play a recording. Anyone else may only once a
- * published version uses it: claimed by a project, on a version no higher
- * than the project's currentVersion.
- */
 async function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {
   if (rec.owner.equals(viewer)) return true
   if (!rec.project) return false
@@ -245,7 +240,6 @@ export function recordingsRouter(storage: Storage | null): Router {
   router.get('/recordings/:id/playback-url', async (req, res) => {
     const id = parseId(req.params.id)
     const rec = await Recording.findOne({ _id: id, status: 'ready' }, { key: 1, owner: 1, project: 1 }).lean()
-    // A recording the caller may not play answers like a missing one.
     if (!rec?.key || !(await canPlay(rec, req.user!._id))) throw new HttpError(404, 'Recording not found')
     respond<PlaybackUrlResponse>(res, 200, 'OK', await storage.presignPlayback(rec.key))
   })

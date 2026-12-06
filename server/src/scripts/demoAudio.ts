@@ -165,7 +165,6 @@ export async function runDemoAudio(baseUrl: string, folder: string, log: Log): P
     skillsAdded: ['Bass'],
   })
   log(`post Dm87 version 2: version ${added.version}`)
-  // Only the owner changes what the project needs next.
   await sam.call<ProjectDto>('update Dm87 needs', 'PATCH', `/projects/${project.id}`, {
     needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
   })

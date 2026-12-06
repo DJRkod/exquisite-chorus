@@ -124,7 +124,6 @@ function parseContribution(body: unknown): CreateContributionRequest {
   if (baseVersion !== undefined && (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 1)) {
     throw new HttpError(400, 'baseVersion must be a positive whole number')
   }
-  // Any `needs` sent is ignored: only the owner changes needs, through PATCH.
   const rawSkillsAdded = field(body, 'skillsAdded')
   let skillsAdded: Skill[] | undefined
   if (rawSkillsAdded !== undefined) {
