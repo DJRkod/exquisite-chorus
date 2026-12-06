@@ -3,10 +3,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Skill } from '@exquisite-chorus/shared'
 import {
+  AI_LEVELS,
+  EFFECTS_LEVELS,
   GENRES,
+  LEVEL_FIELDS,
+  LEVEL_SCALES,
   MOODS,
   OTHER,
   OTHER_SKILLS,
+  POST_PROCESSING_LEVELS,
   SKILL_CATEGORIES,
   SKILL_NOTE_MAX,
   SKILL_FAMILIES,
@@ -164,5 +169,24 @@ describe('matchingSkills', () => {
     const both = matchingSkills(['Strings', 'Violin'])
     expect(new Set(both).size).toBe(both.length)
     expect(sorted(both)).toEqual(['Harp', 'Other Strings', 'Strings', 'Violin'])
+  })
+})
+
+describe('contribution levels', () => {
+  it('lists the post-processing steps from raw to fully processed', () => {
+    expect(POST_PROCESSING_LEVELS).toEqual(['Raw', 'Minimal', 'Lightly Corrected', 'Heavily Corrected', 'Fully Processed'])
+  })
+
+  it('lists the effects steps from raw to full', () => {
+    expect(EFFECTS_LEVELS).toEqual(['Raw', 'Light', 'Heavy', 'Full'])
+  })
+
+  it('lists the AI steps from none to full', () => {
+    expect(AI_LEVELS).toEqual(['None', 'Minimal', 'Medium', 'Full'])
+  })
+
+  it('maps each field to its steps, in the order forms show them', () => {
+    expect(LEVEL_FIELDS).toEqual(['postProcessing', 'effects', 'ai'])
+    expect(LEVEL_SCALES).toEqual({ postProcessing: POST_PROCESSING_LEVELS, effects: EFFECTS_LEVELS, ai: AI_LEVELS })
   })
 })

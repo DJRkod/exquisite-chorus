@@ -20,6 +20,7 @@ export type {
 } from './recordings.js'
 export type {
   ContributionDto,
+  ContributionLevels,
   CreateContributionRequest,
   CreateProjectRequest,
   MyContributionDto,
@@ -31,4 +32,14 @@ export type {
 // The vocabulary's runtime lists (SKILLS, GENRES, ...) are NOT re-exported
 // here: the root entry stays types-only. Import values from
 // '@exquisite-chorus/shared/vocabulary' instead.
-export type { Genre, Mood, MusicalKey, Skill, SkillNotes } from './vocabulary.js'
+export type {
+  AiLevel,
+  EffectsLevel,
+  Genre,
+  LevelField,
+  Mood,
+  MusicalKey,
+  PostProcessingLevel,
+  Skill,
+  SkillNotes,
+} from './vocabulary.js'

@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
 import { NOT_AUDIO, SESSION_EXPIRED, TOO_LARGE } from '../recordings/upload.ts'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
@@ -93,6 +94,11 @@ async function pickMix(user: User, file: File = mp3()) {
 
 const send = () => screen.getByRole('button', { name: 'Send mix to Maya' })
 const chip = (name: string) => screen.getByRole('button', { name })
+
+const level = (name: string) => screen.getByRole('slider', { name })
+const setLevel = (name: string, position: number) => fireEvent.change(level(name), { target: { value: String(position) } })
+const bodies = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+  calls(fetch, key).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
 
 const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
   fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
@@ -240,6 +246,57 @@ describe('Contribute', () => {
     expect(screen.getByTestId('address')).toHaveTextContent('/projects/p1?v=5')
   })
 
+  it('sends the contribution levels that were set and leaves out the one that was not', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    setLevel('Post-processing', 3)
+    setLevel('Effects', 2)
+    await user.click(send())
+
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({
+      recordingId: 'rec1',
+      baseVersion: 3,
+      skillsAdded: ['Bass'],
+      postProcessing: 'Lightly Corrected',
+      effects: 'Light',
+    })
+  })
+
+  it('asks before sending full AI, keeps the earlier step when declined, and sends Full once accepted', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    setLevel('AI', 2)
+    setLevel('AI', 4)
+    expect(confirm).toHaveBeenCalledWith(FULL_AI_WARNING)
+    expect(level('AI')).toHaveAttribute('aria-valuetext', 'Minimal')
+
+    confirm.mockReturnValue(true)
+    setLevel('AI', 4)
+    expect(level('AI')).toHaveAttribute('aria-valuetext', 'Full')
+    await user.click(send())
+
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ ai: 'Full' })
+    confirm.mockRestore()
+  })
+
+  it('locks the levels while the mix uploads', async () => {
+    page({ 'POST /api/recordings': () => new Promise(() => {}) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByText(/Uploading your mix/)).toBeInTheDocument()
+    for (const name of ['Post-processing', 'Effects', 'AI']) expect(level(name)).toBeDisabled()
+  })
+
   it('retries only the contribution when it fails after the upload', async () => {
     const { fetch, routes } = page({
       'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
@@ -271,6 +328,24 @@ describe('Contribute', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent((reply.body as { message: string }).message)
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('sends the same levels again on Retry after a failed send', async () => {
+    const { fetch, routes } = page({
+      'POST /api/projects/p1/contributions': envelope(409, 'Project changed; refresh before contributing'),
+    })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    setLevel('Effects', 3)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Project changed')
+    routes['POST /api/projects/p1/contributions'] = CREATED
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    expect(bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.effects)).toEqual(['Heavy', 'Heavy'])
   })
 
   it('signs back in on the page when the session expired, then finishes sending', async () => {

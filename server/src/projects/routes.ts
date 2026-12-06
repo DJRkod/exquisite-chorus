@@ -1,8 +1,8 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { GENRES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -40,6 +40,16 @@ function optionalTag(body: unknown, name: string, allowed: readonly string[]): s
     throw new HttpError(400, `${name} must be selected from the available options`)
   }
   return value
+}
+
+/** The contribution levels the sender stated; a field left out stays not stated. */
+function parseLevels(body: unknown): ContributionLevels {
+  const levels: Record<string, string> = {}
+  for (const name of LEVEL_FIELDS) {
+    const level = optionalTag(body, name, LEVEL_SCALES[name])
+    if (level !== undefined) levels[name] = level
+  }
+  return levels as ContributionLevels
 }
 
 /** A list of vocabulary entries, each kept once in the order sent; undefined when not sent. */
@@ -233,6 +243,7 @@ export function projectsRouter(): Router {
 
   router.post('/projects', async (req, res) => {
     const { recordingId, ...input } = parseCreateProject(req.body)
+    const levels = parseLevels(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })
     let recording: Types.ObjectId | undefined
@@ -246,6 +257,7 @@ export function projectsRouter(): Router {
         approved: false,
         skillsAdded: [],
         note: ORIGINAL_TRACK_NOTE,
+        ...levels,
         ...(recording ? { recording } : {}),
       })
       await project.save()
@@ -399,6 +411,7 @@ export function projectsRouter(): Router {
   router.post('/projects/:id/contributions', async (req, res) => {
     const id = projectId(req.params.id)
     const input = parseContribution(req.body)
+    const levels = parseLevels(req.body)
     const contributor = req.user!._id
     const project = await Project.findById(id).lean()
     if (!project) throw new HttpError(404, 'Project not found')
@@ -420,6 +433,7 @@ export function projectsRouter(): Router {
       parentVersion,
       approved: false,
       skillsAdded: input.skillsAdded ?? [],
+      ...levels,
       ...(input.note ? { note: input.note } : {}),
     })
     let recording: Types.ObjectId | undefined

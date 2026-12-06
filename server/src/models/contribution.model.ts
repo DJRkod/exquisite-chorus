@@ -6,14 +6,14 @@
 // `recording` stays optional: the recording endpoints (upload/confirm) already
 // exist, and a contribution links to one once that wiring is built; a lyrics
 // contribution may carry only a note.
-import type { ContributionDto, Skill } from '@exquisite-chorus/shared'
-import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import type { ContributionDto, ContributionLevels, Skill } from '@exquisite-chorus/shared'
+import { LEVEL_SCALES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
 
 export const NOTE_MAX = 500
 export const ORIGINAL_TRACK_NOTE = 'Original track'
 
-export interface ContributionFields {
+export interface ContributionFields extends ContributionLevels {
   project: Types.ObjectId
   contributor: Types.ObjectId
   /** 1 = the owner's original track; one document per version. */
@@ -48,6 +48,10 @@ const contributionSchema = new Schema<ContributionFields>(
     },
     approved: { type: Boolean, default: false },
     skillsAdded: { type: [String], enum: [...SKILLS], default: [] },
+    // How the version was made, as its sender stated; absent when not stated.
+    postProcessing: { type: String, enum: [...LEVEL_SCALES.postProcessing] },
+    effects: { type: String, enum: [...LEVEL_SCALES.effects] },
+    ai: { type: String, enum: [...LEVEL_SCALES.ai] },
     note: { type: String, trim: true, maxlength: NOTE_MAX },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
   },
@@ -74,7 +78,7 @@ export type ContributionDocument = HydratedDocument<ContributionFields>
 
 /** The client-facing shape, from a document or a lean object. */
 export function toContributionDto(
-  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded'> & {
+  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded' | keyof ContributionLevels> & {
     _id: unknown
   },
   contributorDisplayName?: string,
@@ -89,6 +93,10 @@ export function toContributionDto(
     parentVersion: contribution.version === 1 ? null : (contribution.parentVersion ?? contribution.version - 1),
     approved: contribution.approved ?? false,
     skillsAdded: contribution.skillsAdded ?? [],
+    // Absent on versions saved before the levels existed, and when not stated.
+    postProcessing: contribution.postProcessing ?? null,
+    effects: contribution.effects ?? null,
+    ai: contribution.ai ?? null,
     note: contribution.note ?? null,
     recordingId: contribution.recording ? String(contribution.recording) : null,
     createdAt: new Date(contribution.createdAt).toISOString(),

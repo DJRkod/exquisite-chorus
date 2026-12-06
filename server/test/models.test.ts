@@ -215,6 +215,30 @@ describe('Contribution model', () => {
     await expect(Contribution.create({ ...base, parentVersion: 1, skillsAdded: ['Triangle'] } as never)).rejects.toThrow()
   })
 
+  it('stores the stated contribution levels and returns null for the ones left out', async () => {
+    const { owner, project } = await projectWithContributor()
+    const stated = await Contribution.create({ project: project._id, contributor: owner._id, version: 1, parentVersion: null, effects: 'Heavy', ai: 'Full' })
+    const stored = await Contribution.findById(stated._id).lean().orFail()
+    expect(stored).toMatchObject({ effects: 'Heavy', ai: 'Full' })
+    expect(stored).not.toHaveProperty('postProcessing')
+    expect(toContributionDto(stored)).toMatchObject({ postProcessing: null, effects: 'Heavy', ai: 'Full' })
+  })
+
+  it('reads a version saved before the levels existed as not stated', async () => {
+    const { owner, project } = await projectWithContributor()
+    await Contribution.collection.insertOne({ project: project._id, contributor: owner._id, version: 1, createdAt: new Date(), updatedAt: new Date() })
+    const legacy = await Contribution.findOne({ project: project._id }).lean().orFail()
+    expect(toContributionDto(legacy)).toMatchObject({ postProcessing: null, effects: null, ai: null })
+  })
+
+  it('rejects a level that is not a step of its scale', async () => {
+    const { owner, project } = await projectWithContributor()
+    const base = { project: project._id, contributor: owner._id, version: 1, parentVersion: null }
+    for (const level of [{ effects: 'Medium' }, { ai: 'Raw' }, { postProcessing: 'Full' }]) {
+      await expect(Contribution.create({ ...base, ...level } as never)).rejects.toThrow()
+    }
+  })
+
   it('rejects version 0 and an over-long note', async () => {
     const { owner, project } = await projectWithContributor()
     await expect(

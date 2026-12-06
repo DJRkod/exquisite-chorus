@@ -4,14 +4,16 @@
 // recordings flow) and then creates the project with that recording attached.
 // A failed step retries from where it stopped: a confirmed recording is never
 // uploaded twice.
-import type { ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
-import { GENRES, KEY_MODES, KEY_NOTE_NAMES, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, KEY_MODES, KEY_NOTE_NAMES, LEVEL_FIELDS, MOODS, OTHER } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, createProject, type NewProjectRequest } from '../api/client.ts'
 import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
+import LevelSliders from '../components/LevelSliders.tsx'
+import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import TagPicker from '../components/TagPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
@@ -49,6 +51,8 @@ interface Details {
   needs: Skill[]
   needNotes: SkillNotes
   description: string
+  /** How version 1 was made; only the levels that were set. */
+  levels: ContributionLevels
 }
 
 const EMPTY_DETAILS: Details = {
@@ -63,6 +67,7 @@ const EMPTY_DETAILS: Details = {
   needs: [],
   needNotes: {},
   description: '',
+  levels: {},
 }
 
 interface DetailErrors {
@@ -109,6 +114,7 @@ function toRequest(d: Details, recordingId?: string): NewProjectRequest {
     ...(genreNote ? { genreNote } : {}),
     ...(d.moods.length ? { moods: d.moods } : {}),
     ...(moodNote ? { moodNote } : {}),
+    ...d.levels,
   }
 }
 
@@ -277,7 +283,8 @@ export default function NewProjectPage() {
 
   if (step === 'review' && track) {
     const key = details.keyNote ? `${details.keyNote} ${details.keyMode}` : null
-    const rows: [string, string | null][] = [
+    // [label, value, what an empty value shows as]
+    const rows: [string, string | null, string?][] = [
       ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
       ['Title', details.title.trim()],
       ['BPM', details.bpm.trim() || null],
@@ -286,6 +293,11 @@ export default function NewProjectPage() {
       ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
       ['Needs', details.needs.map((need) => withNote(need, details.needNotes[need]?.trim())).join(', ')],
       ['Note to contributors', details.description.trim() || null],
+      ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
+        LEVEL_LABELS[field],
+        details.levels[field] ?? null,
+        NOT_STATED,
+      ]),
     ]
     return (
       <main className="new-project">
@@ -294,10 +306,10 @@ export default function NewProjectPage() {
           Check and publish
         </h1>
         <dl className="np-summary">
-          {rows.map(([label, value]) => (
+          {rows.map(([label, value, empty = 'Not set']) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value ?? <span className="hint">Not set</span>}</dd>
+              <dd>{value ?? <span className="hint">{empty}</span>}</dd>
             </div>
           ))}
         </dl>
@@ -430,6 +442,8 @@ export default function NewProjectPage() {
             onNotesChange={(notes) => update('needNotes', notes)}
             error={errors.needs}
           />
+
+          <LevelSliders id="np-levels" value={details.levels} onChange={(levels) => update('levels', levels)} />
 
           <label htmlFor="np-description">
             Note to contributors <span className="hint">(optional)</span>

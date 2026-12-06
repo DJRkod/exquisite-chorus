@@ -354,6 +354,79 @@ describe('project contributions', () => {
 })
 
 
+describe('contribution levels', () => {
+  const levels = (version: { postProcessing: unknown, effects: unknown, ai: unknown }) =>
+    ({ postProcessing: version.postProcessing, effects: version.effects, ai: version.ai })
+
+  it('stores the levels a contributor states and returns null for the one left out', async () => {
+    const owner = await signedIn()
+    const contributor = await signedIn(bob)
+    const id = (await owner.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    const sent = await contributor.post(path).send({ note: 'Drums', postProcessing: 'Lightly Corrected', effects: 'Light' }).expect(201)
+    expect(levels(sent.body.data)).toEqual({ postProcessing: 'Lightly Corrected', effects: 'Light', ai: null })
+    const history = (await owner.get(path).expect(200)).body.data
+    expect(levels(history[0])).toEqual({ postProcessing: 'Lightly Corrected', effects: 'Light', ai: null })
+    expect((await contributor.get('/api/contributions?mine=true').expect(200)).body.data[0]).toMatchObject({ postProcessing: 'Lightly Corrected', effects: 'Light', ai: null })
+  })
+
+  it('stores levels sent with a new project on version 1, not on the project', async () => {
+    const owner = await signedIn()
+    const created = await owner.post('/api/projects').send({ ...validProject, effects: 'Heavy' }).expect(201)
+    const id = created.body.data.id as string
+    expect(created.body.data).not.toHaveProperty('effects')
+    expect((await Project.findById(id).lean())).not.toHaveProperty('effects')
+    const [original] = (await owner.get(`/api/projects/${id}/contributions`).expect(200)).body.data
+    expect(levels(original)).toEqual({ postProcessing: null, effects: 'Heavy', ai: null })
+  })
+
+  it('accepts full AI without blocking it', async () => {
+    const owner = await signedIn()
+    const id = (await owner.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    const sent = await owner.post(`/api/projects/${id}/contributions`).send({ note: 'Generated', ai: 'Full' }).expect(201)
+    expect(sent.body.data.ai).toBe('Full')
+  })
+
+  it('leaves all three unstated, and unstored, when none are sent', async () => {
+    const owner = await signedIn()
+    const id = (await owner.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    await owner.post(`/api/projects/${id}/contributions`).send({ note: 'Plain' }).expect(201)
+    for (const version of (await owner.get(`/api/projects/${id}/contributions`).expect(200)).body.data) {
+      expect(levels(version)).toEqual({ postProcessing: null, effects: null, ai: null })
+    }
+    for (const stored of await Contribution.find({ project: id }).lean()) {
+      for (const name of ['postProcessing', 'effects', 'ai']) expect(stored).not.toHaveProperty(name)
+    }
+  })
+
+  it('rejects an unknown step, a step from another scale, a number and null on both routes without claiming audio', async () => {
+    const owner = await signedIn()
+    const id = (await owner.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    const recording = await recordingFor(alice.email)
+    for (const invalid of [{ effects: 'Medium' }, { ai: 'Raw' }, { postProcessing: 3 }, { ai: null }]) {
+      await owner.post('/api/projects').send({ ...validProject, recordingId: recording.id, ...invalid }).expect(400)
+      await owner.post(path).send({ recordingId: recording.id, ...invalid }).expect(400)
+    }
+    expect((await Recording.findById(recording.id))?.project).toBeUndefined()
+    expect(await Project.countDocuments()).toBe(1)
+    expect(await Contribution.countDocuments({ project: id })).toBe(1)
+  })
+
+  it('cannot be changed after sending, by project edits or by approval', async () => {
+    const owner = await signedIn()
+    const id = (await owner.post('/api/projects').send({ ...validProject, ai: 'None' }).expect(201)).body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    for (const edit of [{ postProcessing: 'Raw' }, { effects: 'Full' }, { ai: 'Full' }]) {
+      await owner.patch(`/api/projects/${id}`).send(edit).expect(400)
+    }
+    await owner.put(`${path}/1/approval`).expect(204)
+    await owner.delete(`${path}/1/approval`).expect(204)
+    const [original] = (await owner.get(path).expect(200)).body.data
+    expect(levels(original)).toEqual({ postProcessing: null, effects: null, ai: 'None' })
+  })
+})
+
 describe('GET /api/tags', () => {
   it('returns the shared picker options without requiring a session', async () => {
     const res = await request(app).get('/api/tags').expect(200)

@@ -156,3 +156,33 @@ export const MUSICAL_KEYS = [
 ] as const
 
 export type MusicalKey = (typeof MUSICAL_KEYS)[number]
+
+/** How much a track was cleaned up: noise reduction, pitch and time correction and the like. */
+export const POST_PROCESSING_LEVELS = [
+  'Raw', 'Minimal', 'Lightly Corrected', 'Heavily Corrected', 'Fully Processed',
+] as const
+
+/** How much traditional effect a track carries: delay, distortion, chorus and the like. */
+export const EFFECTS_LEVELS = ['Raw', 'Light', 'Heavy', 'Full'] as const
+
+/** How much of a track was made with AI. */
+export const AI_LEVELS = ['None', 'Minimal', 'Medium', 'Full'] as const
+
+export type PostProcessingLevel = (typeof POST_PROCESSING_LEVELS)[number]
+export type EffectsLevel = (typeof EFFECTS_LEVELS)[number]
+export type AiLevel = (typeof AI_LEVELS)[number]
+
+/**
+ * The three optional answers a sender gives about how a version was made, by
+ * field name, each with its steps from least to most. Stored as step names.
+ */
+export const LEVEL_SCALES = {
+  postProcessing: POST_PROCESSING_LEVELS,
+  effects: EFFECTS_LEVELS,
+  ai: AI_LEVELS,
+} as const
+
+export type LevelField = keyof typeof LEVEL_SCALES
+
+/** The fields of LEVEL_SCALES, in the order forms and cards show them. */
+export const LEVEL_FIELDS = Object.keys(LEVEL_SCALES) as LevelField[]
