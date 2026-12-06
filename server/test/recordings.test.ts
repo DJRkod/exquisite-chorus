@@ -14,10 +14,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
+import { USAGE_WINDOW_MS } from '../src/limits/usage.model.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
-import { sweepRecordings } from '../src/recordings/sweep.js'
+import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
 
 const BUCKET = 'chorus-audio'
@@ -120,7 +121,6 @@ describe('POST /api/recordings (presign)', () => {
 
     const doc = await Recording.findById(recordingId)
     expect(doc?.status).toBe('pending')
-    // An upload never confirmed is swept an hour after presign.
     expect(doc!.sweepAt!.getTime() - Date.now()).toBeGreaterThan(HOUR - 60_000)
     expect(doc!.sweepAt!.getTime() - Date.now()).toBeLessThanOrEqual(HOUR)
     expect(doc?.pendingKey).toBe(fields.key)
@@ -967,6 +967,10 @@ describe('the leftover sweep', () => {
     s3Mock.on(DeleteObjectCommand).resolves({})
     await sweepRecordings(storage)
     expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('keeps an unused recording past the daily publish window, so a refused publish can retry it', () => {
+    expect(SWEEP_UNUSED_MS).toBeGreaterThan(USAGE_WINDOW_MS)
   })
 
   it('gives confirmed recordings 48 hours before the sweep looks at them', async () => {

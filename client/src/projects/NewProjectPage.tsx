@@ -308,7 +308,6 @@ export default function NewProjectPage() {
     if (!id) {
       const from = resumeFrom.current
       setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
-      // Over the daily publish limit, say so now rather than after the upload.
       const limit = from.step === 'upload' ? await publishLimitMessage() : null
       if (!mounted.current) return
       if (limit) {

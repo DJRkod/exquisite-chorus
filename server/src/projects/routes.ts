@@ -167,7 +167,6 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
   return claimed._id
 }
 
-// A released recording waits for a retry; the sweep removes it if none comes.
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
   await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 }, $set: { sweepAt: sweepIn(SWEEP_UNUSED_MS) } })
 }

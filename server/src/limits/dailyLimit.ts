@@ -29,13 +29,14 @@ function overLimitMessage(kind: UsageKind, waitSeconds: number): string {
   return `You’ve reached the limit of ${limit} ${what} a day. You can ${verb} again in ${about(waitSeconds)}.`
 }
 
+const windowStart = (now: Date) => new Date(now.getTime() - USAGE_WINDOW_MS)
+
 /**
  * Seconds until one more action of `kind` fits, given `counted` records in
  * the window (at least the limit): the moment enough of the oldest age out.
  */
 async function waitSeconds(owner: Types.ObjectId, kind: UsageKind, counted: number, now: Date): Promise<number> {
-  const since = new Date(now.getTime() - USAGE_WINDOW_MS)
-  const freeing = await Usage.findOne({ owner, kind, createdAt: { $gt: since } }, { createdAt: 1 })
+  const freeing = await Usage.findOne({ owner, kind, createdAt: { $gt: windowStart(now) } }, { createdAt: 1 })
     .sort({ createdAt: 1 })
     .skip(counted - DAILY_LIMITS[kind].limit)
     .lean()
@@ -44,7 +45,7 @@ async function waitSeconds(owner: Types.ObjectId, kind: UsageKind, counted: numb
 }
 
 function countSince(owner: Types.ObjectId, kind: UsageKind, now: Date): Promise<number> {
-  return Usage.countDocuments({ owner, kind, createdAt: { $gt: new Date(now.getTime() - USAGE_WINDOW_MS) } })
+  return Usage.countDocuments({ owner, kind, createdAt: { $gt: windowStart(now) } })
 }
 
 /** What is left of today's `kind` limit, without using any of it. */

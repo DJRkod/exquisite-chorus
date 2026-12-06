@@ -25,18 +25,13 @@ interface Signature extends SniffResult {
   matches: (head: Uint8Array) => boolean
 }
 
-/** True when `text` (ASCII) sits at `offset`. */
-function hasText(head: Uint8Array, offset: number, text: string): boolean {
-  if (head.length < offset + text.length) return false
-  for (let i = 0; i < text.length; i++) {
-    if (head[offset + i] !== text.charCodeAt(i)) return false
-  }
-  return true
-}
-
 function hasBytes(head: Uint8Array, offset: number, expected: readonly number[]): boolean {
   return head.length >= offset + expected.length && expected.every((byte, i) => head[offset + i] === byte)
 }
+
+/** True when `text` (ASCII) sits at `offset`. */
+const hasText = (head: Uint8Array, offset: number, text: string) =>
+  hasBytes(head, offset, Array.from(text, (ch) => ch.charCodeAt(0)))
 
 const anyText = (head: Uint8Array, offset: number, options: readonly string[]) =>
   options.some((text) => hasText(head, offset, text))
