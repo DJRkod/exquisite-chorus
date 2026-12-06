@@ -21,6 +21,7 @@ import {
   toProjectDto,
 } from '../models/project.model.js'
 import { Recording } from '../recordings/recording.model.js'
+import { sweepIn, SWEEP_UNUSED_MS } from '../recordings/sweep.js'
 import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
 
@@ -166,8 +167,9 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
   return claimed._id
 }
 
+// A released recording waits for a retry; the sweep removes it if none comes.
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
-  await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 } })
+  await Recording.updateOne({ _id: id, project }, { $unset: { project: 1 }, $set: { sweepAt: sweepIn(SWEEP_UNUSED_MS) } })
 }
 
 // PATCH accepts only editable fields. Null clears optional metadata, while

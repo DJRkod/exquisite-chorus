@@ -23,6 +23,8 @@ export interface RecordingFields {
   project?: Types.ObjectId
   /** The container its first bytes showed on confirm, e.g. `wav` or `webm`. Never sent to clients. */
   format?: FileFormat
+  /** When the leftover sweep next looks at it (see sweep.ts); absent on recordings it never touches. */
+  sweepAt?: Date
   createdAt: Date
   updatedAt: Date
 }
@@ -39,6 +41,7 @@ const recordingSchema = new Schema<RecordingFields>(
     name: { type: String },
     project: { type: Schema.Types.ObjectId },
     format: { type: String },
+    sweepAt: { type: Date },
   },
   {
     timestamps: true,
@@ -50,6 +53,7 @@ const recordingSchema = new Schema<RecordingFields>(
 )
 
 recordingSchema.index({ status: 1, createdAt: -1 })
+recordingSchema.index({ sweepAt: 1 }, { sparse: true })
 
 export const Recording = model<RecordingFields>('Recording', recordingSchema)
 

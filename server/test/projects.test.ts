@@ -4,7 +4,7 @@ import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vo
 import session from 'express-session'
 import { Types } from 'mongoose'
 import request from 'supertest'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
@@ -47,6 +47,10 @@ const validProject = {
   moods: ['Upbeat'],
   needs: ['Drums', 'Bass', 'Bass'],
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 beforeAll(async () => {
   await User.init()
@@ -288,6 +292,40 @@ describe('project contributions', () => {
     await contributor.post(path).send({ recordingId: mix.id, baseVersion: 2 }).expect(409)
     await contributor.post(path).send({ note: 'Missing parent', baseVersion: 99 }).expect(404)
     expect(await Contribution.countDocuments()).toBe(2)
+  })
+
+  it('makes one version from two simultaneous sends of the same recording, and attaches the recording to it', async () => {
+    const agent = await signedIn()
+    const id = (await agent.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    const mix = await recordingFor(alice.email)
+    const path = `/api/projects/${id}/contributions`
+
+    const results = await Promise.all([
+      agent.post(path).send({ recordingId: mix.id, baseVersion: 1 }),
+      agent.post(path).send({ recordingId: mix.id, baseVersion: 1 }),
+    ])
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409])
+    const versions = await Contribution.find({ project: id, version: { $gt: 1 } }).lean()
+    expect(versions).toHaveLength(1)
+    expect(String(versions[0].recording)).toBe(mix.id)
+    expect(String((await Recording.findById(mix.id))?.project)).toBe(id)
+  })
+
+  it('lets a failed send go of its recording, kept for 48 hours so a retry finds it', async () => {
+    const agent = await signedIn()
+    const id = (await agent.post('/api/projects').send(validProject).expect(201)).body.data.id as string
+    const mix = await recordingFor(alice.email)
+    // Another version lands between this send's read of the project and its update.
+    const original = Project.updateOne.bind(Project)
+    vi.spyOn(Project, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      Project.collection
+        .updateOne({ _id: new Types.ObjectId(id) }, { $inc: { currentVersion: 1 } })
+        .then(() => original(...args))) as unknown as typeof Project.updateOne)
+
+    await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: mix.id }).expect(409)
+    const released = await Recording.findById(mix.id).lean()
+    expect(released?.project).toBeUndefined()
+    expect(released!.sweepAt!.getTime() - Date.now()).toBeGreaterThan(48 * 60 * 60 * 1000 - 60_000)
   })
 
   it('supports note-only contributions, which keep the base version’s needs when none are sent', async () => {

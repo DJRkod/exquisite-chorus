@@ -17,10 +17,13 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
+import { sweepRecordings } from '../src/recordings/sweep.js'
+import { s3Storage } from '../src/storage/s3.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
 const MAX_BYTES = 100 * 1024 * 1024
+const HOUR = 60 * 60 * 1000
 const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: REGION })
 
 // Fake credentials: presigning is pure local crypto, and every command sent
@@ -112,11 +115,14 @@ describe('POST /api/recordings (presign)', () => {
     expect(policy.conditions).toContainEqual({ key: fields.key })
     expect(policy.conditions).toContainEqual({ bucket: BUCKET })
     const expiresIn = Date.parse(policy.expiration) - Date.now()
-    expect(expiresIn).toBeGreaterThan(290_000)
-    expect(expiresIn).toBeLessThanOrEqual(300_000)
+    expect(expiresIn).toBeGreaterThan(110_000)
+    expect(expiresIn).toBeLessThanOrEqual(120_000)
 
     const doc = await Recording.findById(recordingId)
     expect(doc?.status).toBe('pending')
+    // An upload never confirmed is swept an hour after presign.
+    expect(doc!.sweepAt!.getTime() - Date.now()).toBeGreaterThan(HOUR - 60_000)
+    expect(doc!.sweepAt!.getTime() - Date.now()).toBeLessThanOrEqual(HOUR)
     expect(doc?.pendingKey).toBe(fields.key)
     expect(String(doc?.owner)).toBe(userId)
     expect(doc?.key).toBeUndefined()
@@ -869,5 +875,107 @@ describe('without a configured bucket', () => {
     expect(res.body).toEqual({ message: 'Audio storage is not configured', data: null })
     expect((await agent.get('/api/recordings')).status).toBe(503)
     expect(await Recording.countDocuments()).toBe(0)
+  })
+})
+
+describe('the leftover sweep', () => {
+  const storage = s3Storage(s3, BUCKET)
+  const past = () => new Date(Date.now() - 1000)
+
+  /** A recording as the API leaves it, made directly so no upload request starts a sweep of its own. */
+  async function recording(status: 'pending' | 'rejected' | 'ready', fields: Record<string, unknown> = {}) {
+    const owner = new mongoose.Types.ObjectId()
+    const uuid = crypto.randomUUID()
+    return Recording.create({
+      owner,
+      status,
+      pendingKey: `pending/${owner}/${uuid}`,
+      ...(status === 'ready' ? { key: `audio/${owner}/${uuid}` } : {}),
+      contentType: 'audio/wav',
+      sweepAt: past(),
+      ...fields,
+    })
+  }
+
+  const deletedKeys = () => s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
+
+  beforeEach(() => {
+    s3Mock.on(DeleteObjectCommand).resolves({})
+  })
+
+  it('removes a pending recording past its time: its pending object and its document', async () => {
+    const rec = await recording('pending')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a rejected recording past its time', async () => {
+    const rec = await recording('rejected')
+    await sweepRecordings(storage)
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('removes a ready recording no version uses: its pending key, its audio and its document', async () => {
+    const rec = await recording('ready')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('keeps an attached recording and its audio, deleting only a form posted again after confirm', async () => {
+    const rec = await recording('ready', { project: new mongoose.Types.ObjectId() })
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey])
+    const kept = await Recording.findById(rec._id).lean()
+    expect(kept).toMatchObject({ status: 'ready', key: rec.key })
+    expect(kept?.sweepAt).toBeUndefined()
+  })
+
+  it('leaves a recording before its time, and one made before the sweep existed', async () => {
+    const early = await recording('ready', { sweepAt: new Date(Date.now() + HOUR) })
+    const older = await recording('pending', { sweepAt: undefined })
+    await sweepRecordings(storage)
+    expect(s3Mock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    expect(await Recording.countDocuments({ _id: { $in: [early._id, older._id] } })).toBe(2)
+  })
+
+  it('deletes no audio when a project claims the recording between the sweep reading and marking it', async () => {
+    const rec = await recording('ready')
+    const project = new mongoose.Types.ObjectId()
+    const original = Recording.updateOne.bind(Recording)
+    vi.spyOn(Recording, 'updateOne').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      Recording.collection
+        .updateOne({ _id: rec._id }, { $set: { project } })
+        .then(() => original(...args))) as unknown as typeof Recording.updateOne)
+
+    await sweepRecordings(storage)
+    expect(deletedKeys()).not.toContain(rec.key)
+    expect(await Recording.findById(rec._id).lean()).toMatchObject({ status: 'ready', project })
+  })
+
+  it('logs an S3 failure without failing the upload request, and retries on a later sweep', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rec = await recording('pending')
+    s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 hiccup'))
+    const { agent } = await signedIn(makeApp())
+
+    await agent.post('/api/recordings').send({ contentType: 'audio/wav', size: 1000 }).expect(201)
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining(String(rec._id)), expect.any(Error)))
+    expect(await Recording.findById(rec._id)).not.toBeNull()
+
+    s3Mock.on(DeleteObjectCommand).resolves({})
+    await sweepRecordings(storage)
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('gives confirmed recordings 48 hours before the sweep looks at them', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    await agent.post(`/api/recordings/${id}/confirm`).send({}).expect(200)
+    const sweepAt = (await Recording.findById(id))!.sweepAt!.getTime()
+    expect(sweepAt - Date.now()).toBeGreaterThan(48 * HOUR - 60_000)
+    expect(sweepAt - Date.now()).toBeLessThanOrEqual(48 * HOUR)
   })
 })
