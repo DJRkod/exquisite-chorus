@@ -1,8 +1,8 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, SkillNotes, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
-import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import type { ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -21,6 +21,7 @@ import {
 } from '../models/project.model.js'
 import { Recording } from '../recordings/recording.model.js'
 import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
+import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
 
 const LIST_LIMIT = 50
 
@@ -101,8 +102,15 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
 }
 
 function parseNeeds(value: unknown): Skill[] {
-  if (!Array.isArray(value) || value.length === 0 || value.some((need) => typeof need !== 'string' || !(SKILLS as readonly string[]).includes(need))) {
-    throw new HttpError(400, 'Needs must contain at least one skill from the skill picker')
+  const needs = parseNeedList(value)
+  if (needs.length === 0) throw new HttpError(400, 'Needs must contain at least one skill from the skill picker')
+  return needs
+}
+
+/** A version's needs, each once in the order sent; an empty list means it needs nothing. */
+function parseNeedList(value: unknown): Skill[] {
+  if (!Array.isArray(value) || value.some((need) => typeof need !== 'string' || !(SKILLS as readonly string[]).includes(need))) {
+    throw new HttpError(400, 'Needs must be skills from the skill picker')
   }
   return [...new Set(value)] as Skill[]
 }
@@ -137,7 +145,7 @@ function parseContribution(body: unknown): CreateContributionRequest {
     ...(note ? { note } : {}),
     ...(recordingId === undefined ? {} : { recordingId }),
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
-    ...(rawNeeds === undefined ? {} : { needs: parseNeeds(rawNeeds) }),
+    ...(rawNeeds === undefined ? {} : { needs: parseNeedList(rawNeeds) }),
     ...(skillsAdded === undefined ? {} : { skillsAdded }),
   }
 }
@@ -164,7 +172,8 @@ async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Pr
 // PATCH accepts only editable fields. Null clears optional metadata, while
 // absent fields retain their previous values.
 function parseProjectUpdate(body: unknown): UpdateProjectRequest {
-  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'needs', 'status', 'genreNote', 'moodNote', 'needNotes']
+  // Needs belong to each version, so they are edited per version, not here.
+  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'status', 'genreNote', 'moodNote']
   if (!isRecord(body) || Array.isArray(body) || Object.keys(body).length === 0 || Object.keys(body).some((key) => !allowed.includes(key))) {
     throw new HttpError(400, 'Provide one or more editable project fields')
   }
@@ -185,7 +194,6 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
   if (body.musicalKey !== undefined) input.musicalKey = body.musicalKey === null ? null : optionalTag(body, 'musicalKey', MUSICAL_KEYS)!
   if (body.genres !== undefined) input.genres = body.genres === null ? null : optionalTagList(body, 'genres', GENRES)!
   if (body.moods !== undefined) input.moods = body.moods === null ? null : optionalTagList(body, 'moods', MOODS)!
-  if (body.needs !== undefined) input.needs = parseNeeds(body.needs)
   const genreNote = parseTagNote(body.genreNote, 'genreNote')
   if (genreNote !== undefined) input.genreNote = genreNote
   const moodNote = parseTagNote(body.moodNote, 'moodNote')
@@ -222,11 +230,9 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
   if (result.matchedCount !== 1) throw new HttpError(404, 'Version not found')
 }
 
-/** The update for new needs and their already-filtered descriptions; no descriptions clears the field. */
-function needsUpdate(needs: Skill[], notes: Record<string, string>) {
-  return Object.keys(notes).length
-    ? { $set: { needs, needNotes: notes } }
-    : { $set: { needs }, $unset: { needNotes: 1 } }
+/** Stored descriptions only when there are some, so a version without any holds no empty map. */
+function notesField(needs: VersionNeeds) {
+  return Object.keys(needs.needNotes).length ? { needNotes: needs.needNotes } : {}
 }
 
 export function projectsRouter(): Router {
@@ -256,6 +262,8 @@ export function projectsRouter(): Router {
         parentVersion: null,
         approved: false,
         skillsAdded: [],
+        needs: input.needs,
+        ...(input.needNotes ? { needNotes: input.needNotes } : {}),
         note: ORIGINAL_TRACK_NOTE,
         ...levels,
         ...(recording ? { recording } : {}),
@@ -313,7 +321,23 @@ export function projectsRouter(): Router {
     const ownerIds = [...new Set(projects.map((project) => String(project.owner)))]
     const owners = await User.find({ _id: { $in: ownerIds } }, { displayName: 1 }).lean()
     const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
-    respond<ProjectDto[]>(res, 200, 'OK', projects.map((project) => toProjectDto(project, names.get(String(project.owner)))))
+    const dtos = projects.map((project) => toProjectDto(project, names.get(String(project.owner))))
+    if (matched) {
+      // Point each card at the published versions that need the viewer.
+      const fits = matchingSkills(req.user!.skills)
+      const versions = await Contribution.find(
+        { project: { $in: projects.map((project) => project._id) } },
+        { project: 1, version: 1, parentVersion: 1, skillsAdded: 1, needs: 1, needNotes: 1 },
+      ).lean()
+      projects.forEach((project, i) => {
+        const own = versions.filter((v) => v.project.equals(project._id) && v.version <= project.currentVersion)
+        dtos[i].matchedVersions = [...effectiveNeeds(project, own)]
+          .filter(([, v]) => v.needs.some((need) => fits.includes(need)))
+          .map(([version]) => version)
+          .sort((a, b) => a - b)
+      })
+    }
+    respond<ProjectDto[]>(res, 200, 'OK', dtos)
   })
 
   router.get('/projects/:id', async (req, res) => {
@@ -328,18 +352,11 @@ export function projectsRouter(): Router {
     const id = projectId(req.params.id)
     const input = parseProjectUpdate(req.body)
     const owner = req.user!._id
-    const existing = await Project.findById(id, { owner: 1, needs: 1, needNotes: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
+    const existing = await Project.findById(id, { owner: 1, genres: 1, genre: 1, moods: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
     if (!existing) throw new HttpError(404, 'Project not found')
     if (!existing.owner.equals(owner)) throw new HttpError(403, 'Only the project owner can edit this project')
 
-    // Descriptions follow what the project will hold after this write: a sent
-    // set replaces them, a needs change drops those of removed needs, and
-    // genres or moods that no longer include Other lose their description.
-    const needs = input.needs ?? existing.needs
-    const sentNeedNotes = parseSkillNotes(field(req.body, 'needNotes'), needs, 'needNotes')
-    const needNotes = sentNeedNotes ?? (input.needs ? keptNotes(existing.needNotes, needs) : undefined)
-    const update: Omit<UpdateProjectRequest, 'needNotes'> & { needNotes?: SkillNotes | null } = input
-    if (needNotes !== undefined) update.needNotes = Object.keys(needNotes).length ? needNotes : null
+    // Genres or moods that no longer include Other lose their description.
     // A sent list also drops the single value a project saved before the
     // lists may hold, so clearing the list cannot bring that value back.
     const legacy: Record<string, 1> = {}
@@ -405,7 +422,9 @@ export function projectsRouter(): Router {
     const contributorIds = [...new Set(versions.map((version) => String(version.contributor)))]
     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
-    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => toContributionDto(version, names.get(String(version.contributor)))))
+    const needs = effectiveNeeds(project, versions)
+    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) =>
+      toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version))))
   })
 
   router.post('/projects/:id/contributions', async (req, res) => {
@@ -423,6 +442,17 @@ export function projectsRouter(): Router {
       throw new HttpError(404, 'Base version not found')
     }
 
+    // The new version starts from its parent's needs minus what its added
+    // parts fill, unless the contributor said what it needs. No other
+    // version changes, beyond storing the needs older versions derive.
+    const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!
+    const skillsAdded = input.skillsAdded ?? []
+    const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)
+    const needs: VersionNeeds = {
+      needs: needList,
+      needNotes: parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes') ?? keptNotes(parentNeeds.needNotes, needList),
+    }
+
     // The unique project/version index prevents simultaneous submissions from
     // creating duplicate versions. The conditional update also checks that
     // the project is still open and still at the version we read.
@@ -432,7 +462,9 @@ export function projectsRouter(): Router {
       version: project.currentVersion + 1,
       parentVersion,
       approved: false,
-      skillsAdded: input.skillsAdded ?? [],
+      skillsAdded,
+      needs: needs.needs,
+      ...notesField(needs),
       ...levels,
       ...(input.note ? { note: input.note } : {}),
     })
@@ -447,11 +479,7 @@ export function projectsRouter(): Router {
       saved = true
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
-        {
-          $inc: { currentVersion: 1 },
-          ...(input.needs ? needsUpdate(input.needs, keptNotes(project.needNotes, input.needs)) : {}),
-        },
-        { runValidators: true },
+        { $inc: { currentVersion: 1 } },
       )
       if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')
     } catch (err) {
@@ -459,7 +487,36 @@ export function projectsRouter(): Router {
       if (recording) await releaseRecording(recording, id)
       throw err
     }
-    respond<ContributionDto>(res, 201, 'Contribution created', toContributionDto(contribution, req.user!.displayName))
+    await refreshNeedsSummary(id)
+    respond<ContributionDto>(res, 201, 'Contribution created', toContributionDto(contribution, req.user!.displayName, needs))
+  })
+
+  // A version's needs belong to its author (version 1's is the owner), so
+  // nobody else can change them, the project owner included. Works on closed
+  // projects too, as approvals do.
+  router.put('/projects/:id/contributions/:version/needs', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const needList = parseNeedList(field(req.body, 'needs'))
+    const project = await Project.findById(id, { currentVersion: 1 }).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    const existing = version <= project.currentVersion ? await Contribution.findOne({ project: id, version }, { contributor: 1 }).lean() : null
+    if (!existing) throw new HttpError(404, 'Version not found')
+    if (!existing.contributor.equals(req.user!._id)) throw new HttpError(403, 'Only the author of this version can change its needs')
+    const sentNotes = parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes')
+
+    const current = (await materializeVersionNeeds(id)).get(version)!
+    const needs: VersionNeeds = { needs: needList, needNotes: sentNotes ?? keptNotes(current.needNotes, needList) }
+    const updated = await Contribution.findOneAndUpdate(
+      { _id: existing._id },
+      Object.keys(needs.needNotes).length
+        ? { $set: { needs: needs.needs, needNotes: needs.needNotes } }
+        : { $set: { needs: needs.needs }, $unset: { needNotes: 1 } },
+      { returnDocument: 'after', runValidators: true },
+    )
+    if (!updated) throw new HttpError(404, 'Version not found')
+    await refreshNeedsSummary(id)
+    respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))
   })
 
   router.put('/projects/:id/contributions/:version/approval', async (req, res) => {

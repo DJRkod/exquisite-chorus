@@ -32,10 +32,17 @@ export interface ProjectFields {
   moodNote?: string
   genre?: string
   mood?: string
-  /** Skills the project is asking for; drives the skills-matched feed. */
+  /**
+   * Everything any published version still needs: a summary the server keeps
+   * from the versions' own needs (versionNeeds.ts). Drives the skills-matched
+   * feed. On a project whose versions do not store needs yet, it is the list
+   * version 1 started with.
+   */
   needs: Skill[]
   /** Typed descriptions of Other entries in `needs`, keyed by entry. */
   needNotes?: StoredNotes
+  /** Bumped by every summary write, so a stale summary write matches nothing. Absent on older projects. */
+  needsRevision?: number
   status: ProjectStatus
   /** Version of the current mix; 1 until the first contribution lands. */
   currentVersion: number
@@ -68,15 +75,9 @@ const projectSchema = new Schema<ProjectFields>(
     genreNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },
     moodNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },
     needNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },
-    needs: {
-      type: [String],
-      enum: [...SKILLS],
-      required: true,
-      validate: {
-        validator: (needs: string[]) => needs.length > 0,
-        message: 'A project needs at least one kind of contribution',
-      },
-    },
+    // Empty once no version needs anything; new projects still need one (routes).
+    needs: { type: [String], enum: [...SKILLS], required: true },
+    needsRevision: { type: Number, default: 0 },
     status: { type: String, enum: PROJECT_STATUSES, required: true, default: 'open' },
     currentVersion: { type: Number, required: true, default: 1 },
   },

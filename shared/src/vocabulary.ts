@@ -87,6 +87,28 @@ export function matchingSkills(skills: readonly Skill[]): Skill[] {
   return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
 }
 
+/**
+ * The needs a new version still has after the parts it added: each part fills
+ * at most one need and each need is filled at most once. Exact matches are
+ * taken first across every part, then family matches (skillsMatch), each time
+ * the first unfilled need in list order. So Saxophone added to
+ * [Woodwinds, Saxophone] fills Saxophone and leaves Woodwinds.
+ */
+export function remainingNeeds(needs: readonly Skill[], added: readonly Skill[]): Skill[] {
+  const open = [...needs]
+  const unplaced: Skill[] = []
+  for (const part of added) {
+    const exact = open.indexOf(part)
+    if (exact >= 0) open.splice(exact, 1)
+    else unplaced.push(part)
+  }
+  for (const part of unplaced) {
+    const family = open.findIndex((need) => skillsMatch(part, need))
+    if (family >= 0) open.splice(family, 1)
+  }
+  return open
+}
+
 /** The last genre and the last mood: the owner can type what it means. */
 export const OTHER = 'Other'
 
