@@ -11,7 +11,6 @@ import './index.css'
 import App from './App.tsx'
 
 // A data router, so a page can ask before the user leaves it (useBlocker).
-// App keeps its own route tree under one catch-all route.
 const router = createBrowserRouter([{ path: '*', element: <App /> }])
 
 createRoot(document.getElementById('root')!).render(

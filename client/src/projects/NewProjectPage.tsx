@@ -104,8 +104,10 @@ type Publish =
   | { phase: 'creating' }
   | { phase: 'error'; message: string; sessionExpired: boolean }
 
-/** Unsaved work worth asking about before leaving: anything typed or picked. */
-const isEmpty = (d: Details) => JSON.stringify(d) === JSON.stringify(EMPTY_DETAILS)
+// Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
+// or by readDraft in its field order), so their keys serialize in the same order.
+const EMPTY_JSON = JSON.stringify(EMPTY_DETAILS)
+const isEmpty = (d: Details) => JSON.stringify(d) === EMPTY_JSON
 
 /**
  * The BPM as it will be saved: undefined when left blank, NaN when the text is
@@ -256,15 +258,19 @@ export default function NewProjectPage() {
 
   const busy = publish.phase === 'uploading' || publish.phase === 'finalizing' || publish.phase === 'creating'
 
-  /** Forward to the next step, as a new history entry. */
   function goTo(next: Step) {
     navigate({ search: stepSearch(next) }, { state: { pushedByPage: true } satisfies StepState })
+  }
+
+  /** Shows a step in place of the current history entry. */
+  function replaceWith(step: Step) {
+    navigate({ search: stepSearch(step) }, { replace: true })
   }
 
   /** The on-page Back and Edit: undo this page's own step, or replace it. */
   function goBackTo(previous: Step) {
     if ((location.state as StepState | null)?.pushedByPage) navigate(-1)
-    else navigate({ search: stepSearch(previous) }, { replace: true })
+    else replaceWith(previous)
   }
 
   function update<K extends keyof Details>(key: K, value: Details[K]) {
@@ -324,13 +330,13 @@ export default function NewProjectPage() {
     }
   }
 
-  async function publishOnce(track: Track) {
+  async function publishOnce(picked: Track) {
     let id = recordingId.current
     if (!id) {
       const from = resumeFrom.current
       setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
       try {
-        const saved = await saveTake(track, from, {
+        const saved = await saveTake(picked, from, {
           onProgress: (percent) => mounted.current && setPublish({ phase: 'uploading', percent }),
           onFinalizing: () => mounted.current && setPublish({ phase: 'finalizing' }),
         })
@@ -373,7 +379,7 @@ export default function NewProjectPage() {
 
   /** Leaves the published screen for an empty first step. */
   function startOver() {
-    navigate({ search: stepSearch('track') }, { replace: true })
+    replaceWith('track')
   }
 
   // ---- render ----
@@ -405,7 +411,6 @@ export default function NewProjectPage() {
     const rows: [string, string | null, string?][] = [
       ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
       ['Title', details.title.trim()],
-      // The number that will be saved, e.g. 100 for 1e2.
       ['BPM', bpmOf(details)?.toString() ?? null],
       ['Key', key],
       ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
@@ -601,7 +606,6 @@ export default function NewProjectPage() {
             {track.name}
             {formatDuration(track.durationMs) && ` · ${formatDuration(track.durationMs)}`}
           </span>
-          {/* The file can't change while it is being published. */}
           <button type="button" className="btn" disabled={busy} onClick={clearTrack}>
             Remove
           </button>

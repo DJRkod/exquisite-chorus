@@ -55,6 +55,6 @@ export function clearDraft(userId: string): void {
   try {
     window.sessionStorage.removeItem(keyFor(userId))
   } catch {
-    // Nothing was saved if storage is blocked.
+    // Storage blocked: nothing was saved.
   }
 }
