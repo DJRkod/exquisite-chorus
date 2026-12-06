@@ -8,6 +8,7 @@ import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
 import { field, flag, HttpError, isRecord, respond } from '../http.js'
+import { releaseDaily, reserveDaily } from '../limits/dailyLimit.js'
 import { Contribution, NOTE_MAX, ORIGINAL_TRACK_NOTE, toContributionDto } from '../models/contribution.model.js'
 import {
   BPM_MAX,
@@ -252,6 +253,7 @@ export function projectsRouter(): Router {
     const levels = parseLevels(req.body)
     const owner = req.user!._id
     const project = new Project({ ...input, owner })
+    const usage = await reserveDaily(owner, 'publish')
     let recording: Types.ObjectId | undefined
     try {
       if (recordingId) recording = await claimRecording(recordingId, owner, project._id)
@@ -274,6 +276,7 @@ export function projectsRouter(): Router {
       await Project.deleteOne({ _id: project._id })
       await Contribution.deleteMany({ project: project._id })
       if (recording) await releaseRecording(recording, project._id)
+      await releaseDaily(usage)
       throw err
     }
     respond<ProjectDto>(res, 201, 'Project created', toProjectDto(project, req.user!.displayName))
@@ -474,6 +477,7 @@ export function projectsRouter(): Router {
       ...levels,
       ...(input.note ? { note: input.note } : {}),
     })
+    const usage = await reserveDaily(contributor, 'publish')
     let recording: Types.ObjectId | undefined
     let saved = false
     try {
@@ -492,6 +496,7 @@ export function projectsRouter(): Router {
     } catch (err) {
       if (saved) await Contribution.deleteOne({ _id: contribution._id })
       if (recording) await releaseRecording(recording, id)
+      await releaseDaily(usage)
       throw err
     }
     await refreshNeedsSummary(id)

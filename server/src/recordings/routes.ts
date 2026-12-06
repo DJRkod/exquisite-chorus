@@ -14,6 +14,7 @@ import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
 import { field, flag, HttpError, respond } from '../http.js'
+import { reserveDaily } from '../limits/dailyLimit.js'
 import { Contribution } from '../models/contribution.model.js'
 import { Project } from '../models/project.model.js'
 import { isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
@@ -114,6 +115,7 @@ export function recordingsRouter(storage: Storage | null): Router {
   router.post('/recordings', async (req, res) => {
     const input = parseCreateUpload(req.body)
     const owner = req.user!._id
+    await reserveDaily(owner, 'upload')
     const pendingKey = `pending/${String(owner)}/${randomUUID()}`
     const rec = await Recording.create({
       owner,

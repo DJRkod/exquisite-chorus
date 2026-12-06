@@ -35,6 +35,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | PUT `/api/projects/:id/contributions/:version/needs` | `UpdateVersionNeedsRequest`, the version's author only | 200, `ContributionDto` |
 | PUT `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 | DELETE `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
+| GET `/api/limits/publish` | None (signed in) | 200, `DailyAllowanceDto` |
 
 ### Authentication and picker options
 
@@ -53,6 +54,12 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 "Recording not found", the same as for a recording that does not exist.
 6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
 7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 "Used in a project". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
+
+### Daily limits
+
+Each account may make at most 50 upload requests (`POST /api/recordings`) and publish at most 20 new projects and new versions combined (`POST /api/projects` plus `POST /api/projects/:id/contributions`) in any rolling 24 hours. Going over answers 429 with a message that names the limit and the wait ("You can upload again in about 3 hours."), and a `Retry-After` header in seconds. Nothing already uploaded is lost: a recording uploaded for a refused publish stays ready to send once the wait is over. Every upload request counts, even one whose upload is never finished. A publish that fails for any other reason (400, 404, 409) does not count.
+
+`GET /api/limits/publish` reports what is left of the publish limit without using any: `{ "limit": 20, "remaining": 15, "message": null }`. When `remaining` is 0, `message` is the same text a refused publish would carry. Check it before a long upload, so the user hears about the limit straight away; the publish itself still enforces it.
 
 ### Create a project
 
@@ -158,7 +165,7 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 | 409 | Refresh after a concurrent write, confirm unfinished uploads, or report a recording already attached/closed project; duplicate records may also return this status |
 | 415 | Send JSON for API writes |
 | 422 | Recording upload rejected |
-| 429 | Wait before retrying signup or login |
+| 429 | Wait before retrying signup or login, or show the daily-limit message (see Daily limits) |
 | 500 | Show a generic server error; do not expose internals |
 | 503 | Audio storage not configured |
 

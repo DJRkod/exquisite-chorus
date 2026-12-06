@@ -7,11 +7,14 @@ import mongoose from 'mongoose'
 
 export class HttpError extends Error {
   readonly status: number
+  /** Response headers to send with the error, e.g. Retry-After. */
+  readonly headers: Record<string, string>
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, headers: Record<string, string> = {}) {
     super(message)
     this.name = 'HttpError'
     this.status = status
+    this.headers = headers
   }
 }
 
@@ -41,6 +44,7 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
     return
   }
   if (err instanceof HttpError) {
+    res.set(err.headers)
     respond(res, err.status, err.message)
     return
   }
