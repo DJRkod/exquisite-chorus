@@ -3,6 +3,7 @@
 // descriptions are stored as a Map keyed by entry, so this module is the one
 // place that validates them on the way in and flattens them on the way out.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'
 import { HttpError, isRecord } from './http.js'
 
@@ -10,10 +11,11 @@ import { HttpError, isRecord } from './http.js'
 export type StoredNotes = Map<string, string> | Record<string, string> | null | undefined
 
 function noteText(raw: unknown, label: string): string {
-  if (typeof raw !== 'string' || raw.trim().length > SKILL_NOTE_MAX) {
+  const text = typeof raw === 'string' ? visibleText(raw) : ''
+  if (typeof raw !== 'string' || !fitsChars(text, SKILL_NOTE_MAX)) {
     throw new HttpError(400, `${label} must be text of at most ${SKILL_NOTE_MAX} characters`)
   }
-  return raw.trim()
+  return text
 }
 
 /**

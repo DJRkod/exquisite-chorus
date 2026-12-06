@@ -4,7 +4,7 @@ import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-cho
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiError } from '../api/client.ts'
+import { isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
@@ -87,7 +87,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
       },
       (err: unknown) => {
         if (ctl.signal.aborted || isAbort(err)) return
-        if (err instanceof ApiError && err.status === 404) setLoad({ status: 'notFound' })
+        if (isMissingProject(err)) setLoad({ status: 'notFound' })
         else setLoad({ status: 'error', message: errorMessage(err) })
       },
     )

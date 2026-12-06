@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { envelope, sentBody } from '../test/fakeApi.ts'
@@ -59,6 +59,27 @@ describe('auth flows', () => {
       skills: ['Other Strings', 'Other Brass'],
       skillNotes: { 'Other Strings': 'cello' },
     })
+  })
+
+  it('asks for a display name that shows something, and counts an emoji as one character', async () => {
+    const { fetch } = renderApp('/signup', { 'POST /api/auth/signup': envelope(201, 'Account created', ADA) })
+    const user = userEvent.setup()
+    const name = await screen.findByLabelText('Display name')
+    fireEvent.change(name, { target: { value: ' \u200B ' } })
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com')
+    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(name).toHaveAccessibleDescription('Enter a display name.')
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('heading', { name: 'What do you play?' })).not.toBeInTheDocument()
+
+    fireEvent.change(name, { target: { value: '🎸'.repeat(51) } })
+    expect(name).toHaveValue('🎸'.repeat(50))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Bass' }))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    await screen.findByRole('heading', { name: FEED })
+    expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({ displayName: '🎸'.repeat(50) })
   })
 
   it('shows the server message on a failed sign-up', async () => {

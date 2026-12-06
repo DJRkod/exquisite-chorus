@@ -23,6 +23,14 @@
     "./exquisite": {
       "types": "./src/exquisite.ts",
       "default": "./src/exquisite.ts"
+    },
+    "./messages": {
+      "types": "./src/messages.ts",
+      "default": "./src/messages.ts"
+    },
+    "./text": {
+      "types": "./src/text.ts",
+      "default": "./src/text.ts"
     }
   },
   "scripts": {
