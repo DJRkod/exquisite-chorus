@@ -64,7 +64,7 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
 
   const original = await uploadRecording(guitarist)
   const created = await guitarist.post('/api/projects').send({
-    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genre: 'Rock', bpm: 120,
+    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
   }).expect(201)
   const id = created.body.data.id as string
   const path = `/api/projects/${id}`

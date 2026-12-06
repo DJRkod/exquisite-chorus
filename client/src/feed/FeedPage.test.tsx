@@ -14,8 +14,8 @@ const project = (id: string, title: string, owner: string, extra: object = {}) =
   description: null,
   bpm: null,
   musicalKey: null,
-  genre: null,
-  mood: null,
+  genres: [],
+  moods: [],
   needs: ['Bass'],
   status: 'open',
   currentVersion: 1,
@@ -27,12 +27,12 @@ const project = (id: string, title: string, owner: string, extra: object = {}) =
 const PORCH = project('p1', 'Porch Chords', 'Maya Okafor', {
   bpm: 92,
   musicalKey: 'G major',
-  genre: 'Folk',
-  mood: 'Mellow',
+  genres: ['Folk', 'Ambient'],
+  moods: ['Mellow'],
   needs: ['Bass', 'Drums'],
   currentVersion: 2,
 })
-const LOW_TIDE = project('p2', 'Low Tide', 'Sam Adeyemi', { genre: 'R&B', needs: ['Vocals'] })
+const LOW_TIDE = project('p2', 'Low Tide', 'Sam Adeyemi', { genres: ['R&B'], needs: ['Vocals'] })
 
 const MATCHED = 'GET /api/projects?matched=true'
 const RNB = 'GET /api/projects?matched=true&genre=R%26B'
@@ -66,7 +66,7 @@ describe('Feed', () => {
 
     const porch = await screen.findByRole('article', { name: 'Porch Chords' })
     expect(within(porch).getByText(/Maya Okafor/)).toBeInTheDocument()
-    expect(within(porch).getByText('92 BPM · G major · Folk · Mellow')).toBeInTheDocument()
+    expect(within(porch).getByText('92 BPM · G major · Folk · Ambient · Mellow')).toBeInTheDocument()
     expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Vocals, Bass')
     expect(screen.getByRole('link', { name: 'Change skills' })).toHaveAttribute('href', '/skills')
   })
@@ -188,7 +188,7 @@ describe('Feed', () => {
 
   it('filters to custom genres with the Other chip, showing the typed genre', async () => {
     const other = 'GET /api/projects?matched=true&genre=Other'
-    const custom = project('p6', 'Wall of Sound', 'Kai', { genre: 'Other', genreNote: 'Shoegaze' })
+    const custom = project('p6', 'Wall of Sound', 'Kai', { genres: ['Other'], genreNote: 'Shoegaze' })
     feed({ [other]: envelope(200, 'OK', [custom]) })
     const user = userEvent.setup()
     await screen.findByRole('article', { name: 'Porch Chords' })

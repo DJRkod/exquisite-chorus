@@ -67,8 +67,8 @@ describe('Project model', () => {
       description: 'Fingerpicked acoustic, recorded on my porch.',
       bpm: 92,
       musicalKey: 'G major',
-      genre: 'Folk',
-      mood: 'Mellow',
+      genres: ['Folk'],
+      moods: ['Mellow'],
       needs: ['Bass', 'Vocals'] as Skill[],
       ...overrides,
     }
@@ -87,8 +87,8 @@ describe('Project model', () => {
   })
 
   it.each([
-    ['an unknown genre', { genre: 'Polka' }],
-    ['an unknown mood', { mood: 'Wistful' }],
+    ['an unknown genre', { genres: ['Folk', 'Polka'] }],
+    ['an unknown mood', { moods: ['Wistful'] }],
     ['an unknown key', { musicalKey: 'H minor' }],
     ['an out-of-range bpm', { bpm: 401 }],
     ['a non-integer bpm', { bpm: 92.5 }],
@@ -125,14 +125,49 @@ describe('Project model', () => {
       description: null,
       bpm: null,
       musicalKey: null,
-      genre: null,
-      mood: null,
+      genres: [],
+      genreNote: null,
+      moods: [],
+      moodNote: null,
       needs: ['Keys'],
       status: 'open',
       currentVersion: 1,
     })
     expect(dto.id).toBe(String(saved._id))
     expect(() => new Date(dto.createdAt)).not.toThrow()
+  })
+
+  it('serializes genre and mood lists', async () => {
+    const owner = await User.create({ email: 'lists@example.com', displayName: 'Lists', passwordHash: 'x' })
+    const saved = await Project.create({ ...projectInput({ genres: ['Folk', 'Ambient'], moods: ['Hopeful'] }), owner: owner._id })
+    expect(toProjectDto(saved)).toMatchObject({ genres: ['Folk', 'Ambient'], moods: ['Hopeful'] })
+  })
+
+  async function insertLegacy(fields: Record<string, unknown>) {
+    const owner = await User.create({ email: 'legacy@example.com', displayName: 'Legacy', passwordHash: 'x' })
+    const now = new Date()
+    const { insertedId } = await Project.collection.insertOne({
+      owner: owner._id, title: 'Old Song', needs: ['Bass'], status: 'open', currentVersion: 1,
+      createdAt: now, updatedAt: now, ...fields,
+    })
+    return insertedId
+  }
+
+  it('reads a single stored genre and mood as one-item lists, lean and hydrated', async () => {
+    const id = await insertLegacy({ genre: 'Rock', mood: 'Epic' })
+    const lean = await Project.findById(id).lean()
+    const hydrated = await Project.findById(id)
+    for (const project of [lean!, hydrated!]) {
+      const dto = toProjectDto(project)
+      expect(dto).toMatchObject({ genres: ['Rock'], moods: ['Epic'] })
+      expect(dto).not.toHaveProperty('genre')
+      expect(dto).not.toHaveProperty('mood')
+    }
+  })
+
+  it('keeps the description of a single stored Other genre', async () => {
+    const id = await insertLegacy({ genre: 'Other', genreNote: 'Shoegaze' })
+    expect(toProjectDto((await Project.findById(id).lean())!)).toMatchObject({ genres: ['Other'], genreNote: 'Shoegaze', moods: [], moodNote: null })
   })
 })
 
@@ -287,8 +322,8 @@ describe('demo seed data', () => {
     expect(porch).toMatchObject({
       bpm: 92,
       musicalKey: 'G major',
-      genre: 'Folk',
-      mood: 'Mellow',
+      genres: ['Folk'],
+      moods: ['Mellow'],
       needs: ['Bass', 'Vocals'],
       currentVersion: 2,
     })

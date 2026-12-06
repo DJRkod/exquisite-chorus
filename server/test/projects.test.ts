@@ -43,8 +43,8 @@ const validProject = {
   description: 'Need drums and bass!',
   bpm: 120,
   musicalKey: 'G major',
-  genre: 'Indie',
-  mood: 'Upbeat',
+  genres: ['Indie'],
+  moods: ['Upbeat'],
   needs: ['Drums', 'Bass', 'Bass'],
 }
 
@@ -75,7 +75,8 @@ describe('POST /api/projects', () => {
         currentVersion: 1,
         needs: ['Drums', 'Bass'],
         bpm: 120,
-        genre: 'Indie',
+        genres: ['Indie'],
+        moods: ['Upbeat'],
       },
     })
     const user = await User.findOne({ email: alice.email })
@@ -105,6 +106,8 @@ describe('POST /api/projects', () => {
       description: null,
       bpm: null,
       musicalKey: null,
+      genres: [],
+      moods: [],
     })
     expect(res.body.data.ownerId).not.toBe('000000000000000000000000')
   })
@@ -117,7 +120,10 @@ describe('POST /api/projects', () => {
     ['unknown skills', { ...validProject, needs: ['Triangle'] }],
     ['invalid BPM', { ...validProject, bpm: 120.5 }],
     ['BPM out of range', { ...validProject, bpm: 401 }],
-    ['unknown genre', { ...validProject, genre: 'Polka' }],
+    ['unknown genre', { ...validProject, genres: ['Polka'] }],
+    ['unknown mood', { ...validProject, moods: ['Hopeful', 'Wistful'] }],
+    ['a genre that is not a list', { ...validProject, genres: 'Rock' }],
+    ['a genre that is not text', { ...validProject, genres: [1] }],
     ['invalid description', { ...validProject, description: 123 }],
   ])('rejects %s with 400', async (_label, body) => {
     const agent = await signedIn()
@@ -359,8 +365,8 @@ describe('project tag filters', () => {
   it('combines exact tags, BPM and requested skill', async () => {
     const agent = await signedIn()
     const owner = await User.findOne({ email: alice.email }).orFail()
-    const base = { owner: owner._id, needs: ['Bass' as const], genre: 'Rock' as const, mood: 'Driving' as const, musicalKey: 'G major' as const, bpm: 120 }
-    await Project.create({ ...base, title: 'Match' }, { ...base, title: 'Wrong genre', genre: 'Indie' }, { ...base, title: 'Wrong BPM', bpm: 130 }, { ...base, title: 'Closed', status: 'closed' }, { ...base, title: 'Wrong skill', needs: ['Drums'] }, { ...base, title: 'Wrong mood', mood: 'Dreamy' }, { ...base, title: 'Wrong key', musicalKey: 'C major' })
+    const base = { owner: owner._id, needs: ['Bass' as const], genres: ['Rock'], moods: ['Driving'], musicalKey: 'G major' as const, bpm: 120 }
+    await Project.create({ ...base, title: 'Match' }, { ...base, title: 'Wrong genre', genres: ['Indie'] }, { ...base, title: 'Wrong BPM', bpm: 130 }, { ...base, title: 'Closed', status: 'closed' }, { ...base, title: 'Wrong skill', needs: ['Drums'] }, { ...base, title: 'Wrong mood', moods: ['Dreamy'] }, { ...base, title: 'Wrong key', musicalKey: 'C major' })
     const res = await agent.get('/api/projects').query({ genre: 'Rock', mood: 'Driving', musicalKey: 'G major', bpm: '120', need: 'Bass' }).expect(200)
     expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Match'])
   })
@@ -396,7 +402,7 @@ describe('project tag filters', () => {
   it('filters to projects whose genre is Other', async () => {
     const agent = await signedIn()
     const owner = await User.findOne({ email: alice.email }).orFail()
-    await Project.create({ owner: owner._id, title: 'Custom', needs: ['Bass'], genre: 'Other', genreNote: 'Shoegaze' }, { owner: owner._id, title: 'Rock', needs: ['Bass'], genre: 'Rock' })
+    await Project.create({ owner: owner._id, title: 'Custom', needs: ['Bass'], genres: ['Rock', 'Other'], genreNote: 'Shoegaze' }, { owner: owner._id, title: 'Rock', needs: ['Bass'], genres: ['Rock'] })
     const res = await agent.get('/api/projects?genre=Other').expect(200)
     expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Custom'])
     expect(res.body.data[0].genreNote).toBe('Shoegaze')
@@ -410,14 +416,100 @@ describe('project tag filters', () => {
   })
 })
 
+describe('genre and mood lists', () => {
+  async function insertLegacy(owner: Types.ObjectId, title: string, fields: Record<string, unknown>) {
+    const now = new Date()
+    const { insertedId } = await Project.collection.insertOne({ owner, title, needs: ['Bass'], status: 'open', currentVersion: 1, createdAt: now, updatedAt: now, ...fields })
+    return String(insertedId)
+  }
+  const titles = (res: request.Response) => res.body.data.map((p: { title: string }) => p.title).sort()
+
+  it('creates a project with several genres and moods', async () => {
+    const agent = await signedIn()
+    const res = await agent.post('/api/projects').send({ title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] }).expect(201)
+    expect(res.body.data).toMatchObject({ genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] })
+  })
+
+  it('stores any number of genres, each once', async () => {
+    const agent = await signedIn()
+    const many = GENRES.slice(0, 7)
+    const res = await agent.post('/api/projects').send({ title: 'Everything', needs: ['Bass'], genres: [...many, 'Rock', 'Rock'] }).expect(201)
+    expect(res.body.data.genres).toEqual([...new Set([...many, 'Rock'])])
+    const once = await agent.post('/api/projects').send({ title: 'Twice', needs: ['Bass'], genres: ['Rock', 'Rock'] }).expect(201)
+    expect(once.body.data.genres).toEqual(['Rock'])
+  })
+
+  it('finds a project under each of its genres', async () => {
+    const agent = await signedIn()
+    await agent.post('/api/projects').send({ title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'] }).expect(201)
+    expect(titles(await agent.get('/api/projects?genre=Folk').expect(200))).toEqual(['Field Song'])
+    expect(titles(await agent.get('/api/projects?genre=Ambient').expect(200))).toEqual(['Field Song'])
+    expect(titles(await agent.get('/api/projects?genre=Rock').expect(200))).toEqual([])
+  })
+
+  it('finds a project saved with a single genre and mood, and shows them as lists', async () => {
+    const agent = await signedIn()
+    const owner = await User.findOne({ email: alice.email }).orFail()
+    const id = await insertLegacy(owner._id, 'Old Song', { genre: 'Rock', mood: 'Epic' })
+    await agent.post('/api/projects').send({ title: 'New Song', needs: ['Bass'], genres: ['Rock'], moods: ['Driving'] }).expect(201)
+    expect(titles(await agent.get('/api/projects?genre=Rock').expect(200))).toEqual(['New Song', 'Old Song'])
+    expect(titles(await agent.get('/api/projects?mood=Epic').expect(200))).toEqual(['Old Song'])
+    expect(titles(await agent.get('/api/projects?mood=Driving').expect(200))).toEqual(['New Song'])
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ genres: ['Rock'], moods: ['Epic'] })
+  })
+
+  it('keeps the requested-skill filter alongside a genre on the matched feed', async () => {
+    const agent = await signedIn()
+    const other = await User.create({ email: 'lists@example.com', displayName: 'Other', passwordHash: 'unused' })
+    await Project.create(
+      { owner: other._id, title: 'Rock bass', needs: ['Bass'], genres: ['Rock'] },
+      { owner: other._id, title: 'Rock vocals', needs: ['Vocals'], genres: ['Rock'] },
+      { owner: other._id, title: 'Jazz bass', needs: ['Bass'], genres: ['Jazz'] },
+    )
+    await insertLegacy(other._id, 'Old rock bass', { genre: 'Rock' })
+    const res = await agent.get('/api/projects?matched=true&genre=Rock&need=Bass').expect(200)
+    expect(titles(res)).toEqual(['Old rock bass', 'Rock bass'])
+  })
+
+  it('replaces the genres on PATCH', async () => {
+    const agent = await signedIn()
+    const id = (await agent.post('/api/projects').send(validProject).expect(201)).body.data.id
+    const res = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock', 'Jazz'] }).expect(200)
+    expect(res.body.data.genres).toEqual(['Rock', 'Jazz'])
+  })
+
+  it('clears the genres of a project saved with a single genre for good', async () => {
+    const agent = await signedIn()
+    const owner = await User.findOne({ email: alice.email }).orFail()
+    const id = await insertLegacy(owner._id, 'Old Song', { genre: 'Rock', mood: 'Epic' })
+    const res = await agent.patch(`/api/projects/${id}`).send({ genres: [] }).expect(200)
+    expect(res.body.data).toMatchObject({ genres: [], moods: ['Epic'] })
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.genres).toEqual([])
+    const stored = await Project.findById(id).lean()
+    expect(stored).not.toHaveProperty('genre')
+    expect(stored).toHaveProperty('mood', 'Epic')
+  })
+
+  it('moves a project saved with a single genre onto the list when its genres change', async () => {
+    const agent = await signedIn()
+    const owner = await User.findOne({ email: alice.email }).orFail()
+    const id = await insertLegacy(owner._id, 'Old Song', { genre: 'Rock' })
+    await agent.patch(`/api/projects/${id}`).send({ genres: ['Jazz'] }).expect(200)
+    const stored = await Project.findById(id).lean()
+    expect(stored).toMatchObject({ genres: ['Jazz'] })
+    expect(stored).not.toHaveProperty('genre')
+    expect(titles(await agent.get('/api/projects?genre=Rock').expect(200))).toEqual([])
+  })
+})
+
 describe('PATCH /api/projects/:id', () => {
   it('edits owned metadata, clears optional tags and preserves versions', async () => {
     const agent = await signedIn()
     const created = await agent.post('/api/projects').send(validProject).expect(201)
     const id = created.body.data.id as string
-    const res = await agent.patch(`/api/projects/${id}`).send({ title: ' New title ', genre: null, bpm: null, needs: ['Keys', 'Keys'] }).expect(200)
-    expect(res.body.data).toMatchObject({ title: 'New title', genre: null, bpm: null, needs: ['Keys'], currentVersion: 1, ownerId: created.body.data.ownerId, description: validProject.description })
-    expect((await Project.findById(id))?.genre).toBeUndefined()
+    const res = await agent.patch(`/api/projects/${id}`).send({ title: ' New title ', genres: null, bpm: null, needs: ['Keys', 'Keys'] }).expect(200)
+    expect(res.body.data).toMatchObject({ title: 'New title', genres: [], moods: ['Upbeat'], bpm: null, needs: ['Keys'], currentVersion: 1, ownerId: created.body.data.ownerId, description: validProject.description })
+    expect((await Project.findById(id).lean())?.genres).toBeUndefined()
     expect(await Contribution.countDocuments({ project: id })).toBe(1)
   })
 
@@ -437,7 +529,7 @@ describe('PATCH /api/projects/:id', () => {
     const agent = await signedIn()
     const created = await agent.post('/api/projects').send(validProject).expect(201)
     const path = `/api/projects/${created.body.data.id}`
-    for (const invalid of [{}, { title: ' ' }, { needs: [] }, { needs: ['Triangle'] }, { status: 'archived' }, { genre: 'Polka' }, { bpm: 0 }, { description: 123 }, { owner: '000000000000000000000000' }, { currentVersion: 99 }]) {
+    for (const invalid of [{}, { title: ' ' }, { needs: [] }, { needs: ['Triangle'] }, { status: 'archived' }, { genre: 'Rock' }, { genres: ['Polka'] }, { genres: 'Rock' }, { bpm: 0 }, { description: 123 }, { owner: '000000000000000000000000' }, { currentVersion: 99 }]) {
       await agent.patch(path).send(invalid).expect(400)
     }
     expect((await agent.get(path).expect(200)).body.data.currentVersion).toBe(1)

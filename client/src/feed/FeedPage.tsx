@@ -1,7 +1,7 @@
 // The signed-in home: open projects that need at least one of your skills,
 // most recently active first (the server's order), filtered by genre chips.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
-import { GENRES, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, OTHER, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, listProjects } from '../api/client.ts'
@@ -180,7 +180,7 @@ export default function FeedPage() {
       )}
       {load.status === 'ready' && load.projects.length === 0 && genre !== null && (
         <div className="panel">
-          <h2>No open {genre === 'Other' ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
+          <h2>No open {genre === OTHER ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
           <div className="feed-empty-actions">
             <button
               type="button"

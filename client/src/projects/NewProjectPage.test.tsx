@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
 import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
@@ -31,8 +31,8 @@ const PROJECT = {
   description: 'Keep the strumming',
   bpm: 92,
   musicalKey: 'G major',
-  genre: 'Folk',
-  mood: 'Mellow',
+  genres: ['Folk'],
+  moods: ['Mellow'],
   needs: ['Bass', 'Vocals'],
   status: 'open',
   currentVersion: 1,
@@ -50,6 +50,9 @@ function page(routes: Routes = {}, at = '/projects/new') {
     ...routes,
   })
 }
+
+const tag = (list: 'Genres' | 'Moods', name: string) =>
+  within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name })
 
 const mp3 = () => new File(['mp3-bytes'], 'porch.mp3', { type: 'audio/mpeg' })
 
@@ -72,8 +75,10 @@ async function fillDetails(user: User) {
   await user.type(screen.getByLabelText('Title'), '  Porch Chords ')
   await user.type(screen.getByLabelText('BPM'), '92')
   await user.selectOptions(screen.getByLabelText('Key'), 'G')
-  await user.selectOptions(screen.getByLabelText('Genre'), 'Folk')
-  await user.selectOptions(screen.getByLabelText('Mood'), 'Mellow')
+  await user.click(tag('Genres', 'Ambient'))
+  await user.click(tag('Genres', 'Folk'))
+  await user.click(tag('Moods', 'Melancholy'))
+  await user.click(tag('Moods', 'Hopeful'))
   await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
   await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
   await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the strumming')
@@ -116,6 +121,8 @@ describe('Start a project', () => {
     expect(screen.getByText('G major')).toBeInTheDocument()
     expect(screen.getByText('Vocals, Bass')).toBeInTheDocument()
     expect(screen.getByText('Vocals or Bass')).toBeInTheDocument()
+    expect(screen.getByText('Folk, Ambient')).toBeInTheDocument()
+    expect(screen.getByText('Melancholy, Hopeful')).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: 'Publish project' }))
@@ -132,8 +139,8 @@ describe('Start a project', () => {
       description: 'Keep the strumming',
       bpm: 92,
       musicalKey: 'G major',
-      genre: 'Folk',
-      mood: 'Mellow',
+      genres: ['Folk', 'Ambient'],
+      moods: ['Melancholy', 'Hopeful'],
     })
     expect(screen.getByRole('link', { name: 'Open the project' })).toHaveAttribute('href', '/projects/p1')
   })
@@ -159,15 +166,17 @@ describe('Start a project', () => {
     await toDetails(user)
     await user.type(screen.getByLabelText('Title'), 'Wall of Sound')
     expect(screen.queryByRole('textbox', { name: 'Describe genre' })).toBeNull()
-    await user.selectOptions(screen.getByLabelText('Genre'), 'Other')
+    await user.click(tag('Genres', 'Rock'))
+    await user.click(tag('Genres', 'Other'))
     await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
-    await user.selectOptions(screen.getByLabelText('Mood'), 'Other')
+    await user.click(tag('Moods', 'Other'))
     await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')
     await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
     await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
     await user.click(screen.getByRole('button', { name: 'Review' }))
 
-    expect(await screen.findByText('Shoegaze')).toBeInTheDocument()
+    expect(await screen.findByText('Rock, Shoegaze')).toBeInTheDocument()
+    expect(screen.getByText('Hazy')).toBeInTheDocument()
     expect(screen.getByText('Other Woodwinds · oboe')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Publish project' }))
 
@@ -177,28 +186,43 @@ describe('Start a project', () => {
       needs: ['Other Woodwinds'],
       needNotes: { 'Other Woodwinds': 'oboe' },
       recordingId: 'rec1',
-      genre: 'Other',
+      genres: ['Rock', 'Other'],
       genreNote: 'Shoegaze',
-      mood: 'Other',
+      moods: ['Other'],
       moodNote: 'Hazy',
     })
   })
 
-  it('drops a genre description when the genre changes away from Other', async () => {
+  it('drops a genre description when Other is unticked', async () => {
     const { fetch } = page()
     const user = userEvent.setup()
 
     await toDetails(user)
     await user.type(screen.getByLabelText('Title'), 'Night Bus')
-    await user.selectOptions(screen.getByLabelText('Genre'), 'Other')
+    await user.click(tag('Genres', 'Other'))
     await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
-    await user.selectOptions(screen.getByLabelText('Genre'), 'Rock')
+    await user.click(tag('Genres', 'Rock'))
+    await user.click(tag('Genres', 'Other'))
     await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
     await user.click(screen.getByRole('button', { name: 'Review' }))
     await user.click(await screen.findByRole('button', { name: 'Publish project' }))
 
     await screen.findByRole('heading', { name: 'Your project is published' })
-    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1', genre: 'Rock' })
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1', genres: ['Rock'] })
+  })
+
+  it('asks before a fifth genre and leaves it unpicked when declined', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page()
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    for (const genre of ['Indie', 'Folk', 'Lo-fi', 'Jazz']) await user.click(tag('Genres', genre))
+    expect(confirm).not.toHaveBeenCalled()
+    await user.click(tag('Genres', 'Rock'))
+    expect(confirm).toHaveBeenCalledWith('Users may see a large number of genres as spam rather than accuracy. Pick anyway?')
+    expect(tag('Genres', 'Rock')).not.toBeChecked()
+    confirm.mockRestore()
   })
 
   it('needs an audio file before continuing', async () => {

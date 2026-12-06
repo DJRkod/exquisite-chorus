@@ -16,8 +16,8 @@ function project(id: string, title: string, extra: Record<string, unknown> = {})
     description: null,
     bpm: null,
     musicalKey: null,
-    genre: null,
-    mood: null,
+    genres: [],
+    moods: [],
     needs: ['Drums'],
     status: 'open',
     currentVersion: 1,
@@ -26,7 +26,7 @@ function project(id: string, title: string, extra: Record<string, unknown> = {})
     ...extra,
   }
 }
-const NIGHT = project('p1', 'Night Drive', { bpm: 92, musicalKey: 'G major', genre: 'Rock' })
+const NIGHT = project('p1', 'Night Drive', { bpm: 92, musicalKey: 'G major', genres: ['Rock'] })
 const OLD = project('p2', 'Old Song', { status: 'closed' })
 
 const CONTRIBUTION = {

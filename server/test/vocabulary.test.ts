@@ -5,6 +5,7 @@ import type { Skill } from '@exquisite-chorus/shared'
 import {
   GENRES,
   MOODS,
+  OTHER,
   OTHER_SKILLS,
   SKILL_CATEGORIES,
   SKILL_NOTE_MAX,
@@ -39,8 +40,9 @@ describe('skill list', () => {
   })
 
   it('offers Other last among genres and moods', () => {
-    expect(GENRES.at(-1)).toBe('Other')
-    expect(MOODS.at(-1)).toBe('Other')
+    expect(OTHER).toBe('Other')
+    expect(GENRES.at(-1)).toBe(OTHER)
+    expect(MOODS.at(-1)).toBe(OTHER)
   })
 
   it('lists every genre and mood once, the original ones first and Other last', () => {
