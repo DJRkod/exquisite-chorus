@@ -6,7 +6,7 @@ import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { projectTagList } from './format.ts'
+import { projectTagList, withNote } from './format.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -255,7 +255,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
             {project.needs.map((n) => (
               <li key={n} className="chip static need">
                 <SkillIcon skill={n} />
-                {n}
+                {withNote(n, project.needNotes?.[n])}
               </li>
             ))}
           </ul>

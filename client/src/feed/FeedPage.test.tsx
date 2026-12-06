@@ -96,6 +96,27 @@ describe('Feed', () => {
     expect(bass).not.toHaveTextContent('You play this')
   })
 
+  it('shows a need with its description, and your own described skill in the matched line', async () => {
+    const strings = project('p4', 'String Thing', 'Kai', { needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } })
+    renderApp('/', {
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }),
+      [MATCHED]: envelope(200, 'OK', [strings]),
+    })
+
+    const needs = within(await screen.findByRole('article', { name: 'String Thing' })).getByRole('list', { name: 'Needs' })
+    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other Strings · viola · You play this')
+    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other Strings (cello)')
+  })
+
+  it('shows a beatboxer that a Vocals need fits them', async () => {
+    renderApp('/', {
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other voice'], skillNotes: { 'Other voice': 'beatbox' } }),
+      [MATCHED]: envelope(200, 'OK', [project('p5', 'Hook', 'Kai', { needs: ['Vocals'] })]),
+    })
+    const needs = within(await screen.findByRole('article', { name: 'Hook' })).getByRole('list', { name: 'Needs' })
+    expect(within(needs).getByRole('listitem')).toHaveTextContent('Vocals · You play this')
+  })
+
   it('filters by a genre chip, encoding the genre, and clears it when the chip is pressed again', async () => {
     const { fetch } = feed({ [RNB]: envelope(200, 'OK', [LOW_TIDE]) })
     const user = userEvent.setup()

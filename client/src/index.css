@@ -589,3 +589,11 @@ input[type='file'] {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* A described need can be long ("Other Percussion · steel drums"), so a
+   chip wraps inside its card rather than overflowing it. */
+.chip.need {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}

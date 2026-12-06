@@ -74,6 +74,23 @@ describe('ProjectPage', () => {
     expect(needs.map((t) => t.textContent)).toEqual(['Bass', 'Drums'])
   })
 
+  it('shows a need with its description, and a custom genre in place of Other', async () => {
+    page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', {
+        ...PROJECT,
+        genre: 'Other',
+        genreNote: 'Shoegaze',
+        needs: ['Other Woodwinds', 'Bass'],
+        needNotes: { 'Other Woodwinds': 'oboe' },
+      }),
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
+    expect(tags.map((t) => t.textContent)).toContain('Shoegaze')
+    const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Other Woodwinds · oboe', 'Bass'])
+  })
+
   it('opens the newest approved version by default', async () => {
     page()
     expect(await card()).toHaveAccessibleName('Open version: v9')
