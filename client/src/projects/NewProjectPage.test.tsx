@@ -162,6 +162,7 @@ describe('Start a project', () => {
     await user.selectOptions(screen.getByLabelText('Genre'), 'Other')
     await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
     await user.selectOptions(screen.getByLabelText('Mood'), 'Other')
+    await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')
     await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
     await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
     await user.click(screen.getByRole('button', { name: 'Review' }))
@@ -179,6 +180,7 @@ describe('Start a project', () => {
       genre: 'Other',
       genreNote: 'Shoegaze',
       mood: 'Other',
+      moodNote: 'Hazy',
     })
   })
 

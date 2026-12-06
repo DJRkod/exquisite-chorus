@@ -244,8 +244,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         {project.description && <p className="pp-desc">{project.description}</p>}
         {tags.length > 0 && (
           <ul className="pp-tags data" aria-label="Tags">
-            {tags.map((t) => (
-              <li key={t}>{t}</li>
+            {tags.map((t, i) => (
+              <li key={i}>{t}</li>
             ))}
           </ul>
         )}

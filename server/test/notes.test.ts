@@ -69,6 +69,15 @@ describe('skill descriptions', () => {
     expect(cleared.body.data.skillNotes).toEqual({})
   })
 
+  it('replaces descriptions with a sent set, and validates it like sign-up does', async () => {
+    const { agent } = await signedIn(cello)
+    const replaced = await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other Strings': 'viola' } }).expect(200)
+    expect(replaced.body.data.skillNotes).toEqual({ 'Other Strings': 'viola' })
+    await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other Strings': 'x'.repeat(41) } }).expect(400)
+    await agent.patch('/api/auth/me').send({ skills: ['Other Strings'], skillNotes: { 'Other voice': 'beatbox' } }).expect(400)
+    expect((await agent.get('/api/auth/me')).body.data.skillNotes).toEqual({ 'Other Strings': 'viola' })
+  })
+
   it('returns descriptions to friends and musician search', async () => {
     const { agent } = await signedIn()
     const { res } = await signedIn({ displayName: 'Cellist', ...cello })
@@ -96,7 +105,7 @@ describe('project descriptions', () => {
     const created = await agent.post('/api/projects').send(shoegaze).expect(201)
     expect(created.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genre: 'Other', genreNote: 'Shoegaze', mood: 'Other', moodNote: 'Hazy' })
     const detail = await agent.get(`/api/projects/${created.body.data.id}`).expect(200)
-    expect(detail.body.data.project ?? detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
+    expect(detail.body.data).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze' })
     const list = await agent.get('/api/projects?mine=true').expect(200)
     expect(list.body.data[0]).toMatchObject({ needNotes: { 'Other Woodwinds': 'oboe' }, genreNote: 'Shoegaze', moodNote: 'Hazy' })
   })
@@ -116,6 +125,38 @@ describe('project descriptions', () => {
     await agent.patch(`/api/projects/${id}`).send({ genreNote: 'Shoegaze' }).expect(400)
   })
 
+  it('replaces, clears and validates need descriptions on PATCH, keeping those of kept needs', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const kept = await agent.patch(`/api/projects/${id}`).send({ needs: ['Other Woodwinds', 'Drums'] }).expect(200)
+    expect(kept.body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+    const replaced = await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Woodwinds': 'bassoon' } }).expect(200)
+    expect(replaced.body.data.needNotes).toEqual({ 'Other Woodwinds': 'bassoon' })
+    await agent.patch(`/api/projects/${id}`).send({ needNotes: { 'Other Strings': 'cello' } }).expect(400)
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ needNotes: {} }).expect(200)
+    expect(cleared.body.data.needNotes).toEqual({})
+  })
+
+  it('sets, clears and checks a mood description the same way as a genre one', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send({ title: 'Mood', needs: ['Bass'] }).expect(201)).body.data.id
+    const set = await agent.patch(`/api/projects/${id}`).send({ mood: 'Other', moodNote: 'Hazy' }).expect(200)
+    expect(set.body.data).toMatchObject({ mood: 'Other', moodNote: 'Hazy' })
+    const blank = await agent.patch(`/api/projects/${id}`).send({ moodNote: '' }).expect(200)
+    expect(blank.body.data.moodNote).toBeNull()
+    await agent.patch(`/api/projects/${id}`).send({ moodNote: 'Hazy' }).expect(200)
+    const cleared = await agent.patch(`/api/projects/${id}`).send({ mood: null }).expect(200)
+    expect(cleared.body.data).toMatchObject({ mood: null, moodNote: null })
+  })
+
+  it('keeps the descriptions of needs a contribution keeps', async () => {
+    const { agent } = await signedIn()
+    const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
+    const { agent: player } = await signedIn()
+    await player.post(`/api/projects/${id}/contributions`).send({ note: 'Bass line', needs: ['Other Woodwinds'] }).expect(201)
+    expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needNotes).toEqual({ 'Other Woodwinds': 'oboe' })
+  })
+
   it('drops a need description when the need goes, through PATCH or a contribution', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
@@ -133,7 +174,7 @@ describe('project descriptions', () => {
     const old = await Project.create({ owner: owner._id, title: 'Old', needs: ['Bass'] })
     const { agent } = await signedIn()
     const res = await agent.get(`/api/projects/${old._id}`).expect(200)
-    expect(res.body.data.project ?? res.body.data).toMatchObject({ needNotes: {}, genreNote: null, moodNote: null })
+    expect(res.body.data).toMatchObject({ needNotes: {}, genreNote: null, moodNote: null })
   })
 })
 
