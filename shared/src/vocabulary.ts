@@ -71,6 +71,9 @@ export const OTHER_SKILLS: readonly Skill[] = [
 /** The longest description an Other entry, genre or mood can carry. */
 export const SKILL_NOTE_MAX = 40
 
+/** Typed descriptions, by Other entry: { 'Other Strings': 'cello' }. */
+export type SkillNotes = Partial<Record<Skill, string>>
+
 const familyOf = (skill: Skill): Skill | undefined =>
   (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
 

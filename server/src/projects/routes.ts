@@ -19,6 +19,7 @@ import {
   toProjectDto,
 } from '../models/project.model.js'
 import { Recording } from '../recordings/recording.model.js'
+import { keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 
 const LIST_LIMIT = 50
 
@@ -53,6 +54,9 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
   const musicalKey = optionalTag(body, 'musicalKey', MUSICAL_KEYS)
   const genre = optionalTag(body, 'genre', GENRES)
   const mood = optionalTag(body, 'mood', MOODS)
+  const needNotes = parseSkillNotes(field(body, 'needNotes'), needs, 'needNotes')
+  const genreNote = tagNoteFor(parseTagNote(field(body, 'genreNote'), 'genreNote'), genre, 'genre')
+  const moodNote = tagNoteFor(parseTagNote(field(body, 'moodNote'), 'moodNote'), mood, 'mood')
 
   const bpm = field(body, 'bpm')
   if (bpm !== undefined && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
@@ -67,7 +71,16 @@ function parseCreateProject(body: unknown): CreateProjectRequest {
     ...(musicalKey === undefined ? {} : { musicalKey }),
     ...(genre === undefined ? {} : { genre }),
     ...(mood === undefined ? {} : { mood }),
+    ...(needNotes && Object.keys(needNotes).length ? { needNotes } : {}),
+    ...(genreNote ? { genreNote } : {}),
+    ...(moodNote ? { moodNote } : {}),
   }
+}
+
+/** A genre or mood description is only allowed while that tag is 'Other'. */
+function tagNoteFor(note: string | null | undefined, tag: string | null | undefined, name: string): string | null | undefined {
+  if (note && tag !== 'Other') throw new HttpError(400, `Choose Other as the ${name} to describe it`)
+  return note
 }
 
 function parseNeeds(value: unknown): Skill[] {
@@ -134,7 +147,7 @@ async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Pr
 // PATCH accepts only editable fields. Null clears optional metadata, while
 // absent fields retain their previous values.
 function parseProjectUpdate(body: unknown): UpdateProjectRequest {
-  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genre', 'mood', 'needs', 'status']
+  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genre', 'mood', 'needs', 'status', 'genreNote', 'moodNote', 'needNotes']
   if (!isRecord(body) || Array.isArray(body) || Object.keys(body).length === 0 || Object.keys(body).some((key) => !allowed.includes(key))) {
     throw new HttpError(400, 'Provide one or more editable project fields')
   }
@@ -156,6 +169,10 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
   if (body.genre !== undefined) input.genre = body.genre === null ? null : optionalTag(body, 'genre', GENRES)!
   if (body.mood !== undefined) input.mood = body.mood === null ? null : optionalTag(body, 'mood', MOODS)!
   if (body.needs !== undefined) input.needs = parseNeeds(body.needs)
+  const genreNote = parseTagNote(body.genreNote, 'genreNote')
+  if (genreNote !== undefined) input.genreNote = genreNote
+  const moodNote = parseTagNote(body.moodNote, 'moodNote')
+  if (moodNote !== undefined) input.moodNote = moodNote
   if (body.status !== undefined) {
     if (body.status !== 'open' && body.status !== 'closed') throw new HttpError(400, 'Status must be open or closed')
     input.status = body.status
@@ -186,6 +203,13 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
   const result = await Contribution.updateOne({ project: id, version }, { $set: { approved } }, { runValidators: true })
   // An identical repeated request is a success, not a missing version.
   if (result.matchedCount !== 1) throw new HttpError(404, 'Version not found')
+}
+
+/** Set new needs, keeping only the descriptions of needs that remain. */
+function needsUpdate(needs: Skill[], notes: Record<string, string>) {
+  return Object.keys(notes).length
+    ? { $set: { needs, needNotes: notes } }
+    : { $set: { needs }, $unset: { needNotes: 1 } }
 }
 
 export function projectsRouter(): Router {
@@ -281,9 +305,22 @@ export function projectsRouter(): Router {
     const id = projectId(req.params.id)
     const input = parseProjectUpdate(req.body)
     const owner = req.user!._id
-    const existing = await Project.findById(id, { owner: 1 }).lean()
+    const existing = await Project.findById(id, { owner: 1, needs: 1, needNotes: 1, genre: 1, mood: 1, genreNote: 1, moodNote: 1 }).lean()
     if (!existing) throw new HttpError(404, 'Project not found')
     if (!existing.owner.equals(owner)) throw new HttpError(403, 'Only the project owner can edit this project')
+
+    // Descriptions follow what the project will hold after this write: a sent
+    // set replaces them, a needs change drops those of removed needs, and a
+    // genre or mood that is no longer Other loses its description.
+    const needs = input.needs ?? existing.needs
+    const sentNeedNotes = parseSkillNotes(field(req.body, 'needNotes'), needs, 'needNotes')
+    const needNotes = sentNeedNotes ?? (input.needs ? keptNotes(existing.needNotes, needs) : undefined)
+    if (needNotes !== undefined) (input as Record<string, unknown>).needNotes = Object.keys(needNotes).length ? needNotes : null
+    for (const [tag, note] of [['genre', 'genreNote'], ['mood', 'moodNote']] as const) {
+      const value = input[tag] === undefined ? existing[tag] : input[tag]
+      tagNoteFor(input[note], value, tag)
+      if (value !== 'Other' && existing[note]) input[note] = null
+    }
 
     // Allow optional tags to be cleared without storing null in the schema.
     const set = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null))
@@ -376,7 +413,10 @@ export function projectsRouter(): Router {
       saved = true
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
-        { $inc: { currentVersion: 1 }, ...(input.needs ? { $set: { needs: input.needs } } : {}) },
+        {
+          $inc: { currentVersion: 1 },
+          ...(input.needs ? needsUpdate(input.needs, keptNotes(project.needNotes, input.needs)) : {}),
+        },
         { runValidators: true },
       )
       if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')

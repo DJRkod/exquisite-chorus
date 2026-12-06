@@ -6,8 +6,9 @@
 // The feed lists open projects a signed-in user's skills match, most recently
 // active first, so the compound index below sorts on updatedAt.
 import type { ProjectDto, ProjectStatus, Skill } from '@exquisite-chorus/shared'
-import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, MOODS, MUSICAL_KEYS, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+import { plainNotes, type StoredNotes } from '../notes.js'
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = ['open', 'closed']
 export const TITLE_MAX = 140
@@ -24,9 +25,15 @@ export interface ProjectFields {
   /** Note + mode, e.g. 'G major'. Named musicalKey to not collide with the Keys instrument. */
   musicalKey?: string
   genre?: string
+  /** Typed genre, only when genre is 'Other'. */
+  genreNote?: string
   mood?: string
+  /** Typed mood, only when mood is 'Other'. */
+  moodNote?: string
   /** Skills the project is asking for; drives the skills-matched feed. */
   needs: Skill[]
+  /** Typed descriptions of Other entries in `needs`, keyed by entry. */
+  needNotes?: StoredNotes
   status: ProjectStatus
   /** Version of the current mix; 1 until the first contribution lands. */
   currentVersion: number
@@ -51,6 +58,9 @@ const projectSchema = new Schema<ProjectFields>(
     musicalKey: { type: String, enum: [...MUSICAL_KEYS] },
     genre: { type: String, enum: [...GENRES] },
     mood: { type: String, enum: [...MOODS] },
+    genreNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },
+    moodNote: { type: String, trim: true, maxlength: SKILL_NOTE_MAX },
+    needNotes: { type: Map, of: { type: String, trim: true, maxlength: SKILL_NOTE_MAX } },
     needs: {
       type: [String],
       enum: [...SKILLS],
@@ -91,8 +101,11 @@ export function toProjectDto(
     | 'bpm'
     | 'musicalKey'
     | 'genre'
+    | 'genreNote'
     | 'mood'
+    | 'moodNote'
     | 'needs'
+    | 'needNotes'
     | 'status'
     | 'currentVersion'
     | 'createdAt'
@@ -109,8 +122,11 @@ export function toProjectDto(
     bpm: project.bpm ?? null,
     musicalKey: project.musicalKey ?? null,
     genre: project.genre ?? null,
+    genreNote: project.genreNote ?? null,
     mood: project.mood ?? null,
+    moodNote: project.moodNote ?? null,
     needs: project.needs,
+    needNotes: plainNotes(project.needNotes),
     status: project.status,
     currentVersion: project.currentVersion,
     createdAt: new Date(project.createdAt).toISOString(),

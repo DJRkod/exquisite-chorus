@@ -57,6 +57,7 @@ describe('POST /api/auth/signup', () => {
       email: 'alice@example.com',
       displayName: 'Alice',
       skills: [],
+      skillNotes: {},
     })
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|__v|_id/)
 

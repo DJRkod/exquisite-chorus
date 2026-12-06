@@ -1,7 +1,7 @@
 // Project and contribution request/response shapes for the
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
-import type { Skill } from './vocabulary.js'
+import type { Skill, SkillNotes } from './vocabulary.js'
 
 export type ProjectStatus = 'open' | 'closed'
 
@@ -18,9 +18,15 @@ export interface ProjectDto {
   /** e.g. 'G major'. */
   musicalKey: string | null
   genre: string | null
+  /** The typed genre when genre is 'Other', else null. */
+  genreNote: string | null
   mood: string | null
+  /** The typed mood when mood is 'Other', else null. */
+  moodNote: string | null
   /** What kinds of contribution the project is asking for. */
   needs: Skill[]
+  /** Typed descriptions of the project's Other needs; empty when none. */
+  needNotes: SkillNotes
   status: ProjectStatus
   /** Highest published version number, not a canonical mix; 1 is the original. */
   currentVersion: number
@@ -68,9 +74,15 @@ export interface CreateProjectRequest {
   bpm?: number
   musicalKey?: string
   genre?: string
+  /** Only with genre 'Other'. */
+  genreNote?: string
   mood?: string
+  /** Only with mood 'Other'. */
+  moodNote?: string
   /** At least one: the project must say what it needs. */
   needs: Skill[]
+  /** Descriptions for chosen Other needs; omit when there are none. */
+  needNotes?: SkillNotes
 }
 
 /** POST /api/projects/:id/contributions body. */
@@ -92,7 +104,12 @@ export interface UpdateProjectRequest {
   musicalKey?: string | null
   genre?: string | null
   mood?: string | null
+  /** Judged against the genre the project has after the update; null or '' clears it. */
+  genreNote?: string | null
+  moodNote?: string | null
   needs?: Skill[]
+  /** When sent, replaces every need description; when omitted, descriptions of kept needs stay. */
+  needNotes?: SkillNotes
   status?: ProjectStatus
 }
 
