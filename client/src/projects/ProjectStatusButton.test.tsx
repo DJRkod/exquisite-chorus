@@ -26,7 +26,6 @@ const OPEN: ProjectDto = {
 }
 const CLOSED: ProjectDto = { ...OPEN, status: 'closed' }
 
-/** Renders the button the way its pages do: the saved project replaces the shown one. */
 function setup(start: ProjectDto, save: (status: ProjectStatus) => Promise<ProjectDto>) {
   const onSaved = vi.fn()
   function Host() {

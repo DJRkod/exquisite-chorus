@@ -193,7 +193,6 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     )
   }
 
-  /** Shows the project as the server returned it after an owner's change. */
   function setProject(next: ProjectDto) {
     setLoad((cur) => (cur.status !== 'ready' ? cur : { ...cur, data: { ...cur.data, project: next } }))
   }
@@ -321,18 +320,18 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
-        {updateProject && !editing && (
-          <div className="pp-owner-tools">
-            <button ref={editButton} type="button" className="btn" onClick={() => setEditing(true)}>
-              Edit project
-            </button>
-            <ProjectStatusButton project={project} save={(status) => updateProject({ status })} onSaved={setProject} />
-          </div>
-        )}
         {updateProject && editing ? (
           <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />
         ) : (
           <>
+            {updateProject && (
+              <div className="pp-owner-tools">
+                <button ref={editButton} type="button" className="btn" onClick={() => setEditing(true)}>
+                  Edit project
+                </button>
+                <ProjectStatusButton project={project} save={(status) => updateProject({ status })} onSaved={setProject} />
+              </div>
+            )}
             {project.description && <p className="pp-desc">{project.description}</p>}
             {tags.length > 0 && (
               <ul className="pp-tags data" aria-label="Tags">

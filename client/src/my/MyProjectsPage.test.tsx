@@ -394,7 +394,6 @@ describe('My projects owner and contributor status', () => {
     expect(calls(fetch, 'PATCH /api/projects/p2').map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
       { status: 'open' },
     ])
-    // The title still opens the project page.
     expect(within(projectRow('Old Song')).getByRole('link', { name: /Old Song/ })).toHaveAttribute('href', '/projects/p2')
   })
 
@@ -403,7 +402,6 @@ describe('My projects owner and contributor status', () => {
     await screen.findByRole('list', { name: 'Versions you added' })
     expect(within(versionRow()).getByText('Pending')).toBeInTheDocument()
 
-    // The owner approves it; the next visit shows the change.
     cleanup()
     page({ 'GET /api/contributions?mine=true': envelope(200, 'OK', [{ ...CONTRIBUTION, approved: true }]) })
     await screen.findByRole('list', { name: 'Versions you added' })

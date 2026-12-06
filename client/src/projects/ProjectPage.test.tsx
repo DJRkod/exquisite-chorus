@@ -531,7 +531,6 @@ describe('demo project', () => {
 })
 
 describe('ProjectPage owner tools', () => {
-  /** A PATCH that stores whatever was sent. */
   const stores: Routes = {
     'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...PROJECT, ...JSON.parse(String(init.body)) }),
   }

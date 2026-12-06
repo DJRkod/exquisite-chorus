@@ -8,7 +8,6 @@ import './projectStatusButton.css'
 
 interface Props {
   project: ProjectDto
-  /** Sends the new status; resolves to the updated project. */
   save: (status: ProjectStatus) => Promise<ProjectDto>
   onSaved: (project: ProjectDto) => void
 }

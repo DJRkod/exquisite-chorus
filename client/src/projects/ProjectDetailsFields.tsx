@@ -20,7 +20,6 @@ interface Props {
   /** Prefix for element ids; must be unique on the page. */
   id: string
   value: ProjectDetails
-  /** Receives only the fields that changed. */
   onChange: (change: Partial<ProjectDetails>) => void
   errors: ProjectDetailErrors
   children?: ReactNode

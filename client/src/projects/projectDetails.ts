@@ -70,7 +70,6 @@ export function otherNote(tags: readonly string[], note: string): string {
   return tags.includes(OTHER) ? note.trim() : ''
 }
 
-/** A saved project as form values. */
 export function detailsFromProject(p: ProjectDto): ProjectDetails {
   // Split on the last space: 'C♯ minor' is note 'C♯', mode 'minor'.
   const key = p.musicalKey ?? ''
