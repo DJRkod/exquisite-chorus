@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
@@ -358,5 +358,63 @@ describe('My projects recordings', () => {
     expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
     expect(within(rowFor('m3')).getByRole('button', { name: /^Stop/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('My projects owner and contributor status', () => {
+  const projectRow = (title: string) =>
+    within(screen.getByRole('list', { name: 'Your projects' }))
+      .getAllByRole('listitem')
+      .find((row) => within(row).queryByRole('link', { name: new RegExp(title) }))!
+  const versionRow = () => within(screen.getByRole('list', { name: 'Versions you added' })).getAllByRole('listitem')[0]
+
+  it('closes a project after confirmation, and its badge follows', async () => {
+    const user = userEvent.setup()
+    confirmWith(true)
+    const { fetch } = page({ 'PATCH /api/projects/p1': envelope(200, 'Project updated', { ...NIGHT, status: 'closed' }) })
+    await screen.findByRole('list', { name: 'Your projects' })
+    await user.click(within(projectRow('Night Drive')).getByRole('button', { name: 'Close Night Drive' }))
+
+    expect(await within(projectRow('Night Drive')).findByRole('button', { name: 'Reopen Night Drive' })).toBeInTheDocument()
+    expect(within(projectRow('Night Drive')).getByText('Closed')).toBeInTheDocument()
+    expect(calls(fetch, 'PATCH /api/projects/p1').map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { status: 'closed' },
+    ])
+  })
+
+  it('reopens a closed project without asking', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm')
+    const { fetch } = page({ 'PATCH /api/projects/p2': envelope(200, 'Project updated', { ...OLD, status: 'open' }) })
+    await screen.findByRole('list', { name: 'Your projects' })
+    await user.click(within(projectRow('Old Song')).getByRole('button', { name: 'Reopen Old Song' }))
+
+    expect(await within(projectRow('Old Song')).findByText('Open')).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(calls(fetch, 'PATCH /api/projects/p2').map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { status: 'open' },
+    ])
+    // The title still opens the project page.
+    expect(within(projectRow('Old Song')).getByRole('link', { name: /Old Song/ })).toHaveAttribute('href', '/projects/p2')
+  })
+
+  it('shows Pending until the owner approves, then Approved', async () => {
+    page()
+    await screen.findByRole('list', { name: 'Versions you added' })
+    expect(within(versionRow()).getByText('Pending')).toBeInTheDocument()
+
+    // The owner approves it; the next visit shows the change.
+    cleanup()
+    page({ 'GET /api/contributions?mine=true': envelope(200, 'OK', [{ ...CONTRIBUTION, approved: true }]) })
+    await screen.findByRole('list', { name: 'Versions you added' })
+    expect(within(versionRow()).getByText('Approved')).toBeInTheDocument()
+    expect(within(versionRow()).queryByText('Pending')).not.toBeInTheDocument()
+  })
+
+  it('shows Pending for a version with no approval recorded', async () => {
+    const { approved: _ignored, ...unrecorded } = CONTRIBUTION
+    page({ 'GET /api/contributions?mine=true': envelope(200, 'OK', [unrecorded]) })
+    await screen.findByRole('list', { name: 'Versions you added' })
+    expect(within(versionRow()).getByText('Pending')).toBeInTheDocument()
   })
 })
