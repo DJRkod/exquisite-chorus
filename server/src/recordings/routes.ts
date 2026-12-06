@@ -17,7 +17,7 @@ import { field, flag, HttpError, respond } from '../http.js'
 import { reserveDaily } from '../limits/dailyLimit.js'
 import { Contribution } from '../models/contribution.model.js'
 import { Project } from '../models/project.model.js'
-import { isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
+import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
 import { Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
 import { removeRecording } from './removal.js'
 import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
@@ -173,20 +173,25 @@ export function recordingsRouter(storage: Storage | null): Router {
     }
     if (!isAcceptableObject(info)) return reject()
 
+    // The upload form stays usable for a short while, so the object could be
+    // posted again mid-confirm. Every read below insists on the version
+    // checked above; a replaced object is rejected rather than published unchecked.
+    const onMissingOrChanged = (err: unknown): Promise<void> => (isChangedObject(err) ? reject() : onMissing(err))
+
     // The declared type can be anything audio/; the first bytes must be audio too.
     let head: Uint8Array
     try {
-      head = await storage.readHead(pendingKey, SNIFF_BYTES)
+      head = await storage.readHead(pendingKey, SNIFF_BYTES, info.etag)
     } catch (err) {
-      return onMissing(err)
+      return onMissingOrChanged(err)
     }
     const sniffed = sniffFile(head)
     if (sniffed?.kind !== 'audio') return reject()
 
     try {
-      await storage.promote(pendingKey, key)
+      await storage.promote(pendingKey, key, info.etag)
     } catch (err) {
-      return onMissing(err)
+      return onMissingOrChanged(err)
     }
 
     // Conditional on still pending, so a concurrent confirm cannot write twice.

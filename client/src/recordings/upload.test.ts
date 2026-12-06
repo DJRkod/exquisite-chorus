@@ -11,6 +11,7 @@ import {
   SaveError,
   SESSION_EXPIRED,
   TOO_LARGE,
+  UNREADABLE,
   UPLOAD_FAILED,
 } from './upload.ts'
 
@@ -62,6 +63,12 @@ describe('checkAudioFile', () => {
 
   it('refuses an audio-typed file whose contents are not audio', async () => {
     expect(await checkAudioFile(picked('hello, this is not audio', 'notaudio.wav', 'audio/wav'))).toBe(NOT_AUDIO)
+  })
+
+  it('says so when the picked file can no longer be read', async () => {
+    const gone = picked(WAV_HEAD, 'moved.wav', 'audio/wav')
+    vi.spyOn(gone, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotReadableError')) } as unknown as Blob)
+    expect(await checkAudioFile(gone)).toBe(UNREADABLE)
   })
 
   it('accepts an audio header up to 100 MB', async () => {
@@ -209,6 +216,13 @@ describe('saveTake', () => {
     expect((err as SaveError).resume).toEqual({ step: 'upload' })
     expect((err as SaveError).sessionExpired).toBe(false)
     expect((err as SaveError).message).toBe('The upload did not match')
+  })
+
+  it('restarts from upload when a retried confirm finds the unconfirmed upload cleaned up', async () => {
+    fakeApi({ 'POST /api/recordings/r1/confirm': envelope(404, 'Recording not found') })
+    const err = await saveTake(take, { step: 'confirm', recordingId: 'r1' }, { XHR }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SaveError)
+    expect((err as SaveError).resume).toEqual({ step: 'upload' })
   })
 })
 

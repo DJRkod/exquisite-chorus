@@ -13,6 +13,7 @@ export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead
 export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
 export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
 export const EMPTY_FILE = 'That file is empty. Pick another one.'
+export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
 export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
 export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
 const METADATA_TIMEOUT_MS = 4_000
@@ -33,7 +34,13 @@ export async function checkAudioFile(file: Blob): Promise<string | null> {
   if (!file.type.startsWith('audio/')) return NOT_AUDIO
   if (file.size > MAX_UPLOAD_BYTES) return TOO_LARGE
   if (file.size < 1) return EMPTY_FILE
-  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  let head: Uint8Array
+  try {
+    head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  } catch {
+    // For example a file moved or deleted after it was picked.
+    return UNREADABLE
+  }
   if (sniffFile(head)?.kind !== 'audio') return NOT_AUDIO
   return null
 }
@@ -221,8 +228,11 @@ export async function saveTake(take: Take & { name?: string }, from: SaveFrom, d
   } catch (err) {
     const confirm: SaveFrom = { step: 'confirm', recordingId }
     if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
-    // A rejected upload cannot be confirmed again; start over with a new one.
-    if (err instanceof ApiError && err.status === 422) throw new SaveError(err.message, { step: 'upload' })
+    // A rejected upload cannot be confirmed again, and one left unconfirmed
+    // too long has been cleaned up (404); start over with a new one.
+    if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
+      throw new SaveError(err.message, { step: 'upload' })
+    }
     throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
   }
 }

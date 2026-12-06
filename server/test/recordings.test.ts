@@ -65,8 +65,10 @@ function mockHead(head: Uint8Array | string) {
   s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => bytes } } as never)
 }
 
+const ETAG = '"5d41402abc4b2a76b9719d911017c592"'
+
 function mockStoredObject(size: number, contentType: string, head: Uint8Array | string = M4A_HEAD) {
-  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType })
+  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: size, ContentType: contentType, ETag: ETAG })
   mockHead(head)
   s3Mock.on(CopyObjectCommand).resolves({})
   s3Mock.on(DeleteObjectCommand).resolves({})
@@ -193,6 +195,7 @@ describe('POST /api/recordings/:id/confirm', () => {
       Bucket: BUCKET,
       Key: audioKey,
       CopySource: `${BUCKET}/${pendingKey}`,
+      CopySourceIfMatch: ETAG,
     })
 
     const del = s3Mock.commandCalls(DeleteObjectCommand)
@@ -206,6 +209,7 @@ describe('POST /api/recordings/:id/confirm', () => {
       Bucket: BUCKET,
       Key: pendingKey,
       Range: 'bytes=0-4095',
+      IfMatch: ETAG,
     })
 
     const doc = await Recording.findById(id)
@@ -329,6 +333,22 @@ describe('POST /api/recordings/:id/confirm', () => {
     expect(res.body.data.status).toBe('ready')
     expect(res.body.data).not.toHaveProperty('format')
     expect((await Recording.findById(id))?.format).toBe('webm')
+  })
+
+  it('rejects an upload posted again between the check and the copy, never publishing unchecked bytes', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    // S3 refuses the copy because the pending object is no longer the version that was checked.
+    s3Mock
+      .on(CopyObjectCommand)
+      .rejects(Object.assign(new Error('PreconditionFailed'), { name: 'PreconditionFailed', $metadata: { httpStatusCode: 412 } }))
+
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({})
+    expect(res.status).toBe(422)
+    const doc = await Recording.findById(id)
+    expect(doc?.status).toBe('rejected')
+    expect(doc?.key).toBeUndefined()
   })
 
   it('returns 409 and leaves the recording pending when the first-bytes read finds no object', async () => {
@@ -918,6 +938,13 @@ describe('the leftover sweep', () => {
 
   it('removes a ready recording no version uses: its pending key, its audio and its document', async () => {
     const rec = await recording('ready')
+    await sweepRecordings(storage)
+    expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
+    expect(await Recording.findById(rec._id)).toBeNull()
+  })
+
+  it('finishes an owner delete that failed and left the recording hidden', async () => {
+    const rec = await recording('ready', { status: 'deleting' })
     await sweepRecordings(storage)
     expect(deletedKeys()).toEqual([rec.pendingKey, rec.key])
     expect(await Recording.findById(rec._id)).toBeNull()
