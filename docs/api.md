@@ -65,11 +65,12 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
   "mood": "Driving",
   "musicalKey": "G major",
   "bpm": 120,
-  "needs": ["Drums"]
+  "needs": ["Drums"],
+  "effects": "Heavy"
 }
 ```
 
-Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), genre, mood, musicalKey, recordingId. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history.
+Required: title (1–140 characters) and at least one valid skill in `needs`. Optional: description (up to 2000 characters), BPM (integer 20–400), genre, mood, musicalKey, recordingId, and the contribution levels `postProcessing`, `effects` and `ai` (see Contribution levels below), which are stored on version 1 rather than on the project. For the normal publish UI, require audio before calling this endpoint even though the API allows metadata-only projects for demo compatibility. Owner is taken from the session, not the request body. Creation also creates version 1 of the history.
 
 `ProjectDto` includes `id`, `ownerId`, optional `ownerDisplayName`, `title`, `description`, `bpm`, `musicalKey`, `genre`, `mood`, `needs`, `status`, `currentVersion`, `createdAt`, `updatedAt`.
 
@@ -93,7 +94,7 @@ Required: title (1–140 characters) and at least one valid skill in `needs`. Op
 
 `GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else.
 
-Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
+Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
 
 ### Submit a contribution
 
@@ -105,11 +106,25 @@ Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contr
   "note": "Added drums",
   "baseVersion": 1,
   "skillsAdded": ["Drums"],
-  "needs": ["Bass"]
+  "needs": ["Bass"],
+  "postProcessing": "Lightly Corrected",
+  "effects": "Light"
 }
 ```
 
-Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. Omit `needs` to preserve the project-wide list, or send a nonempty skill list to update it (not branch-specific). Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics.
+Supply the version the musician actually listened to as `baseVersion` (positive integer). Any existing published version in this project can be the parent, including an older one. A nonexistent parent returns 404; if omitted, the latest published version is used. Supply a new confirmed recording and/or a note (up to 500 characters). `skillsAdded` is optional and accepts a possibly empty array of vocabulary skills; duplicates are removed. New versions are unapproved, and the server assigns their version number and parent. Omit `needs` to preserve the project-wide list, or send a nonempty skill list to update it (not branch-specific). Successful submission increments `currentVersion`; reload the project and feed. Concurrent submissions may return 409; refresh and retry with the same chosen parent if it still exists. The normal musical flow should supply the amended audio; the API also accepts note-only contributions for lyrics. The contribution levels are optional, as below.
+
+### Contribution levels
+
+Both create routes accept three optional fields describing how the version being sent was made. Each takes one step name, exactly as spelled:
+
+| Field | Steps, least to most |
+| --- | --- |
+| `postProcessing` | `Raw`, `Minimal`, `Lightly Corrected`, `Heavily Corrected`, `Fully Processed` |
+| `effects` | `Raw`, `Light`, `Heavy`, `Full` |
+| `ai` | `None`, `Minimal`, `Medium`, `Full` |
+
+Omit a field to leave it not stated. An unknown step, a step from another scale, `null` or a non-string returns 400. The levels belong to that version and cannot be changed after it is sent; `PATCH /api/projects/:id` does not accept them. Reads return each one as a step name or `null`.
 
 ### Approve or unapprove a version
 

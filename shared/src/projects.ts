@@ -1,7 +1,7 @@
 // Project and contribution request/response shapes for the
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
-import type { Skill, SkillNotes } from './vocabulary.js'
+import type { AiLevel, EffectsLevel, PostProcessingLevel, Skill, SkillNotes } from './vocabulary.js'
 
 export type ProjectStatus = 'open' | 'closed'
 
@@ -36,6 +36,16 @@ export interface ProjectDto {
   updatedAt: string
 }
 
+/**
+ * How a version was made, as its sender stated it. Each answer is optional and
+ * fixed once the version is sent.
+ */
+export interface ContributionLevels {
+  postProcessing?: PostProcessingLevel
+  effects?: EffectsLevel
+  ai?: AiLevel
+}
+
 /** One entry in a project's version history. */
 export interface ContributionDto {
   id: string
@@ -51,6 +61,10 @@ export interface ContributionDto {
   approved?: boolean
   /** Musical skills added by this version. */
   skillsAdded?: Skill[]
+  /** How processed, how much effect and how much AI, as the sender stated; null when not stated. */
+  postProcessing?: PostProcessingLevel | null
+  effects?: EffectsLevel | null
+  ai?: AiLevel | null
   /** What changed, e.g. 'Added brushed drums'. */
   note: string | null
   /** The recording behind this version, once the upload is confirmed. */
@@ -65,8 +79,11 @@ export interface MyContributionDto extends ContributionDto {
   projectOwnerDisplayName: string
 }
 
-/** POST /api/projects body. Every tag is optional (README: "all optional"). */
-export interface CreateProjectRequest {
+/**
+ * POST /api/projects body. Every tag is optional (README: "all optional").
+ * The contribution levels describe version 1, the owner's original track.
+ */
+export interface CreateProjectRequest extends ContributionLevels {
   title: string
   /** ID returned by the recording upload and confirmation flow. */
   recordingId?: string
@@ -85,8 +102,8 @@ export interface CreateProjectRequest {
   needNotes?: SkillNotes
 }
 
-/** POST /api/projects/:id/contributions body. */
-export interface CreateContributionRequest {
+/** POST /api/projects/:id/contributions body. Omit a level to leave it not stated. */
+export interface CreateContributionRequest extends ContributionLevels {
   note?: string
   recordingId?: string
   /** Existing version to branch from; omit to use the highest published version. */
