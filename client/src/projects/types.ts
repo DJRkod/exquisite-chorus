@@ -2,7 +2,7 @@
 // parent or approval yet; these optional fields are the contract the client
 // proposes for /api/projects/:id/contributions. Until they arrive, a version
 // with no parent is treated as built on the one numbered below it.
-import type { ContributionDto, ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { ContributionDto, ProjectDto, RecordingDto, Skill, SkillNotes, UpdateProjectRequest } from '@exquisite-chorus/shared'
 
 export interface VersionNode extends ContributionDto {
   /** The version this one was built on; null or absent for "the one before". */
@@ -37,4 +37,6 @@ export interface ProjectSource {
   myRecordings?: () => Promise<RecordingDto[]>
   /** Where to send a new part built on this version; absent when the source cannot take one (the demo). */
   contributeUrl?: (version: number) => string
+  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */
+  updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>
 }

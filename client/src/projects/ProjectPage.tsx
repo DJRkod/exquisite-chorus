@@ -1,15 +1,17 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
-import type { RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, versionTrack } from './format.ts'
 import NeedChips from './NeedChips.tsx'
+import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
@@ -69,6 +71,10 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   const [mine, setMine] = useState<Mine | null>(() => (canMixMine ? { status: 'loading' } : null))
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const wide = useWide()
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  // Set when the edit form closes, so focus goes back to Edit project.
+  const refocusEdit = useRef(false)
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -108,6 +114,12 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
 
   useEffect(() => stopPlayback, [stopPlayback])
 
+  useEffect(() => {
+    if (editing || !refocusEdit.current) return
+    refocusEdit.current = false
+    editButton.current?.focus()
+  }, [editing])
+
   const data = load.status === 'ready' ? load.data : null
   const tree = useMemo(() => buildTree(data?.versions ?? []), [data])
   const layout = useMemo(() => layoutTree(tree), [tree])
@@ -145,6 +157,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
 
   const { project } = load.data
   const isOwner = source.viewerId !== null && source.viewerId === project.ownerId
+  const updateProject = isOwner ? source.updateProject : undefined
   const ownerName = project.ownerDisplayName ?? null
   // Include the resolved version, even when the address has no v or an invalid v.
   const shareUrl = new URL(`/projects/${encodeURIComponent(project.id)}`, window.location.origin)
@@ -185,6 +198,19 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
     const saved = await source.setVersionNeeds!(version, needs, filledNotes(notes))
     patchVersion(version, { needs: saved.needs ?? needs, needNotes: saved.needNotes ?? {} })
     setAnnounce(`Saved the needs of v${version}.`)
+  }
+
+  function setProject(next: ProjectDto) {
+    setLoad((cur) => (cur.status !== 'ready' ? cur : { ...cur, data: { ...cur.data, project: next } }))
+  }
+
+  function closeEdit(saved?: ProjectDto) {
+    if (saved) {
+      setProject(saved)
+      setAnnounce('Project saved.')
+    }
+    refocusEdit.current = true
+    setEditing(false)
   }
 
   async function toggleApprove(node: VersionNode) {
@@ -305,13 +331,27 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
-        {project.description && <p className="pp-desc">{project.description}</p>}
-        {tags.length > 0 && (
-          <ul className="pp-tags data" aria-label="Tags">
-            {tags.map((t, i) => (
-              <li key={i}>{t}</li>
-            ))}
-          </ul>
+        {updateProject && editing ? (
+          <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />
+        ) : (
+          <>
+            {updateProject && (
+              <div className="pp-owner-tools">
+                <button ref={editButton} type="button" className="btn" onClick={() => setEditing(true)}>
+                  Edit project
+                </button>
+                <ProjectStatusButton project={project} save={(status) => updateProject({ status })} onSaved={setProject} />
+              </div>
+            )}
+            {project.description && <p className="pp-desc">{project.description}</p>}
+            {tags.length > 0 && (
+              <ul className="pp-tags data" aria-label="Tags">
+                {tags.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
         <div className="pp-needs">
           <span className="label">Needs</span>

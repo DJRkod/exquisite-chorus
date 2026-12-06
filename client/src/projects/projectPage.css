@@ -67,6 +67,43 @@
   font: inherit;
 }
 
+/* The owner's Edit project and Close / Reopen, and the edit form that
+   replaces the description and tags while it is open. */
+.pp-owner-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-edit form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 36rem;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.pp-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.pp-edit label:not(.skill-choice) {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.pp-edit .reauth {
+  margin-top: 12px;
+}
+
 .pp-owner,
 .pp-desc {
   margin: 0;

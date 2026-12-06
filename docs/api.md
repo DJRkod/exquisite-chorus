@@ -22,8 +22,8 @@ This is the server contract for the project, feed and contribution screens. All 
 | GET `/api/tags` | None | 200, `TagOptionsDto` |
 | POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
 | POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
-| GET `/api/recordings` | Optional `mine=true` | 200, `RecordingDto[]` (up to 100 ready recordings; with `mine=true`, only the caller's) |
-| GET `/api/recordings/:id/playback-url` | None | 200, `PlaybackUrlResponse` |
+| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready recordings) |
+| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's audio) | 200, `PlaybackUrlResponse` |
 | DELETE `/api/recordings/:id` | No body, owner only | 204, empty |
 | POST `/api/projects` | `CreateProjectRequest` | 201, `ProjectDto` |
 | GET `/api/projects` | Optional filters below | 200, `ProjectDto[]` |
@@ -50,8 +50,9 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` and optio
 2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes.
 3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ "durationMs": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: "ready"`.
 4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user.
-5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys.
-6. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 "Used in a project". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
+5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it (its version number is at most the project's `currentVersion`); otherwise the answer is 404 "Recording not found", the same as for a recording that does not exist.
+6. `GET /api/recordings` lists only the caller's own ready recordings, newest first. Recordings that are not yet in a project are private to their owner.
+7. To delete a recording, its owner sends `DELETE /api/recordings/:id`. This removes the audio from S3 and the recording from the list, and can't be undone. `RecordingDto.inProject` is `true` while a project version uses the recording; deleting such a recording returns 409 "Used in a project". Someone else's recording, an unfinished upload or an already-deleted recording returns 404. If the S3 delete fails, the server returns 500 and the recording stays hidden; repeating the request finishes the delete.
 
 ### Create a project
 
@@ -95,7 +96,7 @@ The project's `needs` is a summary the server keeps: everything any published ve
 
 ### Open a project and show version history
 
-`GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else.
+`GET /api/contributions?mine=true` lists the signed-in user's own versions on other people's projects: version 2 and up, published versions only, newest first, up to 50. Each entry is a `ContributionDto` plus `projectTitle` and `projectOwnerDisplayName`. Versions on the caller's own projects are left out. Without `mine=true` (or with any other value) it returns 400; signed out it returns 401. `mine` on `GET /api/recordings` accepts `true` or `false` and returns 400 for anything else; either way the list holds only the caller's recordings.
 
 Fetch `GET /api/projects/:id` for the metadata, and `GET /api/projects/:id/contributions` for the versions. `ContributionDto` includes `id`, `projectId`, `contributorId`, optional `contributorDisplayName`, `version`, `note`, `recordingId`, `createdAt`, and optional `parentVersion`, `approved`, `skillsAdded`, `postProcessing`, `effects`, `ai`, `needs` and `needNotes`. `needs` and `needNotes` (the version's own needs, see Version needs below) are present on this list and on the create and needs-edit responses, and left out of `GET /api/contributions?mine=true`. The three levels are `null` when the sender did not state them, including on versions saved before they existed. History is newest numbered version first. Version 1 has a null parent; each later version references an older version of the same project. Legacy entries without metadata may be treated as linear (`version - 1`), unapproved, with no skills recorded. `currentVersion` is the highest published version number, not a canonical or approved mix. The version tree may open on the newest approved version or the original if none are approved. Use each selected version’s non-null `recordingId` for playback or download; note-only versions do not have audio.
 
@@ -167,4 +168,4 @@ Run `npm run typecheck`, `npm test`, `npm run build`, and `npm run lint` from th
 
 Before the final demo, repeat the workflow in the browser against a configured development deployment: sign up as a guitarist and a drummer, upload a short test audio file, publish a project, discover and listen as the drummer, upload the amended mix, confirm the version history and skill handoff, then close the project as owner. Verify real S3 upload, confirmation, signed playback, CORS and session cookies. Do not use real credentials or production data in the automated tests.
 
-Known MVP limits: original audio and baseVersion are optional at the API level; note-only versions may not have audio. Multi-document writes use conditional updates and compensating cleanup, not crash-atomic transactions. The API's audio playback URLs are available to authenticated users for ready recordings; projects are collaborative, not private.
+Known MVP limits: original audio and baseVersion are optional at the API level; note-only versions may not have audio. Multi-document writes use conditional updates and compensating cleanup, not crash-atomic transactions. Playback URLs for audio in published versions are available to every signed-in user; projects are collaborative, not private. A recording outside any published version plays only for its owner.

@@ -1,6 +1,7 @@
-// My projects: your own projects (closed ones too), the versions you added to
-// other people's projects, and your recordings with Play and Delete. Each
-// section loads, fails and retries on its own.
+// My projects: your own projects (closed ones too) with Close and Reopen, the
+// versions you added to other people's projects with whether the owner
+// approved them, and your recordings with Play and Delete. Each section loads,
+// fails and retries on its own.
 import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,10 +12,12 @@ import {
   listMyContributions,
   listMyProjects,
   listRecordings,
+  updateProject,
 } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
 import { formatDuration, projectTags } from '../projects/format.ts'
+import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
 import './myProjectsPage.css'
 
@@ -105,9 +108,15 @@ function SectionBody<T>({
 }
 
 export default function MyProjectsPage() {
-  const [projects, , reloadProjects] = useList<ProjectDto>(listMyProjects)
+  const [projects, setProjects, reloadProjects] = useList<ProjectDto>(listMyProjects)
   const [versions, , reloadVersions] = useList<MyContributionDto>(listMyContributions)
   const [recordings, setRecordings, reloadRecordings] = useList<RecordingDto>(loadRecordings)
+
+  function replaceProject(saved: ProjectDto) {
+    setProjects((cur) =>
+      cur.status !== 'ready' ? cur : { ...cur, items: cur.items.map((p) => (p.id === saved.id ? saved : p)) },
+    )
+  }
 
   return (
     <main className="my-page">
@@ -131,14 +140,19 @@ export default function MyProjectsPage() {
                 const tags = projectTags(project)
                 const closed = project.status === 'closed'
                 return (
-                  <li key={project.id}>
-                    <Link className="card my-row" to={`/projects/${encodeURIComponent(project.id)}`}>
+                  <li key={project.id} className="card my-row my-project">
+                    <Link className="my-project-link" to={`/projects/${encodeURIComponent(project.id)}`}>
                       <span className="my-row-head">
                         <strong>{project.title}</strong>
                         <span className={closed ? 'badge my-closed' : 'badge'}>{closed ? 'Closed' : 'Open'}</span>
                       </span>
                       {tags && <span className="data muted">{tags}</span>}
                     </Link>
+                    <ProjectStatusButton
+                      project={project}
+                      save={(status) => updateProject(project.id, { status })}
+                      onSaved={replaceProject}
+                    />
                   </li>
                 )
               })}
@@ -159,9 +173,15 @@ export default function MyProjectsPage() {
             <ul className="my-list" aria-label="Versions you added">
               {items.map((version) => (
                 <li key={version.id} className="card my-row">
-                  <Link to={`/projects/${encodeURIComponent(version.projectId)}?v=${version.version}`}>
-                    v{version.version} on {version.projectTitle} by {version.projectOwnerDisplayName || 'Unknown'}
-                  </Link>
+                  <span className="my-row-head">
+                    <Link to={`/projects/${encodeURIComponent(version.projectId)}?v=${version.version}`}>
+                      v{version.version} on {version.projectTitle} by {version.projectOwnerDisplayName || 'Unknown'}
+                    </Link>
+                    {/* Pending covers a version saved before approvals existed, too. */}
+                    <span className={version.approved ? 'badge' : 'badge my-closed'}>
+                      {version.approved ? 'Approved' : 'Pending'}
+                    </span>
+                  </span>
                   {!!version.skillsAdded?.length && (
                     <ul className="chips" aria-label="Added">
                       {version.skillsAdded.map((skill) => (

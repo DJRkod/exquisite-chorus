@@ -1,0 +1,11 @@
+/* The owner's Close / Reopen button, with any error beside it. */
+.project-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-status .btn[aria-disabled='true'] {
+  opacity: 0.6;
+}

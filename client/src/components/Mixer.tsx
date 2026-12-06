@@ -174,6 +174,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
         <ul className="mx-tracks">
           {tracks.map((track, index) => {
             const s = setting(track.id)
+            const percent = Math.round(s.volume * 100)
             return (
               <li key={track.id} className="mx-track">
                 <span className="mx-label">{track.label}</span>
@@ -181,8 +182,9 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
                   type="range"
                   min={0}
                   max={100}
-                  value={Math.round(s.volume * 100)}
+                  value={percent}
                   aria-label={`Volume for ${track.label}`}
+                  aria-valuetext={`${percent}%`}
                   onChange={(e) => update(index, track.id, { ...s, volume: Number(e.target.value) / 100 })}
                 />
                 <button

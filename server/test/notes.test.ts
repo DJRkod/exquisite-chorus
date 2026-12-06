@@ -172,7 +172,7 @@ describe('project descriptions', () => {
     expect(cleared.body.data).toMatchObject({ moods: [], moodNote: null })
   })
 
-  it('keeps the descriptions of needs a contribution keeps', async () => {
+  it('leaves needs and their descriptions alone when a contribution sends needs', async () => {
     const { agent } = await signedIn()
     const id = (await agent.post('/api/projects').send(shoegaze).expect(201)).body.data.id
     const { agent: player } = await signedIn()

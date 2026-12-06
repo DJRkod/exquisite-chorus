@@ -18,6 +18,7 @@ import type {
   RecordingDto,
   SignInRequest,
   SignUpRequest,
+  UpdateProjectRequest,
   UpdateSkillsRequest,
   UpdateVersionNeedsRequest,
 } from '@exquisite-chorus/shared'
@@ -141,6 +142,9 @@ export const setVersionNeeds = (id: string, version: number, input: UpdateVersio
 export type NewProjectRequest = CreateProjectRequest & { recordingId?: string }
 
 export const createProject = (input: NewProjectRequest) => request<ProjectDto>('POST', '/api/projects', input)
+/** Owner only: changes the sent fields (null clears a tag) and replies with the updated project. */
+export const updateProject = (id: string, input: UpdateProjectRequest) =>
+  request<ProjectDto>('PATCH', projectPath(id), input)
 /** The signed-in user's own projects, closed ones included. */
 export const listMyProjects = () => request<ProjectDto[]>('GET', '/api/projects?mine=true')
 

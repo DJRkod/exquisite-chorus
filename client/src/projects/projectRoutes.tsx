@@ -10,6 +10,7 @@ import {
   listVersions,
   setVersionNeeds,
   unapproveVersion,
+  updateProject,
 } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import CreditsFooter from '../components/CreditsFooter.tsx'
@@ -33,6 +34,7 @@ export function ApiProjectRoute() {
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
       myRecordings: () => listRecordings({ mine: true }),
       contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,
+      updateProject: (input) => updateProject(id, input),
     }),
     [id, viewerId],
   )

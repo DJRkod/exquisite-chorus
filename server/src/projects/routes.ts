@@ -486,6 +486,7 @@ export function projectsRouter(): Router {
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
         { $inc: { currentVersion: 1 } },
+        { runValidators: true },
       )
       if (updated.modifiedCount !== 1) throw new HttpError(409, 'Project changed; refresh before contributing')
     } catch (err) {

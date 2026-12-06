@@ -312,7 +312,6 @@ describe('project contributions', () => {
     await contributor.post(path).send({ note: '  ' }).expect(400)
     await contributor.post(path).send({ note: 'x'.repeat(501) }).expect(400)
     await contributor.post(path).send({ note: 'Lyrics', baseVersion: 0 }).expect(400)
-    await contributor.post(path).send({ note: 'Lyrics', needs: ['Triangle'] }).expect(400)
     await contributor.post(path).send({ recordingId: foreign.id }).expect(404)
     await contributor.post(path).send({ recordingId: pending.id }).expect(409)
     await contributor.get('/api/projects/bad/contributions').expect(400)
