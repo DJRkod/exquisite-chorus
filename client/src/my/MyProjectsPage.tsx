@@ -61,6 +61,19 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date)
 }
 
+/**
+ * When an unused recording may be deleted. The sweep runs only after uploads,
+ * so a time already past means "any time now", not "already gone".
+ */
+function DeleteAfter({ iso, now }: { iso: string; now: number }) {
+  if (Date.parse(iso) <= now) return <span className="hint">May be deleted soon unless you use it</span>
+  return (
+    <span className="hint">
+      Deleted after <time dateTime={iso}>{formatDate(iso)}</time> unless you use it
+    </span>
+  )
+}
+
 /** A copy of the set without the id. */
 function without(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set)
@@ -214,6 +227,8 @@ function RecordingsSection({
   setList: Dispatch<SetStateAction<ListState<RecordingDto>>>
   reload: () => void
 }) {
+  // When the page opened: what "already past" is measured against.
+  const [openedAt] = useState(() => Date.now())
   const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)
   const [playError, setPlayError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
@@ -388,12 +403,7 @@ function RecordingsSection({
                   <span className="my-recording-info">
                     <time dateTime={rec.createdAt}>{when}</time>
                     <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
-                    {rec.deleteAfter && (
-                      <span className="hint">
-                        Deleted after <time dateTime={rec.deleteAfter}>{formatDate(rec.deleteAfter)}</time> unless you
-                        use it
-                      </span>
-                    )}
+                    {rec.deleteAfter && <DeleteAfter iso={rec.deleteAfter} now={openedAt} />}
                   </span>
                   <span className="my-recording-actions">
                     <button

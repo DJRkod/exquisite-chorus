@@ -428594,3 +428594,375 @@ await (async (page) => {
 "87259130-4798-483e-824b-ccd3e26b72c7:0","2026-12-07T03:28:38.168Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""$ids = (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'scratchpad\\\\ec-notice\\\\' -or $_.CommandLine -match 'mongod-x64') }).ProcessId\n$ids += (Get-NetTCPConnection -State Listen -LocalPort 3000,5173,5174,27018 -ErrorAction SilentlyContinue).OwningProcess\nforeach ($id in ($ids | Sort-Object -Unique)) { try { Stop-Process -Id $id -Force -Confirm:$false -ErrorAction Stop } catch {} }\n$P = \""C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\\.playwright-mcp\""\nRemove-Item -LiteralPath \""$P\\notice-desktop.png\"",\""$P\\notice-phone-dark.png\"" -ErrorAction SilentlyContinue\n(Get-NetTCPConnection -State Listen -LocalPort 3000,5173,5174,27018 -ErrorAction SilentlyContinue | Measure-Object).Count"", ""description"": ""Stop the throwaway servers and delete screenshots""}"
 "43e28d65-2c3d-4b59-be6c-fcb68e49a9b1:0","2026-12-07T03:28:39.595Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","0"
 "dc0303f1-2093-4618-801b-ac2a7a026e6f:0","2026-12-07T03:28:48.563Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && git add shared/src/recordings.ts server/src/recordings/recording.model.ts server/src/recordings/sweep.ts server/test/recordings.test.ts client/src/my/MyProjectsPage.tsx client/src/my/MyProjectsPage.test.tsx docs/api.md && git commit -q -F - <<'EOF'\nfeat: tell people unused recordings are deleted after 48 hours\n\n\""Your recordings\"" now says that a recording not used in a project is\ndeleted 48 hours after upload, and each such recording shows when it may\ngo (\""Deleted after Dec 8, 8:26 PM unless you use it\"").\n\nThe server sends the time as `deleteAfter` on the owner's own unused\nrecordings, from the `sweepAt` the leftover sweep already keeps. The 48\nhours moves to shared/recordings (UNUSED_RECORDING_HOURS) so the sweep and\nthe page use one number.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit log --oneline -1 && git push -q -u origin feat/unused-recording-notice 2>&1 | grep -v \""^remote:\"" | head -2\ncat > ../pr-notice.md <<'EOF'\n\""Your recordings\"" now tells people that an upload they don't use is deleted after 48 hours, and shows when each one may go. Until now the cleanup from #66 removed unused recordings without warning.\n\n## What people see\n\n- A line under the heading: \""A recording you don't use in a project is deleted 48 hours after you upload it.\""\n- On each unused recording: \""Deleted after Dec 8, 2026, 8:26 PM unless you use it\"". Recordings used in a project, and older ones uploaded before the cleanup existed (which are kept), show nothing.\n\n## How\n\n- `RecordingDto.deleteAfter` (ISO 8601) is sent only on the **owner's own** recordings that no version uses, from the `sweepAt` time the sweep already stores. Other people never see it.\n- The 48 hours now lives in `shared/recordings` as `UNUSED_RECORDING_HOURS`. The sweep's `SWEEP_UNUSED_MS` and the page both use it, so the two can't disagree.\n- `docs/api.md` documents the field.\n\nThe sweep runs after upload requests, so a recording is removed at or after that time, never before. That's why the page says \""deleted after\"".\n\n## Checks\n\n- Tests:\n  - server: `deleteAfter` is about 48 h after confirm on an unused recording, absent on one a version uses, and present in the confirm response;\n  - client: the heading line, a dated row with a matching `<time dateTime>`, and no date on a used recording.\n- Typecheck, lint and build are clean. All 525 server and 628 client tests pass, twice in a row.\n- Browser, against a throwaway local database: a desktop view in light mode and a 390 px view in dark mode. Both rows wrap cleanly on the phone.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/[redacted]\nEOF\ngh pr create --base main --head feat/unused-recording-notice --title \""feat: tell people unused recordings are deleted after 48 hours\"" --body-file ../pr-notice.md"", ""description"": ""Commit, push and open the notice PR"", ""timeout"": 120000}"
+"4107bc69-94c5-4262-8a7e-33763536bcb2:0","2026-12-07T03:29:23.579Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","llm_logs_raburt3.csv: 24015 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+44faa14 feat: tell people unused recordings are deleted after 48 hours
+https://github.com/DJRkod/exquisite-chorus/pull/70
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"83cabd6a-0fcf-4ff0-b123-02544e2dc493:0","2026-12-07T03:29:28.742Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/.claude/projects/C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project/memory\"" && python - <<'EOF'\np='stack-skeleton-status.md'; s=open(p,encoding='utf-8').read()\na=\""- Still unchecked: the $5 budget alert in the console, the Firefox/Safari matrix, and the S3 `pending/` lifecycle rule.\""\nassert a in s\ns=s.replace(a,\""- raburt3 confirmed 2026-12-06 that the $5 budget alert and both S3 lifecycle rules (`pending/` 1-day expiry, abort incomplete multipart) exist. Still unchecked: the Firefox/Safari matrix.\\n- Upload links: a dev-bucket check on 2026-12-06 showed S3 checks presigned-POST expiry at upload start, so links can be 2 minutes (#67, PR #69).\\n- raburt3's local `.env` points at a local MongoDB on 27017 (not running by default), and Dropbox locks `client/node_modules/.vite`. For local runs, use a scratch worktree outside Dropbox plus a mongodb-memory-server.\"")\nopen(p,'w',encoding='utf-8').write(s)\nEOF\ngrep -c \""\"" stack-skeleton-status.md"", ""description"": ""Record the checked AWS settings in memory""}"
+"95151c26-4315-4335-81a0-7d3eb4fb142a:0","2026-12-07T03:29:29.034Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","24
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"fe291897-0c51-44ca-b560-42d939e3b859:0","2026-12-07T03:29:34.875Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","I deleted the cleanup script and put up the 48-hour notice in PR #70: https://github.com/DJRkod/exquisite-chorus/pull/70
+
+**What people see on ""Your recordings"":**
+- A line under the heading: ""A recording you don't use in a project is deleted 48 hours after you upload it.""
+- On each unused recording: ""Deleted after Dec 8, 2026, 8:26 PM unless you use it.""
+- Recordings used in a project show no date, and neither do older ones uploaded before the cleanup existed, which are kept.
+
+The wording says ""deleted after"" because the cleanup only runs when someone uploads, so a recording goes at that time or a bit later, never earlier.
+
+**How it works:** the server sends the deletion time with each recording, only to its owner, using the time the cleanup already stores. The 48 hours is now one shared setting, so the page and the cleanup can't disagree.
+
+**Checks:** typecheck, lint and build are clean, and all 525 server and 628 client tests pass, twice in a row. I also looked at the page in a browser against a throwaway local database, at desktop width and on a phone-sized screen in dark mode, and both read well.
+
+**The cleanup script:** I deleted the scratch copy, and it was never committed, so nothing is left anywhere.
+
+**Step 3:** I've noted in my memory that the budget alert and both lifecycle rules are confirmed.
+
+**Ready to merge, waiting on you:**
+- **#69:** upload links last 2 minutes; closes #67.
+- **#70:** the 48-hour notice.
+
+Both PRs include the chat-log file, so whichever merges second will need that file resolved first, the same routine as before. Shall I merge both?
+
+**Still open:** #57 (copy and polish), the Mongoose security update, and Firefox/Safari testing. Dm87 stays on hold."
+"fada2eec-a84a-4a36-95be-c25c0a6df623:0","2026-12-07T03:31:58.314Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","Walk me through what's next, step by step."
+"1c2959ee-2c0f-45e6-97b9-a6f45100111d:0","2026-12-07T03:32:27.425Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git fetch -q && gh pr list --state open --json number,title,author,mergeable,statusCheckRollup -q '.[]|\""#\\(.number) \\(.title) by \\(.author.login) mergeable=\\(.mergeable) checks=\\([.statusCheckRollup[]?.conclusion]|join(\"",\""))\""'; gh issue list --state open --json number,title -q '.[]|\""#\\(.number) \\(.title)\""'; git log --oneline -3 origin/main; git status --short | head"", ""description"": ""Check open PRs, issues and main's state""}"
+"4654fb97-1f24-44dc-ab52-e622a2a43a8b:0","2026-12-07T03:32:29.087Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","#70 feat: tell people unused recordings are deleted after 48 hours by DJRkod mergeable=MERGEABLE checks=
+#69 fix(server): upload links last 2 minutes by DJRkod mergeable=MERGEABLE checks=
+#67 Shorten upload links to 2 minutes after a dev-bucket check
+#57 Copy and polish from the live-site review
+b7f1314 Merge pull request #68 from DJRkod/feat/midi-and-text-files
+1e42a57 fix(review): apply findings #1 and three residual risks
+b337e0a refactor: simplify the MIDI and text files work
+ M .gitignore
+ M llm_logs_raburt3.csv
+?? Dm87.zip"
+"9896a6c7-fdc6-4a6c-b32a-d66fb28c9240:0","2026-12-07T03:32:43.598Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","No teammate has opened anything new. The open work is your two PRs (#69 and #70) and two issues, #57 and #67; #67 closes when #69 merges.
+
+## Step 1: Merge #69 and #70 (one reply)
+
+Reply ""merge both"". I'll merge #69 first, then resolve the chat-log file in #70, rerun the full checks and merge it. Render then redeploys the live site on its own.
+
+## Step 2: Check the live site (about 2 minutes, after Render finishes)
+
+Render's dashboard shows when the deploy is live, usually a few minutes after the merge. Then:
+1. Open https://exquisite-chorus.onrender.com and sign in.
+2. Go to **My projects** and scroll to **Your recordings**.
+3. You should see ""A recording you don't use in a project is deleted 48 hours after you upload it.""
+
+There's nothing visible to check for #69. Uploads should just keep working as before.
+
+## Step 3: Update your local folder (1 minute)
+
+In PowerShell, from the project folder, run this on one line while I'm not working, as before:
+
+```powershell
+git restore llm_logs_raburt3.csv; git pull
+```
+
+## Step 4: Pick what I build next (one reply each)
+
+1. **The Mongoose security update.** It's small. I'll do it on a branch with the full checks and open a PR.
+2. **#57, copy and polish.** The fixes:
+   - full owner names instead of first names only;
+   - ""Vocals, Bass or Drums"" instead of ""Vocals or Bass or Drums"";
+   - consistent capitals on the ""Other"" entries;
+   - genres and moods shown apart;
+   - the two layout problems at phone width;
+   - no ""Approve v1"" on the owner's own original track;
+   - recordings already in a version left out of the mixer's list;
+   - sign out lands on the Welcome page;
+   - no 401 console error for signed-out visitors.
+
+   None of these needs a decision from you. If you want a say on any of them, name it and I'll ask before building it.
+3. **Firefox and Safari.** I can run the app's main paths (sign in, feed, project page, playback and uploading) in Playwright's Firefox and WebKit engines locally. WebKit is the engine behind Safari, so this catches most Safari problems. A real iPhone is still worth a two-minute look from you afterwards, mainly to check that playback starts on tap.
+
+Say ""go on all three"" if you want them all. I'll run the first two in parallel and the browser check once they're merged.
+
+## Optional, whenever
+
+- **The Dropbox lock**, only if you want to run the app yourself. This tells Dropbox to stop syncing the `node_modules` folders:
+  ```powershell
+  foreach ($d in ""node_modules"",""client\node_modules"",""server\node_modules"") { Set-Content -Path $d -Stream com.dropbox.ignored -Value 1 }
+  ```
+  You'd also need MongoDB running locally, because your `.env` expects it on your own computer.
+- **The 60 MB test file in your dev bucket** (under `audio/`) can be deleted in the S3 console.
+- **Dm87** stays on hold until you say otherwise."
+"8af1232b-7078-4914-a568-9d939141d028:0","2026-12-07T03:37:46.724Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","Review both if you haven't done a thorough pass, then merge 69 and 70."
+"700023a1-bcd5-4f4b-b9cc-8cba3564c8cd:0","2026-12-07T03:38:22.555Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-check\"" && git diff origin/main...HEAD -- . ':!llm_logs_raburt3.csv' | head -60; grep -rn \""createUpload\\|postToS3\\|presign\"" client/src --include=*.ts --include=*.tsx | grep -v test | head -20"", ""description"": ""Read the #69 diff and find every presign-to-upload path""}"
+"ccfacaa0-a35c-4593-984d-1890da81ac8e:0","2026-12-07T03:38:22.926Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","diff --git a/docs/api.md b/docs/api.md
+index 85efa1d..834ec90 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -51,7 +51,7 @@ Signup accepts `email`, `password` (8–128 characters), `displayName` (1–50 c
+ Every uploaded file is a recording with a `kind`: `audio` (a mix), `midi` (a Standard MIDI File, `.mid`/`.midi`) or `text` (plain UTF-8 text such as lyrics, `.txt`). They all go through the steps below. `RecordingDto.kind` reports it; recordings stored before kinds existed are `audio`.
+ 
+ 1. `POST /api/recordings` with `{ ""contentType"": ""audio/mp4"", ""size"": 1000 }` (use the actual file's MIME type and byte count). Accepted types begin with `audio/`, and size must be between one byte and 100 MiB (100 * 1024 * 1024 bytes). For a MIDI or text file send `{ ""kind"": ""midi"", ""size"": 2000 }` or `{ ""kind"": ""text"", ""size"": 2000 }`: the server ignores any `contentType` and signs the upload as `audio/midi` or `text/plain; charset=utf-8`, and the size limit is 1 MiB for MIDI and 100 KiB for text. An unknown `kind` or a size over the kind's limit returns 400. The stored type decides whether a version's audio counts as lossless (see Exquisite versions below). ALAC and AAC files share `audio/mp4` and `audio/x-m4a`, so when an MP4 file holds ALAC, declare it as `audio/mp4;codecs=alac`; the app's upload pages read the file to do this.
+-2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after five minutes, so start the POST as soon as the response arrives.
++2. Read `recordingId`, `url` and `fields` from the response. Build `FormData` with every returned field, then append the file under `file` **last**. Send a direct POST to the provided S3 `url`. Do not send this multipart body through the JSON API helper; do not manually set the multipart Content-Type. The presigned form expires after two minutes, so start the POST as soon as the response arrives. S3 checks the expiry when the POST starts, so an upload that starts in time may take longer to finish.
+ 3. Only after S3 accepts the upload, `POST /api/recordings/:id/confirm` with `{}` or `{ ""durationMs"": 2000 }`. Duration is optional (1–1,800,000 milliseconds). A successful response has `status: ""ready""`. Confirm checks the stored file's first bytes as well as its size and type: anything that isn't WAV, AIFF, FLAC, CAF, Ogg, WebM, MP4/M4A or MP3 audio is rejected with 422, whatever its declared type. A MIDI upload must start with a MIDI header (`MThd`, format 0 to 2, at least one track) followed by a track chunk (`MTrk`); a text upload must be UTF-8 (a leading byte order mark is fine) with no control characters other than tab, line feed and carriage return. Each kind must match what was asked for, so a MIDI file sent as `audio` is refused, and the 422 message names the kind (""Upload must be a MIDI file from 1 byte to 1 MB"", ""Upload must be plain UTF-8 text from 1 byte to 100 KB""). Duration is kept only for audio.
+ 4. Pass that `recordingId` to project creation or contribution submission. Each recording may be attached only once and must belong to the submitting user. An unused upload does not last: one never confirmed is removed an hour after the upload request, and a ready recording no version uses is removed 48 hours after confirm (or after a failed project or contribution let it go).
+ 5. For playback or download, request `GET /api/recordings/:id/playback-url`. Use the returned `url` (expires in one hour; `expiresAt` is included). Request a fresh URL when it expires. Do not store or expose permanent S3 object keys. The owner can always play their own recording. Anyone else can play it only once a published version uses it as its mix or one of its attachments (its version number is at most the project's `currentVersion`); otherwise the answer is 404 ""Recording not found"", the same as for a recording that does not exist.
+diff --git a/server/src/storage/s3.ts b/server/src/storage/s3.ts
+index 7362518..79ad34b 100644
+--- a/server/src/storage/s3.ts
++++ b/server/src/storage/s3.ts
+@@ -15,10 +15,11 @@ import type { Config } from '../config.js'
+ 
+ /**
+  * How long an upload link lasts. The browser starts the upload as soon as it has
+- * the link. Kept at 5 minutes until a throttled upload on the dev bucket shows
+- * S3 lets a POST that started before expiry finish after it; then 2 minutes.
++ * the link. S3 checks expiry when the POST starts, not when it ends: on the dev
++ * bucket a throttled 60 MB upload started inside its 5-minute link finished
++ * 3.5 minutes after the link expired and was accepted (#67).
+  */
+-export const UPLOAD_POLICY_SECONDS = 5 * 60
++export const UPLOAD_POLICY_SECONDS = 2 * 60
+ export const PLAYBACK_URL_SECONDS = 60 * 60
+ 
+ /** One client per app. Explicit keys if configured, else the defaul
+[... truncated, 7076 characters total]"
+"17ef0939-858a-4374-bc38-fcfa6af422e3:0","2026-12-07T03:38:25.353Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-check\"" && sed -n 170,200p client/src/recordings/upload.ts; sed -n 240,290p client/src/recordings/upload.ts; grep -n \""createUpload\\|postToS3\\|uploadTake\\|uploadFile\"" client/src/recordings/useAttachmentUploads.ts | head"", ""description"": ""Read how the client goes from link to upload""}"
+"dc320365-51ff-4f6b-8616-30551d196118:0","2026-12-07T03:38:25.539Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","/** POSTs the presigned form to S3: every policy field first, the file last. */
+export function postToS3(
+  target: Pick<CreateUploadResponse, 'url' | 'fields'>,
+  blob: Blob,
+  { onProgress, XHR = XMLHttpRequest }: PostDeps = {},
+): Promise<void> {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(target.fields)) form.append(name, value)
+  form.append('file', blob, blob instanceof File ? blob.name : 'recording')
+
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XHR()
+    xhr.open('POST', target.url)
+    xhr.timeout = uploadTimeoutMs(blob.size)
+    let lastPercent: number | undefined
+    xhr.upload.addEventListener('progress', (event) => {
+      if (!event.lengthComputable || event.total <= 0) return
+      const percent = Math.round((event.loaded / event.total) * 100)
+      if (percent === lastPercent) return
+      lastPercent = percent
+      onProgress?.(percent)
+    })
+    // S3 answers 204 No Content on success.
+    xhr.addEventListener('load', () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new S3UploadError(xhr.status)),
+    )
+    const fail = () => reject(new S3UploadError(0))
+    xhr.addEventListener('error', fail)
+    xhr.addEventListener('timeout', fail)
+    xhr.addEventListener('abort', fail)
+    xhr.send(form)
+
+/**
+ * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
+ * A picked file's name goes with the presign request; a recorded take has none.
+ */
+export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+  return uploadRecording(take, from, deps)
+}
+
+/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */
+async function uploadRecording(
+  take: Take & { name?: string; kind?: AttachmentKind },
+  from: SaveFrom,
+  deps: SaveDeps,
+): Promise<RecordingDto> {
+  let recordingId: string
+  if (from.step === 'confirm') {
+    recordingId = from.recordingId
+  } else {
+    try {
+      const target = await createUpload({
+        ...(take.kind ? { kind: take.kind } : {}),
+        contentType: take.contentType,
+        size: take.blob.size,
+        ...(take.name ? { name: take.name } : {}),
+      })
+      recordingId = target.recordingId
+      deps.onProgress?.(0)
+      await postToS3(target, take.blob, deps)
+    } catch (err) {
+      if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, { step: 'upload' }, true)
+      throw new SaveError(errorMessage(err, UPLOAD_FAILED), { step: 'upload' })
+    }
+  }
+
+  deps.onFinalizing?.(recordingId)
+  try {
+    // JSON.stringify drops an undefined durationMs, so the body is {} without one.
+    return await confirmUpload(recordingId, { durationMs: take.durationMs })
+  } catch (err) {
+    const confirm: SaveFrom = { step: 'confirm', recordingId }
+    if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
+    // A rejected upload cannot be confirmed again, and one left unconfirmed
+    // too long has been cleaned up (404); start over with a new one.
+    if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
+      throw new SaveError(err.message, { step: 'upload' })
+    }
+    throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
+  }
+}
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"af24b5ef-7ddc-41e5-9de0-2e75a4fd97e5:0","2026-12-07T03:38:30.688Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && git diff origin/main...HEAD -- server/src client/src/my/MyProjectsPage.tsx shared; grep -rn \""toRecordingDto(\"" server/src | grep -v \""^server/src/recordings/recording.model.ts:7[0-9]\""; grep -rn \""sweepAt\"" server/src/projects/routes.ts"", ""description"": ""Read the #70 diff and every caller of the DTO function""}"
+"40112a5f-5a4e-43db-97fb-bf33c9368934:0","2026-12-07T03:38:31.009Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","diff --git a/client/src/my/MyProjectsPage.tsx b/client/src/my/MyProjectsPage.tsx
+index c7aa8ea..9c36d87 100644
+--- a/client/src/my/MyProjectsPage.tsx
++++ b/client/src/my/MyProjectsPage.tsx
+@@ -3,6 +3,7 @@
+ // approved them, and your recordings with Play and Delete. Each section loads,
+ // fails and retries on its own.
+ import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
++import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+ import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+ import { Link } from 'react-router-dom'
+ import {
+@@ -348,6 +349,9 @@ function RecordingsSection({
+       <h2 id=""my-recordings-heading"" ref={heading} tabIndex={-1}>
+         Your recordings
+       </h2>
++      <p className=""hint"">
++        A recording you don't use in a project is deleted {UNUSED_RECORDING_HOURS} hours after you upload it.
++      </p>
+       {playError && (
+         <p className=""form-error"" role=""alert"">
+           {playError}
+@@ -384,6 +388,12 @@ function RecordingsSection({
+                   <span className=""my-recording-info"">
+                     <time dateTime={rec.createdAt}>{when}</time>
+                     <span className=""data muted"">{formatDuration(rec.durationMs) ?? '—'}</span>
++                    {rec.deleteAfter && (
++                      <span className=""hint"">
++                        Deleted after <time dateTime={rec.deleteAfter}>{formatDate(rec.deleteAfter)}</time> unless you
++                        use it
++                      </span>
++                    )}
+                   </span>
+                   <span className=""my-recording-actions"">
+                     <button
+diff --git a/server/src/recordings/recording.model.ts b/server/src/recordings/recording.model.ts
+index 50a6774..5fced3a 100644
+--- a/server/src/recordings/recording.model.ts
++++ b/server/src/recordings/recording.model.ts
+@@ -80,11 +80,15 @@ export function toRecordingDto(
+     RecordingFields,
+     'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+   > & {
++    sweepAt?: Date
+     _id: unknown
+   },
+   { ownerDisplayName, viewerId }: { ownerDisplayName?: string; viewerId?: string } = {},
+ ): RecordingDto {
+-  const showName = rec.name !== undefined && viewerId !== undefined && viewerId === String(rec.owner)
++  const isOwner = viewerId !== undefined && viewerId === String(rec.owner)
++  const showName = rec.name !== undefined && isOwner
++  // Only the owner learns when an unused recording goes.
++  const deleteAfter = isOwner && rec.project == null && rec.sweepAt != null ? new Date(rec.sweepAt).toISOString() : undefined
+   return {
+     id: String(rec._id),
+     ownerId: String(rec.owner),
+@@ -96,6 +100,7 @@ export function toRecordingDto(
+     size: rec.size ?? null,
+     durationMs: rec.durationMs ?? null,
+     inProject: rec.project != null,
++    ...(deleteAfter === undefined ? {} : { deleteAfter }),
+     createdAt: new Date(rec.createdAt).toISOString(),
+   }
+ }
+diff --git a/server/src/recordings/sweep.ts b/server/src/recordings/sweep.ts
+index 936567d..440fe68 100644
+--- a/server/src/recordings/sweep.ts
++++ b/server/src/recordings/sweep.ts
+@@ -7,6 +7,7 @@
+ // Recordings without `sweepAt` (made before the sweep existed) are never
+ // touched. Render's web service has no scheduler, so the sweep runs after
+ // each upload request, when leftovers accumulate.
++import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+ import type { Storage } from '../storage/s3.js'
+ import { Recording, type RecordingDocument } from './recording.model.js'
+ import { removeRecording } from './removal.js'
+@@ -24,7 +25,7 @@ export const SWEEP_UNCONFIRMED_MS = HOUR_MS
+  * or after a failed publish lets it go. Longer than the daily publish
+  * window, so a recording kept after an over-limit publish survives the wait.
+  */
+-export const SWEEP_UNUSED_MS = 48 * HOUR_MS
++export const SWEEP_UNUSED_MS = UNUSED_RECORDING_HOURS * HOUR_MS
+ 
+ /** At most this many recordings per run, so one run stays short. */
+ export const SWEEP_BATCH = 20
+diff --git a/shared/src/recordings.ts b/shared/src/recordings.ts
+index 9e1b89c..d3b478b 100644
+--- a/shared/src/recordings.ts
++++ b/shared/src/recordings.ts
+@@ -23,6 +23,13 @@ export const MAX_UPLOAD_MB = 100
+  */
+ export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+ 
++/**
++ * An uploaded recording no version uses is deleted this many hours after it
++ * was uploaded (or after a failed publish let it go). The server's sweep uses
++ * it, and ""Your recordings"" tells people about it.
++ */
++export const UNUSED_RECORDING_HOURS = 48
++
+ /** The largest file of each kind, in bytes and as people read it. */
+ export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
+   audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
+@@ -76,6 +83,12 @@ export interface RecordingDto {
+   duration
+[... truncated, 6089 characters total]"
+"48b8225e-45bc-4cbb-9054-14fc374a8d6f:0","2026-12-07T03:38:37.283Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && ls -a | grep -i prettier; cat .prettierrc* 2>/dev/null; npx prettier --check server/src/recordings/recording.model.ts client/src/my/MyProjectsPage.tsx client/src/my/MyProjectsPage.test.tsx server/test/recordings.test.ts shared/src/recordings.ts 2>&1 | tail -4"", ""description"": ""Check formatting against the repo's Prettier settings""}"
+"c6b4392c-dd28-4b12-9162-68fc2ef7f5e2:0","2026-12-07T03:38:39.308Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","[[33mwarn[39m] client/src/my/MyProjectsPage.test.tsx
+[[33mwarn[39m] server/test/recordings.test.ts
+[[33mwarn[39m] shared/src/recordings.ts
+[[33mwarn[39m] Code style issues found in 5 files. Run Prettier with --write to fix.
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"8c00b37b-6512-4436-a78c-6a9071f2dabf:0","2026-12-07T03:38:50.017Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read(); assert s.count(a)==1,(p,a); open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b,1))\np='client/src/my/MyProjectsPage.tsx'\nsub(p,\""\""\""                    {rec.deleteAfter && (\n                      <span className=\""hint\"">\n                        Deleted after <time dateTime={rec.deleteAfter}>{formatDate(rec.deleteAfter)}</time> unless you\n                        use it\n                      </span>\n                    )}\""\""\"",\""\""\""                    {rec.deleteAfter && <DeleteAfter iso={rec.deleteAfter} />}\""\""\"")\nsub(p,\""\""\""/** A copy of the set without the id. */\""\""\"",\""\""\""/**\n * When an unused recording may be deleted. The sweep runs only after uploads,\n * so a time already past means \""any time now\"", not \""already gone\"".\n */\nfunction DeleteAfter({ iso }: { iso: string }) {\n  if (Date.parse(iso) <= Date.now()) return <span className=\""hint\"">May be deleted soon unless you use it</span>\n  return (\n    <span className=\""hint\"">\n      Deleted after <time dateTime={iso}>{formatDate(iso)}</time> unless you use it\n    </span>\n  )\n}\n\n/** A copy of the set without the id. */\""\""\"")\nt='client/src/my/MyProjectsPage.test.tsx'\nsub(t,\""\""\""    expect(rowFor('m2')).not.toHaveTextContent(/Deleted after/)\n  })\n\""\""\"",\""\""\""    expect(rowFor('m2')).not.toHaveTextContent(/Deleted after/)\n  })\n\n  it('says a recording past its time may be deleted soon, rather than showing a time already gone', async () => {\n    page({}, [{ ...NEW, deleteAfter: '2020-01-01T00:00:00.000Z' }])\n    await screen.findByRole('list', { name: 'Your recordings' })\n    expect(rowFor('m1')).toHaveTextContent('May be deleted soon unless you use it')\n    expect(rowFor('m1')).not.toHaveTextContent(/Deleted after/)\n  })\n\""\""\"")\nEOF\ngrep -n \""DELETE_AFTER = \"" client/src/my/MyProjectsPage.test.tsx"", ""description"": ""Handle a deadline that has already passed, with a test""}"
+"407ea01c-6d69-4256-9519-ec93823e62fb:0","2026-12-07T03:38:50.329Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","164:    const DELETE_AFTER = '2026-11-16T12:00:00.000Z'
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"53ada8e3-c7d5-4fe4-90f0-e00d04eb3aae:0","2026-12-07T03:38:52.530Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The first test used a date that's already in the past (Nov 16, 2026), so it would now take the new branch. Moving it into the future:"
+"2211e395-f9a3-4d65-bdbe-b2cadd80b314:0","2026-12-07T03:38:55.933Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && sed -i \""164s/2026-11-16/2099-11-16/; s#/Deleted after Nov 16, 2026\\.\\* unless you use it/#/Deleted after Nov 16, 2099.* unless you use it/; s#getByText(/Nov 16, 2026/)#getByText(/Nov 16, 2099/)#\"" client/src/my/MyProjectsPage.test.tsx && grep -n \""2099\\|2026-11-16\"" client/src/my/MyProjectsPage.test.tsx; npm run typecheck >/dev/null 2>&1; echo \""typecheck $?\""; npm run lint 2>&1 | grep -cE \""warning|error\""; for i in 1 2; do npm test 2>&1 | grep -E \""Tests +[0-9]|FAIL \"" ; done; npm run build >/dev/null 2>&1; echo \""build $?\"""", ""description"": ""Fix the test date and rerun every check"", ""timeout"": 600000}"
+"44a4f9af-af7a-4538-a4fc-f3d4a186c265:0","2026-12-07T03:41:20.025Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","sed: -e expression #1, char 137: unknown option to `s'
+typecheck 0
+1
+      Tests  525 passed (525)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/my/MyProjectsPage.test.tsx > My projects recordings > says unused recordings are deleted after 48 hours, and when each one goes
+      Tests  1 failed | 628 passed (629)
+      Tests  525 passed (525)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/my/MyProjectsPage.test.tsx > My projects recordings > says unused recordings are deleted after 48 hours, and when each one goes
+      Tests  1 failed | 628 passed (629)
+build 0
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"42999cb2-569d-4e16-847c-887b8b03e542:0","2026-12-07T03:41:25.252Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The test failed because my `sed` edit didn't apply, as expected. Redoing it in Python, and checking the lint line:"
+"4048d0f0-40d2-4521-8545-5d064b8b3188:0","2026-12-07T03:41:28.613Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && python - <<'EOF'\np='client/src/my/MyProjectsPage.test.tsx'; s=open(p,encoding='utf-8').read()\ns=s.replace(\""'2026-11-16T12:00:00.000Z'\"",\""'2099-11-16T12:00:00.000Z'\"").replace(\""/Deleted after Nov 16, 2026.* unless you use it/\"",\""/Deleted after Nov 16, 2099.* unless you use it/\"").replace(\""getByText(/Nov 16, 2026/)\"",\""getByText(/Nov 16, 2099/)\"")\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""2099\"" client/src/my/MyProjectsPage.test.tsx; npm run lint 2>&1 | grep -E \""warning|error|Found\""; for i in 1 2; do npm test 2>&1 | grep -E \""Tests +[0-9]|FAIL \"" ; done"", ""description"": ""Fix the test dates and rerun lint and tests"", ""timeout"": 600000}"
+"b7bef80b-e514-485c-a2fc-4fb76ef2af2c:0","2026-12-07T03:43:42.713Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","164:    const DELETE_AFTER = '2099-11-16T12:00:00.000Z'
+172:    expect(unused).toHaveTextContent(/Deleted after Nov 16, 2099.* unless you use it/)
+173:    expect(within(unused).getByText(/Nov 16, 2099/).closest('time')).toHaveAttribute('dateTime', DELETE_AFTER)
+client/src/my/MyProjectsPage.tsx:69:26: warning react(purity): Cannot call impure function during render help: `Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component re-renders
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"74725baf-d813-4ce5-a65f-4e5d59be47b1:0","2026-12-07T03:43:45.421Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Lint now flags calling `Date.now()` during render. I'll read the time once when the section mounts and pass it down instead."
+"f88f25b3-7dbc-455e-813b-177bd2ef1026:0","2026-12-07T03:43:47.122Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && grep -n \""^function RecordingsSection\"" -A14 client/src/my/MyProjectsPage.tsx | grep -n \""useState\\|{$\"" | head -5"", ""description"": ""Find the start of the recordings section's state""}"
+"46591c94-8373-4fbd-8874-c620b6aec533:0","2026-12-07T03:43:47.371Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","1:221:function RecordingsSection({
+5:225-}: {
+9:229-}) {
+10:230-  const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)
+11:231-  const [playError, setPlayError] = useState<string | null>(null)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"35dbe4c8-2ac7-47ea-aa24-053b9091be1d:0","2026-12-07T03:43:52.992Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && python - <<'EOF'\ndef sub(p,a,b):\n    s=open(p,encoding='utf-8').read(); assert s.count(a)==1,(p,a); open(p,'w',encoding='utf-8',newline='').write(s.replace(a,b,1))\np='client/src/my/MyProjectsPage.tsx'\nsub(p,\""\""\""function DeleteAfter({ iso }: { iso: string }) {\n  if (Date.parse(iso) <= Date.now()) return\""\""\"",\""\""\""function DeleteAfter({ iso, now }: { iso: string; now: number }) {\n  if (Date.parse(iso) <= now) return\""\""\"")\nsub(p,\""\""\""}) {\n  const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)\""\""\"",\""\""\""}) {\n  // When the page opened: what \""already past\"" is measured against.\n  const [openedAt] = useState(() => Date.now())\n  const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)\""\""\"")\nsub(p,\""<DeleteAfter iso={rec.deleteAfter} />\"",\""<DeleteAfter iso={rec.deleteAfter} now={openedAt} />\"")\nEOF\nnpm run typecheck >/dev/null 2>&1; echo \""typecheck $?\""; npm run lint 2>&1 | grep -E \""warning|error|Found\""; for i in 1 2; do npm test 2>&1 | grep -E \""Tests +[0-9]|FAIL \"" ; done; npm run build >/dev/null 2>&1; echo \""build $?\"""", ""description"": ""Read the time once per page and rerun all checks"", ""timeout"": 600000}"
+"e059ccb0-28ac-4f5a-9b3b-f338f0484aa3:0","2026-12-07T03:46:16.648Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","typecheck 0
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+build 0
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"98075601-32d3-45ce-bcde-b6a870b1cbff:0","2026-12-07T03:46:18.568Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","All clean: no lint warnings, and every test passes twice. Committing, then merging #69 first."
+"5db48e24-1f27-43b3-91ad-fa16ef170c49:0","2026-12-07T03:46:22.522Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && git add client/src/my/MyProjectsPage.tsx client/src/my/MyProjectsPage.test.tsx && git commit -q -F - <<'EOF'\nfix(client): a past delete time says \""may be deleted soon\""\n\nThe sweep runs only after uploads, so a recording can outlive its delete\ntime. Showing \""Deleted after <a time already gone>\"" read as if it were gone\nwhen it can still be used. The time is measured against when the page\nopened, so rendering stays pure.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit push -q 2>&1 | grep -v \""^remote:\""; git log --oneline -1\ncd .. && gh pr merge 69 --merge && gh issue view 67 --json state -q .state"", ""description"": ""Commit the fix, push, and merge PR 69"", ""timeout"": 120000}"
