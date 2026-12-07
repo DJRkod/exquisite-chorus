@@ -139,7 +139,7 @@ describe('POST /api/auth/signup', () => {
 })
 
 describe('login, logout and /me', () => {
-  it('logs in with a cookie, logs out with 204, and /me then returns 401', async () => {
+  it('logs in with a cookie, logs out with 204, and /me then has no user', async () => {
     const app = makeApp()
     await request(app).post('/api/auth/signup').send(alice).expect(201)
 
@@ -158,7 +158,7 @@ describe('login, logout and /me', () => {
     expect(sessionCookie(logout)).toMatch(/Expires=Thu, 01 Jan 1970/)
 
     const me = await agent.get('/api/auth/me')
-    expect(me.status).toBe(401)
+    expect(me.status).toBe(200)
     expect(me.body.data).toBeNull()
   })
 
@@ -218,10 +218,10 @@ describe('login, logout and /me', () => {
     expect(res.body.data).toBeNull()
   })
 
-  it('returns 401 from /me without a cookie', async () => {
+  it('answers GET /me without a cookie with 200 and no user, so a signed-out page load logs no error', async () => {
     const res = await request(makeApp()).get('/api/auth/me')
-    expect(res.status).toBe(401)
-    expect(res.body.data).toBeNull()
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ message: 'Not signed in', data: null })
   })
 
   it('returns 429 envelope on the 11th login attempt for one IP and email', async () => {
@@ -278,7 +278,10 @@ describe('requireAuth', () => {
     await agent.post('/api/auth/signup').send(alice).expect(201)
     await User.deleteMany({})
     expect((await agent.get('/api/private')).status).toBe(401)
-    expect((await agent.get('/api/auth/me')).status).toBe(401)
+    const me = await agent.get('/api/auth/me')
+    expect(me.status).toBe(200)
+    expect(me.body.data).toBeNull()
+    expect((await agent.patch('/api/auth/me').send({ skills: ['Guitar'] })).status).toBe(401)
   })
 })
 

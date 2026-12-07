@@ -49,9 +49,9 @@ describe('auth flows', () => {
     const user = userEvent.setup()
 
     await fillAccountStep(user, 'Ada Lovelace')
-    await user.click(screen.getByRole('checkbox', { name: 'Other Strings' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Other Brass' }))
-    await user.type(screen.getByRole('textbox', { name: 'Describe Other Strings' }), 'cello')
+    await user.click(screen.getByRole('checkbox', { name: 'Other strings' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Other brass' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), 'cello')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
@@ -246,6 +246,20 @@ describe('auth flows', () => {
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/$/)
     expect(fetch.mock.calls.some(([url, init]) => url === '/api/auth/logout' && init?.method === 'POST')).toBe(true)
+  })
+
+  it('signs out from another page onto Welcome, not the sign-in page', async () => {
+    renderApp('/friends', {
+      ...SIGNED_IN_AS_ADA,
+      'GET /api/friends': envelope(200, 'OK', []),
+      'POST /api/auth/logout': { status: 204 },
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('heading', { name: WELCOME })).toBeInTheDocument()
+    await waitFor(() => expect(address()).toHaveTextContent(/^\/$/))
   })
 
   it('waits for health before asking who is signed in', async () => {

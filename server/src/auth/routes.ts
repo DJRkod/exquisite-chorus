@@ -8,7 +8,7 @@ import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit'
 import type { Config } from '../config.js'
 import { field, HttpError, isRecord, respond } from '../http.js'
 import { keptNotes, parseSkillNotes } from '../notes.js'
-import { requireAuth } from './guards.js'
+import { NOT_SIGNED_IN, requireAuth, sessionUser } from './guards.js'
 import { sessionCookieOptions, SESSION_COOKIE } from './session.js'
 import { DISPLAY_NAME_MAX, toPublicUser, User } from './user.model.js'
 
@@ -161,8 +161,16 @@ export function authRouter(config: Config, options: AuthRouterOptions = {}): Rou
     res.status(204).end()
   })
 
-  router.get('/auth/me', requireAuth, (req, res) => {
-    respond<PublicUser>(res, 200, 'OK', toPublicUser(req.user!))
+  // Asked on every page load, so "nobody signed in" is an answer, not an
+  // error (a 401 here would log a console error for every visitor). It
+  // reveals nothing and authorises nothing; data routes still use requireAuth.
+  router.get('/auth/me', async (req, res) => {
+    const user = await sessionUser(req)
+    if (!user) {
+      respond<PublicUser | null>(res, 200, NOT_SIGNED_IN, null)
+      return
+    }
+    respond<PublicUser>(res, 200, 'OK', toPublicUser(user))
   })
 
   router.patch('/auth/me', requireAuth, async (req, res) => {

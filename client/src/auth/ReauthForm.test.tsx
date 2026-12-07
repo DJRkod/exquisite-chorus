@@ -8,6 +8,7 @@ function renderForm(label: string, onSignedIn = () => {}) {
   const auth: AuthState = {
     status: 'signedIn',
     user: { id: 'u1', email: 'ada@example.com', displayName: 'Ada' } as AuthState['user'],
+    signedOutHere: false,
     signIn: vi.fn(async () => {}),
     signUp: vi.fn(),
     signOut: vi.fn(),

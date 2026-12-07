@@ -17,7 +17,10 @@ export function envelope(status: number, message: string, data: unknown = null):
 }
 
 export const HEALTHY = envelope(200, 'OK', { db: 'connected' })
+/** A data route's answer when nobody is signed in. */
 export const NOT_SIGNED_IN = envelope(401, 'Not signed in')
+/** GET /api/auth/me's answer when nobody is signed in. */
+export const SIGNED_OUT_ME = envelope(200, 'Not signed in', null)
 
 export function toResponse({ status, body }: Reply): Response {
   if (body === undefined) return new Response(null, { status })
@@ -29,13 +32,13 @@ export function toResponse({ status, body }: Reply): Response {
 
 /**
  * Replaces global fetch with a tiny fake API. Health answers 200 and /me
- * answers 401 unless overridden; unknown routes answer the server's 404.
+ * answers signed out unless overridden; unknown routes answer the server's 404.
  * Routes can be changed after install through the returned `routes` object.
  */
 export function fakeApi(overrides: Routes = {}) {
   const routes: Routes = {
     'GET /api/health': HEALTHY,
-    'GET /api/auth/me': NOT_SIGNED_IN,
+    'GET /api/auth/me': SIGNED_OUT_ME,
     ...overrides,
   }
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init = {}) => {

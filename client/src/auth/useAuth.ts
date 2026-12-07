@@ -4,6 +4,11 @@ import { createContext, useContext } from 'react'
 export interface AuthState {
   status: 'loading' | 'signedIn' | 'signedOut'
   user: PublicUser | null
+  /**
+   * True once the user signed out with Sign out, until they sign in again:
+   * signed-in pages then send them home to Welcome rather than to sign in.
+   */
+  signedOutHere: boolean
   /** Each rejects with an ApiError carrying the server's message. */
   signIn: (input: SignInRequest) => Promise<void>
   signUp: (input: SignUpRequest) => Promise<void>

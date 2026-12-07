@@ -1,23 +1,26 @@
 // Holds the signed-in user. The server session cookie (KTD3) is the source of
-// truth: on mount this asks /api/auth/me, and a 401 there just means signed out.
-import type { PublicUser, SignInRequest, SignUpRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
+// truth: on mount this asks /api/auth/me, which answers null when signed out.
+import type { SignInRequest, SignUpRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as api from '../api/client.ts'
 import { AuthContext, type AuthState } from './useAuth.ts'
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ status: AuthState['status']; user: PublicUser | null }>({
+  const [state, setState] = useState<Pick<AuthState, 'status' | 'user' | 'signedOutHere'>>({
     status: 'loading',
     user: null,
+    signedOutHere: false,
   })
 
   useEffect(() => {
     let current = true
     api.getMe().then(
-      (user) => current && setState({ status: 'signedIn', user }),
-      // 401 is the normal signed-out answer. Any other failure also leaves the
-      // visitor signed out; the sign-in form then surfaces real server errors.
-      () => current && setState({ status: 'signedOut', user: null }),
+      (user) =>
+        current &&
+        setState(user ? { status: 'signedIn', user, signedOutHere: false } : { status: 'signedOut', user: null, signedOutHere: false }),
+      // A failure also leaves the visitor signed out; the sign-in form then
+      // surfaces real server errors.
+      () => current && setState({ status: 'signedOut', user: null, signedOutHere: false }),
     )
     return () => {
       current = false
@@ -26,22 +29,22 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (input: SignInRequest) => {
     const user = await api.signIn(input)
-    setState({ status: 'signedIn', user })
+    setState({ status: 'signedIn', user, signedOutHere: false })
   }, [])
 
   const signUp = useCallback(async (input: SignUpRequest) => {
     const user = await api.signUp(input)
-    setState({ status: 'signedIn', user })
+    setState({ status: 'signedIn', user, signedOutHere: false })
   }, [])
 
   const signOut = useCallback(async () => {
     await api.signOut()
-    setState({ status: 'signedOut', user: null })
+    setState({ status: 'signedOut', user: null, signedOutHere: true })
   }, [])
 
   const updateSkills = useCallback(async (skills: Skill[], skillNotes: SkillNotes) => {
     const user = await api.updateSkills(skills, skillNotes)
-    setState({ status: 'signedIn', user })
+    setState({ status: 'signedIn', user, signedOutHere: false })
   }, [])
 
   const value = useMemo<AuthState>(
