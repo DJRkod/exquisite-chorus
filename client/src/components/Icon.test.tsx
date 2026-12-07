@@ -1,4 +1,4 @@
-import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import credits from '../assets/icons/credits.json'
@@ -20,19 +20,10 @@ describe('SkillIcon', () => {
     expect(credits.filter((c) => c.used_for.includes(skill))).toHaveLength(1)
   })
 
-  it('draws Violin and Trumpet with their family icon', () => {
+  it.each(Object.entries(SKILL_CATEGORIES))('draws a different image for each skill in %s', (_group, skills) => {
     const src = (skill: string) => iconOf(render(<SkillIcon skill={skill} />).container)!.style.getPropertyValue('--icon')
-    expect(src('Violin')).toBe(src('Strings'))
-    expect(src('Trumpet')).toBe(src('Brass'))
-    expect(src('Saxophone')).not.toBe(src('Woodwinds'))
-  })
-
-  it('draws Other Strings and Other Brass with their family icon, and other Other entries with their own', () => {
-    const src = (skill: string) => iconOf(render(<SkillIcon skill={skill} />).container)!.style.getPropertyValue('--icon')
-    expect(src('Other Strings')).toBe(src('Strings'))
-    expect(src('Other Brass')).toBe(src('Brass'))
-    expect(src('Other Woodwinds')).not.toBe(src('Woodwinds'))
-    expect(src('Other voice')).not.toBe(src('Vocals'))
+    const images = skills.map(src)
+    expect(new Set(images).size).toBe(images.length)
   })
 
   it('draws nothing for a skill it does not know', () => {
