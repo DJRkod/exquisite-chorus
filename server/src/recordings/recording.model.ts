@@ -80,11 +80,15 @@ export function toRecordingDto(
     RecordingFields,
     'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
   > & {
+    sweepAt?: Date
     _id: unknown
   },
   { ownerDisplayName, viewerId }: { ownerDisplayName?: string; viewerId?: string } = {},
 ): RecordingDto {
-  const showName = rec.name !== undefined && viewerId !== undefined && viewerId === String(rec.owner)
+  const isOwner = viewerId !== undefined && viewerId === String(rec.owner)
+  const showName = rec.name !== undefined && isOwner
+  // Only the owner learns when an unused recording goes.
+  const deleteAfter = isOwner && rec.project == null && rec.sweepAt != null ? new Date(rec.sweepAt).toISOString() : undefined
   return {
     id: String(rec._id),
     ownerId: String(rec.owner),
@@ -96,6 +100,7 @@ export function toRecordingDto(
     size: rec.size ?? null,
     durationMs: rec.durationMs ?? null,
     inProject: rec.project != null,
+    ...(deleteAfter === undefined ? {} : { deleteAfter }),
     createdAt: new Date(rec.createdAt).toISOString(),
   }
 }

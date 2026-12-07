@@ -3,6 +3,7 @@
 // approved them, and your recordings with Play and Delete. Each section loads,
 // fails and retries on its own.
 import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
+import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -348,6 +349,9 @@ function RecordingsSection({
       <h2 id="my-recordings-heading" ref={heading} tabIndex={-1}>
         Your recordings
       </h2>
+      <p className="hint">
+        A recording you don't use in a project is deleted {UNUSED_RECORDING_HOURS} hours after you upload it.
+      </p>
       {playError && (
         <p className="form-error" role="alert">
           {playError}
@@ -384,6 +388,12 @@ function RecordingsSection({
                   <span className="my-recording-info">
                     <time dateTime={rec.createdAt}>{when}</time>
                     <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
+                    {rec.deleteAfter && (
+                      <span className="hint">
+                        Deleted after <time dateTime={rec.deleteAfter}>{formatDate(rec.deleteAfter)}</time> unless you
+                        use it
+                      </span>
+                    )}
                   </span>
                   <span className="my-recording-actions">
                     <button

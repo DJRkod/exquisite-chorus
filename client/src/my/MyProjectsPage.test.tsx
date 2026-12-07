@@ -160,6 +160,20 @@ describe('My projects', () => {
 })
 
 describe('My projects recordings', () => {
+  it('says unused recordings are deleted after 48 hours, and when each one goes', async () => {
+    const DELETE_AFTER = '2026-11-16T12:00:00.000Z'
+    page({}, [{ ...NEW, deleteAfter: DELETE_AFTER }, USED])
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    expect(
+      screen.getByText("A recording you don't use in a project is deleted 48 hours after you upload it."),
+    ).toBeInTheDocument()
+    const unused = rowFor('m1')
+    expect(unused).toHaveTextContent(/Deleted after Nov 16, 2026.* unless you use it/)
+    expect(within(unused).getByText(/Nov 16, 2026/).closest('time')).toHaveAttribute('dateTime', DELETE_AFTER)
+    expect(rowFor('m2')).not.toHaveTextContent(/Deleted after/)
+  })
+
   it('shows a recording a version uses as used in a project, with no Delete', async () => {
     page({}, [NEW, USED])
     await screen.findByRole('list', { name: 'Your recordings' })
