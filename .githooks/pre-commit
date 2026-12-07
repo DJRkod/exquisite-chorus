@@ -2,6 +2,22 @@
 # raburt3's LLM chat log (course LLM policy): regenerate it and include it in
 # every commit. Only active where `git config core.hooksPath .githooks` is set,
 # so it runs on raburt3's machine and not on teammates'.
+
+# Set up the merge driver for the log, so two branches' versions are combined
+# (every row of both) instead of conflicting. Everything lives in the shared
+# .git folder, so it works in every worktree and never reaches teammates:
+# - a copy of the exporter, because a branch made before the driver existed
+#   has an exporter without --merge-driver;
+# - the attribute in .git/info/attributes, because git reads .gitattributes
+#   from the branch being merged into, which may predate the driver too.
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+cp scripts/export_llm_logs.py "$common/llm_log_merge_driver.py"
+git config merge.llmlog.name "llm_logs_raburt3.csv: keep every row of both versions"
+git config merge.llmlog.driver "python \"$common/llm_log_merge_driver.py\" --merge-driver %O %A %B"
+mkdir -p "$common/info"
+grep -qxF "llm_logs_raburt3.csv merge=llmlog" "$common/info/attributes" 2>/dev/null ||
+  echo "llm_logs_raburt3.csv merge=llmlog" >> "$common/info/attributes"
+
 python scripts/export_llm_logs.py || {
   echo "pre-commit: llm_logs_raburt3.csv export failed; commit blocked." >&2
   exit 1

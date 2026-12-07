@@ -6,6 +6,19 @@ Claude Code records every session as JSONL under
 into llm_logs_raburt3.csv (one row per prompt, response, tool call, and
 tool result).
 
+Three ways it runs:
+- Claude Code hooks (--hook) keep a private copy current after every message:
+  ARCHIVE, inside the repository's .git folder, shared by every worktree and
+  never committed. It holds rows whose transcripts Claude Code later deletes.
+  The tracked log is left alone, so a checkout never shows it as changed and
+  `git pull` is never blocked by it.
+- The git pre-commit hook (no flag) rebuilds the tracked log from itself, the
+  private copy and the transcripts, and stages it, so every commit carries it.
+- Git's merge driver (--merge-driver) combines two versions of the tracked log
+  by keeping every row of both, so branches never conflict over it. The
+  pre-commit hook copies this script into .git and registers the driver and
+  the file's attribute there, so it works for branches made before it existed.
+
 This log belongs to raburt3 only. The Claude Code hooks that run it live in
 the untracked .claude/settings.local.json, so teammates who use Claude Code in
 this repo neither run it nor get logged into it.
@@ -25,6 +38,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = REPO_ROOT / "llm_logs_raburt3.csv"
 
 
+def git_common_dir(start):
+    """The .git folder shared by the main checkout and its worktrees, or None outside git."""
+    try:
+        common = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=start, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return Path(common).resolve()
+
+
 def main_checkout(start):
     """The main checkout of the repository holding `start`.
 
@@ -33,17 +58,14 @@ def main_checkout(start):
     folder it was started in, and the term file is gitignored, so a worktree
     has neither. Outside git, `start` itself is used.
     """
-    try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            cwd=start, capture_output=True, text=True, check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return start
-    return Path(common).resolve().parent
+    common = git_common_dir(start)
+    return common.parent if common else start
 
 
 MAIN_CHECKOUT = main_checkout(REPO_ROOT)
+# The private copy the Claude Code hooks keep current. Inside .git, so it is
+# never committed and every worktree shares it.
+ARCHIVE = (git_common_dir(REPO_ROOT) or REPO_ROOT / ".git") / "llm_logs_raburt3.archive.csv"
 FIELDS = ["entry_id", "timestamp", "session_id", "model", "role", "kind", "content"]
 # Bulky, machine-generated kinds are capped; prompts, responses and tool calls
 # (which hold the generated code) are always logged in full.
@@ -234,16 +256,23 @@ def read_existing(output):
     return rows
 
 
-def export(args):
-    output = OUTPUT
-    redact = build_redactor()
-    rows = read_existing(output)
-    rows.update(read_transcripts(0 if args.full else args.cap, redact))
+def collect(sources, redact, transcripts_cap=None):
+    """Every row of the given logs, plus the transcripts unless the cap is None,
+    sorted and redacted."""
+    rows = {}
+    for source in sources:
+        rows.update(read_existing(source))
+    if transcripts_cap is not None:
+        rows.update(read_transcripts(transcripts_cap, redact))
     ordered = sorted(rows.values(), key=lambda row: (row["timestamp"], row["entry_id"]))
     # Second pass: rows kept from earlier exports must honor terms added since.
     for row in ordered:
         row["content"] = redact(row["content"])
+    return ordered
 
+
+def write_log(output, ordered):
+    """Write the rows to `output` atomically."""
     # One temp file per process: a Claude Code hook and a git commit can run
     # this at the same moment, and they must not write into each other's file.
     temp = output.with_name("%s.%d.tmp" % (output.name, os.getpid()))
@@ -264,7 +293,33 @@ def export(args):
                 time.sleep(0.25)
     finally:
         temp.unlink(missing_ok=True)
-    return output, len(ordered)
+
+
+def export(args):
+    """Rebuild the tracked log (and refresh the private copy). Returns (path, rows)."""
+    cap = 0 if args.full else args.cap
+    ordered = collect([OUTPUT, ARCHIVE], build_redactor(), cap)
+    write_log(OUTPUT, ordered)
+    if ARCHIVE.parent.is_dir():
+        write_log(ARCHIVE, ordered)
+    return OUTPUT, len(ordered)
+
+
+def refresh_archive(args):
+    """Hook mode: bring the private copy up to date; never touch the tracked log."""
+    cap = 0 if args.full else args.cap
+    ordered = collect([ARCHIVE, OUTPUT], build_redactor(), cap)
+    ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+    write_log(ARCHIVE, ordered)
+
+
+def merge_versions(ours, theirs):
+    """Merge driver: write every row of both versions into `ours`.
+
+    Rows are only ever added, so the union is the right merge. A failure exits
+    non-zero, and git then reports an ordinary conflict instead of guessing.
+    """
+    write_log(Path(ours), collect([Path(ours), Path(theirs)], build_redactor()))
 
 
 def main():
@@ -273,9 +328,16 @@ def main():
     parser.add_argument("--cap", type=int, default=DEFAULT_CAP,
                         help="max characters for tool results / skill context")
     parser.add_argument("--hook", action="store_true",
-                        help="Claude Code hook mode: never fail the hook, but report an "
-                             "export failure to the user as a system message")
+                        help="Claude Code hook mode: update only the private copy in .git; "
+                             "never fail the hook, but report a failure as a system message")
+    parser.add_argument("--merge-driver", nargs=3, metavar=("BASE", "OURS", "THEIRS"),
+                        help="git merge driver: keep every row of both versions in OURS")
     args = parser.parse_args()
+
+    if args.merge_driver:
+        _base, ours, theirs = args.merge_driver
+        merge_versions(ours, theirs)
+        return 0
 
     if not args.hook:
         # A failure here raises, so the git pre-commit hook blocks the commit.
@@ -289,7 +351,7 @@ def main():
         return 0
 
     try:
-        export(args)
+        refresh_archive(args)
     except Exception as error:  # a stale log must be visible, never silent
         print(json.dumps({"systemMessage": "LLM log export failed: %s: %s"
                                            % (type(error).__name__, error)}))
