@@ -428997,3 +428997,3241 @@ typecheck 0
 build 0
 Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
 "3d83b7f6-3864-4a08-9a23-8d8b4e52f2ad:0","2026-12-07T03:48:28.883Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice\"" && grep -c \""two minutes\"" docs/api.md; grep -c \""deleteAfter\"" docs/api.md; git commit -q --no-edit && git push -q 2>&1 | grep -v \""^remote:\""; git log --oneline -1; cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && gh pr view 70 --json mergeable -q .mergeable"", ""description"": ""Commit the merge, push, and check mergeability"", ""timeout"": 120000}"
+"b6181c32-b815-4b0e-ad40-8b199e926355:0","2026-12-07T03:49:01.093Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","1
+1
+llm_logs_raburt3.csv: 24056 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+be18505 Merge remote-tracking branch 'origin/main' into feat/unused-recording-notice
+UNKNOWN"
+"ba7f365c-66cc-4d9c-9ae0-4244a1517bdf:0","2026-12-07T03:49:04.607Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && for i in 1 2 3 4 5 6; do m=$(gh pr view 70 --json mergeable -q .mergeable); [ \""$m\"" != UNKNOWN ] && break; done; echo $m; gh pr comment 70 --body \""Review pass before merge: one fix added (5f851f8). A recording past its delete time, when the cleanup hasn't run yet, now says \\\""May be deleted soon unless you use it\\\"" instead of showing a time that's already gone. A test covers it, and the time is read once per page so rendering stays pure (lint is clean). After bringing in main (#69): typecheck, lint and build are clean, and all 525 server and 629 client tests pass.\"" >/dev/null && gh pr merge 70 --merge && git fetch -q && git log --oneline -1 origin/main"", ""description"": ""Note the review on PR 70 and merge it""}"
+"95d7b73b-adc5-4279-a253-1c719b381bfe:0","2026-12-07T03:49:10.159Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","MERGEABLE
+cd56fd2 Merge pull request #70 from DJRkod/feat/unused-recording-notice"
+"3e3848ec-9f07-4168-a440-bc7a4b75e07c:0","2026-12-07T03:49:11.028Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Cleaning up the two branches and scratch copies:"
+"c98a2bff-02df-41e3-9257-8a2473af4431:0","2026-12-07T03:49:14.736Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""Set-Location \""C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project\""\n$S = \""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\""\nforeach ($w in @(@{p='ec-check';b='fix/upload-link-2-minutes'}, @{p='ec-notice';b='feat/unused-recording-notice'})) {\n  $p = Join-Path $S $w.p\n  $dirty = git -C $p status --short | Where-Object { $_ -notmatch 'llm_logs_raburt3.csv' }\n  if ($dirty) { \""dirty $($w.p): $dirty\""; continue }\n  Remove-Item -LiteralPath (\""\\\\?\\\"" + $p) -Recurse -Force -Confirm:$false\n  git branch -D $w.b | Out-Null\n  git push -q origin --delete $w.b 2>$null\n  \""cleaned $($w.p)\""\n}\ngit worktree prune; git worktree list; gh pr list --state open --json number -q length; gh issue list --state open --json number,title -q '.[].title'"", ""description"": ""Remove merged branches and scratch copies"", ""timeout"": 300000}"
+"f2a593b9-721f-455d-80a1-8796c15ee5ef:0","2026-12-07T03:49:24.707Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","error: cannot delete branch 'fix/upload-link-2-minutes' used by worktree at 'C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-check'
+cleaned ec-check
+error: cannot delete branch 'feat/unused-recording-notice' used by worktree at 'C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-notice'
+cleaned ec-notice
+C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project b7f1314 [main]
+0
+Copy and polish from the live-site review"
+"881cc904-c047-4997-b5e3-afb6d827a0a5:0","2026-12-07T03:49:26.694Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git branch -D fix/upload-link-2-minutes feat/unused-recording-notice; git fetch -q --prune; git branch -r | grep -c \""upload-link-2-minutes\\|unused-recording-notice\"""", ""description"": ""Delete the two local branches now the copies are gone""}"
+"e69fdb97-4b43-4cb1-a92d-cec7e375800e:0","2026-12-07T03:49:27.197Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Deleted branch fix/upload-link-2-minutes (was a43cc2e).
+Deleted branch feat/unused-recording-notice (was be18505).
+0"
+"e49852d0-a5e4-41a4-8658-284c4566c3ee:0","2026-12-07T03:49:34.107Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","I reviewed both PRs, found and fixed one problem in #70, and merged both. #67 is closed, no PRs are open, and Render will deploy `main` on its own.
+
+**#69 (upload links last 2 minutes):** no problems.
+- The app asks for an upload link and starts the upload straight away, separately for each file (audio, MIDI and text).
+- A retry always asks for a fresh link, so a slow retry can't hit an expired one.
+
+**#70 (the 48-hour notice):** one problem, now fixed.
+- **The problem:** the cleanup only runs when someone uploads, so a recording can outlive its deadline. That row would have read ""Deleted after <a time already gone> unless you use it"", as if the file were gone when it can still be used.
+- **The fix:** it now says ""May be deleted soon unless you use it"", with a test.
+- **Two related test fixes:**
+  - The first fix tripped a lint rule about reading the clock while the page draws, so the page now reads the time once when it opens.
+  - My original test had used a date that's already in the past (Nov 16, 2026), so I moved it to 2099.
+- **Otherwise sound:**
+  - Only the owner ever receives the deletion date.
+  - Recordings used in a project never show one.
+  - The 48 hours is one shared setting for both the page and the cleanup.
+
+**Checks after bringing #69 into #70:** typecheck, lint and build are clean. All 525 server and 629 client tests pass, and they passed twice in a row before that. The chat-log conflict was resolved the usual way.
+
+**Cleanup:** I deleted both branches (local and on GitHub) and their scratch copies. Your folder is the only working copy left.
+
+**Next for you:**
+1. Once Render shows the deploy as live, open **My projects** on the live site and check that ""Your recordings"" shows the new line.
+2. Update your folder by running this on one line, while I'm not working:
+   ```powershell
+   git restore llm_logs_raburt3.csv; git pull
+   ```
+3. Tell me which of these to start:
+   - the Mongoose security update;
+   - #57 (copy and polish), now the only open issue;
+   - the Firefox and Safari-engine check.
+
+   ""Go on all three"" works."
+"0bbe5757-19a0-48c4-b574-9c2804ec756b:0","2026-12-07T03:57:48.690Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","Go on all three. Additionally, why do we have to keep doing this dance with the LLM logs? Set this up so it updates automatically and gets rolled into new commits, I don't want to be bothered with this again."
+"2c58158c-0cc3-40d8-8440-dfd2ab74533d:0","2026-12-07T03:58:30.759Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","I'll start with the logs, since that affects how the other three merge. First, how the export is wired up today:"
+"d1d9a2c4-adc4-4c69-8eeb-ad0c93fbe0b7:0","2026-12-07T03:58:32.463Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && sed -n 1,60p .claude/settings.local.json | grep -v -i \""allow\\|deny\"" | head -50; ls .githooks scripts 2>/dev/null; git config --get core.hooksPath; cat .git/hooks/pre-commit 2>/dev/null | head -20; cat .gitattributes 2>/dev/null"", ""description"": ""Look at the session hooks and the git commit hook""}"
+"96349b66-8265-4e63-81a8-1eadcffe4bf7:0","2026-12-07T03:58:32.990Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","{
+  ""hooks"": {
+    ""Stop"": [
+      {
+        ""hooks"": [
+          {
+            ""type"": ""command"",
+            ""command"": ""python \""$CLAUDE_PROJECT_DIR/scripts/export_llm_logs.py\"" --hook"",
+            ""timeout"": 30
+          }
+        ]
+      }
+    ],
+    ""UserPromptSubmit"": [
+      {
+        ""hooks"": [
+          {
+            ""type"": ""command"",
+            ""command"": ""python \""$CLAUDE_PROJECT_DIR/scripts/export_llm_logs.py\"" --hook"",
+            ""timeout"": 30
+          }
+        ]
+      }
+    ],
+    ""SessionEnd"": [
+      {
+        ""hooks"": [
+          {
+            ""type"": ""command"",
+            ""command"": ""python \""$CLAUDE_PROJECT_DIR/scripts/export_llm_logs.py\"" --hook"",
+            ""timeout"": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+.githooks:
+pre-commit*
+
+scripts:
+__pycache__/
+deploy_render.py*
+export_llm_logs.py*
+protect_secrets.py*
+test_deploy_render.py
+test_export_llm_logs.py
+test_protect_secrets.py
+.githooks
+# Normalize line endings to LF for everyone (the team is cross-platform).
+* text=auto eol=lf
+
+# The exporter writes this file itself; keep Git from rewriting its line endings.
+llm_logs_raburt3.csv -text
+# Written manually as CSV; same protection.
+llm_logs_zsuarez2.csv -text"
+"9e0fcca2-ce31-4a03-ac33-b053f52b9a1c:0","2026-12-07T03:58:35.620Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && cat .githooks/pre-commit; grep -n \""def main\\|argparse\\|add_argument\\|--hook\\|git-common-dir\\|def .*(\"" scripts/export_llm_logs.py | head -40; wc -l scripts/export_llm_logs.py; git log --format=\""%an %s\"" -- scripts/export_llm_logs.py .githooks/pre-commit | head -5"", ""description"": ""Read the commit hook and the exporter's structure""}"
+"01e23309-93f7-4ca8-beb6-3cb070f36acb:0","2026-12-07T03:58:35.957Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","#!/bin/sh
+# raburt3's LLM chat log (course LLM policy): regenerate it and include it in
+# every commit. Only active where `git config core.hooksPath .githooks` is set,
+# so it runs on raburt3's machine and not on teammates'.
+python scripts/export_llm_logs.py || {
+  echo ""pre-commit: llm_logs_raburt3.csv export failed; commit blocked."" >&2
+  exit 1
+}
+git add llm_logs_raburt3.csv
+13:import argparse
+28:def main_checkout(start):
+38:            [""git"", ""rev-parse"", ""--path-format=absolute"", ""--git-common-dir""],
+77:def transcript_dir():
+82:def block_text(block):
+98:def user_kind(text, is_meta):
+108:def rows_from_entry(entry):
+140:def read_transcripts(cap, redact):
+175:def build_redactor():
+196:    def redact(text):
+207:def is_template_placeholder(fieldnames):
+212:def read_existing(output):
+237:def export(args):
+270:def main():
+271:    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+272:    parser.add_argument(""--full"", action=""store_true"", help=""never truncate content"")
+273:    parser.add_argument(""--cap"", type=int, default=DEFAULT_CAP,
+275:    parser.add_argument(""--hook"", action=""store_true"",
+300 scripts/export_llm_logs.py
+Raymond Burt fix(scripts): keep the LLM log current when committing from a worktree
+Raymond Burt Initial commit: README, proposal, LLM log tooling"
+"dd62eba1-01ab-4562-b0ea-65a2ea358059:0","2026-12-07T03:58:37.939Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && sed -n 1,80p scripts/export_llm_logs.py; sed -n 205,300p scripts/export_llm_logs.py"", ""description"": ""Read the exporter's output and merge behavior""}"
+"cb78aeab-51fc-4edb-9980-7480a52594f5:0","2026-12-07T03:58:38.076Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","#!/usr/bin/env python3
+""""""Rebuild llm_logs_raburt3.csv from the Claude Code session transcripts for this repo.
+
+Claude Code records every session as JSONL under
+~/.claude/projects/<slug-of-repo-path>/. This script flattens those transcripts
+into llm_logs_raburt3.csv (one row per prompt, response, tool call, and
+tool result).
+
+This log belongs to raburt3 only. The Claude Code hooks that run it live in
+the untracked .claude/settings.local.json, so teammates who use Claude Code in
+this repo neither run it nor get logged into it.
+""""""
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = REPO_ROOT / ""llm_logs_raburt3.csv""
+
+
+def main_checkout(start):
+    """"""The main checkout of the repository holding `start`.
+
+    Run from a git worktree, the script still has to read the transcripts and
+    the term file of the main checkout: Claude Code files sessions under the
+    folder it was started in, and the term file is gitignored, so a worktree
+    has neither. Outside git, `start` itself is used.
+    """"""
+    try:
+        common = subprocess.run(
+            [""git"", ""rev-parse"", ""--path-format=absolute"", ""--git-common-dir""],
+            cwd=start, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return start
+    return Path(common).resolve().parent
+
+
+MAIN_CHECKOUT = main_checkout(REPO_ROOT)
+FIELDS = [""entry_id"", ""timestamp"", ""session_id"", ""model"", ""role"", ""kind"", ""content""]
+# Bulky, machine-generated kinds are capped; prompts, responses and tool calls
+# (which hold the generated code) are always logged in full.
+CAPPED_KINDS = {""tool_result"", ""skill_context""}
+DEFAULT_CAP = 5000
+# The log is committed to a public repo. Literal terms listed one per line in
+# this gitignored file are scrubbed from every row on every run, as is any
+# email address not in the allowlist of addresses that are already public.
+REDACT_FILE = MAIN_CHECKOUT / "".llm_log_redact.txt""
+EMAIL = re.compile(r""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"")
+PUBLIC_EMAILS = {""uiuc.web.programming@gmail.com"", ""noreply@anthropic.com"", ""git@github.com""}
+# Credentials a command might print. A false match only replaces text in a log,
+# so these lean towards matching.
+SECRET = re.compile(""|"".join([
+    r""-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"",
+    r""\bgh[pousr]_[A-Za-z0-9]{20,}"",
+    r""\bgithub_pat_[A-Za-z0-9_]{20,}"",
+    r""\bsk-ant-[A-Za-z0-9_-]{10,}"",
+    r""\bsk-[A-Za-z0-9]{32,}"",
+    r""\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"",
+    r""\bxox[abprs]-[A-Za-z0-9-]{10,}"",
+    r""\bnpm_[A-Za-z0-9]{30,}"",
+    r""\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"",
+]), re.DOTALL)
+# user:password@host in a URL; the scheme and host are kept.
+URL_CREDENTIALS = re.compile(r""(?<=://)[^\s/:@]+:[^\s/@]+(?=@)"")
+
+csv.field_size_limit(2**31 - 1)
+
+
+def transcript_dir():
+    slug = re.sub(r""[^A-Za-z0-9]"", ""-"", str(MAIN_CHECKOUT))
+    return Path.home() / "".claude"" / ""projects"" / slug
+
+
+
+def is_template_placeholder(fieldnames):
+    """"""The course template ships llm_logs.csv as bare example lines, or empty.""""""
+    return not fieldnames or (len(fieldnames) == 1 and fieldnames[0].startswith(""example_""))
+
+
+def read_existing(output):
+    """"""Rows already in the log. Read errors propagate on purpose: treating an
+    unreadable log as empty would silently drop every row whose transcript is
+    gone, and the export would still report success.""""""
+    if not output.exists():
+        return {}
+    rows = {}
+    with open(output, encoding=""utf-8-sig"", newline="""") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != FIELDS:
+            if is_template_placeholder(reader.fieldnames):
+                return {}
+            raise ValueError(""%s has unexpected columns %s; refusing to overwrite it""
+                             % (output.name, reader.fieldnames))
+        for raw in reader:
+            row = {field: raw.get(field) or """" for field in FIELDS}
+            if not row[""entry_id""]:
+                # A row added by hand, for example a chat link from another LLM
+                # tool. Give it a stable id so it survives every later export.
+                seed = ""%s|%s"" % (row[""timestamp""], row[""content""])
+                row[""entry_id""] = ""manual:"" + hashlib.sha1(seed.encode(""utf-8"")).hexdigest()[:12]
+            rows[row[""entry_id""]] = row
+    return rows
+
+
+def export(args):
+    output = OUTPUT
+    redact = build_redactor()
+    rows = read_existing(output)
+    rows.update(read_transcripts(0 if args.full else args.cap, redact))
+    ordered = sorted(rows.values(), key=lambda row: (row[""timestamp""], row[""entry_id""]))
+    # Second pass: rows kept from earlier exports must honor terms added since.
+    for row in ordered:
+        row[""content""] = redact(row[""content""])
+
+    # One temp file per process: a Clau
+[... truncated, 7405 characters total]"
+"974d33a7-53d4-499f-857f-71d147234d96:0","2026-12-07T03:59:23.236Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git fetch -q && S=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad\""; git worktree add -q -b fix/copy-and-polish \""$S/ec-polish\"" origin/main && git worktree add -q -b fix/llm-log-automatic \""$S/ec-llmlog\"" origin/main && git worktree add -q -b chore/mongoose-9-13 \""$S/ec-mongoose\"" origin/main && git worktree list"", ""description"": ""Create scratch copies for the three pieces of work"", ""timeout"": 120000}"
+"c89c7669-963e-49af-ad4c-96d1ffb57777:0","2026-12-07T03:59:24.947Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project                                           cd56fd2 [main]
+C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-llmlog   cd56fd2 [fix/llm-log-automatic]
+C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-mongoose cd56fd2 [chore/mongoose-9-13]
+C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish   cd56fd2 [fix/copy-and-polish]"
+"9e830b4d-a6d4-46e7-9329-1e85d9cad7dc:0","2026-12-07T03:59:51.489Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Agent {""description"": ""Build issue #57 copy and polish"", ""subagent_type"": ""general-purpose"", ""prompt"": ""You are building GitHub issue #57 (\""Copy and polish from the live-site review\"") for the Exquisite Chorus web app (React 19 + Vite client, Express 5 + Mongoose 9 server, shared TypeScript package; npm workspaces). Read the issue first: `gh issue view 57` (run gh from the worktree below).\n\n## Where to work\n- Worktree (already created, branch `fix/copy-and-polish` off current origin/main): C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-polish\n- Run `npm ci` there first. Run all git commands with `git -C <worktree>`.\n- NEVER run git commands that switch, commit, restore or pull in the main checkout at C:\\Users\\User\\Dropbox\\UIUC\\2026 Fall\\CS 409 Art of Web Programming\\Project. You may read files there only if needed, but prefer the worktree.\n\n## Hard rules\n- Never open or print .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt, or anything under ~/.aws. Never run anything against production (https://exquisite-chorus.onrender.com) or real AWS/Atlas.\n- Don't edit llm_logs_raburt3.csv by hand. A pre-commit hook regenerates and stages it on every commit; that is expected.\n- No external model providers. Never create AI-generated images or sounds.\n- Respect teammates' code: keep changes scoped to #57; don't reformat unrelated code. Read CLAUDE.md in the repo.\n- Reuse existing components/helpers rather than duplicating (e.g. one shared list-joining helper used everywhere lists are joined).\n- Do NOT merge. Do NOT force-push.\n\n## What to build: every item in #57, with these defaults (the user said none need their input)\nCopy:\n1. Owner names: use the full display name, not the first word, everywhere it's cut (\""Send mix to …\"", \""Approved by …\"", \""…'s original\""). When the viewer is the owner adding to their own project, don't say \""Send mix to <themselves>\""; use wording that fits (e.g. \""Send mix\"").\n2. Lists: join with commas and a final \""or\""/\""and\"" (\""Vocals, Bass or Drums\"") instead of repeating \""or\"". One shared helper.\n3. \""Other\"" entries: consistent capitalisation across the vocabulary (pick the form that matches most existing entries, e.g. \""Other guitar\"", \""Other percussion\"", … and \""Other voice\"", \""Other instrument\"", \""Other studio skill\""). Check the shared vocabulary and anything that stores these as values: change display labels only, never stored values/ids, unless you confirm labels aren't persisted. Check tests and the seed.\n4. Genres and moods: show them so they're distinguishable (e.g. separate labelled groups or a visible separator), where they currently run together in one tag line.\nLayout (390px wide):\n5. A long \""You play this\"" chip (an \""Other\"" need with a description) squeezes \""· You play this\"" into a narrow column — fix the wrapping.\n6. The version tree partly off-screen at 390px with no hint it scrolls — add a clear affordance (e.g. an edge fade and/or a short hint), accessible and dark-mode safe.\nBehaviour:\n7. Don't offer the owner \""Approve v1\"" on their own original track (v1).\n8. The mixer's \""Add your recordings\"" list shouldn't show recordings already used in a version (RecordingDto.inProject is true for those).\n9. \""Your recordings\"" identifies recordings only by date/time, and very short files show \""0:00\"": show the file name when present (RecordingDto.name, owner-only) and show sub-second durations sensibly (e.g. \""0:01\"" minimum or \""<1s\""; pick one and be consistent).\n10. Instrument icons appear ~1 s late on first load (sign-up step 2): find the cause (likely a lazy icon fetch) and fix it if it's reasonable (preload/inline); if not reasonable, report why.\n11. Sign out should land on the Welcome page rather than /signin.\n12. Signed-out visitors get a 401 console error from /api/auth/me on every page load: stop the error (e.g. a non-error response for \""no session\"" or a client path that doesn't log it), without weakening auth. If you change the API contract, update docs/api.md and server tests.\nAlso from the backlog: the \""Retry\"" button shown when the daily upload/publish limit is hit (429) shouldn't invite an immediate pointless retry — show the wait message without a Retry button (or disable it) for 429s.\n\n## Process\n- Work test-first where practical; update existing tests that pin old copy.\n- Before finishing run, in the worktree: `npm run typecheck`, `npm run lint` (must have 0 warnings), `npm test` (run it twice; both must pass fully), `npm run build`.\n- Browser check: start a throwaway MongoDB (from <worktree>/server: `node --input-type=module -e \""import { MongoMemoryServer } from 'mongodb-memory-server'; const m = await MongoMemoryServer.create({ instance: { port: 27019, dbName: 'exquisite-chorus' } }); console.log('mongo ready'); setInterval(() => {}, 1 << 30)\""` in the background), seed with `MONGODB_URI=mongodb://127.0.0.1:27019/exquisite-chorus npm run seed`, then run the app with `MONGODB_URI=mongodb://127.0.0.1:27019/exquisite-chorus S3_BUCKET=placeholder-bucket AWS_REGION=us-east-2 AWS_ACCESS_KEY_ID=placeholder AWS_SECRET_ACCESS_KEY=placeholder PORT=3002 npm run dev -w server` and the client with `npm run dev -w client -- --port 5175 --strictPort` (check client/vite.config.ts: the API proxy targets port 3000 by default, so you may need to run the server on 3000 if the proxy target isn't configurable; if port 3000 is busy, find out what holds it before killing anything, and only kill processes whose command line contains your worktree path). Demo accounts: [redacted-email] / [redacted-email] etc., password chorus-demo-2026; sign in via fetch('/api/auth/login'). If you have Playwright MCP tools, use them to check each visible change at 1280px light and 390px dark; save screenshots under the worktree, not the main checkout. If you lack browser tools, say so.\n- Afterwards stop every process you started (match by command line containing your worktree path or your mongod port) and confirm the ports are free.\n- Commit in logical commits on `fix/copy-and-polish` (messages end with:\n  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n  Claude-Session: https://claude.ai/code/[redacted]\n  ). Stage named files only (never `git add -A`/`.`). Push the branch and open a PR against main with `gh pr create --body-file`, title like \""fix: copy and polish from the live-site review\"", body \""Closes #57\"", explaining each item and what you chose, the checks run, and anything you couldn't do; end the body with:\n  🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n  https://claude.ai/code/[redacted]\n\n## Report back\nPR URL, a per-item list of what changed (and any item skipped with the reason), the check results with counts, browser-check findings, and any judgment calls the user should know about. Be factual; if something failed, say so."", ""run_in_background"": ""true""}"
+"aaedfcc7-edb7-4013-91d3-d2f8e9d22c7f:0","2026-12-07T03:59:51.495Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are building GitHub issue #57 (""Copy and polish from the live-site review"") for the Exquisite Chorus web app (React 19 + Vite client, Express 5 + Mongoose 9 server, shared TypeScript package; npm workspaces). Read the issue first: `gh issue view 57` (run gh from the worktree below).
+
+## Where to work
+- Worktree (already created, branch `fix/copy-and-polish` off current origin/main): C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-polish
+- Run `npm ci` there first. Run all git commands with `git -C <worktree>`.
+- NEVER run git commands that switch, commit, restore or pull in the main checkout at C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project. You may read files there only if needed, but prefer the worktree.
+
+## Hard rules
+- Never open or print .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt, or anything under ~/.aws. Never run anything against production (https://exquisite-chorus.onrender.com) or real AWS/Atlas.
+- Don't edit llm_logs_raburt3.csv by hand. A pre-commit hook regenerates and stages it on every commit; that is expected.
+- No external model providers. Never create AI-generated images or sounds.
+- Respect teammates' code: keep changes scoped to #57; don't reformat unrelated code. Read CLAUDE.md in the repo.
+- Reuse existing components/helpers rather than duplicating (e.g. one shared list-joining helper used everywhere lists are joined).
+- Do NOT merge. Do NOT force-push.
+
+## What to build: every item in #57, with these defaults (the user said none need their input)
+Copy:
+1. Owner names: use the full display name, not the first word, everywhere it's cut (""Send mix to …"", ""Approved by …"", ""…'s original""). When the viewer is the owner adding to their own project, don't say ""Send mix to <themselves>""; use wording that fits (e.g. ""Send mix"").
+2. Lists: join with commas and a final ""or""/""and"" (""Vocals, Bass or Drums"") instead of repeating ""or"". One shared helper.
+3. ""Other"" entries: consistent capitalisation across the vocabulary (pick the form that matches most existing entries, e.g. ""Other guitar"", ""Other percussion"", … and ""Other voice"", ""Other instrument"", ""Other studio skill""). Check the shared vocabulary and anything that stores these as values: change display labels only, never stored values/ids, unless you confirm labels aren't persisted. Check tests and the seed.
+4. Genres and moods: show them so they're distinguishable (e.g. separate labelled groups or a visible separator), where they currently run together in one tag line.
+Layout (390px wide):
+5. A long ""You play this"" chip (an ""Other"" need with a description) squeezes ""· You play this"" into a narrow column — fix the wrapping.
+6. The version tree partly off-screen at 390px with no hint it scrolls — add a clear affordance (e.g. an edge fade and/or a short hint), accessible and dark-mode safe.
+Behaviour:
+7. Don't offer the owner ""Approve v1"" on their own original track (v1).
+8. The mixer's ""Add your recordings"" list shouldn't show recordings already used in a version (RecordingDto.inProject is true for those).
+9. ""Your recordings"" identifies recordings only by date/time, and very short files show ""0:00"": show the file name when present (RecordingDto.name, owner-only) and show sub-second durations sensibly (e.g. ""0:01"" minimum or ""<1s""; pick one and be consistent).
+10. Instrument icons appear ~1 s late on first load (sign-up step 2): find the cause (likely a lazy icon fetch) and fix it if it's reasonable (preload/inline); if not reasonable, report why.
+11. Sign out should land on the Welcome page rather than /signin.
+12. Signed-out visitors get a 401 console error from /api/auth/me on every page load: stop the error (e.g. a non-error response for ""no session"" or a client path that doesn't log it), without weakening auth. If you change the API contract, update docs/api.md and server tests.
+Also from the backlog: the ""Retry"" button shown when the daily upload/publish limit is hit (429) shouldn't invite an immediate pointless retry — show the wait message without a Retry button (or disable it) for 429s.
+
+## Process
+- Work test-first where practical; update existing tests that pin old copy.
+- Before finishing run, in the worktree: `npm run typecheck`, `npm run lint` (must have 0 warnings), `npm test` (run it twice; both must pass fully), `npm run build`.
+- Browser check: start a throwaway MongoDB (from <worktree>/server: `node --input-type=module -e ""import { MongoMemoryServer } from 'mongodb-memory-server'; const m = await MongoMemoryServer.create({ instance: { port: 27019, dbName: 'exquisite-chorus' } }); console.log('mongo ready'); setInterval(() => {}, 1 << 30)""` in the background), seed with `MONGODB_URI=mongodb://127.0.0.1:27019/exquisite-chorus npm run seed`, then run the app with `MONGODB_URI=mongodb://127.0.0.1:27019/exquisite-chorus S3_BUCKET=placeholder-bucket AWS_REGION=us-east-2 AWS_ACCESS_KEY_ID=placeholder AWS_SECRET_ACCESS_KEY=placeholder PORT=3002 npm run dev -w server` and the client with `npm run dev -w client -- --port 5175 --strictPort` (check client/vite.config.ts: the API proxy targets port 3000 by default, so you may need to run the server on 3000 if the proxy target isn't configurable; if port 3000 is busy, find out what holds it before killing anything, and only kill processes whose command line contains your worktree path). Demo accounts: [redacted-email] / [redacted-email] etc., password chorus-demo-2026; sign in via fetch('/api/auth/login'). If you have Playwright MCP tools, use them to check each visible change at 1280px light and 390px dark; save screenshots under the worktree, not the main checkout. If you lack browser tools, say so.
+- Afterwards stop every process you started (match by command line containing your worktree path or your mongod port) and confirm the ports are free.
+- Commit in logical commits on `fix/copy-and-polish` (messages end with:
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/[redacted]
+  ). Stage named files only (never `git add -A`/`.`). Push the branch and open a PR against main with `gh pr create --body-file`, title like ""fix: copy and polish from the live-site review"", body ""Closes #57"", explaining each item and what you chose, the checks run, and anything you couldn't do; end the body with:
+  🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+  https://claude.ai/code/[redacted]
+
+## Report back
+PR URL, a per-item list of what changed (and any item skipped with the reason), the check results with counts, browser-check findings, and any judgment calls the user should know about. Be factual; if something failed, say so."
+"18673c46-446f-4668-8f6e-f73f60617b51:0","2026-12-07T03:59:51.507Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)
+agentId: a3e1307cd86f5c828 (internal ID - do not mention to user. Use SendMessage with to: 'a3e1307cd86f5c828', summary: '<5-10 word recap>' to continue this agent.)
+The agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.
+Do not duplicate this agent's work — avoid working with the same files or topics it is using.
+output_file: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\95e8a043-6935-4b45-a747-3c6aa3ee1e71\tasks\a3e1307cd86f5c828.output
+Do NOT Read or tail this file via the shell tool — it is the full subagent JSONL transcript and reading it will overflow your context. If the user asks for progress, say the agent is still running; you'll get a completion notification."
+"ba3a8b76-ddc9-4d35-b1e9-702c692d432d:0","2026-12-07T03:59:52.567Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Now Mongoose, which is small, so I'll do it directly:"
+"f809c31b-0ddf-475b-bfef-5eecd33de38f:0","2026-12-07T03:59:53.908Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && git status && git log --oneline -3 && gh issue view 57 && gh pr list && git branch -r"", ""description"": ""Check worktree state and read issue 57""}"
+"742d710f-e3bc-43d0-8eca-aec809e357ab:0","2026-12-07T03:59:54.610Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-mongoose\"" && npm ci --no-audit --no-fund >/dev/null 2>&1; npm install -w server mongoose@^9.13.2 --no-fund 2>&1 | tail -3; npm audit 2>&1 | tail -3; git diff --stat; npm ls mongoose 2>&1 | grep mongoose | head -3"", ""description"": ""Update Mongoose to 9.13.2 and re-audit"", ""timeout"": 400000}"
+"419b3337-47bd-44c0-82f8-000ac56566ee:0","2026-12-07T03:59:55.396Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","On branch fix/copy-and-polish
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+cd56fd2 Merge pull request #70 from DJRkod/feat/unused-recording-notice
+be18505 Merge remote-tracking branch 'origin/main' into feat/unused-recording-notice
+bcbce42 Merge pull request #69 from DJRkod/fix/upload-link-2-minutes
+title:	Copy and polish from the live-site review
+state:	OPEN
+author:	DJRkod (Raymond Burt)
+labels:	enhancement
+comments:	0
+assignees:	
+projects:	
+milestone:	
+issue-type:	
+parent:	
+sub-issues:	
+sub-issues-completed:	
+blocked-by:	
+blocking:	
+number:	57
+--
+Found in the live-site review (2026-12-06). Polish items, none blocking.
+
+**Copy**
+- Owner names are cut to their first word: ""Send mix to QA"", ""Approved by QA"", ""QA's original"" for ""QA UX Alice"". ""DJ Shadow"" would become ""DJ"". An owner adding to their own project is told ""Send mix to <themselves>"".
+- Lists repeat ""or"": ""No projects need Vocals or Samples or Other instrument (Kazoo) right now"", ""open to musicians who play Vocals or Bass or Drums or Strings"".
+- ""Other"" entries are capitalised inconsistently: ""Other Guitar/Percussion/Keys/Strings/Brass/Woodwinds"" vs ""Other voice/instrument/studio skill"".
+- Genres and moods run together in one tag line with nothing to tell them apart.
+
+**Layout**
+- At 390px, a long ""You play this"" chip (an ""Other"" need with a description) squeezes ""· You play this"" into a narrow three-line column.
+- At 390px, part of the version tree is off-screen with no hint that it scrolls.
+
+**Behaviour**
+- The owner is offered ""Approve v1"" on their own original track.
+- The mixer's ""Add your recordings"" list shows recordings that are already versions, including v1 of the same project, by file name only.
+- ""Your recordings"" identifies recordings only by date and time, and very short files show ""0:00"".
+- Instrument icons appear about a second late on first load (sign-up step 2).
+- Sign out lands on /signin rather than the Welcome page.
+- Signed-out visitors get a 401 console error from `/api/auth/me` on every page load.
+
+  origin/HEAD -> origin/main
+  origin/feat/friends-list
+  origin/feat/project-api
+  origin/feat/project-sharing
+  origin/feat/project-version-tree
+  origin/feat/signup-skills-start-project
+  origin/main"
+"f755126d-5a60-4561-99c7-43398fdbf8c0:0","2026-12-07T03:59:57.956Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && (npm ci > ../npmci.log 2>&1; echo ci=$?) && ls && cat package.json && git ls-files | grep -v -E '^(client/public|.*\\.svg$)' | head -200"", ""description"": ""Install deps and list repo files"", ""timeout"": 600000}"
+"26fe595d-a5a2-4986-8717-d6699642b588:0","2026-12-07T04:00:07.701Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","ci=0
+AGENTS.md
+CLAUDE.md
+CONCEPTS.md
+README.md
+client/
+docs/
+llm_logs_raburt3.csv
+llm_logs_zm22.csv
+llm_logs_zsuarez2.csv
+node_modules/
+package-lock.json
+package.json
+prototype/
+scripts/
+server/
+shared/
+team-roles.md
+tsconfig.base.json
+{
+  ""name"": ""exquisite-chorus"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""workspaces"": [
+    ""shared"",
+    ""server"",
+    ""client""
+  ],
+  ""engines"": {
+    ""node"": "">=24 <25""
+  },
+  ""scripts"": {
+    ""dev"": ""concurrently -k -n server,client -c blue,magenta \""npm run dev -w server\"" \""npm run dev -w client\"""",
+    ""lint"": ""oxlint"",
+    ""typecheck"": ""npm run typecheck --workspaces"",
+    ""test"": ""npm run test -w server -w client"",
+    ""build"": ""npm run build -w client -w server"",
+    ""start"": ""npm run start -w server"",
+    ""seed"": ""npm run seed -w server --"",
+    ""demo:audio"": ""npm run demo:audio -w server --"",
+    ""convert:needs"": ""npm run convert:needs -w server --""
+  },
+  ""devDependencies"": {
+    ""concurrently"": ""^10.0.7"",
+    ""oxlint"": ""^1.93.0"",
+    ""typescript"": ""~6.0.3""
+  }
+}
+.env.example
+.gitattributes
+.githooks/pre-commit
+.github/workflows/pages.yml
+.gitignore
+.node-version
+.oxlintrc.json
+AGENTS.md
+CLAUDE.md
+CONCEPTS.md
+README.md
+client/index.html
+client/package.json
+client/src/App.test.tsx
+client/src/App.tsx
+client/src/api/client.test.ts
+client/src/api/client.ts
+client/src/assets/icons/accordion.png
+client/src/assets/icons/bagpipes.png
+client/src/assets/icons/banjo.png
+client/src/assets/icons/bass.png
+client/src/assets/icons/brass.png
+client/src/assets/icons/check.png
+client/src/assets/icons/choir.png
+client/src/assets/icons/clarinet.png
+client/src/assets/icons/credits.json
+client/src/assets/icons/drums.png
+client/src/assets/icons/electric-guitar.png
+client/src/assets/icons/flute.png
+client/src/assets/icons/french-horn.png
+client/src/assets/icons/guitar.png
+client/src/assets/icons/harmonica.png
+client/src/assets/icons/harp.png
+client/src/assets/icons/keys.png
+client/src/assets/icons/laurel-wreath.png
+client/src/assets/icons/lyrics.png
+client/src/assets/icons/mandolin.png
+client/src/assets/icons/maracas.png
+client/src/assets/icons/midi.png
+client/src/assets/icons/mixing.png
+client/src/assets/icons/organ.png
+client/src/assets/icons/other-guitar.png
+client/src/assets/icons/other-instrument.png
+client/src/assets/icons/other-keys.png
+client/src/assets/icons/other-percussion.png
+client/src/assets/icons/other-studio.png
+client/src/assets/icons/other-voice.png
+client/src/assets/icons/other-woodwinds.png
+client/src/assets/icons/pause.png
+client/src/assets/icons/percussion.png
+client/src/assets/icons/play.png
+client/src/assets/icons/production.png
+client/src/assets/icons/recorder.png
+client/src/assets/icons/samples.png
+client/src/assets/icons/saxophone.png
+client/src/assets/icons/strings.png
+client/src/assets/icons/synth.png
+client/src/assets/icons/tambourine.png
+client/src/assets/icons/turntables.png
+client/src/assets/icons/vocals.png
+client/src/assets/icons/woodwinds.png
+client/src/assets/icons/xylophone.png
+client/src/auth/AuthProvider.tsx
+client/src/auth/ReauthForm.test.tsx
+client/src/auth/ReauthForm.tsx
+client/src/auth/RequireAuth.tsx
+client/src/auth/SignInPage.tsx
+client/src/auth/SignUpPage.tsx
+client/src/auth/auth.test.tsx
+client/src/auth/errorMessage.ts
+client/src/auth/useAuth.ts
+client/src/components/AttachmentPicker.test.tsx
+client/src/components/AttachmentPicker.tsx
+client/src/components/CreditsFooter.test.tsx
+client/src/components/CreditsFooter.tsx
+client/src/components/ExquisiteBadge.test.tsx
+client/src/components/ExquisiteBadge.tsx
+client/src/components/Icon.test.tsx
+client/src/components/Icon.tsx
+client/src/components/Layout.tsx
+client/src/components/LevelSliders.test.tsx
+client/src/components/LevelSliders.tsx
+client/src/components/Mixer.test.tsx
+client/src/components/Mixer.tsx
+client/src/components/NoteInput.test.tsx
+client/src/components/NoteInput.tsx
+client/src/components/SkillPicker.test.tsx
+client/src/components/SkillPicker.tsx
+client/src/components/TagPicker.test.tsx
+client/src/components/TagPicker.tsx
+client/src/components/WakeBanner.test.tsx
+client/src/components/WakeBanner.tsx
+client/src/components/attachmentPicker.css
+client/src/components/levelSliders.css
+client/src/components/levels.test.ts
+client/src/components/levels.ts
+client/src/components/mixer.css
+client/src/components/noteInput.css
+client/src/components/skillPicker.css
+client/src/feed/FeedPage.test.tsx
+client/src/feed/FeedPage.tsx
+client/src/feed/feedPage.css
+client/src/friends/FriendsPage.test.tsx
+client/src/friends/FriendsPage.tsx
+client/src/friends/friendsPage.css
+client/src/index.css
+client/src/main.tsx
+client/src/midi/PianoRoll.test.tsx
+client/src/midi/PianoRoll.tsx
+client/src/midi/parseMidi.test.ts
+client/src/midi/parseMidi.ts
+client/src/midi/pianoRoll.css
+client/src/midi/pianoRollLayout.test.ts
+client/src/midi/pianoRollLayout.ts
+client/src/my/MyProjectsPage.test.tsx
+client/src/my/MyProjectsPage.tsx
+client/src/my/myProjectsPage.css
+client/src/projects/ContributePage.test
+[... truncated, 8443 characters total]"
+"3292a0ef-0280-4a75-af38-ffa8727aab35:0","2026-12-07T04:00:10.243Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && git ls-files shared server scripts .githooks | grep -v '\\.mp3$\\|\\.wav$' ; cat AGENTS.md | head -80"", ""description"": ""List shared/server files and read AGENTS.md""}"
+"f0d4841a-6308-4e52-bde3-d712266b3036:0","2026-12-07T04:00:10.528Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result",".githooks/pre-commit
+scripts/deploy_render.py
+scripts/export_llm_logs.py
+scripts/protect_secrets.py
+scripts/test_deploy_render.py
+scripts/test_export_llm_logs.py
+scripts/test_protect_secrets.py
+server/package.json
+server/src/app.ts
+server/src/auth/guards.ts
+server/src/auth/routes.ts
+server/src/auth/session.ts
+server/src/auth/user.model.ts
+server/src/config.ts
+server/src/db.ts
+server/src/friends/routes.ts
+server/src/http.ts
+server/src/index.ts
+server/src/limits/dailyLimit.ts
+server/src/limits/routes.ts
+server/src/limits/usage.model.ts
+server/src/models/contribution.model.ts
+server/src/models/project.model.ts
+server/src/models/seed.ts
+server/src/notes.ts
+server/src/projects/routes.ts
+server/src/recordings/recording.model.ts
+server/src/recordings/removal.ts
+server/src/recordings/routes.ts
+server/src/recordings/sweep.ts
+server/src/scripts/convertVersionNeeds.ts
+server/src/scripts/demoAudio.ts
+server/src/storage/s3.ts
+server/src/text.ts
+server/src/versionNeeds.ts
+server/test/app.test.ts
+server/test/attachments.test.ts
+server/test/auth.test.ts
+server/test/branchNeeds.test.ts
+server/test/collaboration.test.ts
+server/test/convertVersionNeeds.test.ts
+server/test/demoAudio.test.ts
+server/test/exquisite.test.ts
+server/test/exquisiteBadge.test.ts
+server/test/fileKinds.test.ts
+server/test/fileSniff.test.ts
+server/test/fixtures.ts
+server/test/friends.test.ts
+server/test/inputEdgeCases.test.ts
+server/test/limits.test.ts
+server/test/models.test.ts
+server/test/notes.test.ts
+server/test/projects.test.ts
+server/test/recordings.test.ts
+server/test/setup.ts
+server/test/text.test.ts
+server/test/versionNeeds.test.ts
+server/test/vocabulary.test.ts
+server/tsconfig.build.json
+server/tsconfig.json
+server/vitest.config.ts
+shared/package.json
+shared/src/auth.ts
+shared/src/exquisite.ts
+shared/src/fileSniff.ts
+shared/src/friends.ts
+shared/src/index.ts
+shared/src/limits.ts
+shared/src/messages.ts
+shared/src/projects.ts
+shared/src/recordings.ts
+shared/src/text.ts
+shared/src/vocabulary.ts
+shared/tsconfig.json
+Refer to CLAUDE.md for LLM instructions."
+"400afabc-637f-43a3-bb38-859ec1d5ff47:0","2026-12-07T04:00:11.066Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","npm warn install-scripts   [redacted-email] (postinstall: node ./postinstall.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+found 0 vulnerabilities
+ package-lock.json   | 16 ++++++++--------
+ server/package.json |  2 +-
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+[redacted-email] C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\***\scratchpad\ec-mongoose
+  `-- [redacted-email]
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"c1e1426f-80b1-483e-b9bd-d6d23c6a0165:0","2026-12-07T04:00:12.053Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && cat shared/src/vocabulary.ts"", ""description"": ""Read shared vocabulary""}"
+"833d260f-f77b-45e7-ad59-9bb9d922852b:0","2026-12-07T04:00:12.265Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// The tag and skill vocabulary, first drafted by the clickable prototype's demo
+// content (prototype/README.md). Single source of truth for client pickers,
+// server-side validation, and the Mongoose model enums.
+//
+// This file is a LEAF: it imports nothing. That constraint is what lets it be
+// both the runtime list and the type source without a build step:
+//
+// - Consumers import values from '@exquisite-chorus/shared/vocabulary'. The
+//   package has no compiled output, so the exports map points at this source
+//   file. tsx (server dev), vitest, and Vite (client) compile TypeScript
+//   directly, and the compiled server on Node 24 loads it through native type
+//   stripping: the workspace symlink resolves to a real path outside
+//   node_modules, and everything here is erasable syntax (`as const`, types).
+//   Leaf-ness matters because Node does not rewrite specifiers, so the file
+//   must never import another module.
+// - The package root ('.') stays types-only: vocabulary VALUES always come
+//   through the './vocabulary' subpath, which keeps the two contracts distinct.
+//
+// Keep every declaration erasable (no enums, no parameter properties).
+//
+// It also holds the one rule for when two skills match (skillsMatch,
+// matchingSkills). Plain functions are erasable too.
+
+/**
+ * The groups the skill picker shows, in order. They are only for display: a
+ * group like ""Folk"" is not a family, and matching follows SKILL_FAMILIES.
+ */
+export const SKILL_CATEGORIES = {
+  Voice: ['Vocals', 'Choir', 'Other voice'],
+  'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass', 'Other Guitar'],
+  Folk: ['Banjo', 'Mandolin', 'Harmonica'],
+  'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+  Keys: ['Keys', 'Organ', 'Accordion', 'Other Keys'],
+  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],
+  Strings: ['Strings', 'Violin', 'Harp', 'Other Strings'],
+  Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
+  Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
+  Other: ['Other instrument'],
+  Studio: ['Production', 'Mixing', 'Lyrics', 'Other studio skill'],
+} as const
+
+/** Every skill, in picker order. */
+export const SKILLS = Object.values(SKILL_CATEGORIES).flat() as readonly Skill[]
+
+/** What a user can play or do, and what a project can ask for. */
+export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][number]
+
+/**
+ * Families and their members. A family and each of its members match each
+ * other both ways; two members of one family do not match each other.
+ */
+export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
+  Strings: ['Violin', 'Harp', 'Other Strings'],
+  Brass: ['Trumpet', 'French horn', 'Other Brass'],
+  Woodwinds: ['Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
+  Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+  Keys: ['Organ', 'Accordion', 'Other Keys'],
+  Guitar: ['Electric guitar', 'Other Guitar'],
+  Vocals: ['Other voice'],
+}
+
+/**
+ * The entries that can carry a short typed description (""cello""). The text is
+ * only a label: matching still goes by the entry.
+ */
+export const OTHER_SKILLS: readonly Skill[] = [
+  'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
+  'Other voice', 'Other instrument', 'Other studio skill',
+]
+
+/** The longest description an Other entry, genre or mood can carry. */
+export const SKILL_NOTE_MAX = 40
+
+/** Typed descriptions, by Other entry: { 'Other Strings': 'cello' }. */
+export type SkillNotes = Partial<Record<Skill, string>>
+
+const familyOf = (skill: Skill): Skill | undefined =>
+  (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
+
+/** Whether someone who plays `a` fits a request for `b` (or the reverse). */
+export function skillsMatch(a: Skill, b: Skill): boolean {
+  return a === b || familyOf(a) === b || familyOf(b) === a
+}
+
+/** Every skill that matches at least one of `skills`, each once. */
+export function matchingSkills(skills: readonly Skill[]): Skill[] {
+  return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
+}
+
+/**
+ * The needs a new version still has after the parts it added: each part fills
+ * at most one need and each need is filled at most once. Exact matches are
+ * taken first across every part, then family matches (skillsMatch), each time
+ * the first unfilled need in list order. So Saxophone added to
+ * [Woodwinds, Saxophone] fills Saxophone and leaves Woodwinds.
+ */
+export function remainingNeeds(needs: readonly Skill[], added: readonly Skill[]): Skill[] {
+  const open = [...needs]
+  const unplaced: Skill[] = []
+  for (const part of added) {
+    const exact = open.indexOf(part)
+    if (exact >= 0) open.splice(exact, 1)
+    else unplaced.push(part)
+  }
+  for (const part of unplaced) {
+    const f
+[... truncated, 7739 characters total]"
+"f243df1d-50d0-4b14-b8ba-ff18dc579583:0","2026-12-07T04:00:14.333Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-mongoose\"" && git diff package-lock.json | grep \""^[-+]\"" | grep -v \""^[-+][-+]\"" | head -20; npm run typecheck >/dev/null 2>&1; echo \""typecheck $?\""; npm run lint 2>&1 | grep -cE \""warning|error\""; for i in 1 2; do npm test 2>&1 | grep -E \""Tests +[0-9]|FAIL \""; done; npm run build >/dev/null 2>&1; echo \""build $?\"""", ""description"": ""Check the lockfile change and run all checks"", ""timeout"": 600000}"
+"c8cc49fb-b2cd-49eb-b59e-a40857b69802:0","2026-12-07T04:00:19.092Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && cat client/src/projects/format.ts && cat client/src/projects/format.test.ts | head -80 && grep -rn \""' or '\\|\\\"" or \\\""\\|join(' or\\|join(\\\"", \\|join(', '\\|join(' · \\|join(' and\\|' and '\"" client/src server/src shared/src --include=*.ts --include=*.tsx | grep -v test"", ""description"": ""Read format helpers and find list joins""}"
+"9502d438-9692-4b29-9f8f-882dd9ffb7d5:0","2026-12-07T04:00:19.434Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import type { AttachmentDto, ProjectDto, SkillNotes } from '@exquisite-chorus/shared'
+import { visibleText } from '@exquisite-chorus/shared/text'
+import { OTHER } from '@exquisite-chorus/shared/vocabulary'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { VersionNode } from './types.ts'
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** ""6 hours ago"", ""yesterday"", ""4 days ago"", or a date for anything older than a month. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const ms = now - Date.parse(iso)
+  if (!Number.isFinite(ms)) return ''
+  if (ms < HOUR) return 'just now'
+  if (ms < DAY) {
+    const h = Math.floor(ms / HOUR)
+    return h === 1 ? 'an hour ago' : `${h} hours ago`
+  }
+  const d = Math.floor(ms / DAY)
+  if (d === 1) return 'yesterday'
+  if (d < 31) return `${d} days ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+/** m:ss, or null when the length is unknown. */
+export function formatDuration(ms: number | null | undefined): string | null {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return null
+  const total = Math.round(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * A name with its typed description: ""Other Strings · cello"" on a chip, or
+ * ""Other Strings (cello)"" in running text. A name without one is unchanged.
+ */
+export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+  if (!note) return name
+  return form === 'chip' ? `${name} · ${note}` : `${name} (${note})`
+}
+
+/** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
+export function filledNotes(notes: SkillNotes): SkillNotes {
+  return Object.fromEntries(
+    Object.entries(notes).flatMap(([entry, text]) => {
+      const shown = visibleText(text ?? '')
+      return shown ? [[entry, shown]] : []
+    }),
+  ) as SkillNotes
+}
+
+/** Genres or moods as shown: the typed text in place of ""Other"" when there is some. */
+export function customTags(tags: readonly string[], note: string | null | undefined): string[] {
+  const text = visibleText(note ?? '')
+  return tags.map((tag) => (tag === OTHER && text ? text : tag))
+}
+
+/** BPM, key, every genre and every mood, with a custom genre or mood in place of ""Other"". */
+export function projectTagList(project: ProjectDto): string[] {
+  const tags = [
+    project.bpm !== null ? `${project.bpm} BPM` : null,
+    project.musicalKey,
+    ...customTags(project.genres, project.genreNote),
+    ...customTags(project.moods, project.moodNote),
+  ]
+  return tags.filter((tag): tag is string => !!tag)
+}
+
+/** e.g. ""92 BPM · G major · Rock"", or null when the project has no tags. */
+export function projectTags(project: ProjectDto): string | null {
+  return projectTagList(project).join(' · ') || null
+}
+
+export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'
+
+/** A version as a mixer track, or null when it has no recording to play. */
+export function versionTrack(node: VersionNode, recordingUrl: (recordingId: string) => Promise<string>): MixTrack | null {
+  const { recordingId } = node
+  if (!recordingId) return null
+  return {
+    id: `version:${node.version}`,
+    label: `v${node.version} · ${who(node)}`,
+    load: bytesFromUrl(() => recordingUrl(recordingId)),
+  }
+}
+
+export const firstName = (name: string) => name.split(' ')[0]
+
+/** ""Approved by Maya"", or just ""Approved"" when the owner's name is unknown. */
+export const approvedLabel = (ownerName: string | null) =>
+  ownerName ? `Approved by ${firstName(ownerName)}` : 'Approved'
+
+/** The dot's accessible name, e.g. ""v3 by Jordan Hale, adds Drums, approved"". */
+export function versionLabel(node: VersionNode, isRoot: boolean): string {
+  const parts = [`v${node.version} by ${who(node)}`]
+  if (node.skillsAdded?.length) parts.push(`adds ${node.skillsAdded.join(' and ')}`)
+  if (node.approved) parts.push('approved')
+  if (isRoot) parts.push('the original')
+  return parts.join(', ')
+}
+
+/** Why a version without an audio mix has no Play: what it carries instead. */
+export function noAudioNote(attachments: readonly Pick<AttachmentDto, 'kind'>[]): string {
+  const midi = attachments.some((a) => a.kind === 'midi')
+  const text = attachments.some((a) => a.kind === 'text')
+  if (midi && text) return 'MIDI and lyrics'
+  if (midi) return 'MIDI only'
+  if (text) return 'Lyrics only'
+  return 'No recording yet'
+}
+import type { ProjectDto } from '@exquisite-chorus/shared'
+import { describe, expect, it } from 'vitest'
+import { noAudioNote, projectTagList, projectTags, withNote } from './format.ts'
+
+const base: ProjectDto = {
+  id: 'p1',
+  ownerId: 'u1',
+  title: 'Song',
+  description: null,
+  bpm: 92,
+  musicalKey: 'G major',
+  genres: ['Rock'],
+  genreNote: null,
+  moods: ['Mellow'],
+  moodNote: null,
+  needs: ['Bass'],
+  needNotes: {},
+  status: 'open',
+  currentVersion: 1,
+  createdAt: '2026-1
+[... truncated, 9806 characters total]"
+"0abed75d-972f-42dd-a52d-bd4ae0db0c96:0","2026-12-07T04:00:23.583Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && grep -rn \""firstName\\|orList\\|Send mix\\|original\\b\\|'s original\\|You play this\\|Approve v\\|Approve \"" --include=*.tsx --include=*.ts . | grep -v \""\\.test\\.\"" ; wc -l */*.tsx */*.ts | sort -n | tail -30"", ""description"": ""Find name-cut usages and file sizes""}"
+"1320b54b-421d-405f-bcfe-b34d6c5b8172:0","2026-12-07T04:00:24.847Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","./feed/FeedPage.tsx:64:                {hit && <span> · You play this</span>}
+./projects/ContributePage.tsx:38:import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
+./projects/ContributePage.tsx:188:  const owner = project.ownerDisplayName ? firstName(project.ownerDisplayName) : null
+./projects/ContributePage.tsx:532:              {mix ? 'Send mix' : 'Send'} to {owner ?? 'the owner'}
+./projects/demoProject.ts:82:// The original needs what the project asks for; each later version needs
+./projects/format.ts:86:export const firstName = (name: string) => name.split(' ')[0]
+./projects/format.ts:90:  ownerName ? `Approved by ${firstName(ownerName)}` : 'Approved'
+./projects/format.ts:97:  if (isRoot) parts.push('the original')
+./projects/NewProjectPage.tsx:135:const orList = (skills: readonly string[]) => skills.join(' or ')
+./projects/NewProjectPage.tsx:419:          <strong>{published.title}</strong> is open to musicians who play {orList(published.needs)}.
+./projects/NewProjectPage.tsx:467:          It goes to musicians who play <strong>{orList(details.needs)}</strong>.
+./projects/treeLayout.ts:1:// Layout for the ""growing tree"": the original sits at the bottom on a ground
+./projects/VersionCard.tsx:76:        {isRoot ? '’s original' : ''}
+./projects/VersionCard.tsx:159:              {node.approved ? `Unapprove ${v}` : `Approve ${v}`}
+./projects/versionTree.ts:10:  /** The original (lowest version), or null when there are no versions. */
+./projects/versionTree.ts:62:/** The version the page opens on: the newest approved one, else the original. */
+./projects/versionTree.ts:72:/** From a version down to the original, e.g. [7, 3, 2, 1]. */
+./projects/versionTree.ts:99: * each once. The original's own parts are not itemised, so it lists none.
+./projects/VersionTree.tsx:6:import { approvedLabel, firstName, timeAgo, versionLabel, who } from './format.ts'
+./projects/VersionTree.tsx:138:                {tree.root!.contributorDisplayName ? `${firstName(who(tree.root!))}’s original` : 'The original'} ·{' '}
+   149 components/LevelSliders.test.tsx
+   156 midi/parseMidi.test.ts
+   156 projects/versionTree.test.ts
+   162 midi/parseMidi.ts
+   168 api/client.ts
+   170 projects/VersionCard.tsx
+   183 api/client.test.ts
+   184 components/Mixer.test.tsx
+   196 auth/SignUpPage.tsx
+   201 recordings/mixer.ts
+   220 components/Mixer.tsx
+   220 projects/VersionTree.test.tsx
+   222 feed/FeedPage.tsx
+   224 friends/FriendsPage.tsx
+   233 recordings/mixer.test.ts
+   235 friends/FriendsPage.test.tsx
+   270 feed/FeedPage.test.tsx
+   271 projects/VersionTree.tsx
+   272 auth/auth.test.tsx
+   356 recordings/upload.ts
+   393 recordings/upload.test.ts
+   435 projects/ProjectPage.tsx
+   439 my/MyProjectsPage.test.tsx
+   445 my/MyProjectsPage.tsx
+   544 projects/ContributePage.tsx
+   592 projects/NewProjectPage.tsx
+   965 projects/ContributePage.test.tsx
+  1020 projects/ProjectPage.test.tsx
+  1037 projects/NewProjectPage.test.tsx
+ 14736 total"
+"bdd88137-f4a2-45be-80ec-9abaa51dca80:0","2026-12-07T04:00:26.975Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat feed/FeedPage.tsx projects/VersionCard.tsx projects/NeedChips.tsx"", ""description"": ""Read FeedPage, VersionCard, NeedChips""}"
+"5ca65e63-909d-4337-a318-f852136456c9:0","2026-12-07T04:00:27.430Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// The signed-in home: open projects that need at least one of your skills,
+// most recently active first (the server's order), filtered by genre chips.
+import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import { GENRES, OTHER, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ApiError, listProjects } from '../api/client.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
+import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import { SkillIcon } from '../components/Icon.tsx'
+import { projectTags, timeAgo, withNote } from '../projects/format.ts'
+import './feedPage.css'
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'ready'; projects: ProjectDto[] }
+  | { status: 'error'; message: string }
+  | { status: 'expired' }
+
+function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonly Skill[] }) {
+  const titleId = `feed-${project.id}`
+  const tags = projectTags(project)
+  const owner = project.ownerDisplayName ?? 'Someone'
+  // Every skill that fits one of yours, so a Woodwinds need counts for a saxophonist.
+  const fits = matchingSkills(skills)
+  // The parts you play come first; each group keeps the project's own order.
+  const played = project.needs.filter((need) => fits.includes(need))
+  const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
+  const exquisite = project.exquisiteVersions?.at(-1)
+  return (
+    <article className=""card feed-card"" aria-labelledby={titleId}>
+      <div className=""feed-card-top"">
+        <h2 id={titleId}>
+          <Link to={`/projects/${encodeURIComponent(project.id)}`}>{project.title}</Link>
+        </h2>
+        <span className=""feed-card-side"">
+          {exquisite !== undefined && (
+            <Link className=""feed-exquisite"" to={`/projects/${encodeURIComponent(project.id)}?v=${exquisite}`}>
+              <ExquisiteBadge />
+              <span className=""visually-hidden""> v{exquisite}</span>
+            </Link>
+          )}
+          <span className=""data muted"">v{project.currentVersion}</span>
+        </span>
+      </div>
+      <p className=""muted"">
+        {owner} · {timeAgo(project.updatedAt)}
+      </p>
+      {tags && <p className=""data muted"">{tags}</p>}
+      <div className=""feed-needs"">
+        <span className=""label"" id={`${titleId}-needs`}>
+          Needs
+        </span>
+        <ul className=""chips"" aria-labelledby={`${titleId}-needs`}>
+          {needs.map((need) => {
+            const hit = played.includes(need)
+            return (
+              <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
+                {hit && <span aria-hidden=""true"">✓</span>}
+                <SkillIcon skill={need} />
+                {withNote(need, project.needNotes?.[need])}
+                {hit && <span> · You play this</span>}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+      {project.matchedVersions?.length ? (
+        <p className=""feed-versions"">
+          Needs you on{' '}
+          {project.matchedVersions.map((v, i) => (
+            <span key={v}>
+              {i > 0 && ' · '}
+              <Link to={`/projects/${encodeURIComponent(project.id)}?v=${v}`}>v{v}</Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </article>
+  )
+}
+
+export default function FeedPage() {
+  const { user } = useAuth()
+  const skills = user?.skills ?? []
+  // The skills as read aloud in the summary lines, e.g. ""Other Strings (cello)"".
+  const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
+  const [genre, setGenre] = useState<string | null>(null)
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const allChip = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    let active = true
+    listProjects({ matched: true, genre: genre ?? undefined }).then(
+      (projects) => active && setLoad({ status: 'ready', projects }),
+      (err: unknown) => {
+        if (!active) return
+        if (err instanceof ApiError && err.status === 401) setLoad({ status: 'expired' })
+        else setLoad({ status: 'error', message: errorMessage(err) })
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [genre, attempt])
+
+  // Each new request starts from the loading state, set where it is asked for.
+  function retry() {
+    setLoad({ status: 'loading' })
+    setAttempt((n) => n + 1)
+  }
+
+  function chooseGenre(next: string | null) {
+    if (next === genre) return
+    setLoad({ status: 'loading' })
+    setGenre(next)
+  }
+
+  return (
+    <main className=""feed-page"">
+      <div>
+        <h1>Projects that need you</h1>
+        <p className=""muted"">
+          Matched to what you play: <strong>{described.join(', ') || 'nothing yet'}</strong>.{' '}
+      
+[... truncated, 15220 characters total]"
+"40b08959-0d19-4388-878a-7e393e0e9128:0","2026-12-07T04:00:28.061Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat projects/ContributePage.tsx"", ""description"": ""Read ContributePage""}"
+"39aebd66-466f-4da5-88f7-d74435359f64:0","2026-12-07T04:00:28.382Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// ""Upload your mix"": a musician sends the whole song with their part added,
+// built on the version they chose on the project page, and any MIDI or text
+// files. A version that adds MIDI or Lyrics may carry only those files and no
+// mix (see mayOmitMix). The uploads follow Start a project (presign → S3 →
+// confirm, resumable), mix first, then each file; then the contribution is
+// created with them. A failed send retries without re-uploading anything
+// confirmed. On success the page turns into the ""sent"" confirmation.
+import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { MAX_UPLOAD_MB, MIX_REQUIRED, mayOmitMix } from '@exquisite-chorus/shared/recordings'
+import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { limitText, visibleText } from '@exquisite-chorus/shared/text'
+import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
+import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { ReauthForm } from '../auth/ReauthForm.tsx'
+import { useAuth } from '../auth/useAuth.ts'
+import AttachmentPicker from '../components/AttachmentPicker.tsx'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import LevelSliders from '../components/LevelSliders.tsx'
+import Mixer from '../components/Mixer.tsx'
+import SkillPicker from '../components/SkillPicker.tsx'
+import type { MixTrack } from '../recordings/mixer.ts'
+import type { Take } from '../recordings/recorder.ts'
+import {
+  checkAudioFile,
+  measureDuration,
+  publishLimitMessage,
+  SaveError,
+  saveTake,
+  SESSION_EXPIRED,
+  type PickedAttachment,
+  type SaveFrom,
+} from '../recordings/upload.ts'
+import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+import { uploadType } from '../recordings/uploadType.ts'
+import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
+import type { VersionNode } from './types.ts'
+import './contributePage.css'
+
+/** Mirrors the server's contribution note limit; the server still decides. */
+export const NOTE_MAX = 500
+export const NEED_FILE = 'Choose your mix file to send it.'
+export const NEED_SKILL = 'Pick what you added.'
+export const NEED_MIX = `${MIX_REQUIRED}.`
+
+
+interface Mix extends Take {
+  name: string
+}
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'ready'; project: ProjectDto; baseNode: VersionNode }
+  | { status: 'projectNotFound' }
+  | { status: 'versionNotFound'; project: ProjectDto }
+  | { status: 'error'; message: string }
+
+type Send =
+  | { phase: 'idle' }
+  | { phase: 'uploading'; percent: number }
+  | { phase: 'finalizing' }
+  /** A MIDI or text file; index counts from 0. */
+  | { phase: 'uploadingFile'; index: number; count: number; percent: number }
+  | { phase: 'sending' }
+  | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
+
+/** Whether sending again could succeed: not for a closed project or a missing base version. */
+function canRetry(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.kind !== 'http') return true
+  if (err.status === 404) return false
+  if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
+  return true
+}
+
+export default function ContributePage() {
+  const { id = '' } = useParams()
+  const [params] = useSearchParams()
+  const base = Number(params.get('base'))
+  const { user } = useAuth()
+  const mySkills = user?.skills ?? []
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [mix, setMix] = useState<Mix | null>(null)
+  const uploads = useAttachmentUploads()
+  const { files } = uploads
+  const [fileNotice, setFileNotice] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  // null until the project loads; then the needs the user plays.
+  const [parts, setParts] = useState<Skill[] | null>(null)
+  // The new version's needs start from the base version's minus what the
+  // parts fill. These are the contributor's own changes on top, kept when the
+  // parts change. Descriptions are null until edited, then the edited set.
+  const [addedNeeds, setAddedNeeds] = useState<Skill[]>([])
+  const [removedNeeds, setRemovedNeeds] = useState<Skill[]>([])
+  const [needNotes, setNeedNotes] = useState<SkillNotes | null>(null)
+  const [note, setNote] = useState('')
+  // How the mix was made; only the levels that were set.
+  const [levels, setLevels] = useState<ContributionLevels>({})
+  const [send, setSend] = useState<Send>({ phase: 'idle' })
+  const [sentVersion, setSentVersion] = useState<number | null>(null)
+  // A part picked only to hear in the mixer over the base version; never uploaded.
+  const [tryPart, setTryPart] = useStat
+[... truncated, 21009 characters total]"
+"05c6a8c0-ede8-43ef-b341-cdc401fd2d2f:0","2026-12-07T04:00:32.659Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && grep -rn \""Add your recordings\\|Your recordings\\|inProject\\|429\\|Retry\\b\"" --include=*.tsx --include=*.ts . | grep -v \""\\.test\\.\"" ; cat ../../shared/src/recordings.ts | head -120"", ""description"": ""Find recordings lists and retry/429 handling""}"
+"63d86fdc-f774-4e08-99c3-d9f07e268ad6:0","2026-12-07T04:00:33.226Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","./components/WakeBanner.tsx:52:            Retry
+./feed/FeedPage.tsx:166:              Retry
+./friends/FriendsPage.tsx:38:  const [retry, setRetry] = useState(0)
+./friends/FriendsPage.tsx:92:    setRetry((n) => n + 1)
+./my/MyProjectsPage.tsx:337:            return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
+./my/MyProjectsPage.tsx:365:        Your recordings
+./my/MyProjectsPage.tsx:394:          <ul className=""my-list"" aria-label=""Your recordings"">
+./my/MyProjectsPage.tsx:422:                    {rec.inProject ? (
+./projects/ContributePage.tsx:70:function canRetry(err: unknown): boolean {
+./projects/ContributePage.tsx:182:          Retry
+./projects/ContributePage.tsx:391:        message: expired ? SESSION_EXPIRED : errorMessage(err, 'Sending failed. Retry to finish.'),
+./projects/ContributePage.tsx:393:        retry: canRetry(err),
+./projects/ContributePage.tsx:521:            Retry
+./projects/NewProjectPage.tsx:399:        message: expired ? SESSION_EXPIRED : errorMessage(err, 'Publishing failed. Retry to finish.'),
+./projects/NewProjectPage.tsx:489:              {publish.phase === 'error' ? 'Retry' : 'Publish project'}
+./projects/ProjectPage.tsx:155:          Retry
+./projects/ProjectPage.tsx:397:                <legend>Add your recordings</legend>
+./recordings/upload.ts:287:    throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
+// Recording request and response shapes for /api/recordings/*, the upload
+// size limits both sides enforce, and the rule for when a version may go
+// without an audio mix. A LEAF with only erasable syntax, like vocabulary.ts:
+// it imports types only.
+import type { FileKind } from './fileSniff.js'
+
+/**
+ * What a recording holds. Audio is a mix; MIDI and text files are attached
+ * to a version beside its mix. Stored recordings with no kind are audio.
+ */
+export type RecordingKind = FileKind
+
+export type AttachmentKind = Exclude<RecordingKind, 'audio'>
+
+export const RECORDING_KINDS: readonly RecordingKind[] = ['audio', 'midi', 'text']
+
+/** The largest audio file anyone can upload, in megabytes (MiB). */
+export const MAX_UPLOAD_MB = 100
+
+/**
+ * The same limit in bytes. The server signs it into the S3 upload policy and
+ * re-checks it on confirm; the client checks it before uploading.
+ */
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+
+/**
+ * An uploaded recording no version uses is deleted this many hours after it
+ * was uploaded (or after a failed publish let it go). The server's sweep uses
+ * it, and ""Your recordings"" tells people about it.
+ */
+export const UNUSED_RECORDING_HOURS = 48
+
+/** The largest file of each kind, in bytes and as people read it. */
+export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
+  audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
+  midi: { bytes: 1024 * 1024, label: '1 MB' },
+  text: { bytes: 100 * 1024, label: '100 KB' },
+}
+
+/** The content type the server stores for each attachment kind, whatever the browser claimed. */
+export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> = {
+  midi: 'audio/midi',
+  text: 'text/plain; charset=utf-8',
+}
+
+/** The added part that lets a version carry files of this kind instead of a mix. */
+const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+
+/** 400 when a version has no mix and the rule below doesn't excuse it. */
+export const MIX_REQUIRED =
+  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'
+
+/**
+ * Whether a version may go without an audio mix: only when it carries at
+ * least one attachment and every attachment's kind matches a part it adds
+ * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers
+ * can pass unvalidated input.
+ */
+export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
+  return (
+    attachmentKinds.length > 0 &&
+    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))
+  )
+}
+
+/** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
+export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
+
+/** A recording as the API returns it. Never carries S3 object keys. */
+export interface RecordingDto {
+  id: string
+  ownerId: string
+  kind: RecordingKind
+  /** Present in list responses. */
+  ownerDisplayName?: string
+  /** The uploaded file's name; present only on the caller's own recordings. */
+  name?: string
+  status: RecordingStatus
+  /** MIME type as recorded, e.g. `audio/webm;codecs=opus`. */
+  contentType: string
+  /** Bytes; known once the upload is confirmed. */
+  size: number | null
+  durationMs: number | null
+  /** True while a project version uses it; such a recording can't be deleted. */
+  inProject: boolean
+  /**
+   * ISO
+[... truncated, 6054 characters total]"
+"159fb7a8-7dcd-49c7-885b-8605864ac3b9:0","2026-12-07T04:00:35.046Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat projects/ProjectPage.tsx"", ""description"": ""Read ProjectPage""}"
+"9174c92a-457b-4dd0-8326-71401c494f9b:0","2026-12-07T04:00:35.358Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// A project: its header, tags and needs, and the version tree. The data comes
+// through a ProjectSource, so the same page serves the real API and the demo.
+import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { isExquisite } from '@exquisite-chorus/shared/exquisite'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { isMissingProject } from '../api/client.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
+import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import EditProjectForm from './EditProjectForm.tsx'
+import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import { saveFromUrl } from '../recordings/download.ts'
+import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { filledNotes, projectTagList, versionTrack } from './format.ts'
+import NeedChips from './NeedChips.tsx'
+import ProjectStatusButton from './ProjectStatusButton.tsx'
+import { layoutTree } from './treeLayout.ts'
+import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
+import VersionCard, { type PlayState } from './VersionCard.tsx'
+import VersionTree from './VersionTree.tsx'
+import ShareProjectLink from './ShareProjectLink.tsx'
+import { allNeeds, buildTree, defaultVersion, lineage, versionElements } from './versionTree.ts'
+import './projectPage.css'
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'notFound' }
+  | { status: 'ready'; data: ProjectData; defaultV: number | null }
+
+const WIDE = '(min-width: 900px)'
+
+function useWide(): boolean {
+  const query = () => globalThis.matchMedia?.(WIDE).matches ?? true
+  const [wide, setWide] = useState(query)
+  useEffect(() => {
+    const mq = globalThis.matchMedia?.(WIDE)
+    if (!mq) return
+    const onChange = () => setWide(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return wide
+}
+
+
+/** The viewer's own ready recordings, for the mixer. */
+type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** A recording's name, or its date when it has none. */
+function recordingLabel(rec: RecordingDto): string {
+  if (rec.name) return rec.name
+  const date = new Date(rec.createdAt)
+  return `Recording from ${Number.isNaN(date.getTime()) ? rec.createdAt : dateFormat.format(date)}`
+}
+
+export default function ProjectPage({ source }: { source: ProjectSource }) {
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState<Set<number>>(new Set())
+  const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
+  const [announce, setAnnounce] = useState('')
+  const [playState, setPlayState] = useState<PlayState>('idle')
+  const [downloading, setDownloading] = useState(false)
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const playCtl = useRef<AbortController | null>(null)
+  const mixerRef = useRef<MixerHandle>(null)
+  const canMixMine = !!source.myRecordings && source.viewerId !== null
+  const [mine, setMine] = useState<Mine | null>(() => (canMixMine ? { status: 'loading' } : null))
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const wide = useWide()
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  // Set when the edit form closes, so focus goes back to Edit project.
+  const refocusEdit = useRef(false)
+
+  useEffect(() => {
+    const ctl = new AbortController()
+    source.load(ctl.signal).then(
+      (data) => {
+        if (ctl.signal.aborted) return
+        // The default is chosen once, so later approvals never move the reader.
+        setLoad({ status: 'ready', data, defaultV: defaultVersion(buildTree(data.versions)) })
+      },
+      (err: unknown) => {
+        if (ctl.signal.aborted || isAbort(err)) return
+        if (isMissingProject(err)) setLoad({ status: 'notFound' })
+        else setLoad({ status: 'error', message: errorMessage(err) })
+      },
+    )
+    return () => ctl.abort()
+  }, [source, attempt])
+
+  useEffect(() => {
+    if (!canMixMine) return
+    let live = true
+    source.myRecordings!().then(
+      (list) => live && setMine({ status: 'ready', list: list.filter((r) => r.status === 'ready') }),
+      () => live && setMine({ status: 'error' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [source, canMixMine])
+
+  const stopPlayback = useCallback(() => {
+    playCtl.current?.abort()
+    playCtl.current = null
+    audioRef.current?.pause()
+    setPlayState('idle')
+  }, [])
+
+  useEffect(() => stopPlayback, [stopPlayback])
+
+  useEffe
+[... truncated, 16703 characters total]"
+"c64a8b65-4b25-41e6-b776-be4dac4b2547:0","2026-12-07T04:00:36.196Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat my/MyProjectsPage.tsx"", ""description"": ""Read MyProjectsPage""}"
+"74a5e7c9-2105-4caf-b23a-ac9d9dff21da:0","2026-12-07T04:00:36.564Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// My projects: your own projects (closed ones too) with Close and Reopen, the
+// versions you added to other people's projects with whether the owner
+// approved them, and your recordings with Play and Delete. Each section loads,
+// fails and retries on its own.
+import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
+import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ApiError,
+  deleteRecording,
+  getPlaybackUrl,
+  listMyContributions,
+  listMyProjects,
+  listRecordings,
+  updateProject,
+} from '../api/client.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
+import { SkillIcon } from '../components/Icon.tsx'
+import { formatDuration, projectTags } from '../projects/format.ts'
+import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
+import { isUnlockClip, playTrack } from '../recordings/playback.ts'
+import './myProjectsPage.css'
+
+type ListState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; items: T[] }
+
+/** One section's list: loaded on mount, and again on reload(). */
+function useList<T>(load: () => Promise<T[]>): [ListState<T>, Dispatch<SetStateAction<ListState<T>>>, () => void] {
+  const [list, setList] = useState<ListState<T>>({ status: 'loading' })
+  const mounted = useRef(true)
+
+  const fetchList = useCallback(() => {
+    load().then(
+      (items) => mounted.current && setList({ status: 'ready', items }),
+      (err: unknown) => mounted.current && setList({ status: 'error', message: errorMessage(err) }),
+    )
+  }, [load])
+
+  useEffect(() => {
+    mounted.current = true
+    fetchList()
+    return () => {
+      mounted.current = false
+    }
+  }, [fetchList])
+
+  const reload = useCallback(() => {
+    setList({ status: 'loading' })
+    fetchList()
+  }, [fetchList])
+
+  return [list, setList, reload]
+}
+
+const loadRecordings = () => listRecordings({ mine: true })
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function formatDate(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date)
+}
+
+/**
+ * When an unused recording may be deleted. The sweep runs only after uploads,
+ * so a time already past means ""any time now"", not ""already gone"".
+ */
+function DeleteAfter({ iso, now }: { iso: string; now: number }) {
+  if (Date.parse(iso) <= now) return <span className=""hint"">May be deleted soon unless you use it</span>
+  return (
+    <span className=""hint"">
+      Deleted after <time dateTime={iso}>{formatDate(iso)}</time> unless you use it
+    </span>
+  )
+}
+
+/** A copy of the set without the id. */
+function without(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set)
+  next.delete(id)
+  return next
+}
+
+/** Per-row play button text and aria-label prefix, by that row's playback phase. */
+const PLAY_BUTTON = {
+  idle: { text: 'Play', aria: 'Play' },
+  loading: { text: 'Loading…', aria: 'Loading' },
+  playing: { text: 'Stop', aria: 'Stop' },
+} as const
+
+const fetchPlaybackUrl = (id: string) => getPlaybackUrl(id).then((playback) => playback.url)
+
+/** A section's loading, error (with Try again), empty, or listed state. */
+function SectionBody<T>({
+  list,
+  reload,
+  loading,
+  empty,
+  children,
+}: {
+  list: ListState<T>
+  reload: () => void
+  loading: string
+  empty: ReactNode
+  children: (items: T[]) => ReactNode
+}) {
+  if (list.status === 'loading') return <p role=""status"">{loading}</p>
+  if (list.status === 'error') {
+    return (
+      <div>
+        <p className=""form-error"" role=""alert"">
+          {list.message}
+        </p>
+        <button type=""button"" className=""btn"" onClick={reload}>
+          Try again
+        </button>
+      </div>
+    )
+  }
+  if (list.items.length === 0) return <p className=""muted"">{empty}</p>
+  return children(list.items)
+}
+
+export default function MyProjectsPage() {
+  const [projects, setProjects, reloadProjects] = useList<ProjectDto>(listMyProjects)
+  const [versions, , reloadVersions] = useList<MyContributionDto>(listMyContributions)
+  const [recordings, setRecordings, reloadRecordings] = useList<RecordingDto>(loadRecordings)
+
+  function replaceProject(saved: ProjectDto) {
+    setProjects((cur) =>
+      cur.status !== 'ready' ? cur : { ...cur, items: cur.items.map((p) => (p.id === saved.id ? saved : p)) },
+    )
+  }
+
+  return (
+    <main className=""my-page"">
+      <h1>My projects</h1>
+
+      <section className=""panel"" aria-labelledby=""my-projects-heading"">
+        <h2 id=""my-projects-heading"">Your projects</h2>
+        <SectionBody
+          list={projects}
+          reload={reloadProjects}
+          loading=""Loading your projects…""
+          empty={
+            <>
+              You haven't started a project yet. <Link to=""/projects/new"">Start a project</Link
+[... truncated, 16306 characters total]"
+"e8b5e1f5-52b7-4f79-857b-28e7fe4c1d64:0","2026-12-07T04:00:39.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat projects/VersionTree.tsx && cat projects/projectPage.css | grep -n \""tree\\|scroll\\|overflow\"" "", ""description"": ""Read VersionTree and related CSS""}"
+"385ea625-b2ce-4755-9ed7-ed4c171ec7ad:0","2026-12-07T04:00:40.130Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// The ""growing tree"": every version is a dot above the one it was built on,
+// branches thicken with what is built on them, and the open version's card
+// floats beside the tree (wide screens) or sits under it (narrow ones).
+// Keyboard: the tree is one tab stop; arrows move between dots.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { approvedLabel, firstName, timeAgo, versionLabel, who } from './format.ts'
+import type { TreeLayout } from './treeLayout.ts'
+import type { VersionNode } from './types.ts'
+import type { VersionTree as Tree } from './versionTree.ts'
+
+const CARD_W = 300
+const CARD_GAP = 70
+
+export interface VersionTreeProps {
+  tree: Tree
+  layout: TreeLayout
+  open: number
+  lineage: number[]
+  ownerName: string | null
+  onSelect: (version: number) => void
+  /** The open version's card. */
+  card: ReactElement
+  /** Float the card beside the tree (true) or put it under (false). */
+  wide: boolean
+}
+
+function dotSize(node: VersionNode, isRoot: boolean) {
+  return isRoot ? 22 : node.approved ? 19 : 15
+}
+
+export default function VersionTree({ tree, layout, open, lineage, ownerName, onSelect, card, wide }: VersionTreeProps) {
+  const [focusV, setFocusV] = useState(open)
+  const [focusFor, setFocusFor] = useState(open)
+  const [pop, setPop] = useState<number | null>(null)
+  const [listView, setListView] = useState(false)
+  const [cardH, setCardH] = useState(0)
+  const lastPointer = useRef<string>('mouse')
+  const dots = useRef(new Map<number, HTMLButtonElement>())
+  const cardBox = useRef<HTMLDivElement>(null)
+  const below = useRef<HTMLDivElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const rootV = tree.root!.version
+  const onLineage = useMemo(() => new Set(lineage), [lineage])
+
+  // A newly opened version becomes the tab stop.
+  if (focusFor !== open) {
+    setFocusFor(open)
+    setFocusV(open)
+  }
+
+  // Bring the open dot into view, and after a selection on narrow screens the
+  // card too. The first run only scrolls the tree pane, so the page itself
+  // stays at the top on load.
+  const shownOpen = useRef<number | null>(null)
+  useEffect(() => {
+    if (shownOpen.current === null) {
+      const p = layout.pos.get(open)
+      const paneEl = pane.current
+      if (p && paneEl) {
+        paneEl.scrollLeft = p.x - paneEl.clientWidth / 2
+        paneEl.scrollTop = p.y - paneEl.clientHeight / 2
+      }
+    } else if (shownOpen.current !== open) {
+      dots.current.get(open)?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+      if (!wide) below.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+    shownOpen.current = open
+  }, [open, wide, layout])
+
+  // The floating card's height decides where it sits next to its dot.
+  useLayoutEffect(() => {
+    const box = cardBox.current
+    if (!wide || !box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setCardH(box.offsetHeight))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [wide, listView])
+
+  const openPos = layout.pos.get(open)!
+  const stageW = layout.width + (wide ? CARD_W + CARD_GAP : 0)
+  const stageH = Math.max(layout.height, wide ? cardH + 40 : 0)
+  const cardX = layout.width + CARD_GAP - 30
+  const cardY = Math.max(20, Math.min(stageH - cardH - 20, openPos.y - cardH / 2))
+  const leaderY = Math.max(cardY + 24, Math.min(cardY + cardH - 24, openPos.y))
+
+  function move(from: number, key: string): number | null {
+    if (key === 'ArrowDown') return tree.parentOf(from)
+    if (key === 'ArrowUp') {
+      const kids = tree.children(from).map((k) => k.version)
+      kids.sort((a, b) => layout.pos.get(a)!.x - layout.pos.get(b)!.x)
+      return kids.length ? kids[Math.floor((kids.length - 1) / 2)] : null
+    }
+    if (key === 'Home') return rootV
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const row = layout.rows.find((r) => r.includes(from))!
+      const i = row.indexOf(from) + (key === 'ArrowLeft' ? -1 : 1)
+      return row[i] ?? null
+    }
+    return null
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, version: number) {
+    if (e.key === 'Escape') {
+      setPop(null)
+      return
+    }
+    const next = move(version, e.key)
+    if (e.key.startsWith('Arrow') || e.key === 'Home') e.preventDefault()
+    if (next === null) return
+    setFocusV(next)
+    dots.current.get(next)?.focus()
+  }
+
+  const popNode = pop !== null ? tree.get(pop) : undefined
+  const popPos = pop !== null ? layout.pos.get(pop) : undefined
+  const popLeft = popPos && popPos.x + 250 > stageW
+
+  return (
+    <section className=""version-tree"" aria-label=""Versions"">
+      <div className=""vt-head"">
+        <h2>Versions</h2>
+        <p className=""vt-legend"">
+          <span className=""key approved"" /> approved <span className=""key lin"" /> path to the open version
+        </p>
+        <button type=""button"" className=""btn small"" aria-pressed={listView} onClick={() => setListView((on) => 
+[... truncated, 11230 characters total]"
+"dac110fc-933b-47f3-8678-85e24adaca00:0","2026-12-07T04:00:43.337Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && cat auth/AuthProvider.tsx components/Layout.tsx components/Icon.tsx api/client.ts"", ""description"": ""Read auth provider, layout, icon, api client""}"
+"ad63b9ec-2503-4d40-ab4a-456066396d30:0","2026-12-07T04:00:43.557Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Holds the signed-in user. The server session cookie (KTD3) is the source of
+// truth: on mount this asks /api/auth/me, and a 401 there just means signed out.
+import type { PublicUser, SignInRequest, SignUpRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import * as api from '../api/client.ts'
+import { AuthContext, type AuthState } from './useAuth.ts'
+
+export default function AuthProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<{ status: AuthState['status']; user: PublicUser | null }>({
+    status: 'loading',
+    user: null,
+  })
+
+  useEffect(() => {
+    let current = true
+    api.getMe().then(
+      (user) => current && setState({ status: 'signedIn', user }),
+      // 401 is the normal signed-out answer. Any other failure also leaves the
+      // visitor signed out; the sign-in form then surfaces real server errors.
+      () => current && setState({ status: 'signedOut', user: null }),
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+
+  const signIn = useCallback(async (input: SignInRequest) => {
+    const user = await api.signIn(input)
+    setState({ status: 'signedIn', user })
+  }, [])
+
+  const signUp = useCallback(async (input: SignUpRequest) => {
+    const user = await api.signUp(input)
+    setState({ status: 'signedIn', user })
+  }, [])
+
+  const signOut = useCallback(async () => {
+    await api.signOut()
+    setState({ status: 'signedOut', user: null })
+  }, [])
+
+  const updateSkills = useCallback(async (skills: Skill[], skillNotes: SkillNotes) => {
+    const user = await api.updateSkills(skills, skillNotes)
+    setState({ status: 'signedIn', user })
+  }, [])
+
+  const value = useMemo<AuthState>(
+    () => ({ ...state, signIn, signUp, signOut, updateSkills }),
+    [state, signIn, signUp, signOut, updateSkills],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+import { useState, type MouseEvent } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { errorMessage } from '../auth/errorMessage.ts'
+import { useAuth } from '../auth/useAuth.ts'
+import CreditsFooter from './CreditsFooter.tsx'
+
+const MAIN_ID = 'main-content'
+
+/**
+ * Moves focus past the header to the page's <main>. Each page renders its own
+ * <main>, so the link gives it the id and tabIndex it needs when used.
+ */
+function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  const main = document.querySelector('main')
+  if (!main) return
+  main.id = MAIN_ID
+  main.tabIndex = -1
+  main.focus()
+}
+
+/** The signed-in shell: header with the main navigation, the user's name (to edit skills), and Sign out. */
+export default function Layout() {
+  const { user, signOut } = useAuth()
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSignOut() {
+    setError(null)
+    try {
+      await signOut()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <>
+      <a className=""skip-link"" href={`#${MAIN_ID}`} onClick={skipToContent}>
+        Skip to content
+      </a>
+      <header className=""app-header"">
+        <div className=""app-header-inner"">
+          <span className=""app-name"">
+            <span className=""logo-dot"" aria-hidden=""true"" />
+            Exquisite Chorus
+          </span>
+          <nav className=""app-nav"" aria-label=""Main"">
+            <NavLink to=""/"" end>
+              Feed
+            </NavLink>
+            <NavLink to=""/projects/new"">Start a project</NavLink>
+            <NavLink to=""/my"">My projects</NavLink>
+            <NavLink to=""/friends"">Friends</NavLink>
+          </nav>
+          <div className=""app-user"">
+            <NavLink to=""/skills"" className=""user-name"">
+              {user?.displayName}
+              <span className=""visually-hidden""> (your skills)</span>
+            </NavLink>
+            <button type=""button"" onClick={handleSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+        {error && (
+          <p className=""form-error app-header-error"" role=""alert"">
+            {error}
+          </p>
+        )}
+      </header>
+      <Outlet />
+      <CreditsFooter />
+    </>
+  )
+}
+// Noun Project icons (credited in CreditsFooter), drawn in the surrounding text
+// color through a CSS mask. Icons always sit beside visible text, so they are
+// hidden from assistive technology.
+import type { Skill } from '@exquisite-chorus/shared'
+import type { CSSProperties } from 'react'
+import accordion from '../assets/icons/accordion.png'
+import bagpipes from '../assets/icons/bagpipes.png'
+import banjo from '../assets/icons/banjo.png'
+import bass from '../assets/icons/bass.png'
+import brass from '../assets/icons/brass.png'
+import check from '../assets/icons/check.png'
+import choir from '../assets/icons/choir.png'
+import clarinet from '../assets/icons/clarinet.png'
+import drums from '../assets/icons/drums.png'
+import electric
+[... truncated, 16449 characters total]"
+"11ff4abc-4134-46ab-9496-c234a293450f:0","2026-12-07T04:00:48.732Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client\"" && ls -l src/assets/icons/*.png | awk '{s+=$5; print $5, $9} END {print \""total\"", s}' && cat vite.config.ts src/auth/RequireAuth.tsx && sed -n 1,200p src/App.tsx"", ""description"": ""Check icon sizes, vite config, routing""}"
+"e54ef5c7-946b-42e6-9a90-cd4f269f7b84:0","2026-12-07T04:00:49.104Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","3869 src/assets/icons/accordion.png
+4633 src/assets/icons/bagpipes.png
+4976 src/assets/icons/banjo.png
+2420 src/assets/icons/bass.png
+3311 src/assets/icons/brass.png
+1654 src/assets/icons/check.png
+6914 src/assets/icons/choir.png
+2857 src/assets/icons/clarinet.png
+4749 src/assets/icons/drums.png
+4599 src/assets/icons/electric-guitar.png
+3866 src/assets/icons/flute.png
+5077 src/assets/icons/french-horn.png
+3430 src/assets/icons/guitar.png
+3979 src/assets/icons/harmonica.png
+5577 src/assets/icons/harp.png
+2871 src/assets/icons/keys.png
+6843 src/assets/icons/laurel-wreath.png
+6099 src/assets/icons/lyrics.png
+3946 src/assets/icons/mandolin.png
+5974 src/assets/icons/maracas.png
+6009 src/assets/icons/midi.png
+2748 src/assets/icons/mixing.png
+3061 src/assets/icons/organ.png
+5599 src/assets/icons/other-guitar.png
+4432 src/assets/icons/other-instrument.png
+2381 src/assets/icons/other-keys.png
+8288 src/assets/icons/other-percussion.png
+3626 src/assets/icons/other-studio.png
+6214 src/assets/icons/other-voice.png
+2967 src/assets/icons/other-woodwinds.png
+506 src/assets/icons/pause.png
+5164 src/assets/icons/percussion.png
+1766 src/assets/icons/play.png
+4187 src/assets/icons/production.png
+3064 src/assets/icons/recorder.png
+4641 src/assets/icons/samples.png
+4651 src/assets/icons/saxophone.png
+4091 src/assets/icons/strings.png
+4987 src/assets/icons/synth.png
+6215 src/assets/icons/tambourine.png
+7794 src/assets/icons/turntables.png
+3198 src/assets/icons/vocals.png
+3293 src/assets/icons/woodwinds.png
+3756 src/assets/icons/xylophone.png
+total 190282
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    // Proxy the API so the browser stays same-origin in dev, as in production.
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
+})
+import type { ReactNode } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useAuth, type FromState } from './useAuth.ts'
+
+/** Renders children for a signed-in user; otherwise sends them to sign in. */
+export default function RequireAuth({ children }: { children: ReactNode }) {
+  const { status } = useAuth()
+  const location = useLocation()
+
+  if (status === 'loading') return <p role=""status"">Loading…</p>
+  if (status === 'signedOut') {
+    const state: FromState = {
+      from: { pathname: location.pathname, search: location.search, hash: location.hash },
+    }
+    return <Navigate to=""/signin"" replace state={state} />
+  }
+  return <>{children}</>
+}
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import AuthProvider from './auth/AuthProvider.tsx'
+import RequireAuth from './auth/RequireAuth.tsx'
+import SignInPage from './auth/SignInPage.tsx'
+import SignUpPage from './auth/SignUpPage.tsx'
+import { useAuth } from './auth/useAuth.ts'
+import CreditsFooter from './components/CreditsFooter.tsx'
+import Layout from './components/Layout.tsx'
+import WakeBanner from './components/WakeBanner.tsx'
+import FeedPage from './feed/FeedPage.tsx'
+import FriendsPage from './friends/FriendsPage.tsx'
+import MyProjectsPage from './my/MyProjectsPage.tsx'
+import ContributePage from './projects/ContributePage.tsx'
+import NewProjectPage from './projects/NewProjectPage.tsx'
+import { ApiProjectRoute, DemoProjectRoute } from './projects/projectRoutes.tsx'
+import SkillsPage from './skills/SkillsPage.tsx'
+import WelcomePage from './welcome/WelcomePage.tsx'
+
+/**
+ * The signed-in shell. A signed-out visitor at home sees Welcome instead; any
+ * other page sends them to sign in and back.
+ */
+function SignedInShell() {
+  const { status } = useAuth()
+  const { pathname } = useLocation()
+  if (status === 'signedOut' && pathname === '/') {
+    return (
+      <>
+        <WelcomePage />
+        <CreditsFooter />
+      </>
+    )
+  }
+  return (
+    <RequireAuth>
+      <Layout />
+    </RequireAuth>
+  )
+}
+
+/** The app's routes. The router comes from main.tsx (or the test harness). */
+export default function App() {
+  return (
+    <Routes>
+      {/* The demo uses made-up data, so it needs neither the server nor a sign-in. */}
+      <Route path=""/demo/project"" element={<DemoProjectRoute />} />
+      <Route
+        path=""*""
+        element={
+          // Nothing else talks to the API until the server is awake.
+          <WakeBanner>
+            <AuthProvider>
+              <Routes>
+                {/* Signed-out pages credit the icons too; Layout does it for the rest. */}
+                <Route
+                  element={
+                    <>
+                      <Outlet />
+                      <CreditsFooter />
+                    </>
+                  }
+                >
+                  <Route path=""/signin"" element={<SignInPage />} />
+                  <Route path=""/signup"" element={<SignUpPage />} />
+                </Route>
+                <Route element={<SignedInShell />}>
+                  <Route index element={<FeedPage />} />
+
+[... truncated, 5749 characters total]"
+"795e0d8a-f926-46b6-b378-c8739192afe9:0","2026-12-07T04:01:04.248Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && cat server/src/auth/routes.ts && grep -n \""auth/me\"" -r docs/api.md server/test client/src | head -40 && grep -n '\""react-router' client/package.json"", ""description"": ""Read auth routes and /me usages""}"
+"a1bb47c1-0d99-48e8-be6e-2734828445a4:0","2026-12-07T04:01:04.549Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// /api/auth: sign up, sign in, sign out, and the current user.
+import type { PublicUser, SignInRequest, SignUpRequest, Skill } from '@exquisite-chorus/shared'
+import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
+import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import bcrypt from 'bcryptjs'
+import { Router, type Request, type Response } from 'express'
+import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit'
+import type { Config } from '../config.js'
+import { field, HttpError, isRecord, respond } from '../http.js'
+import { keptNotes, parseSkillNotes } from '../notes.js'
+import { requireAuth } from './guards.js'
+import { sessionCookieOptions, SESSION_COOKIE } from './session.js'
+import { DISPLAY_NAME_MAX, toPublicUser, User } from './user.model.js'
+
+export const DEFAULT_BCRYPT_ROUNDS = 12
+export const INVALID_CREDENTIALS = 'Invalid email or password'
+
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
+const EMAIL_MAX = 254
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const RATE_WINDOW_MS = 15 * 60 * 1000
+const RATE_LIMIT = 10
+
+export interface AuthRouterOptions {
+  /** bcrypt cost factor; tests lower it for speed. */
+  bcryptRounds?: number
+}
+
+function normalizeEmail(raw: unknown): string | undefined {
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : undefined
+}
+
+function parseSkills(raw: unknown): Skill[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw)) throw new HttpError(400, 'Skills must be a list from the skill picker')
+  const known = SKILLS as readonly string[]
+  const skills = new Set<string>()
+  for (const item of raw) {
+    if (typeof item !== 'string' || !known.includes(item)) {
+      throw new HttpError(400, 'Skills must be chosen from the list of instruments and studio skills')
+    }
+    skills.add(item)
+  }
+  return [...skills] as Skill[]
+}
+
+function parseSignUp(body: unknown): SignUpRequest {
+  const email = normalizeEmail(field(body, 'email'))
+  const password = field(body, 'password')
+  const rawName = field(body, 'displayName')
+  const displayName = typeof rawName === 'string' ? visibleText(rawName) : ''
+  const skills = parseSkills(field(body, 'skills'))
+  const skillNotes = parseSkillNotes(field(body, 'skillNotes'), skills ?? [], 'skillNotes')
+
+  if (!email || email.length > EMAIL_MAX || !EMAIL_SHAPE.test(email)) {
+    throw new HttpError(400, 'Enter a valid email address')
+  }
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    throw new HttpError(400, `Password must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`)
+  }
+  if (!displayName || !fitsChars(displayName, DISPLAY_NAME_MAX)) {
+    throw new HttpError(400, `Display name must be 1 to ${DISPLAY_NAME_MAX} characters`)
+  }
+  return {
+    email,
+    password,
+    displayName,
+    ...(skills === undefined ? {} : { skills }),
+    ...(skillNotes === undefined ? {} : { skillNotes }),
+  }
+}
+
+function parseSignIn(body: unknown): SignInRequest {
+  const email = normalizeEmail(field(body, 'email'))
+  const password = field(body, 'password')
+  if (!email || typeof password !== 'string' || password.length === 0) {
+    throw new HttpError(400, 'Email and password are required')
+  }
+  return { email, password }
+}
+
+/** Promisifies a session method that takes a single error-first callback. */
+function viaCallback(fn: (callback: (err: unknown) => void) => unknown): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    fn((err: unknown) => (err ? reject(err) : resolve()))
+  })
+}
+
+/** Starts a fresh session (new ID, defeating fixation) for the given user. */
+async function signIn(req: Request, userId: string): Promise<void> {
+  await viaCallback((cb) => req.session.regenerate(cb))
+  req.session.userId = userId
+  await viaCallback((cb) => req.session.save(cb))
+}
+
+function limiterOptions(): Partial<Options> {
+  return {
+    windowMs: RATE_WINDOW_MS,
+    limit: RATE_LIMIT,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req: Request, res: Response) => {
+      respond(res, 429, 'Too many attempts. Try again in a few minutes.')
+    },
+  }
+}
+
+export function authRouter(config: Config, options: AuthRouterOptions = {}): Router {
+  const rounds = options.bcryptRounds ?? DEFAULT_BCRYPT_ROUNDS
+  const cookieOptions = sessionCookieOptions(config)
+  // Compared against when the email is unknown, so both failure paths do the
+  // same bcrypt work and take about the same time.
+  let dummyHash: Promise<string> | undefined
+  const timingHash = () => (dummyHash ??= bcrypt.hash('timing-equalizer', rounds))
+
+  // Limiters live per router, so every app (and every test) has its own store.
+  const loginLimiter = rateLimit({
+    ...limiterOptions(),
+    keyGenerator: (req) =>
+      `${ipKeyGenerator(req.ip ?? '')}|${normalizeEmail(field(req.body, 'email')) ?? ''}`,
+  })
+  const signupLimiter = rateLimit(limiterOptions())
+
+  const router = Router()
+
+  router.post('/auth/signup', sig
+[... truncated, 12111 characters total]"
+"7a74dd81-274b-4d3c-b25c-553aaf4e30b0:0","2026-12-07T04:01:10.868Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && cat server/src/auth/guards.ts && sed -n 1,60p docs/api.md && sed -n 215,230p server/test/auth.test.ts && sed -n 270,285p server/test/auth.test.ts && cat client/src/test/fakeApi.ts | head -60"", ""description"": ""Read guards, api docs, related tests, fakeApi""}"
+"8c3783c9-a51a-4c6b-867a-aef7ac60089a:0","2026-12-07T04:01:11.247Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Request guards: the signed-in user check for data routes, and the CSRF
+// checks for state-changing API requests (KTD4).
+import type { RequestHandler } from 'express'
+import { HttpError, respond } from '../http.js'
+import { User, type UserDocument } from './user.model.js'
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      /** Set by requireAuth. */
+      user?: UserDocument
+    }
+  }
+}
+
+export const NOT_SIGNED_IN = 'Not signed in'
+
+/** Loads the session's user onto req.user, or answers 401. */
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  const userId = req.session?.userId
+  const user = userId ? await User.findById(userId).select('-passwordHash') : null
+  if (!user) throw new HttpError(401, NOT_SIGNED_IN)
+  req.user = user
+  next()
+}
+
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+/**
+ * Rejects state-changing requests whose Origin header names another site.
+ * A missing Origin is allowed: browsers send it on cross-origin POSTs, so
+ * its absence means a same-origin or non-browser client.
+ */
+export function originCheck(appOrigins: string[]): RequestHandler {
+  const allowed = new Set(appOrigins)
+  return (req, res, next) => {
+    const origin = req.get('Origin')
+    if (STATE_CHANGING.has(req.method) && origin !== undefined && !allowed.has(origin)) {
+      respond(res, 403, 'Request origin not allowed')
+      return
+    }
+    next()
+  }
+}
+
+function hasBody(req: Parameters<RequestHandler>[0]): boolean {
+  const length = req.get('Content-Length')
+  return req.get('Transfer-Encoding') !== undefined || (length !== undefined && length !== '0')
+}
+
+/**
+ * State-changing requests that carry a body must send JSON. HTML forms can
+ * only send urlencoded, multipart or text/plain cross-site without a
+ * preflight, so this closes that path. Bodiless requests (logout) pass.
+ */
+export const requireJsonBody: RequestHandler = (req, res, next) => {
+  if (STATE_CHANGING.has(req.method) && hasBody(req) && !req.is('application/json')) {
+    respond(res, 415, 'Request body must be application/json')
+    return
+  }
+  next()
+}
+# Exquisite Chorus API integration guide
+
+This is the server contract for the project, feed and contribution screens. All paths are relative to the same-origin application. The frontend's `client/src/api/client.ts` already provides a generic `request<T>(method, path, body?)` helper and recording/auth helpers. The request and response types live in `shared/src/` and can be imported from `@exquisite-chorus/shared`.
+
+## Common conventions
+
+- Use JSON for API request bodies and the `ec.sid` session cookie (the browser handles the cookie; use same-origin credentials). Signup and login establish a session. The server rejects disallowed origins on writes.
+- Except for logout and version approval/unapproval (204 with no body), responses use `{ ""message"": ""..."", ""data"": ... }`. Errors use the same envelope with `data: null`. The client helper unwraps successful `data` and throws an `ApiError` for failures.
+- Text limits (titles, display names, descriptions, notes) count characters as a person sees them, using `@exquisite-chorus/shared/text`: an emoji, a flag or an accented letter is one character, however many UTF-16 units it takes. A limit of N characters also allows at most 16 × N UTF-16 units, so one letter padded out with thousands of combining marks is refused. Text is trimmed, and text with nothing visible (only spaces, zero-width or other format characters such as U+200B or U+FEFF) counts as empty: a required field refuses it and an optional one stores nothing.
+- IDs are strings containing 24 hexadecimal characters. A malformed project ID in a path returns 400 `Invalid project id`; the client shows it as a missing project, like a 404. Dates are ISO 8601 strings. Missing optional metadata is returned as `null`; names may be omitted if the related user is unavailable.
+- `GET /api/health` and `GET /api/tags` are public. Project and recording routes require login.
+
+## Endpoint reference
+
+| Method and path | Input | Success data |
+| --- | --- | --- |
+| GET `/api/health` | None | 200, `{ db }` |
+| POST `/api/auth/signup` | `SignUpRequest` | 201, `PublicUser` |
+| POST `/api/auth/login` | `SignInRequest` | 200, `PublicUser` |
+| POST `/api/auth/logout` | No body | 204, empty |
+| GET `/api/auth/me` | None | 200, `PublicUser` |
+| PATCH `/api/auth/me` | `UpdateSkillsRequest` (signed in) | 200, updated `PublicUser` |
+| GET `/api/tags` | None | 200, `TagOptionsDto` |
+| POST `/api/recordings` | `CreateUploadRequest` | 201, `CreateUploadResponse` |
+| POST `/api/recordings/:id/confirm` | `ConfirmUploadRequest` | 200, `RecordingDto` |
+| GET `/api/recordings` | Optional `mine=true` (accepted, no effect) | 200, `RecordingDto[]` (up to 100 of the caller's own ready audio recordings) |
+| GET `/api/recordings/:id/playback-url` | None (owner, or a published version's mix or attachment) | 200, `Playba
+[... truncated, 15092 characters total]"
+"26416769-1562-4a0b-abdd-64f7220b2815:0","2026-12-07T04:01:16.557Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && sed -n 1,120p recordings/upload.ts && grep -n \""429\\|limit\\|Limit\"" recordings/upload.ts recordings/useAttachmentUploads.ts && cat ../../server/src/limits/dailyLimit.ts | head -60"", ""description"": ""Read upload helpers and daily limit""}"
+"a0083ca6-d543-44fd-8922-13fcbf444c67:0","2026-12-07T04:01:16.835Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
+// straight to S3 with progress, then confirm with the measured duration.
+// Each step can be resumed: a failed confirm retries confirm alone.
+import type { AttachmentKind, CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
+import { audioContextClass } from './playback.ts'
+import { toDurationMs, type Take } from './recorder.ts'
+
+export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead.'
+export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
+export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
+export const EMPTY_FILE = 'That file is empty. Pick another one.'
+export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
+export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
+export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
+export const MIDI_NOT_AUDIO = 'That’s a MIDI file. Add it under MIDI and text files instead.'
+export const TEXT_NOT_AUDIO = 'That’s a text file. Add it under MIDI and text files instead.'
+export const NOT_MIDI = 'That isn’t a MIDI file.'
+export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMITS.text.label}.`
+export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
+export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
+const METADATA_TIMEOUT_MS = 4_000
+/** S3 upload timeout: 120 s plus 30 s per MB, so a stalled upload fails instead of hanging. */
+const UPLOAD_BASE_TIMEOUT_MS = 120_000
+const UPLOAD_TIMEOUT_MS_PER_MB = 30_000
+
+function uploadTimeoutMs(bytes: number): number {
+  return UPLOAD_BASE_TIMEOUT_MS + Math.ceil((bytes / (1024 * 1024)) * UPLOAD_TIMEOUT_MS_PER_MB)
+}
+
+/** The first bytes to sniff, or null when the file can't be read. */
+async function readHead(file: Blob): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
+  } catch {
+    // For example a file moved or deleted after it was picked.
+    return null
+  }
+}
+
+/**
+ * A message to show, or null when the file may be uploaded. The contents are
+ * checked too, so a text file renamed `.wav` is refused; the server checks
+ * the stored file the same way. A MIDI or text file is pointed to the MIDI
+ * and text picker.
+ */
+export async function checkAudioFile(file: Blob): Promise<string | null> {
+  const audioType = file.type.startsWith('audio/')
+  // Other types are refused unread, except text and untyped files, which may be lyrics or MIDI.
+  if (!audioType && file.type !== '' && !file.type.startsWith('text/')) return NOT_AUDIO
+  if (file.size > MAX_UPLOAD_BYTES) return audioType ? TOO_LARGE : NOT_AUDIO
+  if (file.size < 1) return EMPTY_FILE
+  const head = await readHead(file)
+  if (!head) return UNREADABLE
+  const kind = sniffFile(head)?.kind
+  if (kind === 'midi') return MIDI_NOT_AUDIO
+  if (kind === 'text') return TEXT_NOT_AUDIO
+  return audioType && kind === 'audio' ? null : NOT_AUDIO
+}
+
+/** A MIDI or text file picked to attach to a version beside its mix. */
+export interface PickedAttachment {
+  file: File
+  kind: AttachmentKind
+}
+
+/**
+ * The file's kind when it may be attached, else a message to show. The
+ * contents decide the kind; the name only words the message, so lyrics
+ * saved as `.mid` pass as text and an image renamed `.mid` is refused.
+ */
+export async function checkAttachmentFile(file: File): Promise<{ kind: AttachmentKind } | { error: string }> {
+  if (file.size < 1) return { error: EMPTY_FILE }
+  const head = await readHead(file)
+  if (!head) return { error: UNREADABLE }
+  const kind = sniffFile(head)?.kind
+  if (kind === 'midi' || kind === 'text') {
+    if (file.size <= UPLOAD_LIMITS[kind].bytes) return { kind }
+    return { error: kind === 'midi' ? MIDI_TOO_LARGE : NOT_TEXT }
+  }
+  if (/\.midi?$/i.test(file.name)) return { error: NOT_MIDI }
+  if (/\.txt$/i.test(file.name)) return { error: NOT_TEXT }
+  return { error: NOT_ATTACHMENT }
+}
+
+export interface MeasureDeps {
+  createAudio?: () => HTMLAudioElement
+  createObjectURL?: (blob: Blob) => string
+  revokeObjectURL?: (url: string) => void
+  /** Decodes the bytes and returns seconds. */
+  decode?: (data: ArrayBuffer) => Promise<number>
+  timeoutMs?: number
+}
+
+function metadataSeconds(blob: Blob, deps: Required<Omit<MeasureDeps, 'decode'>>): Promise<number> {
+  const url = deps.createObjectURL(blob)
+  const audio = deps.createAudio()
+  return new Promise<number>((resolve) => {
+    const done = (seconds: number) =>
+[... truncated, 8566 characters total]"
+"3bef6985-1acc-4872-89f1-2ef434725e4f:0","2026-12-07T04:01:18.882Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && sed -n 195,356p recordings/upload.ts && cat recordings/useAttachmentUploads.ts"", ""description"": ""Read rest of upload.ts and attachment uploads""}"
+"a879f185-83b9-4db7-913e-1ec3728586a1:0","2026-12-07T04:01:19.104Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    )
+    const fail = () => reject(new S3UploadError(0))
+    xhr.addEventListener('error', fail)
+    xhr.addEventListener('timeout', fail)
+    xhr.addEventListener('abort', fail)
+    xhr.send(form)
+  })
+}
+
+/**
+ * The server's daily-limit message when no new project or version can be
+ * published today, else null. Asked before a long upload, so the wait is
+ * known straight away. A failed check answers null: publishing still enforces it.
+ */
+export async function publishLimitMessage(): Promise<string | null> {
+  try {
+    const allowance = await getPublishAllowance()
+    return allowance.remaining > 0 ? null : allowance.message
+  } catch {
+    return null
+  }
+}
+
+/** Where saveTake starts: from scratch, or at confirm for an uploaded take. */
+export type SaveFrom = { step: 'upload' } | { step: 'confirm'; recordingId: string }
+
+export class SaveError extends Error {
+  /** Where a retry should start: confirm once the bytes are in S3, otherwise upload. */
+  readonly resume: SaveFrom
+  readonly sessionExpired: boolean
+
+  constructor(message: string, resume: SaveFrom, sessionExpired = false) {
+    super(message)
+    this.resume = resume
+    this.sessionExpired = sessionExpired
+    this.name = 'SaveError'
+  }
+}
+
+const isUnauthorized = (err: unknown) => err instanceof ApiError && err.status === 401
+
+export interface SaveDeps extends PostDeps {
+  /** Called once the bytes are in S3 and confirm starts. */
+  onFinalizing?: (recordingId: string) => void
+}
+
+/**
+ * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
+ * A picked file's name goes with the presign request; a recorded take has none.
+ */
+export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+  return uploadRecording(take, from, deps)
+}
+
+/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */
+async function uploadRecording(
+  take: Take & { name?: string; kind?: AttachmentKind },
+  from: SaveFrom,
+  deps: SaveDeps,
+): Promise<RecordingDto> {
+  let recordingId: string
+  if (from.step === 'confirm') {
+    recordingId = from.recordingId
+  } else {
+    try {
+      const target = await createUpload({
+        ...(take.kind ? { kind: take.kind } : {}),
+        contentType: take.contentType,
+        size: take.blob.size,
+        ...(take.name ? { name: take.name } : {}),
+      })
+      recordingId = target.recordingId
+      deps.onProgress?.(0)
+      await postToS3(target, take.blob, deps)
+    } catch (err) {
+      if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, { step: 'upload' }, true)
+      throw new SaveError(errorMessage(err, UPLOAD_FAILED), { step: 'upload' })
+    }
+  }
+
+  deps.onFinalizing?.(recordingId)
+  try {
+    // JSON.stringify drops an undefined durationMs, so the body is {} without one.
+    return await confirmUpload(recordingId, { durationMs: take.durationMs })
+  } catch (err) {
+    const confirm: SaveFrom = { step: 'confirm', recordingId }
+    if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
+    // A rejected upload cannot be confirmed again, and one left unconfirmed
+    // too long has been cleaned up (404); start over with a new one.
+    if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
+      throw new SaveError(err.message, { step: 'upload' })
+    }
+    throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
+  }
+}
+
+/** Where uploadAttachments starts: the files already confirmed, then the next file's step. */
+export interface AttachmentsFrom {
+  confirmed: readonly string[]
+  next: SaveFrom
+}
+
+/** A fresh start: no file confirmed yet. */
+export const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
+
+export class AttachmentUploadError extends Error {
+  /** Pass back to uploadAttachments, with the same files, to carry on from the file that failed. */
+  readonly resume: AttachmentsFrom
+  readonly sessionExpired: boolean
+
+  constructor(message: string, resume: AttachmentsFrom, sessionExpired = false) {
+    super(message)
+    this.resume = resume
+    this.sessionExpired = sessionExpired
+    this.name = 'AttachmentUploadError'
+  }
+}
+
+export interface AttachmentProgress {
+  /** The file being uploaded, counted from 0. */
+  index: number
+  count: number
+  /** Percent of that file's bytes sent, 0–100. */
+  percent: number
+}
+
+export interface AttachmentDeps {
+  onProgress?: (progress: AttachmentProgress) => void
+  XHR?: typeof XMLHttpRequest
+}
+
+/**
+ * Uploads and confirms the files one at a time, in order, and returns their
+ * recording ids in the same order. Rejects with an AttachmentUploadError
+ * whose `resume` skips the files already confirmed, and the failed file's
+ * upload too once its bytes are in S3.
+ */
+export async function uploadAttachments(
+  files: readonly PickedAttachment[],
+  from: AttachmentsFrom = NO_FILES_CONFIRMED,
+  { onProgress, XHR }: AttachmentDeps = {},
+): Promise<string
+[... truncated, 8218 characters total]"
+"ef17bb7a-092b-43ab-b090-c412d5324215:0","2026-12-07T04:01:25.423Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && sed -n 1,140p projects/NewProjectPage.tsx | grep -n \""Publish\\|type\\|phase\\|import\"" ; sed -n 300,500p projects/NewProjectPage.tsx"", ""description"": ""Read NewProjectPage publish flow""}"
+"6923c6c4-f4af-48b0-a0d0-99281cda4d74:0","2026-12-07T04:01:25.659Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","1:// ""Start a project"", in the prototype's three steps: pick the unfinished
+3:// every tag optional), then check and publish. Publishing uploads the track
+11:import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+12:import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+13:import { visibleText } from '@exquisite-chorus/shared/text'
+14:import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+15:import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+16:import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+17:import { ApiError, createProject } from '../api/client.ts'
+18:import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+19:import { ReauthForm } from '../auth/ReauthForm.tsx'
+20:import { useAuth } from '../auth/useAuth.ts'
+21:import AttachmentPicker from '../components/AttachmentPicker.tsx'
+22:import LevelSliders from '../components/LevelSliders.tsx'
+23:import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
+24:import SkillPicker from '../components/SkillPicker.tsx'
+25:import type { Take } from '../recordings/recorder.ts'
+26:import {
+33:  type PickedAttachment,
+34:  type SaveFrom,
+36:import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+37:import { uploadType } from '../recordings/uploadType.ts'
+38:import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+39:import ProjectDetailsFields from './ProjectDetailsFields.tsx'
+40:import {
+46:  type ProjectDetailErrors,
+47:  type ProjectDetails,
+49:import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
+50:import './newProjectPage.css'
+56:  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file and any MIDI or text files again.'
+59:type Step = 'track' | 'details' | 'review' | 'published'
+90:type Publish =
+91:  | { phase: 'idle' }
+92:  | { phase: 'uploading'; percent: number }
+93:  | { phase: 'finalizing' }
+95:  | { phase: 'uploadingFile'; index: number; count: number; percent: number }
+96:  | { phase: 'creating' }
+97:  | { phase: 'error'; message: string; sessionExpired: boolean }
+99:// Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
+    if (!publishing.current) setPublish({ phase: 'idle' })
+  }
+
+  // ---- step 2: details ----
+
+  function handleReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const found = validate(details)
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+    // The publish state is left alone: an attempt still running, or one that
+    // failed while the user was on this step, shows on the review.
+    goTo('review')
+  }
+
+  // ---- step 3: publish ----
+
+  async function handlePublish() {
+    if (!track || publishing.current) return
+    publishing.current = true
+    try {
+      await publishOnce(track, files)
+    } finally {
+      publishing.current = false
+    }
+  }
+
+  async function publishOnce(picked: Track, attached: PickedAttachment[]) {
+    // Ask about the daily limit before an upload that starts from scratch,
+    // not before one that only has a confirm left.
+    const firstStep = !recordingId.current ? resumeFrom.current.step : uploads.nextStep(attached)
+    if (firstStep === 'upload') {
+      setPublish(
+        !recordingId.current
+          ? { phase: 'uploading', percent: 0 }
+          : { phase: 'uploadingFile', index: 0, count: attached.length, percent: 0 },
+      )
+      const limit = await publishLimitMessage()
+      if (!mounted.current) return
+      if (limit) {
+        setPublish({ phase: 'error', message: limit, sessionExpired: false })
+        return
+      }
+    }
+
+    let id = recordingId.current
+    if (!id) {
+      const from = resumeFrom.current
+      setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
+      try {
+        const saved = await saveTake(picked, from, {
+          onProgress: (percent) => mounted.current && setPublish({ phase: 'uploading', percent }),
+          onFinalizing: () => mounted.current && setPublish({ phase: 'finalizing' }),
+        })
+        id = saved.id
+        recordingId.current = id
+      } catch (err) {
+        if (!mounted.current) return
+        const failure = err instanceof SaveError ? err : null
+        resumeFrom.current = failure?.resume ?? { step: 'upload' }
+        setPublish({
+          phase: 'error',
+          message: failure?.message ?? GENERIC_ERROR,
+          sessionExpired: failure?.sessionExpired ?? false,
+        })
+        return
+      }
+      if (!mounted.current) return
+    }
+
+    const uploaded = await uploads.upload(attached, ({ index, count, percent }) =>
+      mounted.current && setPublish({ phase: 'uploadingFile', index, count, percent }),
+    )
+    if (!mounted.current) return
+    if ('message' in uploaded) {
+      setPublish({ phase: 'error', message: uploaded.messa
+[... truncated, 9657 characters total]"
+"8857883f-30d8-459b-8990-54d4fda0cdb6:0","2026-12-07T04:01:43.659Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && grep -rn \""withNote\\|{skill}\\|{need}\\|{s}\\b\\|skillsAdded\"" --include=*.tsx --include=*.ts . | grep -v \""\\.test\\.\"" ; cat components/SkillPicker.tsx components/NoteInput.tsx projects/VersionNeedsEditor.tsx | head -250"", ""description"": ""Find where skill names render""}"
+"a587c08f-ff2d-4083-89cc-7edd6b16cf22:0","2026-12-07T04:01:44.091Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","./components/SkillPicker.tsx:69:              <label key={skill} className=""skill-choice"">
+./components/SkillPicker.tsx:71:                <SkillIcon skill={skill} />
+./components/SkillPicker.tsx:72:                {skill}
+./components/SkillPicker.tsx:81:                  key={skill}
+./components/SkillPicker.tsx:83:                  entry={skill}
+./feed/FeedPage.tsx:13:import { projectTags, timeAgo, withNote } from '../projects/format.ts'
+./feed/FeedPage.tsx:60:              <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
+./feed/FeedPage.tsx:62:                <SkillIcon skill={need} />
+./feed/FeedPage.tsx:63:                {withNote(need, project.needNotes?.[need])}
+./feed/FeedPage.tsx:89:  const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
+./friends/FriendsPage.tsx:8:import { withNote } from '../projects/format.ts'
+./friends/FriendsPage.tsx:16:        {musician.skills.map((skill) => withNote(skill, musician.skillNotes?.[skill], 'plain')).join(', ') || 'No skills listed'}
+./my/MyProjectsPage.tsx:199:                  {!!version.skillsAdded?.length && (
+./my/MyProjectsPage.tsx:201:                      {version.skillsAdded.map((skill) => (
+./my/MyProjectsPage.tsx:202:                        <li key={skill} className=""chip static"">
+./my/MyProjectsPage.tsx:203:                          <SkillIcon skill={skill} />
+./my/MyProjectsPage.tsx:204:                          {skill}
+./projects/ContributePage.tsx:377:        skillsAdded: chosen,
+./projects/ContributePage.tsx:462:                key={skill}
+./projects/ContributePage.tsx:469:                <SkillIcon skill={skill} />
+./projects/ContributePage.tsx:470:                {skill}
+./projects/demoProject.ts:31:  skillsAdded: Skill[],
+./projects/demoProject.ts:45:    skillsAdded,
+./projects/demoProject.ts:86:  node.needs = parent ? remainingNeeds(parent.needs!, node.skillsAdded ?? []) : [...project.needs]
+./projects/format.ts:36:export function withNote(name: string, note: string | null | undefined, form: 'chip' | 'plain' = 'chip'): string {
+./projects/format.ts:95:  if (node.skillsAdded?.length) parts.push(`adds ${node.skillsAdded.join(' and ')}`)
+./projects/NeedChips.tsx:4:import { withNote } from './format.ts'
+./projects/NeedChips.tsx:16:        <li key={need} className=""chip static need"">
+./projects/NeedChips.tsx:17:          <SkillIcon skill={need} />
+./projects/NeedChips.tsx:18:          {withNote(need, needNotes?.[need])}
+./projects/NewProjectPage.tsx:38:import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+./projects/NewProjectPage.tsx:444:      ['Needs', details.needs.map((need) => withNote(need, visibleText(details.needNotes[need] ?? ''))).join(', ')],
+./projects/types.ts:13:  skillsAdded?: Skill[]
+./projects/VersionCard.tsx:94:              <li key={skill} className=""chip static"">
+./projects/VersionCard.tsx:95:                <SkillIcon skill={skill} />
+./projects/VersionCard.tsx:98:                    + {skill}
+./projects/versionTree.ts:103:  const own = new Set(tree.get(version)?.skillsAdded ?? [])
+./projects/versionTree.ts:105:  for (const v of line) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
+./projects/VersionTree.tsx:219:                {popNode.skillsAdded?.length ? <span>+ {popNode.skillsAdded.join(', ')}</span> : null}
+./projects/VersionTree.tsx:263:          {node.skillsAdded?.length ? ` · + ${node.skillsAdded.join(', ')}` : ''}
+./welcome/WelcomePage.tsx:34:          <SkillIcon key={skill} skill={skill} />
+// Checkboxes for the shared skill vocabulary, in the vocabulary's display
+// groups. Used for ""What do you play?"" at sign-up
+// and ""What does it need?"" when starting a project. When the caller collects
+// descriptions, each ticked Other entry gets a description box below its group.
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import type { ReactNode } from 'react'
+import { SkillIcon } from './Icon.tsx'
+import NoteInput from './NoteInput.tsx'
+import './skillPicker.css'
+
+interface Props {
+  /** Prefix for element ids; must be unique on the page. */
+  id: string
+  legend: ReactNode
+  hint?: ReactNode
+  value: readonly Skill[]
+  onChange: (skills: Skill[]) => void
+  /** Shown under the choices and announced to screen readers. */
+  error?: string | null
+  /** Typed descriptions of ticked Other entries; omit both to collect none. */
+  notes?: SkillNotes
+  onNotesChange?: (notes: SkillNotes) => void
+  /** Locks every choice and description, e.g. while a save is in flight. */
+  disabled?: boolean
+}
+
+const isOther = (skill: Skill) => OTHER_SKILLS.includes(skill)
+
+export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange, disabled }: Props) {
+  const chosen = new Set<Skill>(value)
+
+  function toggle(skill: Skill) {
+    const next = new Set(chosen)
+    if (next.has(skill)) 
+[... truncated, 11947 characters total]"
+"96ad0314-f3e3-4af6-ad1f-a1d558b86d93:0","2026-12-07T04:01:47.803Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && grep -n \""Other\"" server/src/notes.ts server/src/versionNeeds.ts server/src/projects/routes.ts | head; grep -rn \""Other [A-Z]\"" server/src/models/seed.ts | head; grep -rln \""Other Strings\\|Other Guitar\\|Other Percussion\\|Other Keys\\|Other Brass\\|Other Woodwinds\"" client/src server/test shared prototype docs 2>/dev/null"", ""description"": ""Find stored/displayed capitalised Other entries""}"
+"d863929d-8171-45aa-9c70-5812be08722d:0","2026-12-07T04:01:48.267Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","server/src/notes.ts:1:// Typed descriptions (""cello"", ""Shoegaze"") on Other skills, needs, genres and
+server/src/notes.ts:22: * Descriptions for the chosen Other entries, or undefined when the field was
+server/src/notes.ts:27:  if (!isRecord(raw) || Array.isArray(raw)) throw new HttpError(400, `${label} must map Other entries to descriptions`)
+server/src/notes.ts:31:      throw new HttpError(400, `${label} can only describe Other entries you chose`)
+server/src/notes.ts:46:/** A genre or mood description is only allowed while that list includes Other. */
+server/src/notes.ts:48:  if (note && !tags.includes(OTHER)) throw new HttpError(400, `Choose Other among the ${name} to describe it`)
+server/src/versionNeeds.ts:69: * Every need of any version in vocabulary order, each Other entry described
+server/src/projects/routes.ts:485:    // Genres or moods that no longer include Other lose their description.
+client/src/assets/icons/credits.json
+client/src/auth/auth.test.tsx
+client/src/components/Icon.test.tsx
+client/src/components/Icon.tsx
+client/src/components/NoteInput.test.tsx
+client/src/components/NoteInput.tsx
+client/src/components/SkillPicker.test.tsx
+client/src/feed/FeedPage.test.tsx
+client/src/feed/FeedPage.tsx
+client/src/friends/FriendsPage.test.tsx
+client/src/index.css
+client/src/projects/ContributePage.test.tsx
+client/src/projects/format.test.ts
+client/src/projects/format.ts
+client/src/projects/NewProjectPage.test.tsx
+client/src/projects/ProjectPage.test.tsx
+client/src/projects/versionTree.test.ts
+client/src/projects/VersionTree.test.tsx
+client/src/skills/SkillsPage.test.tsx
+server/test/branchNeeds.test.ts
+server/test/inputEdgeCases.test.ts
+server/test/notes.test.ts
+server/test/versionNeeds.test.ts
+server/test/vocabulary.test.ts
+shared/src/vocabulary.ts
+docs/plans/2026-12-05-1816-feat-custom-tags-plan.md"
+"7dee93fe-4e36-44d9-b194-61547c0d48a6:0","2026-12-07T04:01:51.425Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && grep -n \""Other [A-Z]\"" index.css assets/icons/credits.json components/CreditsFooter.tsx; grep -rn \""Other [A-Z][a-z]*\"" --include=*.test.tsx --include=*.test.ts . | wc -l"", ""description"": ""Check CSS and credits mentions""}"
+"2e700bc5-0911-4e33-9293-8120bd737b23:0","2026-12-07T04:01:51.666Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","index.css:631:/* A described need can be long (""Other Percussion · steel drums""), so a
+assets/icons/credits.json:66:      ""Other Strings""
+assets/icons/credits.json:78:      ""Other Brass""
+assets/icons/credits.json:338:      ""Other Woodwinds""
+assets/icons/credits.json:348:      ""Other Percussion""
+assets/icons/credits.json:358:      ""Other Keys""
+assets/icons/credits.json:368:      ""Other Guitar""
+67"
+"606ab7d6-3f22-4f1e-bcb9-c650096269aa:0","2026-12-07T04:01:54.046Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && sed -n 600,680p index.css; cat components/CreditsFooter.tsx | head -60; sed -n 55,80p assets/icons/credits.json"", ""description"": ""Read chip CSS and credits footer""}"
+"fdf9b637-e4de-40e8-b02c-173c4ef65566:0","2026-12-07T04:01:54.312Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  gap: 6px;
+}
+
+.auth-page form .btn {
+  margin-top: 12px;
+}
+
+.auth-page label,
+.reauth label,
+.new-project label:not(.skill-choice, .file-pick),
+.friend-search label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reauth {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.wake-banner p {
+  margin: 1rem 0;
+}
+
+.file-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A described need can be long (""Other Percussion · steel drums""), so a
+   chip wraps inside its card rather than overflowing it. */
+.chip.need {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.chip.need .icon {
+  flex: none;
+}
+// The icon credits the Noun Project's CC BY 3.0 license requires, as in the
+// prototype's footer. Every icon in the app is listed in credits.json.
+import credits from '../assets/icons/credits.json'
+
+const external = { target: '_blank', rel: 'noopener noreferrer' }
+
+export default function CreditsFooter() {
+  return (
+    <footer className=""credits"">
+      <details>
+        <summary>Icon credits</summary>
+        <p>
+          Icons from the{' '}
+          <a href=""https://thenounproject.com/"" {...external}>
+            Noun Project
+          </a>
+          , licensed{' '}
+          <a href=""https://creativecommons.org/licenses/by/3.0/"" {...external}>
+            CC BY 3.0
+          </a>
+          .
+        </p>
+        <ul>
+          {credits.map((c) => (
+            <li key={c.icon_url}>
+              <a href={c.icon_url} {...external}>
+                {c.icon_title}
+              </a>{' '}
+              by {c.creator}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </footer>
+  )
+}
+    ],
+    ""icon_title"": ""Synthesizer"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/synthesizer-4521879/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/kindergarten-glyph-00356-131836/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Strings"",
+      ""Violin"",
+      ""Other Strings""
+    ],
+    ""icon_title"": ""Violin"",
+    ""creator"": ""Eucalyp"",
+    ""icon_url"": ""https://thenounproject.com/icon/violin-3089144/"",
+    ""collection_url"": ""https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/"",
+    ""license"": ""CC BY 3.0""
+  },
+  {
+    ""used_for"": [
+      ""Brass"",
+      ""Trumpet"",
+      ""Other Brass""
+    ],
+    ""icon_title"": ""Trumpet"","
+"ab0e2611-d62a-496a-97b3-5a8dc08db1c2:0","2026-12-07T04:01:58.189Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && grep -n \""^\\.chip\\|\\.chip[ ,.:{]\"" -A12 index.css | head -90; cat feed/feedPage.css"", ""description"": ""Read chip CSS rules""}"
+"c4f39072-34da-4bb8-83bc-e70df2875193:0","2026-12-07T04:01:58.422Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","483:.chips {
+484-  display: flex;
+485-  flex-wrap: wrap;
+486-  gap: 8px;
+487-  margin: 0;
+488-  padding: 0;
+489-  list-style: none;
+490-}
+491-
+492:.chip {
+493-  display: inline-flex;
+494-  align-items: center;
+495-  gap: 6px;
+496-  padding: 6px 12px;
+497-  border-radius: 999px;
+498-  border: 1px solid var(--line);
+499-  background: var(--surface);
+500-  font-size: 0.88rem;
+501-  font-weight: 500;
+502-  cursor: pointer;
+503-}
+504-
+505:.chip .icon {
+506-  width: 1.4em;
+507-  height: 1.4em;
+508-}
+509-
+510:.chip[aria-pressed='true'] {
+511-  background: var(--ink);
+512-  color: var(--surface);
+513-  border-color: var(--ink);
+514-}
+515-
+516:.chip.static {
+517-  cursor: default;
+518-}
+519-
+520:.chip.need {
+521-  background: var(--sunken);
+522-  border-color: transparent;
+523-}
+524-
+525:.chip.need.hit {
+526-  border: 2px solid var(--accent);
+527-  background: var(--approved-bg);
+528-  color: var(--ink);
+529-  font-weight: 600;
+530-}
+531-
+532-.badge {
+533-  display: inline-flex;
+534-  align-items: center;
+535-  padding: 2px 8px;
+536-  border-radius: 999px;
+537-  background: var(--match-bg);
+--
+633:.chip.need {
+634-  max-width: 100%;
+635-  overflow-wrap: anywhere;
+636-}
+637-
+638:.chip.need .icon {
+639-  flex: none;
+640-}
+/* The Feed, as in the prototype: genre chips over a column of project cards.
+   A whole card opens its project; the title link stretches over it. */
+.feed-page {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding-top: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.feed-page h1 {
+  margin: 0 0 12px;
+}
+
+.feed-page p {
+  margin: 0;
+}
+
+.feed-page .panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.feed-genres {
+  display: grid;
+  gap: 8px;
+}
+
+.feed-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-card {
+  position: relative;
+}
+
+.feed-card:hover {
+  border-color: var(--ink);
+}
+
+.feed-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.feed-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.feed-card h2 a {
+  text-decoration: none;
+}
+
+.feed-card h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.feed-card h2 a:focus-visible {
+  outline: none;
+}
+
+.feed-card:has(h2 a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.feed-card:hover h2 a {
+  text-decoration: underline;
+}
+
+.feed-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.feed-versions {
+  margin: 0;
+}
+
+/* Above the title link, which covers the whole card. */
+.feed-versions a {
+  position: relative;
+  z-index: 1;
+}
+
+.feed-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.feed-card-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Above the title link, which covers the whole card. */
+.feed-exquisite {
+  position: relative;
+  z-index: 1;
+  text-decoration: none;
+}"
+"62c61477-8ab2-4b0a-9db1-d0751c92f729:0","2026-12-07T04:02:36.740Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W/client/src\"" && sed -n 140,240p projects/projectPage.css; sed -n 545,575p projects/projectPage.css; grep -n \""pp-tags\"" -A15 projects/projectPage.css"", ""description"": ""Read tree pane and tags CSS""}"
+"a5dfdda9-a6b3-4a88-ad15-cc22e538c710:0","2026-12-07T04:02:36.991Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result",".pp-empty {
+  padding: 24px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+}
+
+/* buttons (the shared .btn, plus the page's own states) */
+.project-page .btn.approve[aria-pressed='true'] {
+  background: var(--approved-bg);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.project-page .btn.small {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+
+.project-page .btn.small[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+/* An approved version's badge takes the orange tint; the original's stays plain. */
+.project-page .badge {
+  border: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
+  background: var(--approved-bg);
+  color: var(--accent-text);
+}
+
+.project-page .badge.start {
+  background: var(--sunken);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* tree */
+.version-tree {
+  display: grid;
+  gap: 10px;
+}
+
+.vt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.vt-legend {
+  margin: 0 auto 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.vt-legend .key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 8px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  border: 3px solid var(--ink);
+  background: var(--surface);
+}
+
+.vt-legend .key.approved {
+  background: var(--accent);
+  border-color: var(--accent-text);
+}
+
+.vt-pane {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.vt-stage {
+  position: relative;
+  min-width: 100%;
+}
+
+.vt-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.vt-ground {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.vt-caption {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.vt-branch {
+.vc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Narrow screens: the card goes under the tree, and the tree pane is capped
+   so a tall tree cannot trap page scrolling. */
+@media (max-width: 899px) {
+  .vt-pane {
+    max-height: 60vh;
+  }
+
+  .version-card {
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-branch,
+  .vt-dot i {
+    transition: none;
+  }
+}
+
+/* The mixer panel sits under the tree and the open version's card. */
+.pp-mixer {
+  max-width: 640px;
+  margin-top: 16px;
+}
+114:.pp-tags {
+115-  display: flex;
+116-  flex-wrap: wrap;
+117-  margin: 0;
+118-  padding: 0;
+119-  list-style: none;
+120-  color: var(--muted);
+121-}
+122-
+123:.pp-tags li + li::before {
+124-  content: '·';
+125-  padding: 0 0.5em;
+126-}
+127-
+128-.pp-needs {
+129-  display: flex;
+130-  flex-wrap: wrap;
+131-  align-items: center;
+132-  gap: 8px;
+133-}
+134-
+135-.pp-needs-none {
+136-  margin: 0;
+137-  color: var(--muted);
+138-}"
+"377d3da6-072e-4e2c-b933-4eb3dc05adaa:0","2026-12-07T04:02:41.274Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && sed -n 1,40p server/test/vocabulary.test.ts; cat client/src/auth/SignUpPage.tsx | sed -n 1,200p | grep -n \""step\\|Skill\\|useEffect\"" | head -30; cat client/src/welcome/WelcomePage.tsx | sed -n 20,40p"", ""description"": ""Read vocabulary test, SignUpPage, Welcome""}"
+"f6707fbc-fd9d-421a-9e44-026ce53ec526:0","2026-12-07T04:02:41.426Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","-      ""version"": ""7.8.0"",
+-      ""resolved"": ""https://registry.npmjs.org/mongodb/-/mongodb-7.8.0.tgz"",
+-      ""integrity"": ""sha512-p2NKagbQ41+daACG/ZSvhTzeAo+DoEyWE9Cmpf/SyP3pTC43+X0mwKE/44PpKtCxp5wOxnXz+t2pXEZRSkt9Yg=="",
++      ""version"": ""7.9.1"",
++      ""resolved"": ""https://registry.npmjs.org/mongodb/-/mongodb-7.9.1.tgz"",
++      ""integrity"": ""sha512-OWtk/bcf8tx4Qe6lB8OsMksOwGGhC2FH+zl5UNwE+L7uz2VQDhCcnJThAvInEaBrEDaSsUWlMRbuFR4/TjF44w=="",
+-      ""version"": ""9.12.1"",
+-      ""resolved"": ""https://registry.npmjs.org/mongoose/-/mongoose-9.12.1.tgz"",
+-      ""integrity"": ""sha512-wPw1NKurTDShT+kr/JJvhdwPKIJkxFJv5GEbv++QahN8snPR9Fp/BFg6nQbbCyUHBB8DexwwlCQW6SfBD99QCg=="",
++      ""version"": ""9.13.2"",
++      ""resolved"": ""https://registry.npmjs.org/mongoose/-/mongoose-9.13.2.tgz"",
++      ""integrity"": ""sha512-feQdih/gpEsJmbsI/DkC8hHj6Fmh+HAh4ll7nezQx4eiKctKl8Yr6aQnDyQpsWDxCwbA3r/V5mr5vHEWfuwtqA=="",
+-        ""mongodb"": ""~7.8"",
++        ""mongodb"": ""~7.9"",
+-        ""mongoose"": ""^9.12.1""
++        ""mongoose"": ""^9.13.2""
+typecheck 0
+0
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+      Tests  525 passed (525)
+      Tests  629 passed (629)
+build 0
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"6b0aaa50-4a36-4dbe-81ed-077935ef53c9:0","2026-12-07T04:02:41.611Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// The skill vocabulary and its family matching rule. The rule lives in the
+// shared package, which has no test runner of its own, so it is tested here.
+import { describe, expect, it } from 'vitest'
+import type { Skill } from '@exquisite-chorus/shared'
+import {
+  AI_LEVELS,
+  EFFECTS_LEVELS,
+  GENRES,
+  LEVEL_FIELDS,
+  LEVEL_SCALES,
+  MOODS,
+  OTHER,
+  OTHER_SKILLS,
+  POST_PROCESSING_LEVELS,
+  SKILL_CATEGORIES,
+  SKILL_NOTE_MAX,
+  SKILL_FAMILIES,
+  SKILLS,
+  matchingSkills,
+  remainingNeeds,
+  skillsMatch,
+} from '@exquisite-chorus/shared/vocabulary'
+
+const INSTRUMENTS = [
+  'Vocals', 'Choir', 'Guitar', 'Electric guitar', 'Bass', 'Banjo', 'Mandolin', 'Harmonica',
+  'Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Keys', 'Organ', 'Accordion',
+  'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
+  'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes',
+]
+const OTHERS = [
+  'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
+  'Other voice', 'Other instrument',
+]
+const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
+
+describe('skill list', () => {
+  it('has the 32 instruments, 8 Other entries and 4 studio skills, each once', () => {
+    expect(INSTRUMENTS).toHaveLength(32)
+    expect(SKILLS).toHaveLength(44)
+    expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
+1:// Sign-up in two steps, as in the prototype: the account form, then ""What do
+2:// you play?"". The account is created only after the second step, so the skills
+4:import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+6:import { useEffect, useRef, useState, type FormEvent } from 'react'
+9:import SkillPicker from '../components/SkillPicker.tsx'
+26:  const [step, setStep] = useState<Step>('account')
+30:  const [skills, setSkills] = useState<Skill[]>([])
+31:  const [skillNotes, setSkillNotes] = useState<SkillNotes>({})
+34:  // A taken email belongs to step 1, so it is shown (and fixed) there.
+41:  // Move focus to the new step's heading so screen readers announce it, or to
+42:  // the email field when the step changed because that email is taken.
+43:  useEffect(() => {
+48:    if (step === 'account' && emailError) emailInput.current?.focus()
+51:  }, [step])
+85:  if (step === 'skills') {
+93:          <SkillPicker
+98:            onChange={setSkills}
+100:            onNotesChange={setSkillNotes}
+export default function WelcomePage() {
+  return (
+    <main className=""welcome-page"">
+      <p className=""welcome-logo"">
+        <span className=""logo-dot"" aria-hidden=""true"" />
+        Exquisite Chorus
+      </p>
+      <h1>Finish your unfinished tracks with musicians who play what they need.</h1>
+      <p className=""muted welcome-lede"">
+        Post a riff, a beat or a melody, say what it’s missing, and it shows up in the feed of people who play that
+        part.
+      </p>
+      <div className=""welcome-instruments"" aria-hidden=""true"">
+        {SHOWCASE.map((skill) => (
+          <SkillIcon key={skill} skill={skill} />
+        ))}
+      </div>
+      <div className=""welcome-actions"">
+        <Link className=""btn primary"" to=""/signup"">
+          Create an account
+        </Link>"
+"a41d22b2-b2c3-4b06-9873-9a390e7ef13e:0","2026-12-07T04:02:45.596Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Edit {""replace_all"": false, ""file_path"": ""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish/shared/src/vocabulary.ts"", ""old_string"": ""/** The longest description an Other entry, genre or mood can carry. */"", ""new_string"": ""/**\n * A skill as people read it. The stored names of six Other entries are\n * capitalised (\""Other Strings\""); they show in sentence case like the rest\n * (\""Other strings\"", \""Other voice\""). The stored names never change, so saved\n * skills and needs keep matching. Any other text comes back unchanged.\n */\nexport function skillLabel(skill: string): string {\n  return (OTHER_SKILLS as readonly string[]).includes(skill) ? `Other ${skill.slice('Other '.length).toLowerCase()}` : skill\n}\n\n/** The longest description an Other entry, genre or mood can carry. */""}"
+"0e016776-462c-4b31-8d6f-046e0b85936d:0","2026-12-07T04:02:45.636Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","The file C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish/shared/src/vocabulary.ts has been updated successfully."
+"5531fc6b-628c-45aa-8b58-f3f3f9d39f6e:0","2026-12-07T04:02:46.117Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Mongoose 9.13.2 (with its MongoDB driver at 7.9.1) clears the audit, and every check passes twice. Committing and opening the PR:"
+"b5979fda-478b-4b2e-82ca-9cbd2dcd33d9:0","2026-12-07T04:02:47.147Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && grep -n \""^describe\\|^})\"" server/test/vocabulary.test.ts | tail -4 && tail -5 server/test/vocabulary.test.ts"", ""description"": ""Find end of vocabulary test""}"
+"6e92abbb-e082-4d79-b45d-3c74848244ff:0","2026-12-07T04:02:47.388Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","177:describe('remainingNeeds', () => {
+210:})
+212:describe('contribution levels', () => {
+229:})
+  it('maps each field to its steps, in the order forms show them', () => {
+    expect(LEVEL_FIELDS).toEqual(['postProcessing', 'effects', 'ai'])
+    expect(LEVEL_SCALES).toEqual({ postProcessing: POST_PROCESSING_LEVELS, effects: EFFECTS_LEVELS, ai: AI_LEVELS })
+  })
+})"
+"fe060bf3-6c6c-41d6-9688-632384db44b6:0","2026-12-07T04:02:52.081Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-polish\""; cd \""$W\"" && sed -i 's/^  skillsMatch,$/  skillLabel,\\n  skillsMatch,/' server/test/vocabulary.test.ts && cat >> server/test/vocabulary.test.ts <<'EOF'\n\ndescribe('skillLabel', () => {\n  it('shows every Other entry in sentence case', () => {\n    expect(OTHER_SKILLS.map(skillLabel)).toEqual([\n      'Other strings', 'Other brass', 'Other woodwinds', 'Other percussion', 'Other keys', 'Other guitar',\n      'Other voice', 'Other instrument', 'Other studio skill',\n    ])\n  })\n\n  it('leaves every other skill and unknown text as it is', () => {\n    for (const skill of SKILLS.filter((s) => !OTHER_SKILLS.includes(s))) expect(skillLabel(skill)).toBe(skill)\n    expect(skillLabel('Other')).toBe('Other')\n    expect(skillLabel('Other Things')).toBe('Other Things')\n  })\n})\nEOF\ncd server && npx vitest run test/vocabulary.test.ts 2>&1 | tail -5"", ""description"": ""Add skillLabel tests and run"", ""timeout"": 180000}"
+"a7b10257-2420-4680-8bd6-200c435c98e6:0","2026-12-07T04:02:54.635Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-mongoose\"" && git add server/package.json package-lock.json && git commit -q -F - <<'EOF'\nchore(server): update Mongoose to 9.13.2 for two security advisories\n\nnpm audit flagged mongoose 9.0.0-9.12.1 (high): GHSA-25v4-hrwm-qj9f\n(sanitizeFilter bypass) and GHSA-xfcm-rmv3-crmq (sanitizeProjection\nbypass of select: false). The server uses neither option, so exposure was\nlow, but the fix is a minor update. The MongoDB driver moves 7.8.0 -> 7.9.1\nwith it. npm audit now reports 0 vulnerabilities.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit push -q -u origin chore/mongoose-9-13 2>&1 | grep -v \""^remote:\""; cat > ../pr-mongoose.md <<'EOF'\nUpdates Mongoose from 9.12.1 to **9.13.2**. `npm audit` reported a high-severity issue covering two advisories in 9.0.0–9.12.1:\n\n- [GHSA-25v4-hrwm-qj9f](https://github.com/advisories/GHSA-25v4-hrwm-qj9f): a `sanitizeFilter` bypass via MongoDB's internal top-level query operators.\n- [GHSA-xfcm-rmv3-crmq](https://github.com/advisories/GHSA-xfcm-rmv3-crmq): a `sanitizeProjection` bypass that can include fields hidden with `select: false`.\n\nThe server uses neither `sanitizeFilter`/`sanitizeProjection` nor `select: false` (checked with `git grep`), so the real exposure was low. Still, it's a minor-version update with no API changes for us.\n\n**Changes:** `server/package.json` (`^9.13.2`) and `package-lock.json`. The MongoDB driver moves from 7.8.0 to 7.9.1 as Mongoose's own dependency. `npm audit` now reports 0 vulnerabilities.\n\n**Checks:** typecheck, lint and build are clean. All 525 server and 629 client tests pass, twice. The server tests run against a real in-memory MongoDB, so they exercise the new driver.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/[redacted]\nEOF\ngh pr create --base main --head chore/mongoose-9-13 --title \""chore(server): update Mongoose to 9.13.2 for two security advisories\"" --body-file ../pr-mongoose.md"", ""description"": ""Commit, push and open the Mongoose PR"", ""timeout"": 120000}"
+"50e028d7-d2ef-4a26-9a3f-393084b2b156:0","2026-12-07T04:02:54.890Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Start at  22:02:53
+   Duration  1.18s (setup 58%, tests 37%, transform 4%, import 1%)"
