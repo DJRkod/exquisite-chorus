@@ -11,7 +11,7 @@
 import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { visibleText } from '@exquisite-chorus/shared/text'
-import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, createProject } from '../api/client.ts'
@@ -25,6 +25,7 @@ import SkillPicker from '../components/SkillPicker.tsx'
 import type { Take } from '../recordings/recorder.ts'
 import {
   checkAudioFile,
+  isDailyLimit,
   measureDuration,
   publishLimitMessage,
   SaveError,
@@ -35,7 +36,7 @@ import {
 } from '../recordings/upload.ts'
 import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { uploadType } from '../recordings/uploadType.ts'
-import { customTags, filledNotes, formatDuration, withNote } from './format.ts'
+import { customTags, filledNotes, formatDuration, listText, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
   EMPTY_PROJECT_DETAILS,
@@ -94,7 +95,8 @@ type Publish =
   /** A MIDI or text file; index counts from 0. */
   | { phase: 'uploadingFile'; index: number; count: number; percent: number }
   | { phase: 'creating' }
-  | { phase: 'error'; message: string; sessionExpired: boolean }
+  /** dailyLimit: the daily limit refused it, so there is no Retry. */
+  | { phase: 'error'; message: string; sessionExpired: boolean; dailyLimit?: boolean }
 
 // Nothing typed yet. Details are always built from EMPTY_DETAILS (by spread,
 // or by readDraft in its field order), so their keys serialize in the same order.
@@ -132,7 +134,7 @@ function toRequest(d: Details, recordingId: string, attachmentIds: string[]): Cr
   }
 }
 
-const orList = (skills: readonly string[]) => skills.join(' or ')
+const orList = (skills: readonly string[]) => listText(skills.map(skillLabel), 'or')
 
 export default function NewProjectPage() {
   const { user } = useAuth()
@@ -337,7 +339,7 @@ export default function NewProjectPage() {
       const limit = await publishLimitMessage()
       if (!mounted.current) return
       if (limit) {
-        setPublish({ phase: 'error', message: limit, sessionExpired: false })
+        setPublish({ phase: 'error', message: limit, sessionExpired: false, dailyLimit: true })
         return
       }
     }
@@ -361,6 +363,7 @@ export default function NewProjectPage() {
           phase: 'error',
           message: failure?.message ?? GENERIC_ERROR,
           sessionExpired: failure?.sessionExpired ?? false,
+          dailyLimit: failure?.dailyLimit ?? false,
         })
         return
       }
@@ -372,7 +375,12 @@ export default function NewProjectPage() {
     )
     if (!mounted.current) return
     if ('message' in uploaded) {
-      setPublish({ phase: 'error', message: uploaded.message, sessionExpired: uploaded.sessionExpired })
+      setPublish({
+        phase: 'error',
+        message: uploaded.message,
+        sessionExpired: uploaded.sessionExpired,
+        dailyLimit: uploaded.dailyLimit,
+      })
       return
     }
     const fileIds = uploaded.ids
@@ -398,6 +406,7 @@ export default function NewProjectPage() {
         phase: 'error',
         message: expired ? SESSION_EXPIRED : errorMessage(err, 'Publishing failed. Retry to finish.'),
         sessionExpired: expired,
+        dailyLimit: isDailyLimit(err),
       })
     }
   }
@@ -485,8 +494,15 @@ export default function NewProjectPage() {
             Edit
           </button>
           {!(publish.phase === 'error' && publish.sessionExpired) && (
-            <button type="button" className="btn primary" disabled={busy} onClick={handlePublish}>
-              {publish.phase === 'error' ? 'Retry' : 'Publish project'}
+            // Over the daily limit the message names the wait, so Publish
+            // stays off rather than inviting a retry that can't work yet.
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || (publish.phase === 'error' && publish.dailyLimit)}
+              onClick={handlePublish}
+            >
+              {publish.phase === 'error' && !publish.dailyLimit ? 'Retry' : 'Publish project'}
             </button>
           )}
         </div>

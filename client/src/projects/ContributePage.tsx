@@ -9,7 +9,7 @@ import type { ContributionLevels, ProjectDto, Skill, SkillNotes } from '@exquisi
 import { MAX_UPLOAD_MB, MIX_REQUIRED, mayOmitMix } from '@exquisite-chorus/shared/recordings'
 import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
-import { remainingNeeds, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
+import { remainingNeeds, skillLabel, skillsMatch } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
@@ -25,6 +25,7 @@ import type { MixTrack } from '../recordings/mixer.ts'
 import type { Take } from '../recordings/recorder.ts'
 import {
   checkAudioFile,
+  isDailyLimit,
   measureDuration,
   publishLimitMessage,
   SaveError,
@@ -35,7 +36,7 @@ import {
 } from '../recordings/upload.ts'
 import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { uploadType } from '../recordings/uploadType.ts'
-import { filledNotes, firstName, formatDuration, versionTrack } from './format.ts'
+import { filledNotes, formatDuration, versionTrack } from './format.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
@@ -66,9 +67,13 @@ type Send =
   | { phase: 'sending' }
   | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
 
-/** Whether sending again could succeed: not for a closed project or a missing base version. */
+/**
+ * Whether sending again could succeed: not for a closed project, a missing
+ * base version, or the daily limit (its message says how long to wait).
+ */
 function canRetry(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.kind !== 'http') return true
+  if (isDailyLimit(err)) return false
   if (err.status === 404) return false
   if (err.status === 409) return err.message === SENT_AT_SAME_MOMENT
   return true
@@ -185,7 +190,11 @@ export default function ContributePage() {
     )
 
   const { project, baseNode } = load
-  const owner = project.ownerDisplayName ? firstName(project.ownerDisplayName) : null
+  // The owner adding to their own project sends to nobody else, so the copy
+  // names no recipient.
+  const ownProject = user !== null && user.id === project.ownerId
+  const owner = project.ownerDisplayName ?? 'the owner'
+  const Owner = project.ownerDisplayName ?? 'The owner'
   const projectUrl = (v: number) => `/projects/${encodeURIComponent(project.id)}?v=${v}`
 
   // The server still refuses a send if the project closes while this page is open.
@@ -208,12 +217,16 @@ export default function ContributePage() {
           <Icon name="check" />
         </span>
         <h1 ref={sentHeading} tabIndex={-1}>
-          Your {mix ? 'mix' : 'version'} is on its way to {owner ?? 'the owner'}
+          {ownProject ? `Your ${mix ? 'mix' : 'version'} is now v${sentVersion}` : `Your ${mix ? 'mix' : 'version'} is on its way to ${owner}`}
         </h1>
-        <p className="muted">
-          {owner ?? 'The owner'} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
-          <Link to="/my">My projects</Link>, along with what {owner ?? 'the owner'} decides.
-        </p>
+        {ownProject ? (
+          <p className="muted">It’s on {project.title}, built on v{base}.</p>
+        ) : (
+          <p className="muted">
+            {Owner} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
+            <Link to="/my">My projects</Link>, along with what {owner} decides.
+          </p>
+        )}
         <div className="ct-actions">
           <Link className="btn primary" to="/">
             Find another project
@@ -326,7 +339,7 @@ export default function ContributePage() {
       const limit = await publishLimitMessage()
       if (!mounted.current) return
       if (limit) {
-        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: true })
+        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: false })
         return
       }
     }
@@ -350,7 +363,7 @@ export default function ContributePage() {
           phase: 'error',
           message: failure?.message ?? GENERIC_ERROR,
           sessionExpired: failure?.sessionExpired ?? false,
-          retry: true,
+          retry: !failure?.dailyLimit,
         })
         return
       }
@@ -362,7 +375,12 @@ export default function ContributePage() {
     )
     if (!mounted.current) return
     if ('message' in uploaded) {
-      setSend({ phase: 'error', message: uploaded.message, sessionExpired: uploaded.sessionExpired, retry: true })
+      setSend({
+        phase: 'error',
+        message: uploaded.message,
+        sessionExpired: uploaded.sessionExpired,
+        retry: !uploaded.dailyLimit,
+      })
       return
     }
     const fileIds = uploaded.ids
@@ -402,8 +420,8 @@ export default function ContributePage() {
       </Link>
       <h1>Upload your mix</h1>
       <p className="muted">
-        Upload the whole song with your part added, not just your part on its own. {owner ?? 'The owner'} hears it next to v
-        {base}.
+        Upload the whole song with your part added, not just your part on its own.{' '}
+        {ownProject ? `It becomes a new version built on v${base}.` : `${Owner} hears it next to v${base}.`}
       </p>
 
       <div className="panel ct-form">
@@ -467,7 +485,7 @@ export default function ContributePage() {
                 onClick={() => toggle(skill)}
               >
                 <SkillIcon skill={skill} />
-                {skill}
+                {skillLabel(skill)}
               </button>
             ))}
           </div>
@@ -489,7 +507,7 @@ export default function ContributePage() {
 
         <div className="ct-field">
           <label className="ct-label" htmlFor="ct-note">
-            Note to {owner ?? 'the owner'} <span className="muted">(optional)</span>
+            {ownProject ? 'Note' : `Note to ${owner}`} <span className="muted">(optional)</span>
           </label>
           <textarea
             id="ct-note"
@@ -505,7 +523,7 @@ export default function ContributePage() {
           {send.phase === 'uploading' && `Uploading your mix… ${send.percent}%`}
           {send.phase === 'finalizing' && 'Finishing the upload…'}
           {send.phase === 'uploadingFile' && `Uploading file ${send.index + 1} of ${send.count}… ${send.percent}%`}
-          {send.phase === 'sending' && `Sending your ${mix ? 'mix' : 'version'} to ${owner ?? 'the owner'}…`}
+          {send.phase === 'sending' && `Sending your ${mix ? 'mix' : 'version'}${ownProject ? '' : ` to ${owner}`}…`}
         </p>
         {send.phase === 'error' && (
           <div>
@@ -529,7 +547,8 @@ export default function ContributePage() {
               aria-describedby={missing ? 'ct-send-hint' : undefined}
               onClick={handleSend}
             >
-              {mix ? 'Send mix' : 'Send'} to {owner ?? 'the owner'}
+              {mix ? 'Send mix' : 'Send'}
+              {ownProject ? '' : ` to ${owner}`}
             </button>
           )
         )}
