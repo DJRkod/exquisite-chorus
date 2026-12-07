@@ -114,7 +114,7 @@ describe('My projects', () => {
     await screen.findByRole('list', { name: 'Your projects' })
     const night = within(section('Your projects')).getByRole('link', { name: /Night Drive/ })
     expect(night).toHaveAttribute('href', '/projects/p1')
-    expect(night).toHaveTextContent('92 BPM · G major · Rock')
+    expect(night).toHaveTextContent('92 BPM · G major · Genre: Rock')
     expect(night).toHaveTextContent('Open')
 
     const old = within(section('Your projects')).getByRole('link', { name: /Old Song/ })
@@ -179,6 +179,18 @@ describe('My projects recordings', () => {
     await screen.findByRole('list', { name: 'Your recordings' })
     expect(rowFor('m1')).toHaveTextContent('May be deleted soon unless you use it')
     expect(rowFor('m1')).not.toHaveTextContent(/Deleted after/)
+  })
+
+  it('names a recording by its file name, and shows a very short one as 0:01, not 0:00', async () => {
+    const named = { ...NEW, name: 'porch-riff.wav', durationMs: 300 }
+    page({}, [named, MID])
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const row = rowFor('m1')
+    expect(within(row).getByText('porch-riff.wav')).toBeInTheDocument()
+    expect(within(row).getByText('0:01')).toBeInTheDocument()
+    expect(playButton(row)).toHaveAccessibleName(/^Play your recording “porch-riff\.wav” from Nov 14, 2026/)
+    // One without a name keeps its date as its label.
+    expect(playButton(rowFor('m3'))).toHaveAccessibleName(/^Play your recording from Nov 13, 2026/)
   })
 
   it('shows a recording a version uses as used in a project, with no Delete', async () => {

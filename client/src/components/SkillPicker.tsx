@@ -3,7 +3,7 @@
 // and "What does it need?" when starting a project. When the caller collects
 // descriptions, each ticked Other entry gets a description box below its group.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
 import { SkillIcon } from './Icon.tsx'
 import NoteInput from './NoteInput.tsx'
@@ -69,7 +69,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
               <label key={skill} className="skill-choice">
                 <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
                 <SkillIcon skill={skill} />
-                {skill}
+                {skillLabel(skill)}
               </label>
             ))}
           </div>
@@ -80,7 +80,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
                 <NoteInput
                   key={skill}
                   id={`${id}-note-${SKILLS.indexOf(skill)}`}
-                  entry={skill}
+                  entry={skillLabel(skill)}
                   value={notes?.[skill] ?? ''}
                   onChange={(text) => describe(skill, text)}
                 />

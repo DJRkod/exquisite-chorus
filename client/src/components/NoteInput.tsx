@@ -7,7 +7,7 @@ import './noteInput.css'
 interface Props {
   /** Prefix for element ids; must be unique on the page. */
   id: string
-  /** What is being described, e.g. "Other Strings" or "genre". */
+  /** What is being described, e.g. "Other strings" or "genre". */
   entry: string
   value: string
   onChange: (value: string) => void

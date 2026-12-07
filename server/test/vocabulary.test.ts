@@ -18,6 +18,7 @@ import {
   SKILLS,
   matchingSkills,
   remainingNeeds,
+  skillLabel,
   skillsMatch,
 } from '@exquisite-chorus/shared/vocabulary'
 
@@ -225,5 +226,20 @@ describe('contribution levels', () => {
   it('maps each field to its steps, in the order forms show them', () => {
     expect(LEVEL_FIELDS).toEqual(['postProcessing', 'effects', 'ai'])
     expect(LEVEL_SCALES).toEqual({ postProcessing: POST_PROCESSING_LEVELS, effects: EFFECTS_LEVELS, ai: AI_LEVELS })
+  })
+})
+
+describe('skillLabel', () => {
+  it('shows every Other entry in sentence case', () => {
+    expect(OTHER_SKILLS.map(skillLabel)).toEqual([
+      'Other strings', 'Other brass', 'Other woodwinds', 'Other percussion', 'Other keys', 'Other guitar',
+      'Other voice', 'Other instrument', 'Other studio skill',
+    ])
+  })
+
+  it('leaves every other skill and unknown text as it is', () => {
+    for (const skill of SKILLS.filter((s) => !OTHER_SKILLS.includes(s))) expect(skillLabel(skill)).toBe(skill)
+    expect(skillLabel('Other')).toBe('Other')
+    expect(skillLabel('Other Things')).toBe('Other Things')
   })
 })

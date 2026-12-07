@@ -1,5 +1,5 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { LEVEL_FIELDS } from '@exquisite-chorus/shared/vocabulary'
+import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
@@ -95,11 +95,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
                 <SkillIcon skill={skill} />
                 {own ? (
                   <>
-                    + {skill}
+                    + {skillLabel(skill)}
                     <span className="visually-hidden"> (added in {v})</span>
                   </>
                 ) : (
-                  skill
+                  skillLabel(skill)
                 )}
               </li>
             ))}
@@ -145,7 +145,9 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               </button>
             </>
           )}
-          {isOwner && (
+          {/* The original is the owner's own track, so there is nothing to
+              approve; one approved before this rule can still be unapproved. */}
+          {isOwner && (!isRoot || node.approved) && (
             // aria-disabled, not disabled: a disabled button drops keyboard
             // focus to the page, and this one changes label as it toggles.
             <button

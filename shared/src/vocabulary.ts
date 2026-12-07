@@ -68,6 +68,16 @@ export const OTHER_SKILLS: readonly Skill[] = [
   'Other voice', 'Other instrument', 'Other studio skill',
 ]
 
+/**
+ * A skill as people read it. The stored names of six Other entries are
+ * capitalised ("Other Strings"); they show in sentence case like the rest
+ * ("Other strings", "Other voice"). The stored names never change, so saved
+ * skills and needs keep matching. Any other text comes back unchanged.
+ */
+export function skillLabel(skill: string): string {
+  return (OTHER_SKILLS as readonly string[]).includes(skill) ? `Other ${skill.slice('Other '.length).toLowerCase()}` : skill
+}
+
 /** The longest description an Other entry, genre or mood can carry. */
 export const SKILL_NOTE_MAX = 40
 

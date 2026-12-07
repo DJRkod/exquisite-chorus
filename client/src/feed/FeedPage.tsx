@@ -10,7 +10,7 @@ import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { SkillIcon } from '../components/Icon.tsx'
-import { projectTags, timeAgo, withNote } from '../projects/format.ts'
+import { listText, projectTags, timeAgo, withNote } from '../projects/format.ts'
 import './feedPage.css'
 
 type Load =
@@ -60,8 +60,12 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
               <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
                 {hit && <span aria-hidden="true">✓</span>}
                 <SkillIcon skill={need} />
-                {withNote(need, project.needNotes?.[need])}
-                {hit && <span> · You play this</span>}
+                {/* One run of text, so a long described need wraps as a line
+                    and "You play this" moves down whole instead of squeezing. */}
+                <span className="chip-text">
+                  {withNote(need, project.needNotes?.[need])}
+                  {hit && <span className="nowrap"> · You play this</span>}
+                </span>
               </li>
             )
           })}
@@ -85,7 +89,7 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
 export default function FeedPage() {
   const { user } = useAuth()
   const skills = user?.skills ?? []
-  // The skills as read aloud in the summary lines, e.g. "Other Strings (cello)".
+  // The skills as read aloud in the summary lines, e.g. "Other strings (cello)".
   const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
   const [genre, setGenre] = useState<string | null>(null)
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -124,7 +128,7 @@ export default function FeedPage() {
       <div>
         <h1>Projects that need you</h1>
         <p className="muted">
-          Matched to what you play: <strong>{described.join(', ') || 'nothing yet'}</strong>.{' '}
+          Matched to what you play: <strong>{listText(described, 'and') || 'nothing yet'}</strong>.{' '}
           <Link to="/skills">Change skills</Link>
         </p>
       </div>
@@ -187,7 +191,7 @@ export default function FeedPage() {
       )}
       {load.status === 'ready' && load.projects.length === 0 && genre === null && (
         <div className="panel">
-          <h2>No projects need {described.length ? described.join(' or ') : 'your skills'} right now.</h2>
+          <h2>No projects need {described.length ? listText(described, 'or') : 'your skills'} right now.</h2>
           <p className="muted">Add more skills you play, or post a track of your own.</p>
           <div className="feed-empty-actions">
             <Link className="btn" to="/skills">

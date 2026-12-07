@@ -69,7 +69,7 @@ describe('ProjectPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
     expect(screen.getByText('by Maya Okafor')).toBeInTheDocument()
     const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
-    expect(tags.map((t) => t.textContent)).toEqual(['84 BPM', 'G major', 'Mellow'])
+    expect(tags.map((t) => t.textContent)).toEqual(['84 BPM', 'G major', 'Mood: Mellow'])
     const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
     expect(needs.map((t) => t.textContent)).toEqual(['Bass', 'Drums'])
   })
@@ -86,9 +86,9 @@ describe('ProjectPage', () => {
     })
     await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
     const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem')
-    expect(tags.map((t) => t.textContent)).toContain('Shoegaze')
+    expect(tags.map((t) => t.textContent)).toContain('Genre: Shoegaze')
     const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
-    expect(needs.map((t) => t.textContent)).toEqual(['Other Woodwinds · oboe', 'Bass'])
+    expect(needs.map((t) => t.textContent)).toEqual(['Other woodwinds · oboe', 'Bass'])
   })
 
   it('opens the newest approved version by default', async () => {
@@ -241,10 +241,10 @@ describe('ProjectPage version needs', () => {
 
   it('shows a version’s own needs and everything in its mix, and the header lists every version’s needs', async () => {
     needsPage('/projects/p1?v=3', RILEY)
-    expect(await cardNeeds()).toEqual(['Drums', 'Other Strings · cello'])
+    expect(await cardNeeds()).toEqual(['Drums', 'Other strings · cello'])
     const mix = within(await card()).getByRole('list', { name: 'In this mix' })
     expect(within(mix).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual(['Bass', '+ Keys (added in v3)'])
-    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Other Strings · cello'])
+    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Other strings · cello'])
   })
 
   it('lets only each version’s author edit its needs', async () => {
@@ -281,7 +281,7 @@ describe('ProjectPage version needs', () => {
     expect(await screen.findByText('Saved the needs of v2.')).toBeInTheDocument()
     expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/needs')).toEqual({ needs: ['Drums', 'Keys'], needNotes: {} })
     expect(await cardNeeds()).toEqual(['Drums', 'Keys'])
-    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Keys', 'Other Strings · cello'])
+    expect(headerNeeds()).toEqual(['Bass', 'Drums', 'Keys', 'Other strings · cello'])
     expect(screen.getByRole('button', { name: 'Edit needs' })).toHaveFocus()
   })
 
@@ -332,7 +332,7 @@ describe('ProjectPage version needs', () => {
     await user.click(screen.getByRole('button', { name: /^v3 by Riley/ }))
     expect(await card()).toHaveAccessibleName('Open version: v3')
     expect(screen.queryByRole('button', { name: 'Save needs' })).not.toBeInTheDocument()
-    expect(await cardNeeds()).toEqual(['Drums', 'Other Strings · cello'])
+    expect(await cardNeeds()).toEqual(['Drums', 'Other strings · cello'])
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
   })
 
@@ -588,11 +588,18 @@ describe('ProjectPage mixer', () => {
   const sliders = () => within(screen.getByRole('region', { name: 'Mixer' })).queryAllByRole('slider')
   const ctx = () => FakeAudioContext.instances[0]
 
+  it('leaves out recordings already used in a version, by this project or another', async () => {
+    mixPage([mine('rv', { name: 'porch-song-v1.wav', inProject: true }), BASS])
+    const panel = await mixer()
+    const sources = within(panel).getByRole('group', { name: 'Add your recordings' })
+    expect(within(sources).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual(['Dm87 5 Bass'])
+  })
+
   it('says the viewer has no recordings to add, and still plays the version alone', async () => {
     const user = userEvent.setup()
     mixPage([])
     const panel = await mixer()
-    expect(await within(panel).findByText('You have no recordings to add')).toBeInTheDocument()
+    expect(await within(panel).findByText(/^You have no recordings to add\./)).toBeInTheDocument()
     expect(sliders().map((s) => s.getAttribute('aria-label'))).toEqual(['Volume for v9 · Player 9'])
 
     await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
@@ -887,7 +894,7 @@ describe('ProjectPage owner tools', () => {
       },
     ])
     expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument()
-    expect(tagTexts()).toEqual(['84 BPM', 'G major', 'Mellow', 'Dreamy'])
+    expect(tagTexts()).toEqual(['84 BPM', 'G major', 'Moods: Mellow, Dreamy'])
     expect(screen.getByRole('button', { name: 'Edit project' })).toHaveFocus()
   })
 
@@ -995,7 +1002,7 @@ describe('ProjectPage owner tools', () => {
     await user.click(within(genres).getByRole('checkbox', { name: 'Other' }))
     await user.type(within(genres).getByRole('textbox'), 'Shoegaze')
     await user.click(within(editForm()).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Shoegaze')).toBeInTheDocument()
+    expect(await screen.findByText('Genre: Shoegaze')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Edit project' }))
     await user.click(within(within(editForm()).getByRole('group', { name: 'Genres' })).getByRole('checkbox', { name: 'Other' }))

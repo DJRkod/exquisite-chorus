@@ -38,6 +38,39 @@ describe('VersionTree', () => {
     expect(dots).toHaveLength(10)
   })
 
+  it('captions the original with the owner’s full name', () => {
+    renderTree()
+    expect(screen.getByText(/^Maya Okafor’s original ·/)).toBeInTheDocument()
+  })
+
+  it('says the tree scrolls, and fades the edge it continues past, when it is wider than its pane', () => {
+    // jsdom lays nothing out, so give the pane a narrow width and a wide content.
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300)
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+    let left = 0
+    const scrollLeft = vi.spyOn(Element.prototype, 'scrollLeft', 'get').mockImplementation(() => left)
+    try {
+      renderTree(1)
+      expect(screen.getByText(/scroll sideways/i)).toBeInTheDocument()
+      const pane = document.querySelector('.vt-pane-wrap')!
+      expect(pane).toHaveClass('more-right')
+      expect(pane).not.toHaveClass('more-left')
+      left = 600
+      fireEvent.scroll(document.querySelector('.vt-pane')!)
+      expect(pane).toHaveClass('more-left')
+      expect(pane).not.toHaveClass('more-right')
+    } finally {
+      width.mockRestore()
+      scrollWidth.mockRestore()
+      scrollLeft.mockRestore()
+    }
+  })
+
+  it('gives no scroll hint when the whole tree fits', () => {
+    renderTree(1)
+    expect(screen.queryByText(/scroll sideways/i)).not.toBeInTheDocument()
+  })
+
   it('makes only the open dot a tab stop', () => {
     renderTree(6)
     const stops = screen.getAllByRole('button', { name: /^v\d+ by / }).filter((b) => b.tabIndex === 0)
@@ -78,7 +111,7 @@ describe('VersionTree', () => {
     await user.keyboard('{ArrowDown}')
     const pop = screen.getByRole('tooltip')
     expect(pop).toHaveTextContent('Brushed drums, light on the verses.')
-    expect(pop).toHaveTextContent('Approved by Maya')
+    expect(pop).toHaveTextContent('Approved by Maya Okafor')
     expect(dot(/^v3 by/)).toHaveAttribute('aria-describedby', 'vt-popout')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -158,7 +191,7 @@ describe('VersionCard', () => {
     expect(screen.getByRole('heading', { name: 'Jordan Hale' })).toBeInTheDocument()
     expect(screen.getByText(/built on v2 · 2 built on this/)).toBeInTheDocument()
     expect(screen.getByText('Brushed drums, light on the verses.')).toBeInTheDocument()
-    expect(screen.getByText('Approved by Maya')).toBeInTheDocument()
+    expect(screen.getByText('Approved by Maya Okafor')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add your part on top of v3' })).toBeEnabled()
   })
 
@@ -172,10 +205,20 @@ describe('VersionCard', () => {
     expect(screen.getByRole('button', { name: 'Approve v3' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('offers the owner no Approve on their own original', () => {
+    renderCard({ isRoot: true, node: { ...NODE, version: 1, approved: false } })
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument()
+  })
+
+  it('still lets the owner unapprove an original approved before that rule', () => {
+    renderCard({ isRoot: true, node: { ...NODE, version: 1, approved: true } })
+    expect(screen.getByRole('button', { name: 'Unapprove v1' })).toBeInTheDocument()
+  })
+
   it('gives everyone else no approval control', () => {
     renderCard({ isOwner: false })
     expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument()
-    expect(screen.getByText('Approved by Maya')).toBeInTheDocument()
+    expect(screen.getByText('Approved by Maya Okafor')).toBeInTheDocument()
   })
 
   it('has no Play or Download without a recording, and says so', () => {
@@ -209,7 +252,7 @@ describe('VersionCard', () => {
   it('shows the version’s needs with their descriptions', () => {
     renderCard({ node: { ...NODE, needs: ['Other Strings', 'Keys'], needNotes: { 'Other Strings': 'cello' } } })
     const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
-    expect(needs.map((chip) => chip.textContent)).toEqual(['Other Strings · cello', 'Keys'])
+    expect(needs.map((chip) => chip.textContent)).toEqual(['Other strings · cello', 'Keys'])
   })
 
   it('says so when the version needs nothing, and offers no editing without a save', () => {
