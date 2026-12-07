@@ -49,10 +49,13 @@ class ExporterTestCase(unittest.TestCase):
         self.transcripts = root / "transcripts"
         self.transcripts.mkdir()
         self.output = root / "llm_logs.csv"
+        (root / ".git").mkdir()
+        self.archive = root / ".git" / "llm_logs.archive.csv"
         self.redact_file = root / ".llm_log_redact.txt"
         self.redact_file.write_text("", encoding="utf-8")
         patches = [
             mock.patch.object(exporter, "OUTPUT", self.output),
+            mock.patch.object(exporter, "ARCHIVE", self.archive),
             mock.patch.object(exporter, "REDACT_FILE", self.redact_file),
             mock.patch.object(exporter, "transcript_dir", lambda: self.transcripts),
         ]
@@ -71,8 +74,8 @@ class ExporterTestCase(unittest.TestCase):
             code = exporter.main()
         return code, stdout.getvalue()
 
-    def rows(self):
-        with open(self.output, encoding="utf-8-sig", newline="") as handle:
+    def rows(self, path=None):
+        with open(path or self.output, encoding="utf-8-sig", newline="") as handle:
             return list(csv.DictReader(handle))
 
 
@@ -326,6 +329,101 @@ class FailureVisibilityTest(ExporterTestCase):
         self.write_transcript(CONVERSATION)
         code, stdout = self.run_export("--hook")
         self.assertEqual((code, stdout), (0, ""))
+
+
+class PrivateCopyTest(ExporterTestCase):
+    """The Claude Code hooks keep a private copy in .git; the tracked log only
+    changes on commit, so a checkout never shows it as modified."""
+
+    def test_hook_mode_updates_the_private_copy_and_leaves_the_tracked_log_alone(self):
+        self.write_transcript(CONVERSATION)
+        self.run_export("--hook")
+        self.assertFalse(self.output.exists())
+        self.assertEqual(len(self.rows(self.archive)), 4)
+
+    def test_hook_mode_starts_the_private_copy_from_the_tracked_log(self):
+        self.write_transcript(CONVERSATION)
+        self.run_export()
+        (self.transcripts / "session-1.jsonl").unlink()
+        self.archive.unlink()
+        self.run_export("--hook")
+        self.assertEqual(len(self.rows(self.archive)), 4)
+
+    def test_a_commit_keeps_rows_only_the_private_copy_still_has(self):
+        self.write_transcript(CONVERSATION)
+        self.run_export("--hook")
+        # Claude Code has since deleted the transcript; the tracked log never had the rows.
+        (self.transcripts / "session-1.jsonl").unlink()
+        self.run_export()
+        self.assertEqual(len(self.rows()), 4)
+        self.assertEqual(self.rows(), self.rows(self.archive))
+
+
+class MergeDriverTest(ExporterTestCase):
+    def write_log(self, path, *entries):
+        with open(path, "w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=exporter.FIELDS, quoting=csv.QUOTE_ALL)
+            writer.writeheader()
+            for entry_id, timestamp, content in entries:
+                writer.writerow({"entry_id": entry_id, "timestamp": timestamp, "session_id": "s",
+                                 "model": "", "role": "user", "kind": "prompt", "content": content})
+
+    def test_both_versions_rows_end_up_in_ours_once_each_in_time_order(self):
+        base, ours, theirs = (Path(self.tmp.name) / name for name in ("base", "ours", "theirs"))
+        self.write_log(base, ("a", "1", "shared"))
+        self.write_log(ours, ("a", "1", "shared"), ("c", "3", "ours only"))
+        self.write_log(theirs, ("a", "1", "shared"), ("b", "2", "theirs only"))
+        code, _ = self.run_export("--merge-driver", str(base), str(ours), str(theirs))
+        self.assertEqual(code, 0)
+        self.assertEqual([row["entry_id"] for row in self.rows(ours)], ["a", "b", "c"])
+        self.assertFalse(self.output.exists())
+
+    def test_merged_rows_are_redacted(self):
+        base, ours, theirs = (Path(self.tmp.name) / name for name in ("base", "ours", "theirs"))
+        base.write_text("", encoding="utf-8")
+        self.write_log(ours, ("a", "1", "hello"))
+        self.write_log(theirs, ("b", "2", "mail someone@private.example"))
+        self.run_export("--merge-driver", str(base), str(ours), str(theirs))
+        self.assertEqual(self.rows(ours)[1]["content"], "mail [redacted-email]")
+
+
+class GitMergeTest(unittest.TestCase):
+    """End to end: two branches that each add rows merge without a conflict."""
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                              cwd=self.repo, check=True, capture_output=True, text=True)
+
+    def test_two_branches_adding_rows_merge_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.repo = Path(tmp)
+            self.git("init", "-q", "-b", "main")
+            scripts = self.repo / "scripts"
+            scripts.mkdir()
+            source = Path(exporter.__file__).read_text(encoding="utf-8")
+            (scripts / "export_llm_logs.py").write_text(source, encoding="utf-8")
+            (self.repo / ".llm_log_redact.txt").write_text("", encoding="utf-8")
+            (self.repo / ".gitignore").write_text(".llm_log_redact.txt\n", encoding="utf-8")
+            (self.repo / ".gitattributes").write_text("log.csv -text merge=llmlog\n", encoding="utf-8")
+            self.git("config", "merge.llmlog.driver",
+                     '"%s" scripts/export_llm_logs.py --merge-driver %%O %%A %%B' % Path(sys.executable).as_posix())
+            header = '"entry_id","timestamp","session_id","model","role","kind","content"\r\n'
+
+            def row(entry_id, ts):
+                return '"%s","%s","s","","user","prompt","%s"\r\n' % (entry_id, ts, entry_id)
+            log = self.repo / "log.csv"
+            log.write_bytes((header + row("a", "1")).encode("utf-8"))
+            self.git("add", ".")
+            self.git("commit", "-q", "-m", "base")
+            self.git("checkout", "-q", "-b", "side")
+            log.write_bytes((header + row("a", "1") + row("b", "2")).encode("utf-8"))
+            self.git("commit", "-q", "-am", "side")
+            self.git("checkout", "-q", "main")
+            log.write_bytes((header + row("a", "1") + row("c", "3")).encode("utf-8"))
+            self.git("commit", "-q", "-am", "main")
+            self.git("merge", "-q", "--no-edit", "side")
+            with open(log, encoding="utf-8-sig", newline="") as handle:
+                self.assertEqual([r["entry_id"] for r in csv.DictReader(handle)], ["a", "b", "c"])
 
 
 if __name__ == "__main__":
