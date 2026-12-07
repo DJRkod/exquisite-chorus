@@ -1,7 +1,7 @@
-/* "Start a project", in the prototype's look: narrow column, the form and the
+/* "Start a project", in the prototype's look: the feed's width, the form and the
    summary on panels, one orange action per step. Scoped under .new-project. */
 .new-project {
-  max-width: 36rem;
+  max-width: var(--page);
   margin: 28px auto 0;
 }
 

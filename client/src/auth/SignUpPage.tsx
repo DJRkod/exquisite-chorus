@@ -84,7 +84,7 @@ export default function SignUpPage() {
 
   if (step === 'skills') {
     return (
-      <main className="auth-page">
+      <main className="auth-page wide">
         <p className="label">Step 2 of 2</p>
         <h1 ref={heading} tabIndex={-1}>
           What do you play?
@@ -107,12 +107,14 @@ export default function SignUpPage() {
               {error}
             </p>
           )}
-          <button type="submit" className="btn primary" disabled={submitting || skills.length === 0}>
-            Create account
-          </button>
-          <button type="button" className="btn" disabled={submitting} onClick={() => setStep('account')}>
-            Back
-          </button>
+          <div className="form-actions">
+            <button type="submit" className="btn primary" disabled={submitting || skills.length === 0}>
+              Create account
+            </button>
+            <button type="button" className="btn" disabled={submitting} onClick={() => setStep('account')}>
+              Back
+            </button>
+          </div>
         </form>
       </main>
     )

@@ -604,6 +604,22 @@ input[type='file'] {
   margin-top: 12px;
 }
 
+/* Steps that hold a skill picker use the feed's wider column. Their buttons
+   keep their natural width, side by side, instead of stretching across it. */
+.auth-page.wide {
+  max-width: var(--page);
+}
+
+.auth-page.wide form > .btn {
+  align-self: flex-start;
+}
+
+.auth-page.wide .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .auth-page label,
 .reauth label,
 .new-project label:not(.skill-choice, .file-pick),

@@ -414,7 +414,7 @@ export default function ContributePage() {
   }
 
   return (
-    <main className="contribute">
+    <main className="contribute ct-wide">
       <Link className="btn link" to={projectUrl(base)}>
         ← {project.title}
       </Link>
@@ -474,18 +474,21 @@ export default function ContributePage() {
 
         <fieldset className="ct-field">
           <legend className="ct-label">What did you add?</legend>
-          <div className="chips">
+          <div className="chips tiles">
             {options.map((skill) => (
               <button
                 key={skill}
                 type="button"
-                className="chip"
+                className="chip skill-tile"
                 aria-pressed={chosen.includes(skill)}
                 disabled={busy}
                 onClick={() => toggle(skill)}
               >
+                <span className="tile-mark" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
                 <SkillIcon skill={skill} />
-                {skillLabel(skill)}
+                <span className="skill-name">{skillLabel(skill)}</span>
               </button>
             ))}
           </div>

@@ -139,6 +139,17 @@ describe('Contribute', () => {
     expect(chip('Keys')).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('shows what you added as tiles, each with a corner tick box that adds no text', async () => {
+    page()
+    const group = await screen.findByRole('group', { name: 'What did you add?' })
+    for (const button of within(group).getAllByRole('button')) {
+      expect(button).toHaveClass('skill-tile')
+      expect(button.querySelector('.tile-mark')).toHaveAttribute('aria-hidden', 'true')
+      expect(button.querySelector('.tile-mark .icon')).not.toBeNull()
+    }
+    expect(group.closest('main')).toHaveClass('ct-wide')
+  })
+
   it('preselects a cellist’s Other Strings without showing their description', async () => {
     page({
       'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }),

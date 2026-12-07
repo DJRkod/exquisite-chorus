@@ -16,6 +16,21 @@ it('shows each skill with its icon, keeping the checkbox names to the skill alon
   }
 })
 
+it('shows each skill as a tile holding its checkbox, icon and name', () => {
+  render(<SkillPicker id="t" legend="Your skills" value={['Bass']} onChange={() => {}} />)
+  for (const skill of SKILLS) {
+    const tile = screen.getByRole('checkbox', { name: skillLabel(skill) }).closest('label')!
+    expect(tile).toHaveClass('skill-tile')
+    expect(tile.parentElement).toHaveClass('tiles')
+    expect(tile.querySelector('.skill-name')).toHaveTextContent(skillLabel(skill))
+  }
+})
+
+it('locks every tile while disabled', () => {
+  render(<SkillPicker id="t" legend="Your skills" value={['Bass']} onChange={() => {}} disabled />)
+  for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled()
+})
+
 it('shows the groups in order, each named by its heading, with its skills in order', () => {
   render(<SkillPicker id="t" legend="Your skills" value={[]} onChange={() => {}} />)
   const groups = screen.getAllByRole('group').filter((g) => g.tagName !== 'FIELDSET')
