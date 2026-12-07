@@ -7,6 +7,7 @@
 // Recordings without `sweepAt` (made before the sweep existed) are never
 // touched. Render's web service has no scheduler, so the sweep runs after
 // each upload request, when leftovers accumulate.
+import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
 import type { Storage } from '../storage/s3.js'
 import { Recording, type RecordingDocument } from './recording.model.js'
 import { removeRecording } from './removal.js'
@@ -24,7 +25,7 @@ export const SWEEP_UNCONFIRMED_MS = HOUR_MS
  * or after a failed publish lets it go. Longer than the daily publish
  * window, so a recording kept after an over-limit publish survives the wait.
  */
-export const SWEEP_UNUSED_MS = 48 * HOUR_MS
+export const SWEEP_UNUSED_MS = UNUSED_RECORDING_HOURS * HOUR_MS
 
 /** At most this many recordings per run, so one run stays short. */
 export const SWEEP_BATCH = 20

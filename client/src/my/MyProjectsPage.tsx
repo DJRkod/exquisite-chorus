@@ -3,6 +3,7 @@
 // approved them, and your recordings with Play and Delete. Each section loads,
 // fails and retries on its own.
 import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
+import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -58,6 +59,19 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 function formatDate(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date)
+}
+
+/**
+ * When an unused recording may be deleted. The sweep runs only after uploads,
+ * so a time already past means "any time now", not "already gone".
+ */
+function DeleteAfter({ iso, now }: { iso: string; now: number }) {
+  if (Date.parse(iso) <= now) return <span className="hint">May be deleted soon unless you use it</span>
+  return (
+    <span className="hint">
+      Deleted after <time dateTime={iso}>{formatDate(iso)}</time> unless you use it
+    </span>
+  )
 }
 
 /** A copy of the set without the id. */
@@ -213,6 +227,8 @@ function RecordingsSection({
   setList: Dispatch<SetStateAction<ListState<RecordingDto>>>
   reload: () => void
 }) {
+  // When the page opened: what "already past" is measured against.
+  const [openedAt] = useState(() => Date.now())
   const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)
   const [playError, setPlayError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
@@ -348,6 +364,9 @@ function RecordingsSection({
       <h2 id="my-recordings-heading" ref={heading} tabIndex={-1}>
         Your recordings
       </h2>
+      <p className="hint">
+        A recording you don't use in a project is deleted {UNUSED_RECORDING_HOURS} hours after you upload it.
+      </p>
       {playError && (
         <p className="form-error" role="alert">
           {playError}
@@ -384,6 +403,7 @@ function RecordingsSection({
                   <span className="my-recording-info">
                     <time dateTime={rec.createdAt}>{when}</time>
                     <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
+                    {rec.deleteAfter && <DeleteAfter iso={rec.deleteAfter} now={openedAt} />}
                   </span>
                   <span className="my-recording-actions">
                     <button

@@ -180,6 +180,7 @@ describe('POST /api/recordings/:id/confirm', () => {
       size: 5 * 1024 * 1024,
       durationMs: 4200,
       inProject: false,
+      deleteAfter: expect.any(String),
       createdAt: expect.any(String),
     })
     // No S3 keys reach the client.
@@ -525,6 +526,30 @@ describe('GET /api/recordings', () => {
     expect(all.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
     const notMine = await a.get('/api/recordings?mine=false').expect(200)
     expect(notMine.body.data.map((r: { id: string }) => r.id)).toEqual([loose.id, attached.id])
+  })
+
+  it('tells the owner when an unused recording will be deleted, and nothing for one a version uses', async () => {
+    const app = makeApp()
+    const { agent: a } = await signedIn(app, alice)
+    mockStoredObject(1000, 'audio/mp4')
+    const attached = await presign(a)
+    await a.post(`/api/recordings/${attached.id}/confirm`).send({}).expect(200)
+    const loose = await presign(a)
+    const confirmedAt = Date.now()
+    await a.post(`/api/recordings/${loose.id}/confirm`).send({}).expect(200)
+    await Recording.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(attached.id) },
+      { $set: { project: new mongoose.Types.ObjectId() } },
+    )
+
+    const list = await a.get('/api/recordings').expect(200)
+    const [unused, used] = list.body.data
+    expect(unused.id).toBe(loose.id)
+    const inMs = Date.parse(unused.deleteAfter) - confirmedAt
+    expect(inMs).toBeGreaterThanOrEqual(48 * HOUR - 1000)
+    expect(inMs).toBeLessThanOrEqual(48 * HOUR + 5000)
+    expect(used.id).toBe(attached.id)
+    expect(used).not.toHaveProperty('deleteAfter')
   })
 
   it('rejects a mine value that is not true or false', async () => {

@@ -23,6 +23,13 @@ export const MAX_UPLOAD_MB = 100
  */
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
+/**
+ * An uploaded recording no version uses is deleted this many hours after it
+ * was uploaded (or after a failed publish let it go). The server's sweep uses
+ * it, and "Your recordings" tells people about it.
+ */
+export const UNUSED_RECORDING_HOURS = 48
+
 /** The largest file of each kind, in bytes and as people read it. */
 export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
   audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
@@ -76,6 +83,12 @@ export interface RecordingDto {
   durationMs: number | null
   /** True while a project version uses it; such a recording can't be deleted. */
   inProject: boolean
+  /**
+   * ISO 8601. When the sweep may delete it because no version uses it; present
+   * only on the caller's own recordings that no version uses. Recordings
+   * uploaded before the sweep existed have none and are kept.
+   */
+  deleteAfter?: string
   /** ISO 8601. */
   createdAt: string
 }
