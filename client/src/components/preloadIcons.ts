@@ -1,7 +1,7 @@
 // Starts fetching every icon in assets/icons once, ahead of use. Icon draws
 // them as CSS mask images, which the browser fetches only when an element
 // first uses one, so without this the skill picker (sign-up step 2) shows
-// its 44 instrument icons a moment after its text on a first visit.
+// its instrument icons a moment after its text on a first visit.
 const ICON_URLS = Object.values(
   import.meta.glob<string>('../assets/icons/*.png', { eager: true, query: '?url', import: 'default' }),
 )
