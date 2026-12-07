@@ -21,6 +21,14 @@ async function fillAccountStep(user: ReturnType<typeof userEvent.setup>, name: s
 }
 
 describe('auth flows', () => {
+  it('widens the page for the skills step only', async () => {
+    renderApp('/signup', {})
+    const user = userEvent.setup()
+    expect((await screen.findByLabelText('Display name')).closest('main')).not.toHaveClass('wide')
+    await fillAccountStep(user, 'Ada Lovelace')
+    expect(screen.getByRole('heading', { name: 'What do you play?' }).closest('main')).toHaveClass('wide')
+  })
+
   it('signs up with valid input and lands on the app home with the name shown', async () => {
     const { fetch } = renderApp('/signup', {
       'POST /api/auth/signup': envelope(201, 'Account created', ADA),

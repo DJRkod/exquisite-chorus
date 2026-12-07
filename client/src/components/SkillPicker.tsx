@@ -64,12 +64,12 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
           <p id={`${id}-group-${index}`} className="label skill-group-name">
             {category}
           </p>
-          <div className="skill-choices">
+          <div className="skill-choices tiles">
             {SKILL_CATEGORIES[category].map((skill) => (
-              <label key={skill} className="skill-choice">
+              <label key={skill} className="skill-choice skill-tile">
                 <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
                 <SkillIcon skill={skill} />
-                {skillLabel(skill)}
+                <span className="skill-name">{skillLabel(skill)}</span>
               </label>
             ))}
           </div>

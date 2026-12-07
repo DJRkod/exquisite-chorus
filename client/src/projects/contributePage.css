@@ -8,6 +8,12 @@
   margin: 28px auto 0;
 }
 
+/* The form holds two skill pickers, so it uses the feed's wider column. The
+   sent, loading and error states keep the narrow one. */
+.contribute.ct-wide {
+  max-width: var(--page);
+}
+
 .contribute > .btn.link {
   justify-self: start;
 }

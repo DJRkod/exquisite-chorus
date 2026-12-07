@@ -47,7 +47,7 @@ export default function SkillsPage() {
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page wide">
       <h1>What do you play?</h1>
       <form className="panel" onSubmit={handleSubmit}>
         <SkillPicker

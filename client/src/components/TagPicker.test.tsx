@@ -12,6 +12,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('shows genres as large chips rather than skill tiles', () => {
+  render(<Harness />)
+  const box = screen.getByRole('checkbox', { name: GENRES[0] })
+  expect(box.closest('fieldset')).toHaveClass('tag-chips')
+  expect(box.closest('label')).not.toHaveClass('skill-tile')
+})
+
 function Harness({ noun = 'genre', initial = [] as string[] }: { noun?: 'genre' | 'mood'; initial?: string[] }) {
   const [value, setValue] = useState<string[]>(initial)
   const [note, setNote] = useState('')

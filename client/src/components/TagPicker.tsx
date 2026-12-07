@@ -41,7 +41,7 @@ export default function TagPicker({ id, legend, noun, options, value, onChange, 
   }
 
   return (
-    <fieldset className="skill-picker">
+    <fieldset className="skill-picker tag-chips">
       <legend>{legend}</legend>
       <div className="skill-choices">
         {options.map((tag) => (

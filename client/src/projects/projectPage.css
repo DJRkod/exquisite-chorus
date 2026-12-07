@@ -511,6 +511,29 @@
   justify-items: stretch;
 }
 
+/* The editor sits in a 300px card whose height sets the tree pane's, so its
+   skill tiles are compact: three to a row, with a smaller icon and name. */
+.vc-needs-editor .skill-choices.tiles {
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 6px;
+}
+
+.vc-needs-editor .tiles > .skill-tile {
+  gap: 6px;
+  min-height: 78px;
+  padding: 24px 4px 8px;
+  font-size: 0.8rem;
+}
+
+.vc-needs-editor .tiles > .skill-tile > .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.vc-needs-editor .skill-tile .skill-name {
+  hyphens: auto;
+}
+
 .vc-message {
   padding: 6px 10px;
   border-radius: 8px;

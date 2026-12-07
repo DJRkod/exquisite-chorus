@@ -1,6 +1,7 @@
-/* The skill picker: each skill is a chip holding its checkbox, icon and name,
-   as in the prototype. A checked chip is filled, and its checkbox shows the
-   tick, so the choice is not shown by color alone. */
+/* The skill, genre and mood pickers: each choice is a chip holding its
+   checkbox (and a skill's icon) and its name. Skill choices are drawn as tiles
+   and genres and moods as larger chips, below. A checked choice is filled, and
+   its checkbox shows the tick, so the choice is not shown by color alone. */
 .skill-picker {
   border: 0;
   margin: 12px 0;
@@ -64,4 +65,140 @@
 
 .skill-picker .form-error {
   margin: 8px 0 0;
+}
+
+/* ---- skill tiles ----
+   Every skill choice is a tile: the icon large above the name, the checkbox in
+   the top-left corner, in an even grid. Contribute's "What did you add?"
+   buttons use the same tile, with a tick box in place of the checkbox.
+   Selectors stay two classes deep so page label rules never outrank them. */
+
+.skill-choices.tiles,
+.chips.tiles {
+  display: grid;
+  /* Three tiles fit across a 390px phone; auto-fill keeps a lone tile narrow. */
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.tiles > .skill-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 104px;
+  padding: 26px 6px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tiles > .skill-tile:hover {
+  border-color: var(--ink);
+}
+
+.tiles > .skill-tile > input {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  margin: 0;
+}
+
+/* The tile draws the focus ring, so the checkbox doesn't draw a second one. */
+.tiles > .skill-tile > input:focus-visible {
+  outline: none;
+}
+
+.tiles > .skill-tile > .icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* Names wrap between words, never mid-word. */
+.skill-tile .skill-name {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.tiles > .skill-tile:has(input:checked),
+.tiles > .skill-tile[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+/* Contribute's tick box: empty until the tile is pressed. */
+.tile-mark {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.tile-mark .icon {
+  width: 12px;
+  height: 12px;
+  visibility: hidden;
+}
+
+[aria-pressed='true'] > .tile-mark {
+  border-color: var(--surface);
+}
+
+[aria-pressed='true'] > .tile-mark .icon {
+  visibility: visible;
+}
+
+/* ---- genre and mood chips: larger than the old skill chips ---- */
+
+.tag-chips .skill-choices {
+  gap: 10px;
+}
+
+.tag-chips .skill-choice {
+  gap: 10px;
+  padding: 10px 18px 10px 14px;
+  border-color: var(--control-line);
+  font-size: 1rem;
+}
+
+/* ---- locked while a form is busy ---- */
+
+.tiles > .skill-tile:has(input:disabled),
+.tiles > .skill-tile:disabled,
+.tag-chips .skill-choice:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tiles > .skill-tile:has(input:disabled):not(:has(input:checked)):hover,
+.tiles > .skill-tile:disabled:not([aria-pressed='true']):hover,
+.tag-chips .skill-choice:has(input:disabled):not(:has(input:checked)):hover {
+  border-color: var(--control-line);
+}
+
+/* Forced colours drop the filled background, so mark chosen tiles and chips
+   with an outline instead. */
+@media (forced-colors: active) {
+  .tiles > .skill-tile:has(input:checked),
+  .tiles > .skill-tile[aria-pressed='true'],
+  .tag-chips .skill-choice:has(input:checked) {
+    outline: 3px solid CanvasText;
+    outline-offset: -4px;
+  }
 }
