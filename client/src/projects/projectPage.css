@@ -217,6 +217,49 @@
   background: var(--surface);
 }
 
+/* When the tree goes on past an edge of the pane, that edge fades into the
+   pane's background, a hint that it scrolls. Drawn over the pane, inside its
+   border, and never in the way of a click. */
+.vt-pane-wrap {
+  position: relative;
+  /* A grid item, so without this it would grow to the tree's width and
+     widen the page instead of letting the pane scroll. */
+  min-width: 0;
+}
+
+.vt-pane-wrap::before,
+.vt-pane-wrap::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 36px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.vt-pane-wrap::before {
+  left: 1px;
+  border-radius: 13px 0 0 13px;
+  background: linear-gradient(to right, var(--surface), transparent);
+}
+
+.vt-pane-wrap::after {
+  right: 1px;
+  border-radius: 0 13px 13px 0;
+  background: linear-gradient(to left, var(--surface), transparent);
+}
+
+.vt-pane-wrap.more-left::before,
+.vt-pane-wrap.more-right::after {
+  opacity: 1;
+}
+
+.vt-scroll-hint {
+  margin: 0;
+}
+
 .vt-stage {
   position: relative;
   min-width: 100%;
@@ -562,7 +605,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vt-branch,
-  .vt-dot i {
+  .vt-dot i,
+  .vt-pane-wrap::before,
+  .vt-pane-wrap::after {
     transition: none;
   }
 }

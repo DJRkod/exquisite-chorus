@@ -102,7 +102,7 @@ async function pickMix(user: User, file: File = mp3()) {
   await user.upload(await screen.findByLabelText(/Choose an audio file/), file)
 }
 
-const send = () => screen.getByRole('button', { name: 'Send mix to Maya' })
+const send = () => screen.getByRole('button', { name: 'Send mix to Maya Okafor' })
 const chip = (name: string) => screen.getByRole('button', { name })
 
 const level = (name: string) => screen.getByRole('slider', { name })
@@ -124,7 +124,7 @@ describe('Contribute', () => {
     page()
     expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
     expect(screen.getByText(/Upload the whole song with your part added, not just your part on its own\./)).toHaveTextContent(
-      'Maya hears it next to v3.',
+      'Maya Okafor hears it next to v3.',
     )
     expect(screen.getByRole('link', { name: '← Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
   })
@@ -145,8 +145,8 @@ describe('Contribute', () => {
       ...baseNeeding(['Other Strings']),
     })
     const group = await screen.findByRole('group', { name: 'What did you add?' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Other Strings'])
-    expect(chip('Other Strings')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Other strings'])
+    expect(chip('Other strings')).toHaveAttribute('aria-pressed', 'true')
     expect(group).not.toHaveTextContent('cello')
   })
 
@@ -187,7 +187,7 @@ describe('Contribute', () => {
     await screen.findByRole('heading', { name: 'Upload your mix' })
 
     // Bass is preselected, so only the file is missing.
-    const withoutMix = screen.getByRole('button', { name: 'Send to Maya' })
+    const withoutMix = screen.getByRole('button', { name: 'Send to Maya Okafor' })
     expect(withoutMix).toBeDisabled()
     expect(withoutMix).toHaveAccessibleDescription('Choose your mix file to send it.')
 
@@ -213,7 +213,7 @@ describe('Contribute', () => {
     expect(await screen.findByText('Audio files up to 100 MB')).toBeInTheDocument()
     await pickMix(user, file)
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
-    expect(screen.getByRole('button', { name: 'Send to Maya' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send to Maya Okafor' })).toBeDisabled()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
@@ -223,12 +223,12 @@ describe('Contribute', () => {
     await pickMix(user)
     await screen.findByText('my-mix.mp3 · 0:03')
     await user.click(chip('Keys'))
-    await user.type(screen.getByLabelText(/Note to Maya/), '  Walking bass in the verses ')
+    await user.type(screen.getByLabelText(/Note to Maya Okafor/), '  Walking bass in the verses ')
     await user.click(send())
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya Okafor' })
     expect(heading).toHaveFocus()
-    expect(screen.getByText(/Maya can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
+    expect(screen.getByText(/Maya Okafor can now play it next to v3 of Porch Song\./)).toBeInTheDocument()
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
     expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' })
     expect(FakeXHR.instances).toHaveLength(1)
@@ -260,7 +260,7 @@ describe('Contribute', () => {
     await screen.findByText(/lossless\.m4a/)
     await user.click(send())
 
-    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { level: 1, name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/recordings')).toMatchObject({ contentType: 'audio/mp4;codecs=alac', name: 'lossless.m4a' })
   })
 
@@ -291,7 +291,7 @@ describe('Contribute', () => {
     setLevel('Effects', 2)
     await user.click(send())
 
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toEqual({
       recordingId: 'rec1',
       baseVersion: 3,
@@ -319,7 +319,7 @@ describe('Contribute', () => {
     expect(level('AI')).toHaveAttribute('aria-valuetext', 'Full')
     await user.click(send())
 
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ ai: 'Full' })
     confirm.mockRestore()
   })
@@ -348,6 +348,42 @@ describe('Contribute', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
     expect(FakeXHR.instances).toHaveLength(0)
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
+    // The wait is hours, so nothing invites a retry now.
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(send()).toBeDisabled()
+  })
+
+  it.each([
+    ['the upload', 'POST /api/recordings', 'You’ve reached the limit of 50 uploads a day. You can upload again in about 2 hours.'],
+    [
+      'the new version',
+      'POST /api/projects/p1/contributions',
+      'You’ve reached the limit of 20 new projects and versions a day. You can publish again in about 2 hours.',
+    ],
+  ])('shows the wait without Retry when the daily limit refuses %s', async (_what, route, message) => {
+    page({ [route]: envelope(429, message) })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(send()).toBeDisabled()
+  })
+
+  it('names no one to send to when the owner adds to their own project', async () => {
+    page({ 'GET /api/auth/me': envelope(200, 'OK', { ...JORDAN, id: 'u-maya', displayName: 'Maya Okafor' }) })
+    const user = userEvent.setup()
+    expect(await screen.findByText(/It becomes a new version built on v3\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByText(/Maya Okafor/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/^Note/)).toBeInTheDocument()
+    await pickMix(user)
+    await screen.findByText(/my-mix.mp3/)
+    await user.click(screen.getByRole('button', { name: 'Send mix' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your mix is now v5' })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByText(/Maya Okafor/)).not.toBeInTheDocument()
   })
 
   it('still uploads when the publish limit check fails, leaving the server to decide', async () => {
@@ -357,7 +393,7 @@ describe('Contribute', () => {
     await screen.findByText(/my-mix.mp3/)
     await user.click(send())
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
   })
 
@@ -373,7 +409,7 @@ describe('Contribute', () => {
       button.click()
     })
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(1)
   })
@@ -391,7 +427,7 @@ describe('Contribute', () => {
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
@@ -425,7 +461,7 @@ describe('Contribute', () => {
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.effects)).toEqual(['Heavy', 'Heavy'])
   })
 
@@ -444,7 +480,7 @@ describe('Contribute', () => {
     await user.type(screen.getByLabelText('Password'), 'hunter22!')
     await user.click(screen.getByRole('button', { name: 'Sign in and send' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
   })
@@ -473,7 +509,7 @@ describe('Contribute', () => {
     await screen.findByText(/second-take\.mp3/)
     await user.click(send())
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
     const contributions = calls(fetch, 'POST /api/projects/p1/contributions')
     expect(contributions).toHaveLength(2)
@@ -497,7 +533,7 @@ describe('Contribute', () => {
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
     expect(FakeXHR.instances).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(2)
@@ -539,12 +575,12 @@ describe('Contribute', () => {
     const user = userEvent.setup()
     await pickMix(user)
     await screen.findByText(/my-mix\.mp3/)
-    const note = screen.getByLabelText(/Note to Maya/)
+    const note = screen.getByLabelText(/Note to Maya Okafor/)
     fireEvent.change(note, { target: { value: '🎸'.repeat(501) } })
     expect(note).toHaveValue('🎸'.repeat(500))
     fireEvent.change(note, { target: { value: ' \u200B\u2060 ' } })
     await user.click(send())
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).not.toHaveProperty('note')
   })
 
@@ -694,7 +730,7 @@ describe('Contribute: the new version’s needs', () => {
     await tick(user, 'Vocals')
     await tick(user, 'Drums')
     await user.click(send())
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ needs: ['Vocals'], needNotes: {} })
   })
 
@@ -724,7 +760,7 @@ describe('Contribute: the new version’s needs', () => {
     await screen.findByText(/my-mix\.mp3/)
     expect(within(await needsGroup()).getByRole('textbox')).toHaveValue('cello')
     await user.click(send())
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({
       needs: ['Other Strings'],
       needNotes: { 'Other Strings': 'cello' },
@@ -740,7 +776,7 @@ describe('Contribute: the new version’s needs', () => {
     await user.clear(box)
     await user.type(box, 'viola')
     await user.click(send())
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ needNotes: { 'Other Strings': 'viola' } })
   })
 
@@ -756,7 +792,7 @@ describe('Contribute: the new version’s needs', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(SAME_MOMENT)
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })
+    await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })
     const sent = bodies(fetch, 'POST /api/projects/p1/contributions').map((body) => body.needs)
     expect(sent).toEqual([['Drums', 'Vocals'], ['Drums', 'Vocals']])
   })
@@ -777,7 +813,7 @@ describe('Contribute: MIDI and text files', () => {
   ])
   const midi = (name = 'bassline.mid') => new File([MIDI], name, { type: 'audio/midi' })
   const lyrics = () => new File(['Verse one\nDown by the porch\n'], 'lyrics.txt', { type: 'text/plain' })
-  const sendNoMix = () => screen.getByRole('button', { name: 'Send to Maya' })
+  const sendNoMix = () => screen.getByRole('button', { name: 'Send to Maya Okafor' })
 
   /** Presigns rec1, rec2, … in turn, one per POST /api/recordings. */
   function presignInTurn() {
@@ -814,7 +850,7 @@ describe('Contribute: MIDI and text files', () => {
     expect(sendNoMix()).toBeEnabled()
     await user.click(sendNoMix())
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your version is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your version is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'GET /api/limits/publish')).toHaveLength(1)
     expect(sentBody(fetch, 'POST /api/recordings')).toEqual({
       kind: 'midi',
@@ -885,7 +921,7 @@ describe('Contribute: MIDI and text files', () => {
     expect(screen.getByLabelText('Choose MIDI or text files')).toBeDisabled()
     await act(async () => finish())
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(bodies(fetch, 'POST /api/recordings')).toEqual([
       { contentType: 'audio/mpeg', size: 9, name: 'my-mix.mp3' },
       { kind: 'midi', contentType: 'audio/midi', size: MIDI.length, name: 'bassline.mid' },
@@ -906,7 +942,7 @@ describe('Contribute: MIDI and text files', () => {
     routes['POST /api/projects/p1/contributions'] = CREATED
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)
@@ -927,7 +963,7 @@ describe('Contribute: MIDI and text files', () => {
     expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(bodies(fetch, 'POST /api/recordings').map((body) => body.kind ?? 'audio')).toEqual(['audio', 'midi', 'midi'])
     expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec3'] })
   })
@@ -945,7 +981,7 @@ describe('Contribute: MIDI and text files', () => {
     await user.click(screen.getByRole('button', { name: 'Remove bassline.mid' }))
     await user.click(send())
 
-    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(2)
     expect(bodies(fetch, 'POST /api/projects/p1/contributions')[1]).not.toHaveProperty('attachmentIds')
   })

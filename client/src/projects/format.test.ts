@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
-import { noAudioNote, projectTagList, projectTags, withNote } from './format.ts'
+import { approvedLabel, formatDuration, listText, noAudioNote, projectTagList, projectTags, recordingLabel, withNote } from './format.ts'
 
 const base: ProjectDto = {
   id: 'p1',
@@ -23,34 +23,78 @@ const base: ProjectDto = {
 
 describe('withNote', () => {
   it('adds a description to a chip or to plain text', () => {
-    expect(withNote('Other Strings', 'cello')).toBe('Other Strings · cello')
-    expect(withNote('Other Strings', 'cello', 'plain')).toBe('Other Strings (cello)')
+    expect(withNote('Other Strings', 'cello')).toBe('Other strings · cello')
+    expect(withNote('Other Strings', 'cello', 'plain')).toBe('Other strings (cello)')
   })
 
-  it('leaves a name with no description as it is', () => {
+  it('shows a skill with no description by its label', () => {
     expect(withNote('Bass', undefined)).toBe('Bass')
-    expect(withNote('Other Brass', '', 'plain')).toBe('Other Brass')
+    expect(withNote('Other Brass', '', 'plain')).toBe('Other brass')
+  })
+})
+
+describe('listText', () => {
+  it.each([
+    [[], ''],
+    [['Vocals'], 'Vocals'],
+    [['Vocals', 'Bass'], 'Vocals or Bass'],
+    [['Vocals', 'Bass', 'Drums', 'Strings'], 'Vocals, Bass, Drums or Strings'],
+  ])('joins %j with commas and a final "or"', (items, text) => {
+    expect(listText(items, 'or')).toBe(text)
+  })
+
+  it('joins with "and" too', () => {
+    expect(listText(['Guitar', 'Vocals', 'Drums'], 'and')).toBe('Guitar, Vocals and Drums')
+  })
+})
+
+describe('approvedLabel', () => {
+  it('names the owner in full', () => {
+    expect(approvedLabel('QA UX Alice')).toBe('Approved by QA UX Alice')
+    expect(approvedLabel(null)).toBe('Approved')
+  })
+})
+
+describe('formatDuration', () => {
+  it.each([
+    [null, null],
+    [0, '0:00'],
+    [1, '0:01'],
+    [400, '0:01'],
+    [1499, '0:01'],
+    [61_000, '1:01'],
+  ])('shows %s ms as %s, never 0:00 for a recording with any length', (ms, text) => {
+    expect(formatDuration(ms)).toBe(text)
+  })
+})
+
+describe('recordingLabel', () => {
+  it('uses the file name, or the date when there is none', () => {
+    expect(recordingLabel({ name: 'riff.wav', createdAt: '2026-12-01T12:00:00.000Z' })).toBe('riff.wav')
+    expect(recordingLabel({ createdAt: 'not a date' })).toBe('Recording from not a date')
   })
 })
 
 describe('projectTags', () => {
-  it('lists BPM, key, genre and mood', () => {
-    expect(projectTags(base)).toBe('92 BPM · G major · Rock · Mellow')
+  it('lists BPM, key, genre and mood, each kind of tag labelled', () => {
+    expect(projectTags(base)).toBe('92 BPM · G major · Genre: Rock · Mood: Mellow')
   })
 
-  it('lists every genre, then every mood', () => {
+  it('lists every genre, then every mood, so the two stay apart', () => {
     const many = { ...base, bpm: null, musicalKey: null, genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] }
-    expect(projectTags(many)).toBe('Folk · Ambient · Hopeful · Melancholy')
+    expect(projectTags(many)).toBe('Genres: Folk, Ambient · Moods: Hopeful, Melancholy')
   })
 
   it('shows a custom genre and mood in place of Other', () => {
     const custom = { ...base, genres: ['Other'], genreNote: 'Shoegaze', moods: ['Other'], moodNote: 'Hazy' }
-    expect(projectTagList(custom)).toEqual(['92 BPM', 'G major', 'Shoegaze', 'Hazy'])
-    expect(projectTags({ ...base, genres: ['Other', 'Rock'], genreNote: 'Shoegaze', moods: [] })).toBe('92 BPM · G major · Shoegaze · Rock')
+    expect(projectTagList(custom)).toEqual(['92 BPM', 'G major', 'Genre: Shoegaze', 'Mood: Hazy'])
+    expect(projectTags({ ...base, genres: ['Other', 'Rock'], genreNote: 'Shoegaze', moods: [] })).toBe(
+      '92 BPM · G major · Genres: Shoegaze, Rock',
+    )
   })
 
   it('shows Other when no custom text was given', () => {
-    expect(projectTags({ ...base, genres: ['Other'], moods: [] })).toBe('92 BPM · G major · Other')
+    expect(projectTags({ ...base, genres: ['Other'], moods: [] })).toBe('92 BPM · G major · Genre: Other')
   })
 
   it('is null for a project with no tags', () => {

@@ -4,6 +4,7 @@
 // fails and retries on its own.
 import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
 import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+import { skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -17,7 +18,7 @@ import {
 } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
-import { formatDuration, projectTags } from '../projects/format.ts'
+import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
 import './myProjectsPage.css'
@@ -54,11 +55,10 @@ function useList<T>(load: () => Promise<T[]>): [ListState<T>, Dispatch<SetStateA
 
 const loadRecordings = () => listRecordings({ mine: true })
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function formatDate(iso: string): string {
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date)
+/** A recording in buttons and messages: "your recording “riff.wav” from Dec 6, 2026, 4:05 PM". */
+function aboutRecording(rec: RecordingDto): string {
+  const when = formatDate(rec.createdAt)
+  return rec.name ? `your recording “${rec.name}” from ${when}` : `your recording from ${when}`
 }
 
 /**
@@ -201,7 +201,7 @@ export default function MyProjectsPage() {
                       {version.skillsAdded.map((skill) => (
                         <li key={skill} className="chip static">
                           <SkillIcon skill={skill} />
-                          {skill}
+                          {skillLabel(skill)}
                         </li>
                       ))}
                     </ul>
@@ -307,7 +307,7 @@ function RecordingsSection({
     } catch {
       if (!settle()) return
       setSingle(null)
-      setPlayError(`Couldn't play your recording from ${formatDate(rec.createdAt)}. Try again.`)
+      setPlayError(`Couldn't play ${aboutRecording(rec)}. Try again.`)
     }
   }
 
@@ -315,8 +315,8 @@ function RecordingsSection({
 
   async function handleDelete(rec: RecordingDto) {
     if (deleting.has(rec.id)) return
-    const when = formatDate(rec.createdAt)
-    if (!window.confirm(`Delete your recording from ${when}? This can't be undone.`)) return
+    const about = aboutRecording(rec)
+    if (!window.confirm(`Delete ${about}? This can't be undone.`)) return
     setDeleteNotice(null)
     setDeleteError(null)
     setDeleting((current) => new Set(current).add(rec.id))
@@ -336,9 +336,9 @@ function RecordingsSection({
             focusAfterDelete.current = { id: rec.id }
             return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
           })
-          setDeleteError(`Your recording from ${when} is used in a project, so it can't be deleted.`)
+          setDeleteError(`${about[0].toUpperCase()}${about.slice(1)} is used in a project, so it can't be deleted.`)
         } else {
-          setDeleteError(`Couldn't delete your recording from ${when}. Try again.`)
+          setDeleteError(`Couldn't delete ${about}. Try again.`)
         }
         return
       }
@@ -354,7 +354,7 @@ function RecordingsSection({
       return { status: 'ready', items: current.items.filter((item) => item.id !== rec.id) }
     })
     done()
-    setDeleteNotice(`Deleted your recording from ${when}.`)
+    setDeleteNotice(`Deleted ${about}.`)
   }
 
   // ---- render ----
@@ -394,13 +394,14 @@ function RecordingsSection({
           <ul className="my-list" aria-label="Your recordings">
             {items.map((rec) => {
               const when = formatDate(rec.createdAt)
-              const label = `your recording from ${when}`
+              const label = aboutRecording(rec)
               const state = single?.id === rec.id ? single.phase : 'idle'
               const button = PLAY_BUTTON[state]
               const removing = deleting.has(rec.id)
               return (
                 <li key={rec.id} className="card my-recording">
                   <span className="my-recording-info">
+                    {rec.name && <strong className="my-recording-name">{rec.name}</strong>}
                     <time dateTime={rec.createdAt}>{when}</time>
                     <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
                     {rec.deleteAfter && <DeleteAfter iso={rec.deleteAfter} now={openedAt} />}

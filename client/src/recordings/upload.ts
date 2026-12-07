@@ -218,15 +218,24 @@ export async function publishLimitMessage(): Promise<string | null> {
 /** Where saveTake starts: from scratch, or at confirm for an uploaded take. */
 export type SaveFrom = { step: 'upload' } | { step: 'confirm'; recordingId: string }
 
+/**
+ * The daily upload or publish limit refused it (429). Its message names the
+ * wait, which is hours, so the pages offer no Retry for it.
+ */
+export const isDailyLimit = (err: unknown) => err instanceof ApiError && err.status === 429
+
 export class SaveError extends Error {
   /** Where a retry should start: confirm once the bytes are in S3, otherwise upload. */
   readonly resume: SaveFrom
   readonly sessionExpired: boolean
+  /** The daily limit refused it: retrying now can't succeed. */
+  readonly dailyLimit: boolean
 
-  constructor(message: string, resume: SaveFrom, sessionExpired = false) {
+  constructor(message: string, resume: SaveFrom, sessionExpired = false, dailyLimit = false) {
     super(message)
     this.resume = resume
     this.sessionExpired = sessionExpired
+    this.dailyLimit = dailyLimit
     this.name = 'SaveError'
   }
 }
@@ -268,7 +277,7 @@ async function uploadRecording(
       await postToS3(target, take.blob, deps)
     } catch (err) {
       if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, { step: 'upload' }, true)
-      throw new SaveError(errorMessage(err, UPLOAD_FAILED), { step: 'upload' })
+      throw new SaveError(errorMessage(err, UPLOAD_FAILED), { step: 'upload' }, false, isDailyLimit(err))
     }
   }
 
@@ -301,11 +310,14 @@ export class AttachmentUploadError extends Error {
   /** Pass back to uploadAttachments, with the same files, to carry on from the file that failed. */
   readonly resume: AttachmentsFrom
   readonly sessionExpired: boolean
+  /** The daily limit refused it: retrying now can't succeed. */
+  readonly dailyLimit: boolean
 
-  constructor(message: string, resume: AttachmentsFrom, sessionExpired = false) {
+  constructor(message: string, resume: AttachmentsFrom, sessionExpired = false, dailyLimit = false) {
     super(message)
     this.resume = resume
     this.sessionExpired = sessionExpired
+    this.dailyLimit = dailyLimit
     this.name = 'AttachmentUploadError'
   }
 }
@@ -348,7 +360,7 @@ export async function uploadAttachments(
       confirmed.push(saved.id)
     } catch (err) {
       if (!(err instanceof SaveError)) throw err
-      throw new AttachmentUploadError(err.message, { confirmed: [...confirmed], next: err.resume }, err.sessionExpired)
+      throw new AttachmentUploadError(err.message, { confirmed: [...confirmed], next: err.resume }, err.sessionExpired, err.dailyLimit)
     }
     next = { step: 'upload' }
   }

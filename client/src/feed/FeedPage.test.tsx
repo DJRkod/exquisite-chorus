@@ -100,8 +100,8 @@ describe('Feed', () => {
 
     const porch = await screen.findByRole('article', { name: 'Porch Chords' })
     expect(within(porch).getByText(/Maya Okafor/)).toBeInTheDocument()
-    expect(within(porch).getByText('92 BPM · G major · Folk · Ambient · Mellow')).toBeInTheDocument()
-    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Vocals, Bass')
+    expect(within(porch).getByText('92 BPM · G major · Genres: Folk, Ambient · Mood: Mellow')).toBeInTheDocument()
+    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Vocals and Bass')
     expect(screen.getByRole('link', { name: 'Change skills' })).toHaveAttribute('href', '/skills')
   })
 
@@ -163,8 +163,8 @@ describe('Feed', () => {
     })
 
     const needs = within(await screen.findByRole('article', { name: 'String Thing' })).getByRole('list', { name: 'Needs' })
-    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other Strings · viola · You play this')
-    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other Strings (cello)')
+    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other strings · viola · You play this')
+    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other strings (cello)')
   })
 
   it('shows a beatboxer that a Vocals need fits them', async () => {
@@ -193,6 +193,20 @@ describe('Feed', () => {
     expect(within(genres).getByRole('button', { name: 'R&B' })).toHaveAttribute('aria-pressed', 'false')
     expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
     expect(calls(fetch, MATCHED)).toBe(2)
+  })
+
+  it('lists three or more skills with commas and one "or" when nothing matches', async () => {
+    renderApp('/', {
+      'GET /api/auth/me': envelope(200, 'OK', {
+        ...ADA,
+        skills: ['Vocals', 'Samples', 'Other instrument'],
+        skillNotes: { 'Other instrument': 'Kazoo' },
+      }),
+      [MATCHED]: envelope(200, 'OK', []),
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'No projects need Vocals, Samples or Other instrument (Kazoo) right now.' }),
+    ).toBeInTheDocument()
   })
 
   it('offers to change skills or start a project when nothing matches', async () => {
@@ -229,7 +243,7 @@ describe('Feed', () => {
 
     await user.click(screen.getByRole('button', { name: 'Other' }))
     const card = await screen.findByRole('article', { name: 'Wall of Sound' })
-    expect(within(card).getByText('Shoegaze')).toBeInTheDocument()
+    expect(within(card).getByText(/Genre: Shoegaze/)).toBeInTheDocument()
   })
 
   it('words the empty Other filter as other genres', async () => {

@@ -246,13 +246,13 @@ describe('Start a project', () => {
     await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
     await user.click(tag('Moods', 'Other'))
     await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')
-    await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
-    await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
+    await user.click(screen.getByRole('checkbox', { name: 'Other woodwinds' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other woodwinds' }), 'oboe')
     await user.click(screen.getByRole('button', { name: 'Review' }))
 
     expect(await screen.findByText('Rock, Shoegaze')).toBeInTheDocument()
     expect(screen.getByText('Hazy')).toBeInTheDocument()
-    expect(screen.getByText('Other Woodwinds · oboe')).toBeInTheDocument()
+    expect(screen.getByText('Other woodwinds · oboe')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Publish project' }))
 
     await screen.findByRole('heading', { name: 'Your project is published' })
@@ -449,6 +449,23 @@ describe('Start a project', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
     expect(FakeXHR.instances).toHaveLength(0)
     expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)
+    // The wait is hours, so nothing invites a retry now.
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish project' })).toBeDisabled()
+  })
+
+  it('shows the wait without Retry when the daily upload limit refuses the upload', async () => {
+    const limit = 'You’ve reached the limit of 50 uploads a day. You can upload again in about 2 hours.'
+    page({ 'POST /api/recordings': envelope(429, limit) })
+    const user = userEvent.setup()
+
+    await toDetails(user)
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(limit)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish project' })).toBeDisabled()
   })
 
   it('retries the upload when S3 refuses it', async () => {
@@ -650,8 +667,8 @@ describe('Start a project across history, refresh and leaving', () => {
     await user.type(screen.getByRole('textbox', { name: 'Describe genre' }), 'Shoegaze')
     await user.click(tag('Moods', 'Other'))
     await user.type(screen.getByRole('textbox', { name: 'Describe mood' }), 'Hazy')
-    await user.click(screen.getByRole('checkbox', { name: 'Other Woodwinds' }))
-    await user.type(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' }), 'oboe')
+    await user.click(screen.getByRole('checkbox', { name: 'Other woodwinds' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other woodwinds' }), 'oboe')
     fireEvent.change(screen.getByRole('slider', { name: 'Effects' }), { target: { value: '3' } })
     await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the hiss')
     first.unmount()
@@ -671,7 +688,7 @@ describe('Start a project across history, refresh and leaving', () => {
     expect(screen.getByLabelText('Major or minor')).toHaveValue('minor')
     expect(screen.getByRole('textbox', { name: 'Describe genre' })).toHaveValue('Shoegaze')
     expect(screen.getByRole('textbox', { name: 'Describe mood' })).toHaveValue('Hazy')
-    expect(screen.getByRole('textbox', { name: 'Describe Other Woodwinds' })).toHaveValue('oboe')
+    expect(screen.getByRole('textbox', { name: 'Describe Other woodwinds' })).toHaveValue('oboe')
     expect(screen.getByRole('slider', { name: 'Effects' })).toHaveAttribute('aria-valuetext', 'Heavy')
     expect(screen.getByLabelText(/note to contributors/i)).toHaveValue('Keep the hiss')
   })
@@ -836,8 +853,8 @@ describe('Start a project across history, refresh and leaving', () => {
     await user.type(screen.getByLabelText('Title'), 'Night Bus')
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
-    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/signin$/)
+    expect(await screen.findByRole('heading', { name: /Finish your unfinished tracks/ })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/$/)
     expect(confirm).not.toHaveBeenCalled()
   })
 })

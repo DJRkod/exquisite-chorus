@@ -628,7 +628,7 @@ input[type='file'] {
   gap: 0.5rem;
 }
 
-/* A described need can be long ("Other Percussion · steel drums"), so a
+/* A described need can be long ("Other percussion · steel drums"), so a
    chip wraps inside its card rather than overflowing it. */
 .chip.need {
   max-width: 100%;
@@ -637,4 +637,13 @@ input[type='file'] {
 
 .chip.need .icon {
   flex: none;
+}
+
+/* A chip's words as one wrapping run beside its icon. */
+.chip .chip-text {
+  min-width: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
 }

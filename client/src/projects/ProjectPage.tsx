@@ -11,7 +11,7 @@ import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import { saveFromUrl } from '../recordings/download.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { filledNotes, projectTagList, versionTrack } from './format.ts'
+import { filledNotes, projectTagList, recordingLabel, versionTrack } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
@@ -46,15 +46,6 @@ function useWide(): boolean {
 
 /** The viewer's own ready recordings, for the mixer. */
 type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-/** A recording's name, or its date when it has none. */
-function recordingLabel(rec: RecordingDto): string {
-  if (rec.name) return rec.name
-  const date = new Date(rec.createdAt)
-  return `Recording from ${Number.isNaN(date.getTime()) ? rec.createdAt : dateFormat.format(date)}`
-}
 
 export default function ProjectPage({ source }: { source: ProjectSource }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -283,8 +274,9 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
 
 
   // The mixer: the open version first (when it has a recording), then the
-  // viewer's recordings they ticked. Their own copy of this version isn't offered.
-  const offered = mine?.status === 'ready' ? mine.list.filter((r) => r.id !== openNode?.recordingId) : []
+  // viewer's recordings they ticked. Recordings already used in a version
+  // (this one's included) aren't offered: they play from the tree.
+  const offered = mine?.status === 'ready' ? mine.list.filter((r) => !r.inProject && r.id !== openNode?.recordingId) : []
   const mixTracks: MixTrack[] = []
   const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
   if (openTrack) mixTracks.push(openTrack)
@@ -397,7 +389,9 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
                 <legend>Add your recordings</legend>
                 {mine.status === 'loading' && <p className="hint">Loading your recordings…</p>}
                 {mine.status === 'error' && <p className="hint">Couldn’t load your recordings.</p>}
-                {mine.status === 'ready' && offered.length === 0 && <p className="hint">You have no recordings to add</p>}
+                {mine.status === 'ready' && offered.length === 0 && (
+                  <p className="hint">You have no recordings to add. Ones already in a version aren’t listed.</p>
+                )}
                 {offered.map((rec) => (
                   <label key={rec.id}>
                     <input type="checkbox" checked={ticked.has(rec.id)} onChange={() => tick(rec.id)} />

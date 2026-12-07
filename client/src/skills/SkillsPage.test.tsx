@@ -63,7 +63,7 @@ describe('Edit skills', () => {
 
     expect(calls(fetch, MATCHED)).toBe(0)
     await user.click(within(header).getByRole('link', { name: 'Feed' }))
-    expect(await screen.findByText(/Matched to what you play:/)).toHaveTextContent('Vocals, Bass, Drums')
+    expect(await screen.findByText(/Matched to what you play:/)).toHaveTextContent('Vocals, Bass and Drums')
     expect(calls(fetch, MATCHED)).toBe(1)
   })
 
@@ -75,7 +75,7 @@ describe('Edit skills', () => {
     })
     const user = userEvent.setup()
 
-    const box = await screen.findByRole('textbox', { name: 'Describe Other Strings' })
+    const box = await screen.findByRole('textbox', { name: 'Describe Other strings' })
     expect(box).toHaveValue('cello')
     await user.clear(box)
     await user.click(screen.getByRole('button', { name: 'Save skills' }))

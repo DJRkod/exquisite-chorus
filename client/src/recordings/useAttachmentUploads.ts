@@ -12,7 +12,7 @@ import {
   type PickedAttachment,
 } from './upload.ts'
 
-export type AttachmentUploadResult = { ids: string[] } | { message: string; sessionExpired: boolean }
+export type AttachmentUploadResult = { ids: string[] } | { message: string; sessionExpired: boolean; dailyLimit: boolean }
 
 export function useAttachmentUploads() {
   const [files, setFiles] = useState<PickedAttachment[]>([])
@@ -53,7 +53,11 @@ export function useAttachmentUploads() {
       } catch (err) {
         const failure = err instanceof AttachmentUploadError ? err : null
         from.current = failure?.resume ?? NO_FILES_CONFIRMED
-        return { message: failure?.message ?? GENERIC_ERROR, sessionExpired: failure?.sessionExpired ?? false }
+        return {
+          message: failure?.message ?? GENERIC_ERROR,
+          sessionExpired: failure?.sessionExpired ?? false,
+          dailyLimit: failure?.dailyLimit ?? false,
+        }
       }
     },
   }

@@ -16,10 +16,15 @@ declare global {
 
 export const NOT_SIGNED_IN = 'Not signed in'
 
+/** The session's user, or null when nobody is signed in or their account is gone. */
+export async function sessionUser(req: Parameters<RequestHandler>[0]): Promise<UserDocument | null> {
+  const userId = req.session?.userId
+  return userId ? await User.findById(userId).select('-passwordHash') : null
+}
+
 /** Loads the session's user onto req.user, or answers 401. */
 export const requireAuth: RequestHandler = async (req, _res, next) => {
-  const userId = req.session?.userId
-  const user = userId ? await User.findById(userId).select('-passwordHash') : null
+  const user = await sessionUser(req)
   if (!user) throw new HttpError(401, NOT_SIGNED_IN)
   req.user = user
   next()
