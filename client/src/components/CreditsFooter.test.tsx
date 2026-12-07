@@ -8,11 +8,11 @@ it('credits every icon with a link to its Noun Project page and its creator', ()
   expect(within(footer).getByText('Icon credits')).toBeInTheDocument()
 
   const items = within(footer).getAllByRole('listitem')
-  expect(items).toHaveLength(53)
+  expect(items).toHaveLength(54)
   for (const item of items) {
     const link = within(item).getByRole('link')
     expect(link.getAttribute('href')).toMatch(/^https:\/\/thenounproject\.com\/icon\/.+/)
-    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project|D\. Das)$/)
+    expect(item).toHaveTextContent(/ by (Eucalyp|Meko|Side Project|D\. Das|Amethyst Studio|Gianluca Manzana)$/)
   }
 
   const microphone = within(footer).getByRole('link', { name: 'Microphone' })

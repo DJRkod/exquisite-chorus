@@ -26,6 +26,7 @@ import mandolin from '../assets/icons/mandolin.png'
 import maracas from '../assets/icons/maracas.png'
 import midi from '../assets/icons/midi.png'
 import mixing from '../assets/icons/mixing.png'
+import modular from '../assets/icons/modular.png'
 import organ from '../assets/icons/organ.png'
 import otherGuitar from '../assets/icons/other-guitar.png'
 import otherBrass from '../assets/icons/other-brass.png'
@@ -90,6 +91,7 @@ const SKILL_ICONS: Record<Skill, string> = {
   Turntables: turntables,
   Samples: samples,
   MIDI: midi,
+  Modular: modular,
   'Other electronic': otherElectronic,
   Strings: strings,
   Violin: violin,

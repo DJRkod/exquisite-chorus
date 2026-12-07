@@ -26,7 +26,7 @@ const INSTRUMENTS = [
   'Vocals', 'Choir', 'Guitar', 'Electric guitar', 'Bass', 'Banjo', 'Mandolin', 'Harmonica',
   'Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Keys', 'Organ', 'Accordion',
   'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
-  'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Cello', 'Piano', 'Sitar',
+  'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Cello', 'Piano', 'Sitar', 'Modular',
 ]
 const OTHERS = [
   'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
@@ -35,9 +35,9 @@ const OTHERS = [
 const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
 
 describe('skill list', () => {
-  it('has the 35 instruments, 10 Other entries and 4 studio skills, each once', () => {
-    expect(INSTRUMENTS).toHaveLength(35)
-    expect(SKILLS).toHaveLength(49)
+  it('has the 36 instruments, 10 Other entries and 4 studio skills, each once', () => {
+    expect(INSTRUMENTS).toHaveLength(36)
+    expect(SKILLS).toHaveLength(50)
     expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
   })
 
@@ -79,9 +79,10 @@ describe('skill list', () => {
     expect(SKILLS).toEqual(Object.values(SKILL_CATEGORIES).flat())
   })
 
-  it('lists Samples, MIDI and then Other electronic in the Electronic group, after Synth and Turntables, in no family', () => {
-    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI', 'Other electronic'])
+  it('lists Samples, MIDI, Modular and then Other electronic in the Electronic group, after Synth and Turntables, in no family', () => {
+    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI', 'Modular', 'Other electronic'])
     expect(matchingSkills(['Samples'])).toEqual(['Samples'])
+    expect(matchingSkills(['Modular'])).toEqual(['Modular'])
     expect(matchingSkills(['MIDI'])).toEqual(['MIDI'])
   })
 

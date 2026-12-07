@@ -435,28 +435,28 @@
     ],
     "icon_title": "Cello",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/cello-4686502/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "icon_url": "https://thenounproject.com/icon/cello-4686518/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-glyph-00287-155101/",
     "license": "CC BY 3.0"
   },
   {
     "used_for": [
       "Piano"
     ],
-    "icon_title": "Piano",
+    "icon_title": "Grand Piano",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/piano-4647989/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/prom-night-line-00234-153989/",
+    "icon_url": "https://thenounproject.com/icon/grand-piano-3153529/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/pawnshop-glyph-000009-106452/",
     "license": "CC BY 3.0"
   },
   {
     "used_for": [
       "Sitar"
     ],
-    "icon_title": "Sitar",
-    "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/sitar-4686496/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "icon_title": "Vina",
+    "creator": "Amethyst Studio",
+    "icon_url": "https://thenounproject.com/icon/vina-5753694/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-glyph-1089-192407/",
     "license": "CC BY 3.0"
   },
   {
@@ -475,8 +475,8 @@
     ],
     "icon_title": "Synthesizer",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/synthesizer-3631841/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarden-line-0000015-118409/",
+    "icon_url": "https://thenounproject.com/icon/synthesizer-3631865/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarden-glyph-0000014-118408/",
     "license": "CC BY 3.0"
   },
   {
@@ -485,8 +485,8 @@
     ],
     "icon_title": "Bass",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/bass-3089148/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-line-90649/",
+    "icon_url": "https://thenounproject.com/icon/bass-3089120/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-glyph-90692/",
     "license": "CC BY 3.0"
   },
   {
@@ -495,8 +495,8 @@
     ],
     "icon_title": "Harp",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/harp-4686482/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "icon_url": "https://thenounproject.com/icon/harp-4686531/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-glyph-00287-155101/",
     "license": "CC BY 3.0"
   },
   {
@@ -505,18 +505,18 @@
     ],
     "icon_title": "Trumpet",
     "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/trumpet-2902860/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/circus-line-87133/",
+    "icon_url": "https://thenounproject.com/icon/trumpet-2902889/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/circus-glyph-87134/",
     "license": "CC BY 3.0"
   },
   {
     "used_for": [
       "Other Brass"
     ],
-    "icon_title": "Trumpet",
-    "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/trumpet-3048652/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarten-line-100672/",
+    "icon_title": "Cornet",
+    "creator": "Amethyst Studio",
+    "icon_url": "https://thenounproject.com/icon/cornet-3462080/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument1-glyph-98256/",
     "license": "CC BY 3.0"
   },
   {
@@ -527,6 +527,16 @@
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/synthesizer-2311508/",
     "collection_url": "https://thenounproject.com/browse/collection-icon/rocknroll-line-69534/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Modular"
+    ],
+    "icon_title": "Modular Sampler",
+    "creator": "Gianluca Manzana",
+    "icon_url": "https://thenounproject.com/icon/modular-sampler-6053598/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/synthesizer-204196/",
     "license": "CC BY 3.0"
   }
 ]
