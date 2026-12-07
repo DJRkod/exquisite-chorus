@@ -16,7 +16,8 @@ Three ways it runs:
   private copy and the transcripts, and stages it, so every commit carries it.
 - Git's merge driver (--merge-driver) combines two versions of the tracked log
   by keeping every row of both, so branches never conflict over it. The
-  pre-commit hook registers the driver; .gitattributes points the file at it.
+  pre-commit hook copies this script into .git and registers the driver and
+  the file's attribute there, so it works for branches made before it existed.
 
 This log belongs to raburt3 only. The Claude Code hooks that run it live in
 the untracked .claude/settings.local.json, so teammates who use Claude Code in

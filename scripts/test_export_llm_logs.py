@@ -425,6 +425,45 @@ class GitMergeTest(unittest.TestCase):
             with open(log, encoding="utf-8-sig", newline="") as handle:
                 self.assertEqual([r["entry_id"] for r in csv.DictReader(handle)], ["a", "b", "c"])
 
+    def test_the_pre_commit_setup_merges_into_a_branch_made_before_the_driver_existed(self):
+        """The hook keeps the driver and the attribute in .git, so a branch whose
+        exporter has no --merge-driver and whose .gitattributes doesn't name the
+        driver still merges the log cleanly."""
+        project = Path(exporter.__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            self.repo = Path(tmp)
+            self.git("init", "-q", "-b", "main")
+            (self.repo / "scripts").mkdir()
+            (self.repo / ".githooks").mkdir()
+            for name in ("scripts/export_llm_logs.py", ".githooks/pre-commit"):
+                (self.repo / name).write_bytes((project / name).read_bytes())
+            (self.repo / ".llm_log_redact.txt").write_text("", encoding="utf-8")
+            (self.repo / ".gitignore").write_text(".llm_log_redact.txt\n", encoding="utf-8")
+            self.git("config", "core.hooksPath", ".githooks")
+            self.git("add", ".")
+            self.git("commit", "-q", "-m", "base")  # the hook runs and sets everything up
+
+            log = self.repo / "llm_logs_raburt3.csv"
+            header = '"entry_id","timestamp","session_id","model","role","kind","content"\r\n'
+
+            def with_rows(*ids):
+                body = "".join('"%s","%s","s","","user","prompt","%s"\r\n' % (i, i, i) for i in ids)
+                log.write_bytes(("﻿" + header + body).encode("utf-8"))
+
+            with_rows("1")
+            self.git("commit", "-q", "--no-verify", "-am", "row 1")
+            self.git("checkout", "-q", "-b", "side")
+            with_rows("1", "2")
+            self.git("commit", "-q", "--no-verify", "-am", "row 2")
+            self.git("checkout", "-q", "main")
+            # An old branch: its exporter can't merge, and no .gitattributes names the driver.
+            (self.repo / "scripts" / "export_llm_logs.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+            with_rows("1", "3")
+            self.git("commit", "-q", "--no-verify", "-am", "row 3 on an old branch")
+            self.git("merge", "-q", "--no-edit", "side")
+            with open(log, encoding="utf-8-sig", newline="") as handle:
+                self.assertEqual([r["entry_id"] for r in csv.DictReader(handle)], ["1", "2", "3"])
+
 
 if __name__ == "__main__":
     unittest.main()
