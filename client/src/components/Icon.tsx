@@ -8,6 +8,7 @@ import bagpipes from '../assets/icons/bagpipes.png'
 import banjo from '../assets/icons/banjo.png'
 import bass from '../assets/icons/bass.png'
 import brass from '../assets/icons/brass.png'
+import cello from '../assets/icons/cello.png'
 import check from '../assets/icons/check.png'
 import choir from '../assets/icons/choir.png'
 import clarinet from '../assets/icons/clarinet.png'
@@ -27,23 +28,31 @@ import midi from '../assets/icons/midi.png'
 import mixing from '../assets/icons/mixing.png'
 import organ from '../assets/icons/organ.png'
 import otherGuitar from '../assets/icons/other-guitar.png'
+import otherBrass from '../assets/icons/other-brass.png'
+import otherElectronic from '../assets/icons/other-electronic.png'
+import otherFolk from '../assets/icons/other-folk.png'
 import otherInstrument from '../assets/icons/other-instrument.png'
 import otherKeys from '../assets/icons/other-keys.png'
 import otherPercussion from '../assets/icons/other-percussion.png'
+import otherStrings from '../assets/icons/other-strings.png'
 import otherStudio from '../assets/icons/other-studio.png'
 import otherVoice from '../assets/icons/other-voice.png'
 import otherWoodwinds from '../assets/icons/other-woodwinds.png'
 import pause from '../assets/icons/pause.png'
 import percussion from '../assets/icons/percussion.png'
+import piano from '../assets/icons/piano.png'
 import play from '../assets/icons/play.png'
 import production from '../assets/icons/production.png'
 import recorder from '../assets/icons/recorder.png'
 import samples from '../assets/icons/samples.png'
 import saxophone from '../assets/icons/saxophone.png'
+import sitar from '../assets/icons/sitar.png'
 import strings from '../assets/icons/strings.png'
 import synth from '../assets/icons/synth.png'
 import tambourine from '../assets/icons/tambourine.png'
+import trumpet from '../assets/icons/trumpet.png'
 import turntables from '../assets/icons/turntables.png'
+import violin from '../assets/icons/violin.png'
 import vocals from '../assets/icons/vocals.png'
 import woodwinds from '../assets/icons/woodwinds.png'
 import xylophone from '../assets/icons/xylophone.png'
@@ -52,7 +61,7 @@ const ICONS = { play, pause, check, laurel }
 
 export type IconName = keyof typeof ICONS
 
-/** Each skill's image. Violin, Trumpet, Other Strings and Other Brass share their family's drawing. */
+/** Each skill's image. No two skills in a picker group share a drawing. */
 const SKILL_ICONS: Record<Skill, string> = {
   Vocals: vocals,
   Choir: choir,
@@ -64,6 +73,8 @@ const SKILL_ICONS: Record<Skill, string> = {
   Banjo: banjo,
   Mandolin: mandolin,
   Harmonica: harmonica,
+  Sitar: sitar,
+  'Other folk': otherFolk,
   Percussion: percussion,
   Drums: drums,
   Tambourine: tambourine,
@@ -71,6 +82,7 @@ const SKILL_ICONS: Record<Skill, string> = {
   Xylophone: xylophone,
   'Other Percussion': otherPercussion,
   Keys: keys,
+  Piano: piano,
   Organ: organ,
   Accordion: accordion,
   'Other Keys': otherKeys,
@@ -78,14 +90,16 @@ const SKILL_ICONS: Record<Skill, string> = {
   Turntables: turntables,
   Samples: samples,
   MIDI: midi,
+  'Other electronic': otherElectronic,
   Strings: strings,
-  Violin: strings,
+  Violin: violin,
+  Cello: cello,
   Harp: harp,
-  'Other Strings': strings,
+  'Other Strings': otherStrings,
   Brass: brass,
-  Trumpet: brass,
+  Trumpet: trumpet,
   'French horn': frenchHorn,
-  'Other Brass': brass,
+  'Other Brass': otherBrass,
   Woodwinds: woodwinds,
   Saxophone: saxophone,
   Clarinet: clarinet,

@@ -28,11 +28,11 @@
 export const SKILL_CATEGORIES = {
   Voice: ['Vocals', 'Choir', 'Other voice'],
   'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass', 'Other Guitar'],
-  Folk: ['Banjo', 'Mandolin', 'Harmonica'],
+  Folk: ['Banjo', 'Mandolin', 'Harmonica', 'Sitar', 'Other folk'],
   'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
-  Keys: ['Keys', 'Organ', 'Accordion', 'Other Keys'],
-  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI'],
-  Strings: ['Strings', 'Violin', 'Harp', 'Other Strings'],
+  Keys: ['Keys', 'Piano', 'Organ', 'Accordion', 'Other Keys'],
+  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI', 'Other electronic'],
+  Strings: ['Strings', 'Violin', 'Cello', 'Harp', 'Other Strings'],
   Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
   Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
   Other: ['Other instrument'],
@@ -50,11 +50,11 @@ export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][num
  * other both ways; two members of one family do not match each other.
  */
 export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
-  Strings: ['Violin', 'Harp', 'Other Strings'],
+  Strings: ['Violin', 'Cello', 'Harp', 'Other Strings'],
   Brass: ['Trumpet', 'French horn', 'Other Brass'],
   Woodwinds: ['Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
   Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
-  Keys: ['Organ', 'Accordion', 'Other Keys'],
+  Keys: ['Piano', 'Organ', 'Accordion', 'Other Keys'],
   Guitar: ['Electric guitar', 'Other Guitar'],
   Vocals: ['Other voice'],
 }
@@ -65,7 +65,7 @@ export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> 
  */
 export const OTHER_SKILLS: readonly Skill[] = [
   'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
-  'Other voice', 'Other instrument', 'Other studio skill',
+  'Other voice', 'Other folk', 'Other electronic', 'Other instrument', 'Other studio skill',
 ]
 
 /**

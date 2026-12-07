@@ -51,19 +51,7 @@
   },
   {
     "used_for": [
-      "Synth"
-    ],
-    "icon_title": "Synthesizer",
-    "creator": "Eucalyp",
-    "icon_url": "https://thenounproject.com/icon/synthesizer-4521879/",
-    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarten-glyph-00356-131836/",
-    "license": "CC BY 3.0"
-  },
-  {
-    "used_for": [
-      "Strings",
-      "Violin",
-      "Other Strings"
+      "Violin"
     ],
     "icon_title": "Violin",
     "creator": "Eucalyp",
@@ -73,9 +61,7 @@
   },
   {
     "used_for": [
-      "Brass",
-      "Trumpet",
-      "Other Brass"
+      "Trumpet"
     ],
     "icon_title": "Trumpet",
     "creator": "Eucalyp",
@@ -441,6 +427,106 @@
     "creator": "Eucalyp",
     "icon_url": "https://thenounproject.com/icon/laurel-wreath-3154133/",
     "collection_url": "https://thenounproject.com/browse/collection-icon/museum-glyph-0000010-106099/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Cello"
+    ],
+    "icon_title": "Cello",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/cello-4686502/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Piano"
+    ],
+    "icon_title": "Piano",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/piano-4647989/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/prom-night-line-00234-153989/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Sitar"
+    ],
+    "icon_title": "Sitar",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/sitar-4686496/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other folk"
+    ],
+    "icon_title": "Dulcimer",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/dulcimer-4686507/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other electronic"
+    ],
+    "icon_title": "Synthesizer",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/synthesizer-3631841/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarden-line-0000015-118409/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Strings"
+    ],
+    "icon_title": "Bass",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/bass-3089148/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-instrument-line-90649/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Strings"
+    ],
+    "icon_title": "Harp",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/harp-4686482/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/string-instruments-line-00288-155102/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Brass"
+    ],
+    "icon_title": "Trumpet",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/trumpet-2902860/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/circus-line-87133/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Other Brass"
+    ],
+    "icon_title": "Trumpet",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/trumpet-3048652/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/kindergarten-line-100672/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
+      "Synth"
+    ],
+    "icon_title": "Synthesizer",
+    "creator": "Eucalyp",
+    "icon_url": "https://thenounproject.com/icon/synthesizer-2311508/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/rocknroll-line-69534/",
     "license": "CC BY 3.0"
   }
 ]

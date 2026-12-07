@@ -26,22 +26,22 @@ const INSTRUMENTS = [
   'Vocals', 'Choir', 'Guitar', 'Electric guitar', 'Bass', 'Banjo', 'Mandolin', 'Harmonica',
   'Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Keys', 'Organ', 'Accordion',
   'Synth', 'Turntables', 'Samples', 'MIDI', 'Strings', 'Violin', 'Harp', 'Brass', 'Trumpet', 'French horn',
-  'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes',
+  'Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Cello', 'Piano', 'Sitar',
 ]
 const OTHERS = [
   'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
-  'Other voice', 'Other instrument',
+  'Other voice', 'Other folk', 'Other electronic', 'Other instrument',
 ]
 const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
 
 describe('skill list', () => {
-  it('has the 32 instruments, 8 Other entries and 4 studio skills, each once', () => {
-    expect(INSTRUMENTS).toHaveLength(32)
-    expect(SKILLS).toHaveLength(44)
+  it('has the 35 instruments, 10 Other entries and 4 studio skills, each once', () => {
+    expect(INSTRUMENTS).toHaveLength(35)
+    expect(SKILLS).toHaveLength(49)
     expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
   })
 
-  it('lists the nine Other entries, and the 40-character limit on their descriptions', () => {
+  it('lists the eleven Other entries, and the 40-character limit on their descriptions', () => {
     expect([...OTHER_SKILLS].sort()).toEqual([...OTHERS, 'Other studio skill'].sort())
     expect(SKILL_NOTE_MAX).toBe(40)
   })
@@ -79,8 +79,8 @@ describe('skill list', () => {
     expect(SKILLS).toEqual(Object.values(SKILL_CATEGORIES).flat())
   })
 
-  it('lists Samples and then MIDI in the Electronic group, after Synth and Turntables, in no family', () => {
-    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI'])
+  it('lists Samples, MIDI and then Other electronic in the Electronic group, after Synth and Turntables, in no family', () => {
+    expect(SKILL_CATEGORIES.Electronic).toEqual(['Synth', 'Turntables', 'Samples', 'MIDI', 'Other electronic'])
     expect(matchingSkills(['Samples'])).toEqual(['Samples'])
     expect(matchingSkills(['MIDI'])).toEqual(['MIDI'])
   })
@@ -144,9 +144,40 @@ describe('Other entries', () => {
     expect(skillsMatch('Choir', 'Vocals')).toBe(false)
   })
 
+  it('leave Other folk and Other electronic on their own, as no family covers them', () => {
+    expect(matchingSkills(['Other folk'])).toEqual(['Other folk'])
+    expect(matchingSkills(['Other electronic'])).toEqual(['Other electronic'])
+  })
+
   it('leave Other instrument and Other studio skill on their own', () => {
     expect(matchingSkills(['Other instrument'])).toEqual(['Other instrument'])
     expect(matchingSkills(['Other studio skill'])).toEqual(['Other studio skill'])
+  })
+})
+
+describe('Cello, Piano and Sitar', () => {
+  it('sit in Strings, Keys and Folk, Piano before Organ and the Other entries last', () => {
+    expect(SKILL_CATEGORIES.Strings).toEqual(['Strings', 'Violin', 'Cello', 'Harp', 'Other Strings'])
+    expect(SKILL_CATEGORIES.Keys).toEqual(['Keys', 'Piano', 'Organ', 'Accordion', 'Other Keys'])
+    expect(SKILL_CATEGORIES.Folk).toEqual(['Banjo', 'Mandolin', 'Harmonica', 'Sitar', 'Other folk'])
+  })
+
+  it('match Cello with Strings and Piano with Keys both ways, but not their siblings', () => {
+    expect(skillsMatch('Cello', 'Strings')).toBe(true)
+    expect(skillsMatch('Strings', 'Cello')).toBe(true)
+    expect(skillsMatch('Piano', 'Keys')).toBe(true)
+    expect(skillsMatch('Keys', 'Piano')).toBe(true)
+    expect(skillsMatch('Cello', 'Violin')).toBe(false)
+    expect(skillsMatch('Piano', 'Organ')).toBe(false)
+  })
+
+  it('match Sitar only with itself', () => {
+    expect(matchingSkills(['Sitar'])).toEqual(['Sitar'])
+    expect(skillsMatch('Sitar', 'Banjo')).toBe(false)
+  })
+
+  it('let a Cello part fill a need for Strings', () => {
+    expect(remainingNeeds(['Strings', 'Drums'], ['Cello'])).toEqual(['Drums'])
   })
 })
 
@@ -171,7 +202,7 @@ describe('matchingSkills', () => {
     expect(matchingSkills([])).toEqual([])
     const both = matchingSkills(['Strings', 'Violin'])
     expect(new Set(both).size).toBe(both.length)
-    expect(sorted(both)).toEqual(['Harp', 'Other Strings', 'Strings', 'Violin'])
+    expect(sorted(both)).toEqual(['Cello', 'Harp', 'Other Strings', 'Strings', 'Violin'])
   })
 })
 
@@ -233,7 +264,7 @@ describe('skillLabel', () => {
   it('shows every Other entry in sentence case', () => {
     expect(OTHER_SKILLS.map(skillLabel)).toEqual([
       'Other strings', 'Other brass', 'Other woodwinds', 'Other percussion', 'Other keys', 'Other guitar',
-      'Other voice', 'Other instrument', 'Other studio skill',
+      'Other voice', 'Other folk', 'Other electronic', 'Other instrument', 'Other studio skill',
     ])
   })
 
