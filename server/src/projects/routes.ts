@@ -273,6 +273,30 @@ async function releaseClaimed(claimed: Types.ObjectId[], project: Types.ObjectId
   }
 }
 
+/** A version's audio mix and its MIDI and text attachments. */
+function versionFiles(version: Pick<ContributionFields, 'recording' | 'attachments'>): Types.ObjectId[] {
+  return [version.recording, ...(version.attachments ?? [])].filter((file) => file !== undefined)
+}
+
+/**
+ * Lets go of a deleted version's files, due for the leftover sweep at once, so
+ * a version gone before its files are removed never leaves them claimed.
+ */
+async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+  await Recording.updateMany(
+    { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
+    { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
+  )
+}
+
+/** Removes released files from storage now; a failure is logged where it happens, and the sweep retries it. */
+async function removeReleased(storage: Storage | null, files: Types.ObjectId[]): Promise<void> {
+  if (!storage) return
+  for (const rec of await Recording.find({ _id: { $in: files }, status: 'deleting' }, { status: 1, key: 1 }).lean()) {
+    await removeRecording(storage, rec).catch(() => {})
+  }
+}
+
 // PATCH accepts only editable fields. Null clears optional metadata, while
 // absent fields retain their previous values.
 function parseProjectUpdate(body: unknown): UpdateProjectRequest {
@@ -535,6 +559,36 @@ export function projectsRouter(storage: Storage | null = null): Router {
     respond<ProjectDto>(res, 200, 'Project updated', toProjectDto(project, req.user!.displayName))
   })
 
+  // The owner can delete the project, which is its original version, with
+  // every version anyone added and all their files. Closing it first makes a
+  // send still in flight roll itself back. A failure part way leaves it
+  // closed; deleting again finishes.
+  router.delete('/projects/:id', async (req, res) => {
+    const id = projectId(req.params.id)
+    const project = await Project.findById(id, { owner: 1 }).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    if (!project.owner.equals(req.user!._id)) throw new HttpError(403, 'Only the project owner can delete this project')
+
+    const closed = await Project.findOneAndUpdate(
+      { _id: id },
+      { $set: { status: 'closed' } },
+      { returnDocument: 'after', projection: { currentVersion: 1 } },
+    ).lean()
+    if (!closed) throw new HttpError(404, 'Project not found')
+    // Closed, the project can't move on, so a version above its number is a
+    // send still in flight: its own rollback gives the files back to the sender.
+    const versions = await Contribution.find(
+      { project: id, version: { $lte: closed.currentVersion } },
+      { recording: 1, attachments: 1 },
+    ).lean()
+    const files = versions.flatMap(versionFiles)
+    await releaseForRemoval(files)
+    await Contribution.deleteMany({ project: id })
+    await Project.deleteOne({ _id: id })
+    await removeReleased(storage, files)
+    res.status(204).end()
+  })
+
   // The caller's published versions on other people's projects (version 1 is
   // always the owner's, so it never appears here).
   router.get('/contributions', requireAuth, async (req, res) => {
@@ -729,22 +783,12 @@ export function projectsRouter(storage: Storage | null = null): Router {
       throw new HttpError(409, BUILT_ON_VERSION)
     }
 
-    // Let go of the files first, due for the leftover sweep, so a version
-    // gone before its files are removed never leaves them claimed. From here
-    // a failure leaves the mark, and deleting again finishes the job.
-    const files = [target.recording, ...(target.attachments ?? [])].filter((file) => file !== undefined)
-    await Recording.updateMany(
-      { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
-      { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
-    )
+    // Files first; from here a failure leaves the mark, and deleting again finishes the job.
+    const files = versionFiles(target)
+    await releaseForRemoval(files)
     await Contribution.deleteOne({ _id: target._id })
     await refreshNeedsSummary(id)
-    if (storage) {
-      for (const rec of await Recording.find({ _id: { $in: files }, status: 'deleting' }, { status: 1, key: 1 }).lean()) {
-        // A failure is logged where it happens; the sweep retries it.
-        await removeRecording(storage, rec).catch(() => {})
-      }
-    }
+    await removeReleased(storage, files)
     res.status(204).end()
   })
 

@@ -39,6 +39,11 @@ export interface ProjectSource {
   contributeUrl?: (version: number) => string
   /** Deletes the viewer's own version; absent when the source cannot delete one (the demo). */
   deleteVersion?: (version: number) => Promise<void>
+  /** Deletes the whole project, the owner's original and every version on it; absent when the source cannot (the demo). */
+  deleteProject?: () => Promise<void>
   /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */
   updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>
 }
+
+/** Navigation state My projects receives after the project page deletes a project. */
+export type DeletedProjectState = { deletedProject: string }

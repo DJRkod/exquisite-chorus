@@ -16,7 +16,7 @@ import { filledNotes, projectTagList, recordingLabel, versionTrack } from './for
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
-import type { ProjectData, ProjectSource, VersionNode } from './types.ts'
+import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
 import VersionCard, { type PlayState } from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -307,6 +307,33 @@ export default function ProjectPage({
     focusOpenCard.current = true
   }
 
+  async function deleteProject(root: number) {
+    const added = load.status === 'ready' ? load.data.versions.length - 1 : 0
+    const what = added
+      ? `the original and the ${added} ${added === 1 ? 'version' : 'versions'} added to it, with all their audio and files`
+      : 'its audio and files'
+    if (!window.confirm(`Delete “${project.title}”? This deletes the whole project: ${what}. This can’t be undone.`)) return
+    stopPlayback()
+    mixerRef.current?.stop()
+    setDeleting(root)
+    setMessage(null)
+    try {
+      await source.deleteProject!()
+    } catch (err) {
+      // A project already gone is what was asked for.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        const text = "Couldn't delete the project. Try again."
+        setDeleting(null)
+        setMessage({ version: root, text })
+        setAnnounce(text)
+        return
+      }
+    }
+    if (!mounted.current) return
+    // Replace the page: going back would only find the project gone.
+    navigate('/my', { replace: true, state: { deletedProject: project.title } satisfies DeletedProjectState })
+  }
+
   function togglePlay(node: VersionNode) {
     const audio = audioRef.current
     if (!audio || !node.recordingId) return
@@ -381,8 +408,14 @@ export default function ProjectPage({
   // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
   const played = matchingSkills(viewerSkills)
   const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
-  // The original is the project itself, so only later versions can go.
-  const canDelete = !!source.deleteVersion && openNode !== null && open !== tree.root?.version && source.viewerId === openNode.contributorId
+  // A later version is its author's to delete; the original is the project
+  // itself, so only the owner can delete it, and with it the whole project.
+  const openIsRoot = open !== null && open === tree.root?.version
+  const canDeleteProject = openIsRoot && isOwner && !!source.deleteProject
+  const canDeleteVersion = !openIsRoot && !!source.deleteVersion && openNode !== null && source.viewerId === openNode.contributorId
+  let onDelete: (() => void) | undefined
+  if (openNode && canDeleteProject) onDelete = () => void deleteProject(openNode.version)
+  else if (openNode && canDeleteVersion) onDelete = () => void deleteVersion(openNode)
 
   return (
     <Shell source={source}>
@@ -454,7 +487,7 @@ export default function ProjectPage({
               onToggleApprove={() => void toggleApprove(openNode)}
               elements={versionElements(tree, open)}
               onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
-              onDelete={canDelete ? () => void deleteVersion(openNode) : undefined}
+              onDelete={onDelete}
               deletePending={deleting === open}
               headingRef={openHeading}
             />

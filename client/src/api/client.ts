@@ -147,6 +147,8 @@ export const unapproveVersion = (id: string, version: number) => request<void>('
 /** Deletes a version and its files; only its author may, and only while nothing is built on it. */
 export const deleteVersion = (id: string, version: number) =>
   request<void>('DELETE', `${projectPath(id)}/contributions/${version}`)
+/** Owner only: deletes the project with every version and all their files. */
+export const deleteProject = (id: string) => request<void>('DELETE', projectPath(id))
 /** Replaces one version's needs; only that version's author may. */
 export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
   request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)

@@ -268,3 +268,18 @@ describe('deleting a version with its files', () => {
     expect(await Recording.countDocuments({ _id: { $in: ids } })).toBe(0)
   })
 })
+
+describe('deleting a project with its files', () => {
+  it('removes every version’s mix and attachments from storage, and their recordings', async () => {
+    const { owner, contributor, id, path } = await projectWithContributor()
+    const midi = await readyFile(contributor, 'midi', 'bass.mid')
+    await contributor.post(path).send(await withMix(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] })).expect(201)
+    const files = await Recording.find({ project: id }).lean()
+    expect(files).toHaveLength(3)
+
+    await owner.delete(`/api/projects/${id}`).expect(204)
+    const deleted = s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
+    expect(deleted.sort()).toEqual(files.map((rec) => rec.key).sort())
+    expect(await Recording.countDocuments({ _id: { $in: files.map((rec) => rec._id) } })).toBe(0)
+  })
+})

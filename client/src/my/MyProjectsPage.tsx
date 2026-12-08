@@ -6,7 +6,7 @@ import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-cho
 import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
 import { skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ApiError,
   deleteRecording,
@@ -20,6 +20,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { SkillIcon } from '../components/Icon.tsx'
 import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
+import type { DeletedProjectState } from '../projects/types.ts'
 import { isUnlockClip, playTrack } from '../recordings/playback.ts'
 import './myProjectsPage.css'
 
@@ -125,6 +126,14 @@ export default function MyProjectsPage() {
   const [projects, setProjects, reloadProjects] = useList<ProjectDto>(listMyProjects)
   const [versions, , reloadVersions] = useList<MyContributionDto>(listMyContributions)
   const [recordings, setRecordings, reloadRecordings] = useList<RecordingDto>(loadRecordings)
+  // Set when the project page sends you here after deleting a project. Kept
+  // here and cleared from history, so reloading the page doesn't repeat it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [deleted] = useState(() => (location.state as DeletedProjectState | null)?.deletedProject)
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+  }, [location, navigate])
 
   function replaceProject(saved: ProjectDto) {
     setProjects((cur) =>
@@ -135,6 +144,9 @@ export default function MyProjectsPage() {
   return (
     <main className="my-page">
       <h1>My projects</h1>
+      <p role="status" className="hint">
+        {deleted && `Deleted “${deleted}”.`}
+      </p>
 
       <section className="panel" aria-labelledby="my-projects-heading">
         <h2 id="my-projects-heading">Your projects</h2>
