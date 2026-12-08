@@ -223,3 +223,48 @@ describe('versions with MIDI and text files', () => {
       .toEqual([[2, ['b.txt', 'a.mid']], [1, []]])
   })
 })
+
+describe('deleting a version with its files', () => {
+  /** Bob's v2 with a mix and a MIDI file; returns their ids and storage keys. */
+  async function versionWithFiles() {
+    const setup = await projectWithContributor()
+    const midi = await readyFile(setup.contributor, 'midi', 'bass.mid')
+    const sent = await setup.contributor.post(setup.path).send(await withMix(setup.contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] })).expect(201)
+    const ids = [sent.body.data.recordingId as string, midi]
+    const keys = (await Recording.find({ _id: { $in: ids } }).lean()).map((rec) => rec.key)
+    return { ...setup, ids, keys }
+  }
+
+  const deletedKeys = () => s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
+
+  it('removes the mix and every attachment from storage, and their recordings', async () => {
+    const { contributor, path, ids, keys } = await versionWithFiles()
+    await contributor.delete(`${path}/2`).expect(204)
+    expect(deletedKeys().sort()).toEqual([...keys].sort())
+    expect(await Recording.countDocuments({ _id: { $in: ids } })).toBe(0)
+  })
+
+  it('still deletes the version when storage fails, and the leftover sweep finishes the files', async () => {
+    const { contributor, id, path, ids } = await versionWithFiles()
+    s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 unavailable'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await contributor.delete(`${path}/2`).expect(204)
+    expect(await Contribution.exists({ project: id, version: 2 })).toBeNull()
+    const left = await Recording.find({ _id: { $in: ids } }).lean()
+    expect(left.map((rec) => rec.status)).toEqual(['deleting', 'deleting'])
+    expect(left.every((rec) => rec.project === undefined && rec.sweepAt!.getTime() <= Date.now())).toBe(true)
+
+    s3Mock.on(DeleteObjectCommand).resolves({})
+    await sweepRecordings(s3Storage(s3, BUCKET))
+    expect(await Recording.countDocuments({ _id: { $in: ids } })).toBe(0)
+  })
+
+  it('finishes a delete that stopped after letting go of the files', async () => {
+    const { contributor, id, path, ids } = await versionWithFiles()
+    await Contribution.updateOne({ project: id, version: 2 }, { $set: { removing: true } })
+    await Recording.updateMany({ _id: { $in: ids } }, { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } })
+    await contributor.delete(`${path}/2`).expect(204)
+    expect(await Contribution.exists({ project: id, version: 2 })).toBeNull()
+    expect(await Recording.countDocuments({ _id: { $in: ids } })).toBe(0)
+  })
+})
