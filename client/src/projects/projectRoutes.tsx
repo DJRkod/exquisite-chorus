@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   approveVersion,
+  deleteVersion,
   getPlaybackUrl,
   getProject,
   listRecordings,
@@ -31,6 +32,7 @@ export function ApiProjectRoute() {
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
       setVersionNeeds: (version, needs, needNotes) => setVersionNeeds(id, version, { needs, needNotes }),
+      deleteVersion: (version) => deleteVersion(id, version),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
       myRecordings: () => listRecordings({ mine: true }),
       contributeUrl: (version) => `/projects/${encodeURIComponent(id)}/contribute?base=${version}`,

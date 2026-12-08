@@ -1,9 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
+import { BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'
 
 const MAYA = { id: 'u-maya', email: 'maya@example.com', displayName: 'Maya Okafor', skills: [] }
 const RILEY = { id: 'u-riley', email: 'riley@example.com', displayName: 'Riley Chen', skills: [] }
@@ -1035,5 +1036,102 @@ describe('ProjectPage owner tools', () => {
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())
     expect(await card()).toHaveAccessibleName('Open version: v3')
     expect(address()).toBe('/projects/p1?v=3')
+  })
+})
+
+describe('deleting your own version', () => {
+  // Player 9 wrote v9, the newest approved leaf, which opens by default.
+  const PLAYER_9 = { id: 'u9', email: 'nine@example.com', displayName: 'Player 9', skills: [] }
+  const PLAYER_5 = { id: 'u5', email: 'five@example.com', displayName: 'Player 5', skills: [] }
+  const DELETE_V9 = 'DELETE /api/projects/p1/contributions/9'
+  const deletes = (fetch: { mock: { calls: unknown[][] } }) =>
+    fetch.mock.calls.filter(([url, init]) => String(url).endsWith('/contributions/9') && (init as RequestInit)?.method === 'DELETE')
+
+  it('deletes after confirming, then opens the version it was built on and announces it', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { fetch } = page('/projects/p1', { [DELETE_V9]: { status: 204 } }, PLAYER_9)
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+
+    expect(confirm.mock.calls[0][0]).toMatch(/Delete v9\?.*can.t be undone/)
+    expect(deletes(fetch)).toHaveLength(1)
+    await waitFor(() => expect(address()).toBe('/projects/p1?v=5'))
+    expect(await card()).toHaveAccessibleName('Open version: v5')
+    expect(screen.queryByRole('button', { name: /v9/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Deleted v9. Opened v5.')).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'Open version: v5' })).getByRole('heading', { level: 3 })).toHaveFocus())
+  })
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { fetch } = page('/projects/p1', {}, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    expect(deletes(fetch)).toHaveLength(0)
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('warns in the confirmation only when the version is approved', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page('/projects/p1', {}, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    expect(confirm.mock.calls[0][0]).toMatch(/approved/)
+    cleanup()
+
+    const unapproved = VERSIONS.map((v) => (v.version === 9 ? { ...v, approved: false } : v))
+    page('/projects/p1?v=9', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', unapproved) }, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    expect(confirm.mock.calls[1][0]).not.toMatch(/approved/)
+  })
+
+  it('says why the author cannot delete a version someone has built on', async () => {
+    page('/projects/p1?v=5', {}, PLAYER_5)
+    expect(await card()).toHaveAccessibleName('Open version: v5')
+    expect(screen.queryByRole('button', { name: 'Delete v5' })).not.toBeInTheDocument()
+    expect(within(await card()).getByText(/Someone has built on v5/)).toBeInTheDocument()
+  })
+
+  it('offers Delete to no one but the author, and never on the original', async () => {
+    page('/projects/p1')
+    await card()
+    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()
+    cleanup()
+    page('/projects/p1?v=1', {}, { ...PLAYER_9, id: 'u1' })
+    expect(await card()).toHaveAccessibleName('Open version: v1')
+    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the version and shows the server’s reason when someone built on it meanwhile', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page('/projects/p1', { [DELETE_V9]: envelope(409, BUILT_ON_VERSION) }, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    expect(await within(await card()).findByText(BUILT_ON_VERSION)).toBeInTheDocument()
+    expect(await card()).toHaveAccessibleName('Open version: v9')
+  })
+
+  it('treats a version already gone as deleted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page('/projects/p1', { [DELETE_V9]: envelope(404, 'Version not found') }, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    await waitFor(() => expect(address()).toBe('/projects/p1?v=5'))
+  })
+
+  it('keeps the version and says so when the delete fails', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page('/projects/p1', { [DELETE_V9]: envelope(500, 'Server error') }, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    expect(await within(await card()).findByText("Couldn't delete v9. Try again.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete v9' })).toBeInTheDocument()
   })
 })

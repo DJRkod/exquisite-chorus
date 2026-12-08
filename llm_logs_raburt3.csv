@@ -465870,3 +465870,576 @@ Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Pr
 Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
 "bccb1e7c-997d-43b5-be07-17beeeff2d6a:0","2026-12-08T08:15:38.623Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Both guard tests fail with their guard removed and pass with it restored. Running typecheck and lint, then committing the server work (U1 and U2 share the same files):"
 "f39ff478-e637-4e3d-a045-65fa9f90357a:0","2026-12-08T08:15:44.772Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del\"" && npm run typecheck --silent >/dev/null 2>&1; echo tc=$?; npm run lint --silent 2>&1 | tail -3; echo lint=$?; cat > ../msg-u1.txt <<'EOF'\nfeat(server): let a version's author delete it while nothing is built on it\n\nDELETE /api/projects/:id/contributions/:version removes the author's own\nversion (never version 1) together with its audio mix and MIDI/text\nattachments, and refreshes the project's needs summary. It refuses with 409\nwhen any version is built on it, including older versions that store no\nparent and a version still being sent.\n\nA delete and a send built on the same version can't both succeed: the\ndelete marks the version before looking for later versions, and a send\nre-checks its base after saving and rolls back when the base is gone or\nbeing deleted. Sending on a deleted version now answers 409 with a message\nsaying so; a number the project never reached is still 404.\n\nFiles are released (hidden, due for the leftover sweep) before the version\ndocument goes, so a storage failure never leaves them claimed; the sweep\nfinishes what storage removal could not, and deleting again finishes a\ndelete that stopped partway.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""server/src/app.ts server/src/models/contribution.model.ts server/src/projects/routes.ts server/test/attachments.test.ts server/test/projects.test.ts shared/src/messages.ts\""; git add $F && git commit -q -F ../msg-u1.txt -- $F 2>&1 | tail -1; git log --oneline -1 | cat; git show --stat HEAD | tail -9 | cat"", ""timeout"": 300000}"
+"a19c5db5-9668-4a15-b9bb-794a763d1d6a:0","2026-12-08T08:16:23.878Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","tc=0
+lint=0
+llm_logs_raburt3.csv: 26424 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+37f0964 feat(server): let a version's author delete it while nothing is built on it
+
+ llm_logs_raburt3.csv                    | 882 ++++++++++++++++++++++++++++++++
+ server/src/app.ts                       |   2 +-
+ server/src/models/contribution.model.ts |   6 +
+ server/src/projects/routes.ts           |  89 +++-
+ server/test/attachments.test.ts         |  45 ++
+ server/test/projects.test.ts            | 146 ++++++
+ shared/src/messages.ts                  |   6 +
+ 7 files changed, 1170 insertions(+), 6 deletions(-)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"6d85a8e2-b5e0-4ee7-b17c-15126ba90e4f:0","2026-12-08T08:16:25.330Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Server done (U1 and U2). Now U3, the client. Reading the files it touches:"
+"ce92feac-93a4-455e-b604-3ad808c81879:0","2026-12-08T08:16:26.673Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && sed -n 115,150p api/client.ts; sed -n 18,45p projects/types.ts; cat projects/VersionCard.tsx""}"
+"45987947-9844-4232-a59b-1d9ac849859e:0","2026-12-08T08:16:26.886Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","  request<RecordingDto[]>('GET', options.mine ? '/api/recordings?mine=true' : '/api/recordings')
+export const createUpload = (input: CreateUploadRequest) =>
+  request<CreateUploadResponse>('POST', '/api/recordings', input)
+export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
+  request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
+export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
+export const deleteRecording = (id: string) => request<void>('DELETE', recordingPath(id))
+/** New projects and versions the caller may still publish today; uses none. */
+export const getPublishAllowance = () => request<DailyAllowanceDto>('GET', '/api/limits/publish')
+
+// Projects. The server routes are not built yet; these follow the paths
+// shared/src/projects.ts anticipates, plus a proposed approval route.
+const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`
+const approvalPath = (id: string, version: number) => `${projectPath(id)}/contributions/${version}/approval`
+
+/** Open projects; `matched` keeps those needing the caller's skills, excluding their own. */
+export function listProjects({ matched, genre }: { matched?: boolean; genre?: string } = {}) {
+  const query = [matched ? 'matched=true' : null, genre ? `genre=${encodeURIComponent(genre)}` : null]
+    .filter(Boolean)
+    .join('&')
+  return request<ProjectDto[]>('GET', query ? `/api/projects?${query}` : '/api/projects')
+}
+export const getProject = (id: string) => request<ProjectDto>('GET', projectPath(id))
+
+/** The project is not there: no such project, or an id that could never be one. */
+export function isMissingProject(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message === INVALID_PROJECT_ID))
+}
+export const listVersions = (id: string) => request<VersionNode[]>('GET', `${projectPath(id)}/contributions`)
+export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
+export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
+export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
+/** Replaces one version's needs; only that version's author may. */
+export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
+  request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)
+
+  versions: VersionNode[]
+}
+
+/** Where the page gets its data and sends approvals: the real API or the demo. */
+export interface ProjectSource {
+  /** The signed-in user (or the demo viewer); owner controls show when it matches project.ownerId. */
+  viewerId: string | null
+  /** Label shown above the page when the data is not real. */
+  demoLabel?: string
+  load: (signal: AbortSignal) => Promise<ProjectData>
+  setApproved: (version: number, approved: boolean) => Promise<void>
+  /**
+   * Saves a version's needs and returns what was stored; absent when the source
+   * cannot save them (the demo), so no editor shows.
+   */
+  setVersionNeeds?: (version: number, needs: Skill[], needNotes: SkillNotes) => Promise<ContributionDto>
+  /** A playable/downloadable URL for a recording. */
+  recordingUrl: (recordingId: string) => Promise<string>
+  /** The viewer's own recordings, offered in the mixer; absent when there are none to offer (the demo). */
+  myRecordings?: () => Promise<RecordingDto[]>
+  /** Where to send a new part built on this version; absent when the source cannot take one (the demo). */
+  contributeUrl?: (version: number) => string
+  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */
+  updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>
+}
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
+import { forwardRef } from 'react'
+import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import { Icon, SkillIcon } from '../components/Icon.tsx'
+import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
+import type { VersionNode } from './types.ts'
+import VersionAttachments from './VersionAttachments.tsx'
+import VersionNeedsEditor from './VersionNeedsEditor.tsx'
+import type { MixPart } from './versionTree.ts'
+
+export type PlayState = 'idle' | 'loading' | 'playing'
+
+export interface VersionCardProps {
+  node: VersionNode
+  isRoot: boolean
+  exquisite: boolean
+  parentVersion: number | null
+  childCount: number
+  ownerName: string | null
+  isOwner: boolean
+  approvePending: boolean
+  playState: PlayState
+  downloading: boolean
+  /** A result or error to show on the card, e.g. ""Couldn't approve v3."" */
+  message: string | null
+  onTogglePlay: () => void
+  onDownl
+[... truncated, 10579 characters total]"
+"f6fc5b8a-0529-4b7b-9aa2-c6f6a24e43d3:0","2026-12-08T08:16:28.908Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src/projects\"" && sed -n 55,260p ProjectPage.tsx""}"
+"2b2103d7-fe5f-4bbb-a53b-a26aafc05bb4:0","2026-12-08T08:16:29.051Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","  source: ProjectSource
+  /** The viewer's skills; the needs they play are highlighted. */
+  viewerSkills?: readonly Skill[]
+}) {
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState<Set<number>>(new Set())
+  const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
+  const [announce, setAnnounce] = useState('')
+  const [playState, setPlayState] = useState<PlayState>('idle')
+  const [downloading, setDownloading] = useState(false)
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const playCtl = useRef<AbortController | null>(null)
+  const mixerRef = useRef<MixerHandle>(null)
+  const canMixMine = !!source.myRecordings && source.viewerId !== null
+  const [mine, setMine] = useState<Mine | null>(() => (canMixMine ? { status: 'loading' } : null))
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const wide = useWide()
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  // Set when the edit form closes, so focus goes back to Edit project.
+  const refocusEdit = useRef(false)
+
+  useEffect(() => {
+    const ctl = new AbortController()
+    source.load(ctl.signal).then(
+      (data) => {
+        if (ctl.signal.aborted) return
+        // The default is chosen once, so later approvals never move the reader.
+        setLoad({ status: 'ready', data, defaultV: defaultVersion(buildTree(data.versions)) })
+      },
+      (err: unknown) => {
+        if (ctl.signal.aborted || isAbort(err)) return
+        if (isMissingProject(err)) setLoad({ status: 'notFound' })
+        else setLoad({ status: 'error', message: errorMessage(err) })
+      },
+    )
+    return () => ctl.abort()
+  }, [source, attempt])
+
+  useEffect(() => {
+    if (!canMixMine) return
+    let live = true
+    source.myRecordings!().then(
+      (list) => live && setMine({ status: 'ready', list: list.filter((r) => r.status === 'ready') }),
+      () => live && setMine({ status: 'error' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [source, canMixMine])
+
+  const stopPlayback = useCallback(() => {
+    playCtl.current?.abort()
+    playCtl.current = null
+    audioRef.current?.pause()
+    setPlayState('idle')
+  }, [])
+
+  useEffect(() => stopPlayback, [stopPlayback])
+
+  useEffect(() => {
+    if (editing || !refocusEdit.current) return
+    refocusEdit.current = false
+    editButton.current?.focus()
+  }, [editing])
+
+  const data = load.status === 'ready' ? load.data : null
+  const tree = useMemo(() => buildTree(data?.versions ?? []), [data])
+  const layout = useMemo(() => layoutTree(tree), [tree])
+
+  const asked = Number(params.get('v'))
+  const fallback = load.status === 'ready' ? load.defaultV : null
+  const open = tree.get(asked) ? asked : fallback !== null && tree.get(fallback) ? fallback : (tree.root?.version ?? null)
+  const openNode = open !== null ? tree.get(open)! : null
+  const openPath = useMemo(() => (open === null ? [] : lineage(tree, open)), [tree, open])
+
+  if (load.status === 'loading') return <Shell source={source}><p role=""status"">Loading project…</p></Shell>
+  if (load.status === 'notFound')
+    return (
+      <Shell source={source}>
+        <h1>Project not found</h1>
+        <p>This project doesn't exist, or it was removed.</p>
+      </Shell>
+    )
+  if (load.status === 'error')
+    return (
+      <Shell source={source}>
+        <p role=""alert"">Couldn't load this project. {load.message}</p>
+        <button
+          type=""button""
+          className=""btn""
+          onClick={() => {
+            setLoad({ status: 'loading' })
+            setAttempt((n) => n + 1)
+          }}
+        >
+          Retry
+        </button>
+      </Shell>
+    )
+
+  const { project } = load.data
+  const isOwner = source.viewerId !== null && source.viewerId === project.ownerId
+  const updateProject = isOwner ? source.updateProject : undefined
+  const ownerName = project.ownerDisplayName ?? null
+  // Include the resolved version, even when the address has no v or an invalid v.
+  const shareUrl = new URL(`/projects/${encodeURIComponent(project.id)}`, window.location.origin)
+  if (open !== null) shareUrl.searchParams.set('v', String(open))
+
+  function select(version: number) {
+    const node = tree.get(version)!
+    // Opening another version stops what was playing.
+    if (version !== open) stopPlayback()
+    setMessage(null)
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('v', String(version))
+        return next
+      },
+      { replace: true },
+    )
+    setAnnounce(`Opened v${version} by ${node.contributorDisplayName ?? 'someone'}`)
+  }
+
+  function patchVersion(version: number, change: Partial<VersionNode>) {
+    setLoad((cur) =>
+      cur.status !== 'ready'
+        ? cur
+        : {
+            ...cur,
+            data: {
+              ...cur.dat
+[... truncated, 7422 characters total]"
+"bf932067-1c54-4134-bc80-559377602d18:0","2026-12-08T08:16:30.713Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src/projects\"" && sed -n 300,330p ProjectPage.tsx; sed -n 368,400p ProjectPage.tsx; grep -n \""announce\\b\\|aria-live\"" ProjectPage.tsx | head; grep -n \""useEffect\\|useLayoutEffect\"" ProjectPage.tsx | head""}"
+"138751bc-b8a0-44b2-8243-cb6660dc7176:0","2026-12-08T08:16:30.965Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // A closed project takes no more contributions.
+  const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
+  const tags = projectTagList(project)
+  // Everything any version needs, from the loaded versions so a saved edit
+  // shows at once; the project's own list when the versions carry none.
+  const needed = load.data.versions.some((v) => v.needs) ? allNeeds(load.data.versions) : project
+  // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
+  const played = matchingSkills(viewerSkills)
+  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
+
+  return (
+    <Shell source={source}>
+      <header className=""pp-head"">
+        <div className=""pp-title-row"">
+          <h1>{project.title}</h1>
+          {!source.demoLabel && <ShareProjectLink key={shareUrl.href} url={shareUrl.href} />}
+        </div>
+        {ownerName && <p className=""pp-owner"">by {ownerName}</p>}
+        {project.status === 'closed' && <p className=""pp-owner"">Closed to new parts.</p>}
+        {updateProject && editing ? (
+          <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />
+        ) : (
+          <>
+            {updateProject && (
+              <div className=""pp-owner-tools"">
+              node={openNode}
+              isRoot={open === tree.root!.version}
+              exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
+              parentVersion={tree.parentOf(open)}
+              childCount={tree.children(open).length}
+              ownerName={ownerName}
+              isOwner={isOwner}
+              approvePending={pending.has(open)}
+              playState={playState}
+              downloading={downloading}
+              message={message?.version === open ? message.text : null}
+              onTogglePlay={() => togglePlay(openNode)}
+              onDownload={() => void download(openNode)}
+              recordingUrl={source.recordingUrl}
+              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
+              onToggleApprove={() => void toggleApprove(openNode)}
+              elements={versionElements(tree, open)}
+              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+            />
+          }
+        />
+      ) : (
+        <p className=""pp-empty"">No versions yet.</p>
+      )}
+
+      {showMixer && (
+        <div className=""pp-mixer"">
+          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
+            {!openTrack && <p className=""hint"">v{openNode.version} has no audio, so only your recordings play here.</p>}
+            {mine && (
+              <fieldset className=""mx-sources"">
+                <legend>Add your recordings</legend>
+                {mine.status === 'loading' && <p className=""hint"">Loading your recordings…</p>}
+65:  const [announce, setAnnounce] = useState('')
+425:      <p className=""visually-hidden"" aria-live=""polite"">
+426:        {announce}
+6:import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+37:  useEffect(() => {
+80:  useEffect(() => {
+97:  useEffect(() => {
+116:  useEffect(() => stopPlayback, [stopPlayback])
+118:  useEffect(() => {
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"9ef0cc4f-ad21-4ff0-be4e-a8ae3143e2a8:0","2026-12-08T08:16:44.552Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Reading the existing approval tests to mirror their request assertions:"
+"c4696e82-e16e-4c2b-bf7a-83ba01102df2:0","2026-12-08T08:16:46.250Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && sed -n 138,200p projects/ProjectPage.test.tsx; grep -n \""confirm\"" projects/ProjectPage.test.tsx | head -5; sed -n 1,40p test/fakeApi.ts""}"
+"bc642b08-a782-431d-aa22-7f69c1c04667:0","2026-12-08T08:16:46.474Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","    let settle = () => {}
+    const reply = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    const { fetch } = page('/projects/p1', {
+      'DELETE /api/projects/p1/contributions/9/approval': async () => {
+        await reply
+        return { status: 204 }
+      },
+    })
+    await card()
+    screen.getByRole('button', { name: 'Unapprove v9' }).focus()
+    await user.keyboard('{Enter}')
+    // While the request is out, the button stays focused and ignores presses.
+    const pending = screen.getByRole('button', { name: 'Approve v9' })
+    expect(pending).toHaveFocus()
+    expect(pending).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Enter}')
+    settle()
+    const done = await screen.findByRole('button', { name: 'Approve v9' })
+    await waitFor(() => expect(done).not.toHaveAttribute('aria-disabled'))
+    expect(done).toHaveFocus()
+    expect(done).toHaveAttribute('aria-pressed', 'false')
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/9/approval'))).toHaveLength(1)
+  })
+
+  it('undoes an approval the server refuses', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3', { 'PUT /api/projects/p1/contributions/3/approval': envelope(500, 'Server error') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Approve v3' }))
+    expect(await within(await card()).findByText(""Couldn't approve v3."")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve v3' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('treats a 403 the same way', async () => {
+    const user = userEvent.setup()
+    page('/projects/p1?v=3', { 'PUT /api/projects/p1/contributions/3/approval': envelope(403, 'Not your project') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Approve v3' }))
+    expect(await within(await card()).findByText(""Couldn't approve v3."")).toBeInTheDocument()
+  })
+
+  it('shows approval controls to the owner only', async () => {
+    page('/projects/p1', {}, RILEY)
+    await card()
+    expect(screen.queryByRole('button', { name: /^(un)?approve v/i })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['does not exist', envelope(404, 'Project not found')],
+    ['has a malformed id', envelope(400, 'Invalid project id')],
+  ])('says not found, without Retry, when the project %s', async (_label, reply) => {
+    page('/projects/p1', { 'GET /api/projects/p1': reply })
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('offers Retry when loading fails', async () => {
+    const user = userEvent.setup()
+    const { routes } = page('/projects/p1', { 'GET /api/projects/p1': envelope(500, 'Server error') })
+    expect(await screen.findByRole('alert')).toHaveTextContent(""Couldn't load this project."")
+    routes['GET /api/projects/p1'] = envelope(200, 'OK', PROJECT)
+407:  it('copies the newly selected version and clears the previous confirmation', async () => {
+925:  it('closes after confirmation and reopens without asking', async () => {
+927:    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+933:    expect(confirm).toHaveBeenCalledTimes(1)
+939:    expect(confirm).toHaveBeenCalledTimes(1)
+import { vi } from 'vitest'
+
+export interface Reply {
+  status: number
+  /** JSON body; omitted for 204. */
+  body?: unknown
+}
+
+/** A reply, or a function of the request that returns one (or never settles). */
+export type Route = Reply | ((init: RequestInit) => Reply | Promise<Reply>)
+
+/** Keys look like 'GET /api/auth/me'. */
+export type Routes = Record<string, Route>
+
+export function envelope(status: number, message: string, data: unknown = null): Reply {
+  return { status, body: { message, data } }
+}
+
+export const HEALTHY = envelope(200, 'OK', { db: 'connected' })
+/** A data route's answer when nobody is signed in. */
+export const NOT_SIGNED_IN = envelope(401, 'Not signed in')
+/** GET /api/auth/me's answer when nobody is signed in. */
+export const SIGNED_OUT_ME = envelope(200, 'Not signed in', null)
+
+export function toResponse({ status, body }: Reply): Response {
+  if (body === undefined) return new Response(null, { status })
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+/**
+ * Replaces global fetch with a tiny fake API. Health answers 200 and /me
+ * answers signed out unless overridden; unknown routes answer the server's 404.
+ * Routes can be changed after install through the returned `routes` object.
+ */
+export function fakeApi(overrides: Routes = {}) {
+  const routes: Routes = {
+    'GET /api/health': HEALTHY,
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"2065445d-94fd-40a3-9904-e183944ecb9d:0","2026-12-08T08:16:48.372Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Writing the client tests first:"
+"60a29ede-c9e3-48ef-8739-282605173d91:0","2026-12-08T08:16:49.972Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && tail -5 projects/ProjectPage.test.tsx; grep -n \""BASE_VERSION\\|it.each\\|Base version not found\"" projects/ContributePage.test.tsx | head; sed -n 440,462p projects/ContributePage.test.tsx""}"
+"07b6c832-c6d5-41e0-8454-4500719ca413:0","2026-12-08T08:16:50.187Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit project' })).not.toBeInTheDocument())
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(address()).toBe('/projects/p1?v=3')
+  })
+})
+216:  it.each([
+367:  it.each([
+447:  it.each([
+449:    ['the base version is gone', envelope(404, 'Base version not found')],
+563:  it.each([
+603:  it.each([
+
+    expect(await screen.findByRole('heading', { name: 'Your mix is on its way to Maya Okafor' })).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/projects/p1/contributions')).toHaveLength(2)
+  })
+
+  it.each([
+    ['the project is closed', envelope(409, 'This project is closed')],
+    ['the base version is gone', envelope(404, 'Base version not found')],
+  ])('says so without offering Retry when %s', async (_label, reply) => {
+    page({ 'POST /api/projects/p1/contributions': reply })
+    const user = userEvent.setup()
+    await pickMix(user)
+    await screen.findByText(/my-mix\.mp3/)
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent((reply.body as { message: string }).message)
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('sends the same levels again on Retry after a failed send', async () => {
+    const { fetch, routes } = page({
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"88c4d8ee-4738-4e0e-a555-c780d0600bee:0","2026-12-08T08:17:09.684Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && python - <<'EOF'\np='projects/ContributePage.test.tsx'\ns=open(p,encoding='utf-8',newline='').read()\na=\""    ['the base version is gone', envelope(404, 'Base version not found')],\\n\""\nassert a in s\ns=s.replace(a,a+\""    ['the base version was deleted', envelope(409, BASE_VERSION_DELETED)],\\n\"",1)\n# add import\nfirst_import_end=s.index('\\n')+1\ns=s[:first_import_end]+\""import { BASE_VERSION_DELETED } from '@exquisite-chorus/shared/messages'\\n\""+s[first_import_end:]\nopen(p,'w',encoding='utf-8',newline='').write(s)\n\np='projects/ProjectPage.test.tsx'\ns=open(p,encoding='utf-8',newline='').read()\ns=s.replace(\""import { renderApp } from '../test/renderApp.tsx'\\n\"",\""import { renderApp } from '../test/renderApp.tsx'\\nimport { BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'\\n\"",1)\ns+=r'''\ndescribe('deleting your own version', () => {\n  // Player 9 wrote v9, the newest approved leaf, which opens by default.\n  const PLAYER_9 = { id: 'u9', email: '[redacted-email]', displayName: 'Player 9', skills: [] }\n  const PLAYER_5 = { id: 'u5', email: '[redacted-email]', displayName: 'Player 5', skills: [] }\n  const DELETE_V9 = 'DELETE /api/projects/p1/contributions/9'\n  const deletes = (fetch: { mock: { calls: unknown[][] } }) =>\n    fetch.mock.calls.filter(([url, init]) => String(url).endsWith('/contributions/9') && (init as RequestInit)?.method === 'DELETE')\n\n  it('deletes after confirming, then opens the version it was built on and announces it', async () => {\n    const user = userEvent.setup()\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)\n    const { fetch } = page('/projects/p1', { [DELETE_V9]: { status: 204 } }, PLAYER_9)\n    expect(await card()).toHaveAccessibleName('Open version: v9')\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n\n    expect(confirm.mock.calls[0][0]).toMatch(/Delete v9\\?.*can.t be undone/)\n    expect(deletes(fetch)).toHaveLength(1)\n    await waitFor(() => expect(address()).toBe('/projects/p1?v=5'))\n    expect(await card()).toHaveAccessibleName('Open version: v5')\n    expect(screen.queryByRole('button', { name: /v9/ })).not.toBeInTheDocument()\n    expect(screen.getByText('Deleted v9. Opened v5.')).toBeInTheDocument()\n    await waitFor(() => expect(within(screen.getByRole('article', { name: 'Open version: v5' })).getByRole('heading', { level: 3 })).toHaveFocus())\n  })\n\n  it('sends nothing when the confirmation is cancelled', async () => {\n    const user = userEvent.setup()\n    vi.spyOn(window, 'confirm').mockReturnValue(false)\n    const { fetch } = page('/projects/p1', {}, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    expect(deletes(fetch)).toHaveLength(0)\n    expect(await card()).toHaveAccessibleName('Open version: v9')\n  })\n\n  it('warns in the confirmation only when the version is approved', async () => {\n    const user = userEvent.setup()\n    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)\n    page('/projects/p1', {}, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    expect(confirm.mock.calls[0][0]).toMatch(/approved/)\n    cleanup()\n\n    const unapproved = VERSIONS.map((v) => (v.version === 9 ? { ...v, approved: false } : v))\n    page('/projects/p1?v=9', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', unapproved) }, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    expect(confirm.mock.calls[1][0]).not.toMatch(/approved/)\n  })\n\n  it('says why the author cannot delete a version someone has built on', async () => {\n    page('/projects/p1?v=5', {}, PLAYER_5)\n    expect(await card()).toHaveAccessibleName('Open version: v5')\n    expect(screen.queryByRole('button', { name: 'Delete v5' })).not.toBeInTheDocument()\n    expect(within(await card()).getByText(/Someone has built on v5/)).toBeInTheDocument()\n  })\n\n  it('offers Delete to no one but the author, and never on the original', async () => {\n    page('/projects/p1')\n    await card()\n    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()\n    cleanup()\n    page('/projects/p1?v=1', {}, { ...PLAYER_9, id: 'u1' })\n    expect(await card()).toHaveAccessibleName('Open version: v1')\n    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()\n  })\n\n  it('keeps the version and shows the server’s reason when someone built on it meanwhile', async () => {\n    const user = userEvent.setup()\n    vi.spyOn(window, 'confirm').mockReturnValue(true)\n    page('/projects/p1', { [DELETE_V9]: envelope(409, BUILT_ON_VERSION) }, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    expect(await within(await card()).findByText(BUILT_ON_VERSION)).toBeInTheDocument()\n    expect(await card()).toHaveAccessibleName('Open version: v9')\n  })\n\n  it('treats a version already gone as deleted', async () => {\n    const user = userEvent.setup()\n    vi.spyOn(window, 'confirm').mockReturnValue(true)\n    page('/projects/p1', { [DELETE_V9]: envelope(404, 'Version not found') }, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    await waitFor(() => expect(address()).toBe('/projects/p1?v=5'))\n  })\n\n  it('keeps the version and says so when the delete fails', async () => {\n    const user = userEvent.setup()\n    vi.spyOn(window, 'confirm').mockReturnValue(true)\n    page('/projects/p1', { [DELETE_V9]: envelope(500, 'Server error') }, PLAYER_9)\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Delete v9' }))\n    expect(await within(await card()).findByText(\""Couldn't delete v9. Try again.\"")).toBeInTheDocument()\n    expect(screen.getByRole('button', { name: 'Delete v9' })).toBeInTheDocument()\n  })\n})\n'''\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""^import\"" projects/ProjectPage.test.tsx""}"
+"11a0024d-8c57-4d76-8fdf-d079e63dd5ea:0","2026-12-08T08:17:09.976Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","1:import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+2:import userEvent from '@testing-library/user-event'
+3:import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+4:import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
+5:import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
+6:import { renderApp } from '../test/renderApp.tsx'
+7:import { BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"ea8db9f9-d53e-4347-af68-f7af6559bc52:0","2026-12-08T08:17:15.525Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && sed -i \""1s/.*/import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library\\/react'/\"" projects/ProjectPage.test.tsx && grep -n \""restoreAllMocks\\|afterEach\"" projects/ProjectPage.test.tsx | head -4; cd .. && npx vitest run src/projects/ProjectPage.test.tsx src/projects/ContributePage.test.tsx -t \""deleting your own version|says so without offering Retry\"" 2>&1 | grep -E \""✓|×|Tests \"" | head -20"", ""timeout"": 300000}"
+"413a473c-e988-4490-941e-7fff9a526281:0","2026-12-08T08:17:20.117Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","3:import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+468:  afterEach(() => media.restore())
+581:  afterEach(() => media.restore())
+709:  afterEach(() => media.restore())
+     × deletes after confirming, then opens the version it was built on and announces it 150ms
+     × sends nothing when the confirmation is cancelled 51ms
+     × warns in the confirmation only when the version is approved 39ms
+     × says why the author cannot delete a version someone has built on 39ms
+     × keeps the version and shows the server’s reason when someone built on it meanwhile 52ms
+     × treats a version already gone as deleted 47ms
+     × keeps the version and says so when the delete fails 41ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed | 4 passed | 131 skipped (142)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"37610b23-6bcd-4b67-aabc-a8ca6d9f75a5:0","2026-12-08T08:17:21.778Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Seven fail as expected, since there's no Delete button yet. The Contribute row already passes, because that page shows the server's message without Retry. Checking whether mocks reset between tests:"
+"c66fe8cf-053e-400f-a8ac-b92b541b9fad:0","2026-12-08T08:17:23.239Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client\"" && grep -rn \""restoreMocks\\|mockReset\\|clearMocks\"" vite.config.* vitest.config.* src/test/setup* 2>/dev/null | head""}"
+"37c640f1-5f90-481b-aab3-994dfd864624:0","2026-12-08T08:17:23.382Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"b9e010f3-e5ad-46da-b64d-22c76e247c90:0","2026-12-08T08:17:25.239Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client\"" && ls; cat vite.config.ts | sed -n 1,40p; ls src/test""}"
+"9eca01cd-0e99-44ed-9b00-13483931f2f6:0","2026-12-08T08:17:25.468Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","index.html
+node_modules/
+package.json
+src/
+tsconfig.json
+vite.config.ts
+vitest.config.ts
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    // Proxy the API so the browser stays same-origin in dev, as in production.
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
+})
+fakeApi.ts
+fakeMedia.ts
+renderApp.tsx
+setup.ts
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"61638711-8b71-46c1-84c9-2f69536b6c5e:0","2026-12-08T08:17:27.485Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client\"" && cat vitest.config.ts src/test/setup.ts | head -40""}"
+"6ba100f8-c277-49d8-91b7-1e44a1fa579a:0","2026-12-08T08:17:27.623Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+// Kept apart from vite.config.ts so the production build never loads Vitest.
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+  },
+})
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"01aac774-ade8-4a7e-be90-4fe15c337383:0","2026-12-08T08:17:28.589Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Mocks reset between tests. Implementing the client side:"
+"2a1d14f3-7cb9-4a72-94d2-a346c66102df:0","2026-12-08T08:17:47.236Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del/client/src\"" && python - <<'EOF'\ndef sub(p, old, new, count=1):\n    s=open(p,encoding='utf-8',newline='').read()\n    crlf='\\r\\n' in s\n    o=old.replace('\\n','\\r\\n') if crlf else old\n    n=new.replace('\\n','\\r\\n') if crlf else new\n    assert s.count(o)==count,(p,old[:60],s.count(o))\n    open(p,'w',encoding='utf-8',newline='').write(s.replace(o,n))\n\nsub('api/client.ts',\""export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))\\n\"",\n\""\""\""export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))\n/** Deletes a version and its files; only its author may, and only while nothing is built on it. */\nexport const deleteVersion = (id: string, version: number) =>\n  request<void>('DELETE', `${projectPath(id)}/contributions/${version}`)\n\""\""\"")\n\nsub('projects/types.ts',\""\""\""  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */\""\""\"",\n\""\""\""  /** Deletes the viewer's own version; absent when the source cannot delete one (the demo). */\n  deleteVersion?: (version: number) => Promise<void>\n  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */\""\""\"")\n\nsub('projects/projectRoutes.tsx',\""  approveVersion,\\n\"",\""  approveVersion,\\n  deleteVersion,\\n\"")\nsub('projects/projectRoutes.tsx',\""      setVersionNeeds: (version, needs, needNotes) => setVersionNeeds(id, version, { needs, needNotes }),\\n\"",\n\""      setVersionNeeds: (version, needs, needNotes) => setVersionNeeds(id, version, { needs, needNotes }),\\n      deleteVersion: (version) => deleteVersion(id, version),\\n\"")\n\nvc='projects/VersionCard.tsx'\nsub(vc,\""\""\""  /** Present only for the version's author. */\n  onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>\n\""\""\"",\""\""\""  /** Present only for the version's author. */\n  onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>\n  /**\n   * Present only for the author of a version other than the original. The\n   * card offers Delete while nothing is built on the version, and otherwise\n   * says why it can't.\n   */\n  onDelete?: () => void\n  deletePending: boolean\n  /** The card's heading, focused after a delete moves the reader here. */\n  headingRef?: React.Ref<HTMLHeadingElement>\n\""\""\"")\nsub(vc,\""\""\""      <h3>\n        {who(node)}\""\""\"",\""\""\""      <h3 ref={props.headingRef} tabIndex={-1}>\n        {who(node)}\""\""\"")\nsub(vc,\""\""\""              {node.approved ? `Unapprove ${v}` : `Approve ${v}`}\n            </button>\n          )}\n        </div>\n\""\""\"",\""\""\""              {node.approved ? `Unapprove ${v}` : `Approve ${v}`}\n            </button>\n          )}\n          {props.onDelete && !childCount && (\n            <button\n              type=\""button\""\n              className=\""btn\""\n              onClick={props.deletePending ? undefined : props.onDelete}\n              aria-disabled={props.deletePending || undefined}\n              aria-busy={props.deletePending || undefined}\n            >\n              {props.deletePending ? 'Deleting…' : `Delete ${v}`}\n            </button>\n          )}\n        </div>\n        {props.onDelete && childCount > 0 && (\n          <p className=\""vc-hint\"">Someone has built on {v}, so you can’t delete it.</p>\n        )}\n\""\""\"")\n\npp='projects/ProjectPage.tsx'\nsub(pp,\""import { isMissingProject } from '../api/client.ts'\"",\""import { ApiError, isMissingProject } from '../api/client.ts'\"")\nsub(pp,\""\""\""  const [announce, setAnnounce] = useState('')\n\""\""\"",\""\""\""  const [announce, setAnnounce] = useState('')\n  const [deleting, setDeleting] = useState<number | null>(null)\n  const openHeading = useRef<HTMLHeadingElement>(null)\n  // Set by a delete, so focus moves to the card that opens in its place.\n  const focusOpenCard = useRef(false)\n\""\""\"")\nsub(pp,\""\""\""  const data = load.status === 'ready' ? load.data : null\n\""\""\"",\""\""\""  useEffect(() => {\n    if (!focusOpenCard.current) return\n    focusOpenCard.current = false\n    openHeading.current?.focus()\n  })\n\n  const data = load.status === 'ready' ? load.data : null\n\""\""\"")\nsub(pp,\""\""\""  function togglePlay(node: VersionNode) {\""\""\"",\""\""\""  async function deleteVersion(node: VersionNode) {\n    const version = node.version\n    const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''\n    if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return\n    // Nothing keeps playing a version that is going away.\n    stopPlayback()\n    mixerRef.current?.stop()\n    setDeleting(version)\n    setMessage(null)\n    try {\n      await source.deleteVersion!(version)\n    } catch (err) {\n      // A version already gone is what was asked for.\n      if (!(err instanceof ApiError && err.status === 404)) {\n        const text = err instanceof ApiError && err.status === 409 ? err.message : `Couldn't delete v${version}. Try again.`\n        setMessage({ version, text })\n        setAnnounce(text)\n        return\n      }\n    } finally {\n      setDeleting(null)\n    }\n    const parent = tree.parentOf(version)\n    setLoad((cur) =>\n      cur.status !== 'ready'\n        ? cur\n        : { ...cur, data: { ...cur.data, versions: cur.data.versions.filter((v) => v.version !== version) } },\n    )\n    if (parent !== null) {\n      setParams(\n        (prev) => {\n          const next = new URLSearchParams(prev)\n          next.set('v', String(parent))\n          return next\n        },\n        { replace: true },\n      )\n    }\n    setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)\n    focusOpenCard.current = true\n  }\n\n  function togglePlay(node: VersionNode) {\""\""\"")\nsub(pp,\""\""\""  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId\n\""\""\"",\""\""\""  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId\n  // The original is the project itself, so only later versions can go.\n  const canDelete = !!source.deleteVersion && openNode !== null && open !== tree.root?.version && source.viewerId === openNode.contributorId\n\""\""\"")\nsub(pp,\""\""\""              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}\n\""\""\"",\""\""\""              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}\n              onDelete={canDelete ? () => void deleteVersion(openNode) : undefined}\n              deletePending={deleting === open}\n              headingRef={openHeading}\n\""\""\"")\nEOF\ngrep -n \""parentOf\"" projects/versionTree.ts | head -3; cd .. && npx vitest run src/projects 2>&1 | grep -E \""×|Test Files|Tests |Error\"" | head -20"", ""timeout"": 300000}"
+"8a3c2176-3dc6-467d-97cd-908781c502ea:0","2026-12-08T08:18:46.004Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","16:  parentOf(version: number): number | null
+57:    parentOf: (version) => parent.get(version) ?? null,
+75:  for (let v: number | null = tree.get(version) ? version : null; v !== null; v = tree.parentOf(v)) out.push(v)
+ Test Files  10 passed (10)
+      Tests  298 passed (298)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"437a2524-1c11-487c-9be9-4054543b9e83:0","2026-12-08T08:18:48.261Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","All 298 project-page tests pass. Running the full client suite, typecheck and lint:"
+"239ce790-3756-4c8f-af76-c831db495fb7:0","2026-12-08T08:18:50.064Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del\"" && (cd client && npx vitest run 2>&1 | grep -E \""×|Test Files|Tests \"" | head); npm run typecheck --silent >/dev/null 2>&1; echo tc=$?; npm run lint --silent 2>&1 | tail -3; echo lint=$?; git status --short"", ""timeout"": 400000}"
+"5f7a61f2-88ef-4488-9dae-68255e99259e:0","2026-12-08T08:19:58.220Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result"," Test Files  37 passed (37)
+      Tests  692 passed (692)
+tc=0
+lint=0
+ M client/src/api/client.ts
+ M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/VersionCard.tsx
+ M client/src/projects/projectRoutes.tsx
+ M client/src/projects/types.ts
+MM llm_logs_raburt3.csv
+?? docs/plans/2026-12-08-0133-feat-delete-own-version-plan.md
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"b130f2e1-06e8-4bec-a2e1-3bb646cb6617:0","2026-12-08T08:19:59.672Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","All 692 client tests pass, and typecheck and lint are clean. Committing U3:"
+"f16e145c-fc37-4a88-9c3f-a3a92ae3d46d:0","2026-12-08T08:20:04.670Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-del\"" && git restore --staged llm_logs_raburt3.csv && git checkout -q -- llm_logs_raburt3.csv && cat > ../msg-u3.txt <<'EOF'\nfeat(client): Delete on your own version's card\n\nThe author of a version other than the original sees \""Delete vN\"" on its\ncard while nothing is built on it, and a note saying why not once someone\nhas. Deleting asks for confirmation (mentioning the owner's approval when\nthere is one), stops playback, then opens the version it was built on,\nannounces \""Deleted vN. Opened vM.\"" and moves focus to that card's heading.\nA version already gone counts as deleted; the server's \""built on\"" reason or\na retry message shows on the card otherwise. The demo has no delete.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\nF=\""client/src/api/client.ts client/src/projects/ContributePage.test.tsx client/src/projects/ProjectPage.test.tsx client/src/projects/ProjectPage.tsx client/src/projects/VersionCard.tsx client/src/projects/projectRoutes.tsx client/src/projects/types.ts\""; git add $F && git commit -q -F ../msg-u3.txt -- $F 2>&1 | tail -1; git log --oneline -3 | cat; git status --short"", ""timeout"": 120000}"

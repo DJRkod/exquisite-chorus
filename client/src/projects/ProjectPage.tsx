@@ -5,7 +5,7 @@ import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { isMissingProject } from '../api/client.ts'
+import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
@@ -63,6 +63,10 @@ export default function ProjectPage({
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
+  const [deleting, setDeleting] = useState<number | null>(null)
+  const openHeading = useRef<HTMLHeadingElement>(null)
+  // Set by a delete, so focus moves to the card that opens in its place.
+  const focusOpenCard = useRef(false)
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -120,6 +124,12 @@ export default function ProjectPage({
     refocusEdit.current = false
     editButton.current?.focus()
   }, [editing])
+
+  useEffect(() => {
+    if (!focusOpenCard.current) return
+    focusOpenCard.current = false
+    openHeading.current?.focus()
+  })
 
   const data = load.status === 'ready' ? load.data : null
   const tree = useMemo(() => buildTree(data?.versions ?? []), [data])
@@ -238,6 +248,48 @@ export default function ProjectPage({
     }
   }
 
+  async function deleteVersion(node: VersionNode) {
+    const version = node.version
+    const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''
+    if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return
+    // Nothing keeps playing a version that is going away.
+    stopPlayback()
+    mixerRef.current?.stop()
+    setDeleting(version)
+    setMessage(null)
+    try {
+      await source.deleteVersion!(version)
+    } catch (err) {
+      // A version already gone is what was asked for.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        const text = err instanceof ApiError && err.status === 409 ? err.message : `Couldn't delete v${version}. Try again.`
+        setMessage({ version, text })
+        setAnnounce(text)
+        return
+      }
+    } finally {
+      setDeleting(null)
+    }
+    const parent = tree.parentOf(version)
+    setLoad((cur) =>
+      cur.status !== 'ready'
+        ? cur
+        : { ...cur, data: { ...cur.data, versions: cur.data.versions.filter((v) => v.version !== version) } },
+    )
+    if (parent !== null) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('v', String(parent))
+          return next
+        },
+        { replace: true },
+      )
+    }
+    setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)
+    focusOpenCard.current = true
+  }
+
   function togglePlay(node: VersionNode) {
     const audio = audioRef.current
     if (!audio || !node.recordingId) return
@@ -312,6 +364,8 @@ export default function ProjectPage({
   // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
   const played = matchingSkills(viewerSkills)
   const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
+  // The original is the project itself, so only later versions can go.
+  const canDelete = !!source.deleteVersion && openNode !== null && open !== tree.root?.version && source.viewerId === openNode.contributorId
 
   return (
     <Shell source={source}>
@@ -383,6 +437,9 @@ export default function ProjectPage({
               onToggleApprove={() => void toggleApprove(openNode)}
               elements={versionElements(tree, open)}
               onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+              onDelete={canDelete ? () => void deleteVersion(openNode) : undefined}
+              deletePending={deleting === open}
+              headingRef={openHeading}
             />
           }
         />
