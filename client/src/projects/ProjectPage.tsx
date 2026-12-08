@@ -65,7 +65,6 @@ export default function ProjectPage({
   const [announce, setAnnounce] = useState('')
   const [deleting, setDeleting] = useState<number | null>(null)
   const openHeading = useRef<HTMLHeadingElement>(null)
-  // Set by a delete, so focus moves to the card that opens in its place.
   const focusOpenCard = useRef(false)
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
@@ -174,11 +173,8 @@ export default function ProjectPage({
   const shareUrl = new URL(`/projects/${encodeURIComponent(project.id)}`, window.location.origin)
   if (open !== null) shareUrl.searchParams.set('v', String(open))
 
-  function select(version: number) {
-    const node = tree.get(version)!
-    // Opening another version stops what was playing.
-    if (version !== open) stopPlayback()
-    setMessage(null)
+  /** Points the address at a version without adding a history entry. */
+  function showInUrl(version: number) {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -187,6 +183,14 @@ export default function ProjectPage({
       },
       { replace: true },
     )
+  }
+
+  function select(version: number) {
+    const node = tree.get(version)!
+    // Opening another version stops what was playing.
+    if (version !== open) stopPlayback()
+    setMessage(null)
+    showInUrl(version)
     setAnnounce(`Opened v${version} by ${node.contributorDisplayName ?? 'someone'}`)
   }
 
@@ -252,7 +256,6 @@ export default function ProjectPage({
     const version = node.version
     const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''
     if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return
-    // Nothing keeps playing a version that is going away.
     stopPlayback()
     mixerRef.current?.stop()
     setDeleting(version)
@@ -276,16 +279,7 @@ export default function ProjectPage({
         ? cur
         : { ...cur, data: { ...cur.data, versions: cur.data.versions.filter((v) => v.version !== version) } },
     )
-    if (parent !== null) {
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('v', String(parent))
-          return next
-        },
-        { replace: true },
-      )
-    }
+    if (parent !== null) showInUrl(parent)
     setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)
     focusOpenCard.current = true
   }
