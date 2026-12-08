@@ -37,9 +37,10 @@ export interface VersionCardProps {
   /** Present only for the version's author. */
   onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
   /**
-   * Present only for the author of a version other than the original. The
-   * card offers Delete while nothing is built on the version, and otherwise
-   * says why it can't.
+   * Present for the author of a version other than the original, and for the
+   * owner on the original. A later version can go only while nothing is built
+   * on it, and otherwise the card says why; the original takes the whole
+   * project with it, so it always offers Delete project.
    */
   onDelete?: () => void
   deletePending: boolean
@@ -170,7 +171,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               {node.approved ? `Unapprove ${v}` : `Approve ${v}`}
             </button>
           )}
-          {props.onDelete && !childCount && (
+          {props.onDelete && (isRoot || !childCount) && (
             <button
               type="button"
               className="btn"
@@ -178,11 +179,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               aria-disabled={props.deletePending || undefined}
               aria-busy={props.deletePending || undefined}
             >
-              {props.deletePending ? 'Deleting…' : `Delete ${v}`}
+              {props.deletePending ? 'Deleting…' : isRoot ? 'Delete project' : `Delete ${v}`}
             </button>
           )}
         </div>
-        {props.onDelete && childCount > 0 && (
+        {props.onDelete && !isRoot && childCount > 0 && (
           <p className="vc-hint">Someone has built on {v}, so you can’t delete it.</p>
         )}
         {noRecording && <p className="vc-hint">{noAudioNote(attachments)}</p>}

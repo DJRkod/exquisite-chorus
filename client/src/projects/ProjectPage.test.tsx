@@ -1096,14 +1096,14 @@ describe('deleting your own version', () => {
     expect(within(await card()).getByText(/Someone has built on v5/)).toBeInTheDocument()
   })
 
-  it('offers Delete to no one but the author, and never on the original', async () => {
+  it('offers Delete to no one but the author, and on the original only to the owner', async () => {
     page('/projects/p1')
     await card()
-    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
     cleanup()
     page('/projects/p1?v=1', {}, { ...PLAYER_9, id: 'u1' })
     expect(await card()).toHaveAccessibleName('Open version: v1')
-    expect(screen.queryByRole('button', { name: /^Delete v/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
   })
 
   it('keeps the version and shows the server’s reason when someone built on it meanwhile', async () => {
@@ -1157,5 +1157,72 @@ describe('deleting your own version', () => {
     await user.click(screen.getByRole('button', { name: 'Delete v9' }))
     expect(await within(await card()).findByText("Couldn't delete v9. Try again.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete v9' })).toBeInTheDocument()
+  })
+})
+
+describe('deleting the project from its original version', () => {
+  const DELETE_PROJECT = 'DELETE /api/projects/p1'
+  const MY_PAGE = {
+    'GET /api/projects?mine=true': envelope(200, 'OK', []),
+    'GET /api/contributions?mine=true': envelope(200, 'OK', []),
+    'GET /api/recordings?mine=true': envelope(200, 'OK', []),
+  }
+  const deletes = (fetch: { mock: { calls: unknown[][] } }) =>
+    fetch.mock.calls.filter(([url, init]) => String(url).endsWith('/api/projects/p1') && (init as RequestInit)?.method === 'DELETE')
+
+  it('lets the owner delete it even with versions built on it, then shows My projects with what was deleted', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { fetch, router } = page('/projects/p1?v=1', { [DELETE_PROJECT]: { status: 204 }, ...MY_PAGE })
+    expect(await card()).toHaveAccessibleName('Open version: v1')
+    expect(screen.queryByText(/Someone has built on v1/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+
+    expect(confirm.mock.calls[0][0]).toMatch(/Delete “Porch Song”\?.*6 versions added to it.*can.t be undone/)
+    expect(deletes(fetch)).toHaveLength(1)
+    await waitFor(() => expect(address()).toBe('/my'))
+    expect(await screen.findByText('Deleted “Porch Song”.')).toBeInTheDocument()
+    // Cleared from history once shown, so reloading My projects doesn't say it again.
+    await waitFor(() => expect(router.state.location.state).toBeNull())
+    expect(screen.getByText('Deleted “Porch Song”.')).toBeInTheDocument()
+  })
+
+  it('says only the project’s own audio and files go when nothing was added', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null)]) })
+    expect(await card()).toHaveAccessibleName('Open version: v1')
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    expect(confirm.mock.calls[0][0]).toBe('Delete “Porch Song”? This deletes the whole project: its audio and files. This can’t be undone.')
+  })
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { fetch } = page('/projects/p1?v=1')
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    expect(deletes(fetch)).toHaveLength(0)
+    expect(address()).toBe('/projects/p1?v=1')
+  })
+
+  it('treats a project already gone as deleted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page('/projects/p1?v=1', { [DELETE_PROJECT]: envelope(404, 'Project not found'), ...MY_PAGE })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    await waitFor(() => expect(address()).toBe('/my'))
+  })
+
+  it('keeps the project and says so when the delete fails', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    page('/projects/p1?v=1', { [DELETE_PROJECT]: envelope(500, 'Server error') })
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    expect(await within(await card()).findByText("Couldn't delete the project. Try again.")).toBeInTheDocument()
+    expect(address()).toBe('/projects/p1?v=1')
+    expect(screen.getByRole('button', { name: 'Delete project' })).toBeInTheDocument()
   })
 })

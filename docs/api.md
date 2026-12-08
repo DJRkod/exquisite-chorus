@@ -37,6 +37,7 @@ This is the server contract for the project, feed and contribution screens. All 
 | PUT `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 | DELETE `/api/projects/:id/contributions/:version/approval` | No body, owner only | 204, empty |
 | DELETE `/api/projects/:id/contributions/:version` | No body, the version's author only | 204, empty |
+| DELETE `/api/projects/:id` | No body, owner only | 204, empty |
 | GET `/api/limits/publish` | None (signed in) | 200, `DailyAllowanceDto` |
 
 ### Authentication and picker options
@@ -157,7 +158,11 @@ Send `PUT /api/projects/:id/contributions/:version/approval` to approve and `DEL
 
 ### Delete a version
 
-Send `DELETE /api/projects/:id/contributions/:version` with no request body. Only the version's author may delete it (403 otherwise, the project owner included), and never version 1 (409): deleting the original would mean deleting the project. A version above `currentVersion`, or one that no longer exists, returns 404 `Version not found`. While any other version is built on it, including one still being sent, the answer is 409 `Someone has built on this version, so it can’t be deleted.` (`BUILT_ON_VERSION` in `@exquisite-chorus/shared/messages`). Otherwise it returns 204 with an empty body: the version, its audio mix and its MIDI and text attachments are deleted for good, and the project's `needs` and the matched feed no longer count it. Approved versions and versions of closed projects can be deleted too. `currentVersion` does not go down, so a deleted number is never reused. If removing a file from storage fails, the version is still gone and the files stay hidden until the leftover sweep removes them; a delete that stopped partway finishes when it is sent again.
+Send `DELETE /api/projects/:id/contributions/:version` with no request body. Only the version's author may delete it (403 otherwise, the project owner included), and never version 1 (409): deleting the original means deleting the project (see Delete a project). A version above `currentVersion`, or one that no longer exists, returns 404 `Version not found`. While any other version is built on it, including one still being sent, the answer is 409 `Someone has built on this version, so it can’t be deleted.` (`BUILT_ON_VERSION` in `@exquisite-chorus/shared/messages`). Otherwise it returns 204 with an empty body: the version, its audio mix and its MIDI and text attachments are deleted for good, and the project's `needs` and the matched feed no longer count it. Approved versions and versions of closed projects can be deleted too. `currentVersion` does not go down, so a deleted number is never reused. If removing a file from storage fails, the version is still gone and the files stay hidden until the leftover sweep removes them; a delete that stopped partway finishes when it is sent again.
+
+### Delete a project
+
+Send `DELETE /api/projects/:id` with no request body. Only the owner may delete the project (403 otherwise); a project that does not exist returns 404 `Project not found`. It returns 204 with an empty body: the project, its original and every version anyone added, built on or not, approved or not, are deleted for good with all their audio mixes and MIDI and text attachments. The project leaves the feed, its owner's list and each contributor's `GET /api/contributions?mine=true`. The project is closed first, so a version still being sent is refused (409 `This project is closed`) and its files are let go. If removing a file from storage fails, the project is still gone and the files stay hidden until the leftover sweep removes them. If the delete stops partway, the project stays closed and sending the delete again finishes it.
 
 ### Version needs
 
@@ -169,7 +174,7 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 
 ### Edit, close or reopen
 
-`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `status`. Needs belong to each version, so `needs` and `needNotes` are refused with 400 like any other field it does not accept. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. There is no endpoint to delete a project.
+`PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `status`. Needs belong to each version, so `needs` and `needNotes` are refused with 400 like any other field it does not accept. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. To delete a project, see Delete a project.
 
 ## Error handling
 

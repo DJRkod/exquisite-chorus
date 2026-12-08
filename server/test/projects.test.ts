@@ -941,3 +941,107 @@ describe('deleting your own version', () => {
     expect((await Recording.findById(mix.recordingId).lean())?.project).toBeUndefined()
   })
 })
+
+describe('deleting a project', () => {
+  /** Alice's project with Bob's v2 on v1; returns both agents, the id, and every recording in it. */
+  async function projectWithVersion() {
+    const owner = await signedIn()
+    const author = await signedIn(bob)
+    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    await author.post(path).send(await withMix(author, { note: 'Drums', baseVersion: 1 })).expect(201)
+    const recordings = (await Contribution.find({ project: id }).lean()).map((v) => v.recording!)
+    return { owner, author, id, path, recordings }
+  }
+
+  it('lets the owner delete the project with every version, and lets go of all their files', async () => {
+    const { owner, author, id, recordings } = await projectWithVersion()
+    expect((await owner.delete(`/api/projects/${id}`).expect(204)).text).toBe('')
+    expect(await Project.exists({ _id: id })).toBeNull()
+    expect(await Contribution.countDocuments({ project: id })).toBe(0)
+    const files = await Recording.find({ _id: { $in: recordings } }).lean()
+    expect(files).toHaveLength(2)
+    expect(files.every((rec) => rec.status === 'deleting' && rec.project === undefined && rec.sweepAt!.getTime() <= Date.now())).toBe(true)
+
+    await owner.get(`/api/projects/${id}`).expect(404)
+    expect((await owner.get('/api/projects?mine=true').expect(200)).body.data).toEqual([])
+    expect((await author.get('/api/projects').expect(200)).body.data).toEqual([])
+    expect((await author.get('/api/contributions?mine=true').expect(200)).body.data).toEqual([])
+  })
+
+  it('deletes a closed project too', async () => {
+    const { owner, id } = await projectWithVersion()
+    await owner.patch(`/api/projects/${id}`).send({ status: 'closed' }).expect(200)
+    await owner.delete(`/api/projects/${id}`).expect(204)
+    expect(await Project.exists({ _id: id })).toBeNull()
+  })
+
+  it('refuses anyone but the owner, and rejects invalid or missing projects', async () => {
+    const { owner, author, id } = await projectWithVersion()
+    await request(app).delete(`/api/projects/${id}`).expect(401)
+    expect((await author.delete(`/api/projects/${id}`).expect(403)).body.message).toMatch(/owner/)
+    await owner.delete(`/api/projects/${id}`).set('Origin', 'https://untrusted.example').expect(403)
+    await owner.delete('/api/projects/bad').expect(400)
+    await owner.delete('/api/projects/000000000000000000000000').expect(404)
+    expect((await Project.findById(id).lean())?.status).toBe('open')
+    expect(await Contribution.countDocuments({ project: id })).toBe(2)
+  })
+
+  it('rolls back a send the delete overtakes, so nothing is left behind', async () => {
+    const { owner, id, path } = await projectWithVersion()
+    const other = await signedIn({ ...alice, email: 'carol@example.com', displayName: 'Carol' })
+    const mix = await withMix(other, { note: 'Racing', baseVersion: 2 })
+    const save = Contribution.prototype.save
+    vi.spyOn(Contribution.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof Contribution>, ...args: unknown[]) {
+      const saved = await (save as (...a: unknown[]) => Promise<unknown>).apply(this, args)
+      // The whole delete runs after the send is saved and before the project moves on to it.
+      await owner.delete(`/api/projects/${id}`).expect(204)
+      return saved
+    } as typeof save)
+
+    await other.post(path).send(mix).expect(409)
+    expect(await Project.exists({ _id: id })).toBeNull()
+    expect(await Contribution.countDocuments({ project: id })).toBe(0)
+    // The send never published, so its recording goes back to the sender rather than being deleted.
+    const rec = await Recording.findById(mix.recordingId).lean()
+    expect(rec?.project).toBeUndefined()
+    expect(rec?.status).toBe('ready')
+  })
+
+  it('refuses a send that arrives after the delete has listed the versions, so its file is never stranded', async () => {
+    const { owner, id, path } = await projectWithVersion()
+    const other = await signedIn({ ...alice, email: 'carol@example.com', displayName: 'Carol' })
+    const mix = await withMix(other, { note: 'Late', baseVersion: 2 })
+    const original = Recording.updateMany.bind(Recording)
+    let late: number | undefined
+    vi.spyOn(Recording, 'updateMany').mockImplementationOnce(((...args: Parameters<typeof original>) => {
+      // Runs right after the delete has read the versions, before it lets go of their files.
+      return other.post(path).send(mix).then((res) => {
+        late = res.status
+        return original(...args)
+      })
+    }) as unknown as typeof Recording.updateMany)
+
+    await owner.delete(`/api/projects/${id}`).expect(204)
+    expect(late).toBe(409)
+    expect(await Contribution.countDocuments({ project: id })).toBe(0)
+    // Still the sender's own unused recording, not claimed by a project that is gone.
+    const rec = await Recording.findById(mix.recordingId).lean()
+    expect(rec?.project).toBeUndefined()
+    expect(rec?.status).toBe('ready')
+  })
+
+  it('leaves the project closed when it fails part way, and deleting again finishes it', async () => {
+    const { owner, author, id, path } = await projectWithVersion()
+    vi.spyOn(Contribution, 'deleteMany').mockRejectedValueOnce(new Error('database unavailable'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await owner.delete(`/api/projects/${id}`).expect(500)
+    expect((await Project.findById(id).lean())?.status).toBe('closed')
+    // Closed, so nothing new lands on it in the meantime.
+    expect((await author.post(path).send(await withMix(author, { baseVersion: 1 })).expect(409)).body.message).toMatch(/closed/)
+
+    await owner.delete(`/api/projects/${id}`).expect(204)
+    expect(await Project.exists({ _id: id })).toBeNull()
+    expect(await Contribution.countDocuments({ project: id })).toBe(0)
+  })
+})
