@@ -2,6 +2,7 @@
 // through a ProjectSource, so the same page serves the real API and the demo.
 import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
+import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { isMissingProject } from '../api/client.ts'
@@ -47,7 +48,14 @@ function useWide(): boolean {
 /** The viewer's own ready recordings, for the mixer. */
 type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
 
-export default function ProjectPage({ source }: { source: ProjectSource }) {
+export default function ProjectPage({
+  source,
+  viewerSkills = [],
+}: {
+  source: ProjectSource
+  /** The viewer's skills; the needs they play are highlighted. */
+  viewerSkills?: readonly Skill[]
+}) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
@@ -301,6 +309,8 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
   // Everything any version needs, from the loaded versions so a saved edit
   // shows at once; the project's own list when the versions carry none.
   const needed = load.data.versions.some((v) => v.needs) ? allNeeds(load.data.versions) : project
+  // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
+  const played = matchingSkills(viewerSkills)
   const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
 
   return (
@@ -337,7 +347,7 @@ export default function ProjectPage({ source }: { source: ProjectSource }) {
         <div className="pp-needs">
           <span className="label">Needs</span>
           {needed.needs.length ? (
-            <NeedChips needs={needed.needs} needNotes={needed.needNotes} aria-label="Needs" />
+            <NeedChips needs={needed.needs} needNotes={needed.needNotes} played={played} aria-label="Needs" />
           ) : (
             <p className="pp-needs-none">Nothing needed right now</p>
           )}

@@ -91,6 +91,18 @@ describe('ProjectPage', () => {
     expect(needs.map((t) => t.textContent)).toEqual(['Other woodwinds · oboe', 'Bass'])
   })
 
+  it('highlights the needs you play, a family need included, and leaves the others plain', async () => {
+    page(
+      '/projects/p1',
+      { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Bass', 'Drums', 'Woodwinds'] }) },
+      { ...RILEY, skills: ['Bass', 'Saxophone'] },
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
+    const needs = within(screen.getAllByRole('list', { name: 'Needs' })[0]).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['✓Bass (you play this)', 'Drums', '✓Woodwinds (you play this)'])
+    expect(needs.map((t) => t.classList.contains('hit'))).toEqual([true, false, true])
+  })
+
   it('opens the newest approved version by default', async () => {
     page()
     expect(await card()).toHaveAccessibleName('Open version: v9')

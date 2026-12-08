@@ -9,8 +9,8 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
-import { SkillIcon } from '../components/Icon.tsx'
 import { listText, projectTags, timeAgo, withNote } from '../projects/format.ts'
+import NeedChips from '../projects/NeedChips.tsx'
 import './feedPage.css'
 
 type Load =
@@ -53,23 +53,7 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
         <span className="label" id={`${titleId}-needs`}>
           Needs
         </span>
-        <ul className="chips" aria-labelledby={`${titleId}-needs`}>
-          {needs.map((need) => {
-            const hit = played.includes(need)
-            return (
-              <li key={need} className={hit ? 'chip static need hit' : 'chip static need'}>
-                {hit && <span aria-hidden="true">✓</span>}
-                <SkillIcon skill={need} />
-                {/* One run of text, so a long described need wraps as a line
-                    and "You play this" moves down whole instead of squeezing. */}
-                <span className="chip-text">
-                  {withNote(need, project.needNotes?.[need])}
-                  {hit && <span className="nowrap"> · You play this</span>}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+        <NeedChips needs={needs} needNotes={project.needNotes} played={played} aria-labelledby={`${titleId}-needs`} />
       </div>
       {project.matchedVersions?.length ? (
         <p className="feed-versions">

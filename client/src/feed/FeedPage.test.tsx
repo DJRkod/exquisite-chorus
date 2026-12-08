@@ -105,16 +105,16 @@ describe('Feed', () => {
     expect(screen.getByRole('link', { name: 'Change skills' })).toHaveAttribute('href', '/skills')
   })
 
-  it('marks a need you play with "You play this" in text, and leaves the others plain', async () => {
+  it('highlights a need you play, names it for screen readers, and leaves the others plain', async () => {
     feed()
 
     const needs = within(await screen.findByRole('article', { name: 'Porch Chords' })).getByRole('list', { name: 'Needs' })
     const [bass, drums] = within(needs).getAllByRole('listitem')
     expect(bass).toHaveTextContent('Bass')
-    expect(bass).toHaveTextContent('You play this')
+    expect(bass).toHaveTextContent('(you play this)')
     expect(drums).toHaveTextContent('Drums')
-    expect(drums).not.toHaveTextContent('You play this')
-    expect(within(card('Low Tide')).getByRole('listitem')).toHaveTextContent('You play this')
+    expect(drums).not.toHaveTextContent('(you play this)')
+    expect(within(card('Low Tide')).getByRole('listitem')).toHaveTextContent('(you play this)')
   })
 
   it('lists the needs you play first, keeping the order of the rest', async () => {
@@ -124,8 +124,8 @@ describe('Feed', () => {
     const needs = within(await screen.findByRole('article', { name: 'Full Band' })).getByRole('list', { name: 'Needs' })
     const items = within(needs).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
-      '✓Bass · You play this',
-      '✓Vocals · You play this',
+      '✓Bass (you play this)',
+      '✓Vocals (you play this)',
       'Drums',
       'Keys',
       'Synth',
@@ -151,8 +151,8 @@ describe('Feed', () => {
 
     const needs = within(await screen.findByRole('article', { name: 'Reed Section' })).getByRole('list', { name: 'Needs' })
     const [woodwinds, bass] = within(needs).getAllByRole('listitem')
-    expect(woodwinds).toHaveTextContent('Woodwinds · You play this')
-    expect(bass).not.toHaveTextContent('You play this')
+    expect(woodwinds).toHaveTextContent('Woodwinds (you play this)')
+    expect(bass).not.toHaveTextContent('(you play this)')
   })
 
   it('shows a need with its description, and your own described skill in the matched line', async () => {
@@ -163,7 +163,7 @@ describe('Feed', () => {
     })
 
     const needs = within(await screen.findByRole('article', { name: 'String Thing' })).getByRole('list', { name: 'Needs' })
-    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other strings · viola · You play this')
+    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other strings · viola (you play this)')
     expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other strings (cello)')
   })
 
@@ -173,7 +173,7 @@ describe('Feed', () => {
       [MATCHED]: envelope(200, 'OK', [project('p5', 'Hook', 'Kai', { needs: ['Vocals'] })]),
     })
     const needs = within(await screen.findByRole('article', { name: 'Hook' })).getByRole('list', { name: 'Needs' })
-    expect(within(needs).getByRole('listitem')).toHaveTextContent('Vocals · You play this')
+    expect(within(needs).getByRole('listitem')).toHaveTextContent('Vocals (you play this)')
   })
 
   it('filters by a genre chip, encoding the genre, and clears it when the chip is pressed again', async () => {

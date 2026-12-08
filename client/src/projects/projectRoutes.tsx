@@ -38,7 +38,8 @@ export function ApiProjectRoute() {
     }),
     [id, viewerId],
   )
-  return <ProjectPage key={id} source={source} />
+  // Skills sit outside the source: a fresh user object after re-sign-in must not reload the page.
+  return <ProjectPage key={id} source={source} viewerSkills={user?.skills} />
 }
 
 export function DemoProjectRoute() {
