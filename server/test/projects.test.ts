@@ -881,12 +881,16 @@ describe('deleting your own version', () => {
     const { author, id, path } = await withVersion()
     const v2 = await Contribution.findOne({ project: id, version: 2 }).lean()
     const original = Contribution.exists.bind(Contribution)
-    vi.spyOn(Contribution, 'exists').mockImplementationOnce(((...args: Parameters<typeof original>) =>
-      Contribution.collection
-        .insertOne({ project: v2!.project, contributor: v2!.contributor, version: 3, parentVersion: 2, skillsAdded: [], createdAt: new Date(), updatedAt: new Date() })
-        .then(() => original(...args))) as unknown as typeof Contribution.exists)
+    let markedFirst: boolean | undefined
+    vi.spyOn(Contribution, 'exists').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+      // The mark must already be there, or a send saved now would be missed by both sides.
+      markedFirst = (await Contribution.collection.findOne({ _id: v2!._id }))?.removing === true
+      await Contribution.collection.insertOne({ project: v2!.project, contributor: v2!.contributor, version: 3, parentVersion: 2, skillsAdded: [], createdAt: new Date(), updatedAt: new Date() })
+      return original(...args)
+    }) as unknown as typeof Contribution.exists)
 
     expect((await author.delete(`${path}/2`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
+    expect(markedFirst).toBe(true)
     const kept = await Contribution.findOne({ project: id, version: 2 }).lean()
     expect(kept?.removing).toBeUndefined()
     expect(String((await Recording.findById(kept!.recording).lean())?.project)).toBe(id)

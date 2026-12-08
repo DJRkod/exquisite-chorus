@@ -65,6 +65,10 @@ export default function ProjectPage({
   const [announce, setAnnounce] = useState('')
   const [deleting, setDeleting] = useState<number | null>(null)
   const openHeading = useRef<HTMLHeadingElement>(null)
+  // A delete finishes after its request, by which time the reader may have
+  // opened another version or left the page; these say whether either happened.
+  const mounted = useRef(true)
+  const openNow = useRef<number | null>(null)
   const focusOpenCard = useRef(false)
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
@@ -125,6 +129,13 @@ export default function ProjectPage({
   }, [editing])
 
   useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
     if (!focusOpenCard.current) return
     focusOpenCard.current = false
     openHeading.current?.focus()
@@ -139,6 +150,9 @@ export default function ProjectPage({
   const open = tree.get(asked) ? asked : fallback !== null && tree.get(fallback) ? fallback : (tree.root?.version ?? null)
   const openNode = open !== null ? tree.get(open)! : null
   const openPath = useMemo(() => (open === null ? [] : lineage(tree, open)), [tree, open])
+  useEffect(() => {
+    openNow.current = open
+  }, [open])
 
   if (load.status === 'loading') return <Shell source={source}><p role="status">Loading project…</p></Shell>
   if (load.status === 'notFound')
@@ -273,12 +287,21 @@ export default function ProjectPage({
     } finally {
       setDeleting(null)
     }
+    if (!mounted.current) return
     const parent = tree.parentOf(version)
     setLoad((cur) =>
       cur.status !== 'ready'
         ? cur
         : { ...cur, data: { ...cur.data, versions: cur.data.versions.filter((v) => v.version !== version) } },
     )
+    // The reader opened another version meanwhile: leave them there.
+    if (openNow.current !== version) {
+      setAnnounce(`Deleted v${version}.`)
+      return
+    }
+    // Play may have been pressed while the request was out.
+    stopPlayback()
+    mixerRef.current?.stop()
     if (parent !== null) showInUrl(parent)
     setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)
     focusOpenCard.current = true

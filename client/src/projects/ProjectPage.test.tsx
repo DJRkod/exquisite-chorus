@@ -1116,6 +1116,30 @@ describe('deleting your own version', () => {
     expect(await card()).toHaveAccessibleName('Open version: v9')
   })
 
+  it('leaves the reader on the version they opened while the delete was in flight', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let settle = () => {}
+    const reply = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    page('/projects/p1', {
+      [DELETE_V9]: async () => {
+        await reply
+        return { status: 204 }
+      },
+    }, PLAYER_9)
+    await card()
+    await user.click(screen.getByRole('button', { name: 'Delete v9' }))
+    await user.click(screen.getByRole('button', { name: /^v3 by Player 3/ }))
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    settle()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^v9 by/ })).not.toBeInTheDocument())
+    expect(address()).toBe('/projects/p1?v=3')
+    expect(await card()).toHaveAccessibleName('Open version: v3')
+    expect(screen.getByText('Deleted v9.')).toBeInTheDocument()
+  })
+
   it('treats a version already gone as deleted', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
