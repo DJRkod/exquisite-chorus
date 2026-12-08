@@ -37,6 +37,8 @@ export interface ProjectSource {
   myRecordings?: () => Promise<RecordingDto[]>
   /** Where to send a new part built on this version; absent when the source cannot take one (the demo). */
   contributeUrl?: (version: number) => string
+  /** Deletes the viewer's own version; absent when the source cannot delete one (the demo). */
+  deleteVersion?: (version: number) => Promise<void>
   /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */
   updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>
 }

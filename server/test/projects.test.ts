@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Skill } from '@exquisite-chorus/shared'
+import { BASE_VERSION_DELETED, BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'
 import { MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import session from 'express-session'
@@ -789,5 +790,154 @@ describe('GET /api/contributions?mine=true', () => {
     expect((await me.get('/api/contributions?mine=false').expect(400)).body.message).toMatch(/mine/)
     expect((await me.get('/api/contributions?mine=maybe').expect(400)).body.message).toMatch(/mine/)
     await request(app).get('/api/contributions?mine=true').expect(401)
+  })
+})
+
+describe('deleting your own version', () => {
+  const carol = { ...alice, email: 'carol@example.com', displayName: 'Carol', skills: ['Keys'] }
+
+  /** Alice's project, with Bob's v2 built on v1; returns everyone's agents and the paths. */
+  async function withVersion(extra: object = {}) {
+    const owner = await signedIn()
+    const author = await signedIn(bob)
+    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const path = `/api/projects/${id}/contributions`
+    await author.post(path).send(await withMix(author, { note: 'Drums', baseVersion: 1, ...extra })).expect(201)
+    return { owner, author, id, path }
+  }
+
+  const versionsOf = async (id: string) =>
+    (await Contribution.find({ project: id }, { version: 1 }).sort({ version: 1 }).lean()).map((v) => v.version)
+
+  it('lets the author delete a version nothing is built on, and never reuses its number', async () => {
+    const { author, id, path } = await withVersion()
+    expect((await author.delete(`${path}/2`).expect(204)).text).toBe('')
+    expect(await versionsOf(id)).toEqual([1])
+    expect((await author.get(`/api/projects/${id}`).expect(200)).body.data.currentVersion).toBe(2)
+    const next = await author.post(path).send(await withMix(author, { note: 'Again', baseVersion: 1 })).expect(201)
+    expect(next.body.data.version).toBe(3)
+  })
+
+  it('refuses anyone but the author, refuses the original, and rejects invalid or unpublished versions', async () => {
+    const { owner, author, id, path } = await withVersion()
+    await request(app).delete(`${path}/2`).expect(401)
+    expect((await owner.delete(`${path}/2`).expect(403)).body.message).toMatch(/author/)
+    await owner.delete(`${path}/1`).expect(409)
+    await author.delete(`${path}/1`).expect(409)
+    await author.delete(`${path}/2`).set('Origin', 'https://untrusted.example').expect(403)
+    await author.delete(`${path}/0`).expect(400)
+    await author.delete(`${path}/9`).expect(404)
+    await author.delete('/api/projects/000000000000000000000000/contributions/2').expect(404)
+    // A version saved but not yet published is not there to delete.
+    await Project.updateOne({ _id: id }, { $set: { currentVersion: 1 } })
+    await author.delete(`${path}/2`).expect(404)
+    expect(await versionsOf(id)).toEqual([1, 2])
+  })
+
+  it('refuses while another version is built on it, including an older one that names no parent', async () => {
+    const { author, id, path } = await withVersion()
+    const other = await signedIn(carol)
+    await other.post(path).send(await withMix(other, { note: 'Keys', baseVersion: 2 })).expect(201)
+    expect((await author.delete(`${path}/2`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
+    expect((await Contribution.findOne({ project: id, version: 2 }).lean())?.removing).toBeUndefined()
+
+    // Versions saved before parents were stored count as built on the one below.
+    const v3 = await Contribution.findOne({ project: id, version: 3 }).lean()
+    await Contribution.collection.insertOne({ project: v3!.project, contributor: v3!.contributor, version: 4, skillsAdded: [], createdAt: new Date(), updatedAt: new Date() })
+    await Project.updateOne({ _id: id }, { $set: { currentVersion: 4 } })
+    expect((await other.delete(`${path}/3`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
+    expect(await versionsOf(id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('refuses while a version built on it is still being sent', async () => {
+    const { author, id, path } = await withVersion()
+    const v2 = await Contribution.findOne({ project: id, version: 2 }).lean()
+    // Saved, but the project has not moved on to it yet.
+    await Contribution.collection.insertOne({ project: v2!.project, contributor: v2!.contributor, version: 3, parentVersion: 2, skillsAdded: [], createdAt: new Date(), updatedAt: new Date() })
+    expect((await author.delete(`${path}/2`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
+  })
+
+  it('deletes an approved version of a closed project', async () => {
+    const { owner, author, id, path } = await withVersion()
+    await owner.put(`${path}/2/approval`).expect(204)
+    await owner.patch(`/api/projects/${id}`).send({ status: 'closed' }).expect(200)
+    await author.delete(`${path}/2`).expect(204)
+    expect(await versionsOf(id)).toEqual([1])
+  })
+
+  it('drops what only the deleted version needed from the project, the feed and My projects', async () => {
+    const { author, id, path } = await withVersion({ needs: ['Keys'] })
+    const keys = await signedIn(carol)
+    expect((await keys.get('/api/projects?matched=true').expect(200)).body.data[0].matchedVersions).toEqual([2])
+    expect((await author.get('/api/contributions?mine=true').expect(200)).body.data).toHaveLength(1)
+
+    await author.delete(`${path}/2`).expect(204)
+    expect((await author.get(`/api/projects/${id}`).expect(200)).body.data.needs.sort()).toEqual(['Bass', 'Drums'])
+    expect((await keys.get('/api/projects?matched=true').expect(200)).body.data).toEqual([])
+    expect((await author.get('/api/contributions?mine=true').expect(200)).body.data).toEqual([])
+  })
+
+  it('refuses when a version lands on it between marking it and checking for one', async () => {
+    const { author, id, path } = await withVersion()
+    const v2 = await Contribution.findOne({ project: id, version: 2 }).lean()
+    const original = Contribution.exists.bind(Contribution)
+    let markedFirst: boolean | undefined
+    vi.spyOn(Contribution, 'exists').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+      // The mark must already be there, or a send saved now would be missed by both sides.
+      markedFirst = (await Contribution.collection.findOne({ _id: v2!._id }))?.removing === true
+      await Contribution.collection.insertOne({ project: v2!.project, contributor: v2!.contributor, version: 3, parentVersion: 2, skillsAdded: [], createdAt: new Date(), updatedAt: new Date() })
+      return original(...args)
+    }) as unknown as typeof Contribution.exists)
+
+    expect((await author.delete(`${path}/2`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
+    expect(markedFirst).toBe(true)
+    const kept = await Contribution.findOne({ project: id, version: 2 }).lean()
+    expect(kept?.removing).toBeUndefined()
+    expect(String((await Recording.findById(kept!.recording).lean())?.project)).toBe(id)
+  })
+
+  it('clears its mark when the check for later versions fails, so sends on it still work', async () => {
+    const { author, id, path } = await withVersion()
+    vi.spyOn(Contribution, 'exists').mockRejectedValueOnce(new Error('database unavailable'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await author.delete(`${path}/2`).expect(500)
+    expect((await Contribution.findOne({ project: id, version: 2 }).lean())?.removing).toBeUndefined()
+    await author.post(path).send(await withMix(author, { note: 'On top', baseVersion: 2 })).expect(201)
+  })
+
+  it('refuses a send built on a deleted version, and lets go of its recording', async () => {
+    const { author, id, path } = await withVersion()
+    await author.delete(`${path}/2`).expect(204)
+    const other = await signedIn(carol)
+    const mix = await withMix(other, { note: 'Late', baseVersion: 2 })
+    expect((await other.post(path).send(mix).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
+    expect((await Recording.findById(mix.recordingId).lean())?.project).toBeUndefined()
+    // A version that never existed is still just not found.
+    await other.post(path).send(await withMix(other, { baseVersion: 3 })).expect(404)
+    expect(await versionsOf(id)).toEqual([1])
+  })
+
+  it('refuses a send built on a version being deleted', async () => {
+    const { id, path } = await withVersion()
+    await Contribution.updateOne({ project: id, version: 2 }, { $set: { removing: true } })
+    const other = await signedIn(carol)
+    expect((await other.post(path).send(await withMix(other, { baseVersion: 2 })).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
+  })
+
+  it('rolls back a send whose base starts being deleted after the send is saved', async () => {
+    const { id, path } = await withVersion()
+    const other = await signedIn(carol)
+    const mix = await withMix(other, { note: 'Racing', baseVersion: 2 })
+    const save = Contribution.prototype.save
+    vi.spyOn(Contribution.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof Contribution>, ...args: unknown[]) {
+      const saved = await (save as (...a: unknown[]) => Promise<unknown>).apply(this, args)
+      await Contribution.collection.updateOne({ project: new Types.ObjectId(id), version: 2 }, { $set: { removing: true } })
+      return saved
+    } as typeof save)
+
+    expect((await other.post(path).send(mix).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
+    expect(await versionsOf(id)).toEqual([1, 2])
+    expect((await Project.findById(id).lean())?.currentVersion).toBe(2)
+    expect((await Recording.findById(mix.recordingId).lean())?.project).toBeUndefined()
   })
 })

@@ -77,7 +77,7 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   app.use('/api', authRouter(config, { bcryptRounds: deps.bcryptRounds }))
   app.use('/api', friendsRouter())
   app.use('/api', recordingsRouter(storage))
-  app.use('/api', projectsRouter())
+  app.use('/api', projectsRouter(storage))
   app.use('/api', limitsRouter())
   for (const router of deps.apiRouters ?? []) app.use('/api', router)
   app.use('/api', apiNotFound)

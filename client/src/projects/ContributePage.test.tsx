@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
+import { BASE_VERSION_DELETED } from '@exquisite-chorus/shared/messages'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FULL_AI_WARNING } from '../components/LevelSliders.tsx'
@@ -447,6 +448,7 @@ describe('Contribute', () => {
   it.each([
     ['the project is closed', envelope(409, 'This project is closed')],
     ['the base version is gone', envelope(404, 'Base version not found')],
+    ['the base version was deleted', envelope(409, BASE_VERSION_DELETED)],
   ])('says so without offering Retry when %s', async (_label, reply) => {
     page({ 'POST /api/projects/p1/contributions': reply })
     const user = userEvent.setup()

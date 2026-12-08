@@ -36,6 +36,15 @@ export interface VersionCardProps {
   elements: MixPart[]
   /** Present only for the version's author. */
   onSaveNeeds?: (needs: Skill[], needNotes: SkillNotes) => Promise<void>
+  /**
+   * Present only for the author of a version other than the original. The
+   * card offers Delete while nothing is built on the version, and otherwise
+   * says why it can't.
+   */
+  onDelete?: () => void
+  deletePending: boolean
+  /** The card's heading, focused after a delete moves the reader here. */
+  headingRef?: React.Ref<HTMLHeadingElement>
   className?: string
   style?: React.CSSProperties
 }
@@ -71,7 +80,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         )}
         {props.exquisite && <ExquisiteBadge />}
       </div>
-      <h3>
+      <h3 ref={props.headingRef} tabIndex={-1}>
         {who(node)}
         {isRoot ? '’s original' : ''}
       </h3>
@@ -161,7 +170,21 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               {node.approved ? `Unapprove ${v}` : `Approve ${v}`}
             </button>
           )}
+          {props.onDelete && !childCount && (
+            <button
+              type="button"
+              className="btn"
+              onClick={props.deletePending ? undefined : props.onDelete}
+              aria-disabled={props.deletePending || undefined}
+              aria-busy={props.deletePending || undefined}
+            >
+              {props.deletePending ? 'Deleting…' : `Delete ${v}`}
+            </button>
+          )}
         </div>
+        {props.onDelete && childCount > 0 && (
+          <p className="vc-hint">Someone has built on {v}, so you can’t delete it.</p>
+        )}
         {noRecording && <p className="vc-hint">{noAudioNote(attachments)}</p>}
         {props.message && <p className="vc-message">{props.message}</p>}
       </div>

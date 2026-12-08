@@ -5,7 +5,7 @@ import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { isMissingProject } from '../api/client.ts'
+import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
@@ -63,6 +63,13 @@ export default function ProjectPage({
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
+  const [deleting, setDeleting] = useState<number | null>(null)
+  const openHeading = useRef<HTMLHeadingElement>(null)
+  // A delete finishes after its request, by which time the reader may have
+  // opened another version or left the page; these say whether either happened.
+  const mounted = useRef(true)
+  const openNow = useRef<number | null>(null)
+  const focusOpenCard = useRef(false)
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -121,6 +128,19 @@ export default function ProjectPage({
     editButton.current?.focus()
   }, [editing])
 
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!focusOpenCard.current) return
+    focusOpenCard.current = false
+    openHeading.current?.focus()
+  })
+
   const data = load.status === 'ready' ? load.data : null
   const tree = useMemo(() => buildTree(data?.versions ?? []), [data])
   const layout = useMemo(() => layoutTree(tree), [tree])
@@ -130,6 +150,9 @@ export default function ProjectPage({
   const open = tree.get(asked) ? asked : fallback !== null && tree.get(fallback) ? fallback : (tree.root?.version ?? null)
   const openNode = open !== null ? tree.get(open)! : null
   const openPath = useMemo(() => (open === null ? [] : lineage(tree, open)), [tree, open])
+  useEffect(() => {
+    openNow.current = open
+  }, [open])
 
   if (load.status === 'loading') return <Shell source={source}><p role="status">Loading project…</p></Shell>
   if (load.status === 'notFound')
@@ -164,11 +187,8 @@ export default function ProjectPage({
   const shareUrl = new URL(`/projects/${encodeURIComponent(project.id)}`, window.location.origin)
   if (open !== null) shareUrl.searchParams.set('v', String(open))
 
-  function select(version: number) {
-    const node = tree.get(version)!
-    // Opening another version stops what was playing.
-    if (version !== open) stopPlayback()
-    setMessage(null)
+  /** Points the address at a version without adding a history entry. */
+  function showInUrl(version: number) {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -177,6 +197,14 @@ export default function ProjectPage({
       },
       { replace: true },
     )
+  }
+
+  function select(version: number) {
+    const node = tree.get(version)!
+    // Opening another version stops what was playing.
+    if (version !== open) stopPlayback()
+    setMessage(null)
+    showInUrl(version)
     setAnnounce(`Opened v${version} by ${node.contributorDisplayName ?? 'someone'}`)
   }
 
@@ -236,6 +264,47 @@ export default function ProjectPage({
         return copy
       })
     }
+  }
+
+  async function deleteVersion(node: VersionNode) {
+    const version = node.version
+    const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''
+    if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return
+    stopPlayback()
+    mixerRef.current?.stop()
+    setDeleting(version)
+    setMessage(null)
+    try {
+      await source.deleteVersion!(version)
+    } catch (err) {
+      // A version already gone is what was asked for.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        const text = err instanceof ApiError && err.status === 409 ? err.message : `Couldn't delete v${version}. Try again.`
+        setMessage({ version, text })
+        setAnnounce(text)
+        return
+      }
+    } finally {
+      setDeleting(null)
+    }
+    if (!mounted.current) return
+    const parent = tree.parentOf(version)
+    setLoad((cur) =>
+      cur.status !== 'ready'
+        ? cur
+        : { ...cur, data: { ...cur.data, versions: cur.data.versions.filter((v) => v.version !== version) } },
+    )
+    // The reader opened another version meanwhile: leave them there.
+    if (openNow.current !== version) {
+      setAnnounce(`Deleted v${version}.`)
+      return
+    }
+    // Play may have been pressed while the request was out.
+    stopPlayback()
+    mixerRef.current?.stop()
+    if (parent !== null) showInUrl(parent)
+    setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)
+    focusOpenCard.current = true
   }
 
   function togglePlay(node: VersionNode) {
@@ -312,6 +381,8 @@ export default function ProjectPage({
   // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
   const played = matchingSkills(viewerSkills)
   const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
+  // The original is the project itself, so only later versions can go.
+  const canDelete = !!source.deleteVersion && openNode !== null && open !== tree.root?.version && source.viewerId === openNode.contributorId
 
   return (
     <Shell source={source}>
@@ -383,6 +454,9 @@ export default function ProjectPage({
               onToggleApprove={() => void toggleApprove(openNode)}
               elements={versionElements(tree, open)}
               onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+              onDelete={canDelete ? () => void deleteVersion(openNode) : undefined}
+              deletePending={deleting === open}
+              headingRef={openHeading}
             />
           }
         />

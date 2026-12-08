@@ -144,6 +144,9 @@ export const listVersions = (id: string) => request<VersionNode[]>('GET', `${pro
 export const listMyContributions = () => request<MyContributionDto[]>('GET', '/api/contributions?mine=true')
 export const approveVersion = (id: string, version: number) => request<void>('PUT', approvalPath(id, version))
 export const unapproveVersion = (id: string, version: number) => request<void>('DELETE', approvalPath(id, version))
+/** Deletes a version and its files; only its author may, and only while nothing is built on it. */
+export const deleteVersion = (id: string, version: number) =>
+  request<void>('DELETE', `${projectPath(id)}/contributions/${version}`)
 /** Replaces one version's needs; only that version's author may. */
 export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
   request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)

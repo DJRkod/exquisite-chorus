@@ -3,7 +3,7 @@
 // through /api/recordings before they can be attached to a version.
 import type { AttachmentDto, ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
-import { INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { BASE_VERSION_DELETED, BUILT_ON_VERSION, INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
 import { mayOmitMix, MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
@@ -25,7 +25,9 @@ import {
   toProjectDto,
 } from '../models/project.model.js'
 import { ATTACHMENT_KIND, AUDIO_KIND, Recording } from '../recordings/recording.model.js'
+import { removeRecording } from '../recordings/removal.js'
 import { sweepIn, SWEEP_UNUSED_MS } from '../recordings/sweep.js'
+import type { Storage } from '../storage/s3.js'
 import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
 import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
 
@@ -328,12 +330,36 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
   if (result.matchedCount !== 1) throw new HttpError(404, 'Version not found')
 }
 
+/**
+ * Refuses a base version that is gone or being deleted. A number at or below
+ * the project's current version was published once, so a missing one was
+ * deleted; a higher number never existed.
+ */
+async function checkBase(id: Types.ObjectId, version: number, currentVersion: number): Promise<void> {
+  if (version > currentVersion) throw new HttpError(404, 'Base version not found')
+  const base = await Contribution.findOne({ project: id, version }, { removing: 1 }).lean()
+  if (!base || base.removing) throw new HttpError(409, BASE_VERSION_DELETED)
+}
+
+/**
+ * Whether any version is built on `version`, including one still being sent
+ * (saved before the project moves on to it). Versions saved before parents
+ * were stored count as built on the version below them.
+ */
+async function isBuiltOn(id: Types.ObjectId, version: number): Promise<boolean> {
+  const child = await Contribution.exists({
+    project: id,
+    $or: [{ parentVersion: version }, { version: version + 1, parentVersion: { $exists: false } }],
+  })
+  return child !== null
+}
+
 /** Stored descriptions only when there are some, so a version without any holds no empty map. */
 function notesField(needs: VersionNeeds) {
   return Object.keys(needs.needNotes).length ? { needNotes: needs.needNotes } : {}
 }
 
-export function projectsRouter(): Router {
+export function projectsRouter(storage: Storage | null = null): Router {
   const router = Router()
   router.use('/projects', requireAuth)
 
@@ -571,9 +597,7 @@ export function projectsRouter(): Router {
     // A contribution can branch from any published version of this project.
     // Omitted baseVersion preserves the existing default (latest numbered mix).
     const parentVersion = input.baseVersion ?? project.currentVersion
-    if (parentVersion > project.currentVersion || !(await Contribution.exists({ project: id, version: parentVersion }))) {
-      throw new HttpError(404, 'Base version not found')
-    }
+    await checkBase(id, parentVersion, project.currentVersion)
 
     // The new version starts from its parent's needs minus what its added
     // parts fill, unless the contributor said what it needs. No other
@@ -618,6 +642,9 @@ export function projectsRouter(): Router {
         throw err
       }
       saved = true
+      // Checked again now that this version is saved: a delete of the base
+      // that started meanwhile either sees this version or is seen here.
+      await checkBase(id, parentVersion, project.currentVersion)
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
         { $inc: { currentVersion: 1 } },
@@ -667,6 +694,58 @@ export function projectsRouter(): Router {
     if (!updated) throw new HttpError(404, 'Version not found')
     await refreshNeedsSummary(id)
     respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))
+  })
+
+  // A version's author can take it back, with its files, while nothing is
+  // built on it. The version is marked before the check for later versions,
+  // and a send re-checks its base after saving, so whichever runs second
+  // sees the other. Works on closed projects and approved versions too.
+  router.delete('/projects/:id/contributions/:version', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const project = await Project.findById(id, { currentVersion: 1 }).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    const target = version <= project.currentVersion
+      ? await Contribution.findOne({ project: id, version }, { contributor: 1, recording: 1, attachments: 1 }).lean()
+      : null
+    if (!target) throw new HttpError(404, 'Version not found')
+    if (version === 1) throw new HttpError(409, 'The original version can’t be deleted')
+    if (!target.contributor.equals(req.user!._id)) throw new HttpError(403, 'Only the author of this version can delete it')
+
+    // Store the needs older versions derive before the summary changes.
+    await materializeVersionNeeds(id)
+    const unmark = () => Contribution.updateOne({ _id: target._id }, { $unset: { removing: 1 } })
+    await Contribution.updateOne({ _id: target._id }, { $set: { removing: true } })
+    let builtOn: boolean
+    try {
+      builtOn = await isBuiltOn(id, version)
+    } catch (err) {
+      // Never leave the mark behind: it would refuse every send on this version.
+      await unmark()
+      throw err
+    }
+    if (builtOn) {
+      await unmark()
+      throw new HttpError(409, BUILT_ON_VERSION)
+    }
+
+    // Let go of the files first, due for the leftover sweep, so a version
+    // gone before its files are removed never leaves them claimed. From here
+    // a failure leaves the mark, and deleting again finishes the job.
+    const files = [target.recording, ...(target.attachments ?? [])].filter((file) => file !== undefined)
+    await Recording.updateMany(
+      { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
+      { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
+    )
+    await Contribution.deleteOne({ _id: target._id })
+    await refreshNeedsSummary(id)
+    if (storage) {
+      for (const rec of await Recording.find({ _id: { $in: files }, status: 'deleting' }, { status: 1, key: 1 }).lean()) {
+        // A failure is logged where it happens; the sweep retries it.
+        await removeRecording(storage, rec).catch(() => {})
+      }
+    }
+    res.status(204).end()
   })
 
   router.put('/projects/:id/contributions/:version/approval', async (req, res) => {

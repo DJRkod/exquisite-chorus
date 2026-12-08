@@ -38,6 +38,11 @@ export interface ContributionFields extends ContributionLevels {
   recording?: Types.ObjectId
   /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */
   attachments?: Types.ObjectId[]
+  /**
+   * Set while its author's delete runs, so a send built on it at the same
+   * moment refuses itself. Only the delete and the send read it.
+   */
+  removing?: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -70,6 +75,7 @@ const contributionSchema = new Schema<ContributionFields>(
     note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
     attachments: { type: [{ type: Schema.Types.ObjectId, ref: 'Recording' }], default: undefined },
+    removing: { type: Boolean },
   },
   {
     timestamps: true,
