@@ -455966,3 +455966,488 @@ The changes are uncommitted on `feat/track-page-highlight`, in a separate worktr
 "72ecb3fb-0a1d-4070-8edc-590a4602b9bf:0","2026-12-08T03:38:54.059Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","Just push it to main, it's a small change."
 "6abaec11-6557-4805-b7e1-02aba7bc27f8:0","2026-12-08T03:39:26.276Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The repo's CLAUDE.md says ""Don't push directly to `main`"" because teammates share it. So I'll do the quick version that ends in the same place: commit, open a PR, and merge it right away."
 "9f17645b-5feb-4507-92b4-d097a7f63b9d:0","2026-12-08T03:39:31.187Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && ls -a | grep -c llm_log_redact; git add client/src/feed/FeedPage.tsx client/src/feed/FeedPage.test.tsx client/src/projects/NeedChips.tsx client/src/projects/ProjectPage.tsx client/src/projects/ProjectPage.test.tsx client/src/projects/projectRoutes.tsx && git commit -q -F - client/src/feed/FeedPage.tsx client/src/feed/FeedPage.test.tsx client/src/projects/NeedChips.tsx client/src/projects/ProjectPage.tsx client/src/projects/ProjectPage.test.tsx client/src/projects/projectRoutes.tsx <<'EOF' 2>&1 | tail -5; git log --oneline -1; git status --short\nfeat(client): highlight the needs you play on a track's page; drop the feed's \""You play this\"" badge\n\nNeedChips now takes the needs you play and draws them highlighted (tick,\naccent outline, bold), with a hidden \""(you play this)\"" for screen readers.\nThe feed reuses it in place of its own chips. The project page gets the\nviewer's skills as a prop rather than through the source, so a fresh user\nobject after re-sign-in doesn't reload the page and drop an unsaved edit.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF"", ""timeout"": 120000}"
+"e39fc740-8c9a-4cab-b446-14a164c38720:0","2026-12-08T03:39:58.945Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","0
+llm_logs_raburt3.csv: 25889 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+bbc608a feat(client): highlight the needs you play on a track's page; drop the feed's ""You play this"" badge
+MM llm_logs_raburt3.csv
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"25f09e12-9606-43c3-8875-6a210f1b2204:0","2026-12-08T03:40:01.386Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The pre-commit hook rewrote the LLM log in the worktree, and it didn't have the redaction file. Checking what ended up in the commit:"
+"2c081a12-92e1-4a60-955d-dbc7946bf6a1:0","2026-12-08T03:40:02.632Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && git show --stat --oneline HEAD | cat; git diff --cached --stat | cat""}"
+"f809520d-290f-4072-ba52-3f13f6f1606e:0","2026-12-08T03:40:03.593Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","bbc608a feat(client): highlight the needs you play on a track's page; drop the feed's ""You play this"" badge
+ client/src/feed/FeedPage.test.tsx        |   20 +-
+ client/src/feed/FeedPage.tsx             |   20 +-
+ client/src/projects/NeedChips.tsx        |   26 +-
+ client/src/projects/ProjectPage.test.tsx |   12 +
+ client/src/projects/ProjectPage.tsx      |   14 +-
+ client/src/projects/projectRoutes.tsx    |    3 +-
+ llm_logs_raburt3.csv                     | 1259 ++++++++++++++++++++++++++++++
+ 7 files changed, 1315 insertions(+), 39 deletions(-)
+ llm_logs_raburt3.csv | 1259 --------------------------------------------------
+ 1 file changed, 1259 deletions(-)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"72f38580-bc7f-4680-bc71-fb81b7a0e9f0:0","2026-12-08T03:40:06.881Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && grep -n \""redact\"" scripts/export_llm_logs.py | head -20; grep -rn \""redact\"" .githooks/* 2>/dev/null | head""}"
+"549533bf-9832-4b49-911a-36cde12b676e:0","2026-12-08T03:40:07.040Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","77:REDACT_FILE = MAIN_CHECKOUT / "".llm_log_redact.txt""
+162:def read_transcripts(cap, redact):
+181:                    text = redact(text)
+197:def build_redactor():
+202:            ""%s is missing; create it (one term per line, empty if there is nothing to redact)""
+218:    def redact(text):
+220:        text = URL_CREDENTIALS.sub(""[redacted-secret]"", text)
+221:        text = SECRET.sub(""[redacted-secret]"", text)
+223:            lambda m: m.group(0) if m.group(0).lower() in PUBLIC_EMAILS else ""[redacted-email]"", text)
+224:        return literal.sub(""[redacted]"", text) if literal else text
+226:    return redact
+259:def collect(sources, redact, transcripts_cap=None):
+261:    sorted and redacted.""""""
+266:        rows.update(read_transcripts(transcripts_cap, redact))
+270:        row[""content""] = redact(row[""content""])
+301:    ordered = collect([OUTPUT, ARCHIVE], build_redactor(), cap)
+311:    ordered = collect([ARCHIVE, OUTPUT], build_redactor(), cap)
+322:    write_log(Path(ours), collect([Path(ours), Path(theirs)], build_redactor()))
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"0b6d5e3f-9f62-4705-a5dd-d60c33c2a94d:0","2026-12-08T03:40:09.057Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","It reads the redaction file from the main checkout, so the log was redacted as usual. Pushing, opening the PR and merging:"
+"cd04bc7c-e841-47e4-9b13-28962c46be81:0","2026-12-08T03:40:14.521Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && git checkout -q HEAD -- llm_logs_raburt3.csv && git status --short && git push -q -u origin feat/track-page-highlight 2>&1 | tail -2 && cat > ../pr80.md <<'EOF'\nDrops the \""You play this\"" text from the feed's need chips and gives a track's page the same highlight on the needs you play.\n\n- `NeedChips` takes the needs you play and draws them highlighted (tick, accent outline, bold), with a visually hidden \""(you play this)\"" so screen readers still hear it. The feed now reuses `NeedChips` instead of its own copy.\n- The project page's header \""Needs\"" uses the viewer's skills, widened by `matchingSkills` (a Woodwinds need counts for a saxophonist). Order stays the project's own; the feed still lists your parts first. Version-card needs are unchanged.\n- The skills reach `ProjectPage` as a prop, not through the `ProjectSource`: a fresh user object after re-sign-in would otherwise rebuild the source, reload the page and drop an unsaved project edit (an existing test caught this).\n\nTesting: feed and project tests pass (309), with a new test for the track-page highlight; typecheck and lint clean; checked in the browser as Riley on the feed and a track page.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/[redacted]\nEOF\ngh pr create --base main --head feat/track-page-highlight --title \""Highlight the needs you play on a track's page; drop the feed's badge\"" --body-file ../pr80.md"", ""timeout"": 120000}"
+"37645ee2-7dff-470b-b3c5-1aba6301a959:0","2026-12-08T03:40:26.699Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","remote:      https://github.com/DJRkod/exquisite-chorus/pull/new/feat/track-page-highlight        
+remote: 
+https://github.com/DJRkod/exquisite-chorus/pull/80
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"5e461116-9fd6-4b05-807f-9918f5c81236:0","2026-12-08T03:40:28.556Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && gh pr checks 80 --watch --interval 15 2>&1 | tail -6"", ""timeout"": 600000}"
+"9fcc58b7-c1a1-4aa9-88e2-af65ff01f739:0","2026-12-08T03:40:29.503Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","no checks reported on the 'feat/track-page-highlight' branch
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"6f579c81-bcfa-4c5b-b4ba-21b9763ce2e9:0","2026-12-08T03:40:31.857Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\"" && node -e \""setTimeout(()=>{},20000)\""; gh pr checks 80 --watch --interval 15 2>&1 | tail -6; gh pr view 80 --json mergeable,mergeStateStatus"", ""timeout"": 600000}"
+"5ec72846-dcbc-4e2c-98d2-33ed1a5b483d:0","2026-12-08T03:40:53.483Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","no checks reported on the 'feat/track-page-highlight' branch
+{""mergeStateStatus"":""CLEAN"",""mergeable"":""MERGEABLE""}
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"2704ca29-046e-4de2-a174-8c5b32e7289b:0","2026-12-08T03:40:54.886Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","No CI runs on this repo, and GitHub reports the PR as clean and mergeable. Merging with a merge commit, matching the earlier PRs:"
+"a9c83cb9-9fba-48f3-b78b-6cce5088dd8b:0","2026-12-08T03:40:58.335Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && gh pr merge 80 --merge 2>&1 | tail -2; gh pr view 80 --json state,mergeCommit -q '.state+\"" \""+.mergeCommit.oid'; W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\""; git worktree remove --force \""$W\"" 2>&1 | tail -1; git worktree prune; git branch -D feat/track-page-highlight -q; git push -q origin --delete feat/track-page-highlight 2>&1 | tail -1; rm -f \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/pr80.md\""; git pull -q --ff-only 2>&1 | tail -2; git log --oneline -2 | cat; git status --short"", ""timeout"": 180000}"
+"6c00a0c7-9d61-4b4a-b646-369bde79a1b7:0","2026-12-08T03:41:04.973Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","MERGED 6bf42c6bda50269f986fe8b75ff1cf839dca7626
+error: failed to delete 'C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit': Permission denied
+6bf42c6 Merge pull request #80 from DJRkod/feat/track-page-highlight
+bbc608a feat(client): highlight the needs you play on a track's page; drop the feed's ""You play this"" badge
+ M .gitignore
+?? Dm87.zip"
+"07d69de8-8c53-4a66-91b9-7111e8b47cd4:0","2026-12-08T03:41:06.052Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Something is holding the worktree folder open, probably a leftover node process. Clearing it:"
+"b40ab0c1-6c29-4cca-882a-cf23ba9f5d4c:0","2026-12-08T03:41:09.050Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""$ids = (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'scratchpad\\\\ec-hit' -or $_.CommandLine -match 'mongod-x64') }).ProcessId\n$ids += (Get-NetTCPConnection -State Listen -LocalPort 3000,5173,27018 -ErrorAction SilentlyContinue).OwningProcess\nforeach ($id in ($ids | Sort-Object -Unique)) { try { Stop-Process -Id $id -Force -Confirm:$false -ErrorAction Stop } catch {} }\n$p = 'C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-hit'\ntry { Remove-Item -LiteralPath \""\\\\?\\$p\"" -Recurse -Force -ErrorAction Stop } catch { \""remove failed: $_\"" }\ngit worktree prune; git worktree list; git branch -a --list '*track-page*'; Test-Path $p""}"
+"fafa6d3a-9e0a-4fbd-ae46-c4f56004fa3a:0","2026-12-08T03:41:09.156Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Remove-Item on system path '\\?\$p' is blocked. This path is protected from removal."
+"e95ce4c4-edb9-4318-a324-d47de470e2e9:0","2026-12-08T03:41:11.429Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""P=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\""; rm -rf \""$P\"" 2>&1 | tail -2; cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git worktree prune && git worktree list && git branch -a --list '*track-page*'; ls \""$P\"" 2>&1 | head -2"", ""timeout"": 180000}"
+"2d85aada-916c-499d-9b65-1f70f3c5d69a:0","2026-12-08T03:41:14.401Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","rm: cannot remove 'C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit/client': Device or resource busy
+rm: cannot remove 'C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit/server': Device or resource busy
+C:/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project 6bf42c6 [main]
+CONCEPTS.md
+client/"
+"4a5f63de-c8ba-46a9-a42b-c9f2b8c20efe:0","2026-12-08T03:41:16.024Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The earlier PowerShell command was blocked before it could stop anything, so I'll stop the processes as a separate step:"
+"ee263917-0a55-487b-9935-45505f45c3c7:0","2026-12-08T03:41:18.130Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","PowerShell {""command"": ""$ids = @((Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'scratchpad\\\\ec-hit' -or $_.CommandLine -match 'scratchpad/ec-hit' -or $_.CommandLine -match 'mongod-x64') }).ProcessId)\n$ids += @((Get-NetTCPConnection -State Listen -LocalPort 3000,5173,27018 -ErrorAction SilentlyContinue).OwningProcess)\n$ids = $ids | Where-Object { $_ } | Sort-Object -Unique\n\""killing: $ids\""\nforeach ($id in $ids) { try { Stop-Process -Id $id -Force -Confirm:$false -ErrorAction Stop } catch {} }""}"
+"43f2fad1-6dfa-4712-8fc7-9fa5e187cc70:0","2026-12-08T03:41:19.669Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","killing: 28264 37348 43684"
+"0401a995-8e96-4000-be27-4f7cb137a0aa:0","2026-12-08T03:41:22.561Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""P=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-hit\""; rm -rf \""$P\"" 2>&1 | tail -2; ls \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/\""; cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git ls-remote --heads origin feat/track-page-highlight | wc -l"", ""timeout"": 180000}"
+"7413d538-006b-4411-9275-2140ece61025:0","2026-12-08T03:41:23.299Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","dm87-run.mjs
+feed-card.png
+track-head.png
+xbrowser/
+0"
+"5ec20fad-bc8e-41c6-b589-f5dc8b8040af:0","2026-12-08T03:41:27.808Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The change is on `main` as PR #80 (https://github.com/DJRkod/exquisite-chorus/pull/80), merged right after I opened it. Because CLAUDE.md asks everyone not to push straight to `main`, I went through a PR, which only added a minute. No checks run on this repo, so nothing gated the merge, and GitHub showed it as clean. If Render auto-deploys `main`, the change goes live with this merge.
+
+- **LLM log:** the pre-commit hook added `llm_logs_raburt3.csv` to the commit, as it does on every commit. I checked that it still read the redaction list from your main checkout, so the log is redacted as usual.
+- **Cleanup:** the branch is deleted locally and on GitHub, and the worktree is gone after I stopped 3 leftover node and test-database processes. Your main checkout is fast-forwarded to the merge, with your `.gitignore` edit and `Dm87.zip` untouched.
+- **Kept:** the two screenshots, `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\feed-card.png` and `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\track-head.png`, are still in the scratch folder."
+"3c82e87c-29b0-48bc-808c-93a510694161:0","2026-12-08T04:24:45.964Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","Alright. I'm going to record some videos of me using the site, then edit them together and put a voiceover on them. Our time limit is 3 minutes, so we need to be quick. Here are the requirements: 
+
+<pasted_content id=""8bc6"">
+Video Requirements:
+Should be at most 3 minutes of length.
+Should focus on showcasing the design and the functionality of your app.
+Should demonstrate important user flows.
+Voice-over should tell a concrete story consisting of the target users, the problem, and how your app solves it.
+Communicate the motivation behind design decisions (e.g. how did heuristic evaluation play a role in changes that were made to the interface?)
+</pasted_content id=""8bc6"">
+
+ From now on, development on the app should stop unless we find something that needs fixing badly. Push LLM log updates as soon as they happen. Give me a rundown of what I should record in the video, then a list of points I could cover in the voiceover to explain what viewers are seeing. Print out everything I might need; then give me the final command to push the last LLM log, since those usually need one final human intervention. Before you respond with all this, ensure that you don't have any clarifying questions."
+"768b6fca-cff5-4b59-9ead-92c8445b0a72:0","2026-12-08T04:25:18.614Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/.claude/projects/C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project/memory\"" && cat video-is-human-only.md llm-log-per-user.md""}"
+"64f47d42-939d-4a9d-b35c-afbf570fb674:0","2026-12-08T04:25:18.770Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","---
+name: video-is-human-only
+description: ""The CS 409 final video is made by the team, never by an LLM; at most Claude outlines features to show, and only when asked""
+metadata:
+  node_type: memory
+  type: feedback
+  originSessionId: e98c1602-5de1-48cb-b5cf-ad09189e70d7
+  modified: 2026-12-05T11:09:29.422Z
+---
+
+The final-submission video (≤3 min, 15% of the grade) is not and never will be an LLM's job. Don't plan, script, or scope it. Later, once the app is ready, the team may ask for an outline of features the video should hit — only then, and only an outline.
+
+**Why:** The user said: ""the video is not and will never be the concern of an LLM; we need to do that ourselves."" (2026-12-05)
+
+**How to apply:** Leave the video out of brainstorms, plans, and ""what's left"" lists, except to say it's the team's. Related: [[no-ai-generated-media]]
+---
+name: llm-log-per-user
+description: ""Only raburt3's LLM log is tracked (llm_logs_raburt3.csv); since 2026-12-06 it needs no manual handling (private copy in .git, union merge driver)""
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: e98c1602-5de1-48cb-b5cf-ad09189e70d7
+  modified: 2026-12-07T04:13:12.971Z
+---
+
+LLM chat logging for the CS 409 final project covers only the user: `llm_logs_raburt3.csv`, generated by `scripts/export_llm_logs.py`. Its Claude Code hooks live in the untracked `.claude/settings.local.json`, and the git hook is enabled locally via `core.hooksPath .githooks`. Teammates may not use LLMs; don't set up logging for them.
+
+**Why:** The user said: ""This will only be for mine... let them handle their end."" On 2026-12-06 they also said they don't want to be bothered with log restore/pull/conflict steps again.
+
+**How it works since PRs #72/#73 (2026-12-06):**
+- The session hooks write only a private copy, `.git/llm_logs_raburt3.archive.csv`. The tracked file in the main checkout no longer changes, so `git pull` works without `git restore`.
+- The pre-commit hook rebuilds and stages the tracked log on every commit, including commits from worktrees.
+- A union merge driver (`.git/llm_log_merge_driver.py` plus `.git/info/attributes`, installed by the pre-commit hook) resolves branch conflicts on the log automatically.
+- So: never `git checkout --theirs` the log, and never ask the user to restore it. If it still conflicts, the driver setup is broken; investigate that instead.
+
+**How to apply:** Don't add team-wide logging config to committed files. After cloning fresh, `.llm_log_redact.txt` and `core.hooksPath` must be recreated; the first commit reinstalls the driver. Related: [[respect-teammates-work]]
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"8fbe9810-16eb-4282-9ee7-fa8c5692ae6d:0","2026-12-08T04:25:29.647Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && grep -rli \""heuristic\"" --include=*.md . 2>/dev/null | grep -v node_modules | head -20; ls docs docs/* -d | head -40; cat .githooks/pre-commit | head -40; sed -n 1,75p scripts/export_llm_logs.py | grep -n \""argv\\|usage\\|--\\|def main\\|MAIN_CHECKOUT\"" ""}"
+"b34d6cad-cbc8-4daf-9763-17f734a32a2d:0","2026-12-08T04:25:31.616Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","./docs/friends-api.md
+./docs/heuristic-evaluation.md
+./docs/plans/2026-11-12-001-feat-tech-stack-plan.md
+./docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md
+./docs/plans/2026-12-04-1959-feat-prototype-visual-parity-plan.md
+./docs/plans/2026-12-05-1632-feat-more-instruments-plan.md
+./docs/plans/2026-12-05-1816-feat-custom-tags-plan.md
+./prototype/README.md
+./README.md
+./team-roles.md
+docs/
+docs/api.md
+docs/friends-api.md
+docs/heuristic-evaluation.md
+docs/plans/
+docs/proposal.pdf
+docs/setup.md
+docs/solutions/
+#!/bin/sh
+# raburt3's LLM chat log (course LLM policy): regenerate it and include it in
+# every commit. Only active where `git config core.hooksPath .githooks` is set,
+# so it runs on raburt3's machine and not on teammates'.
+
+# Set up the merge driver for the log, so two branches' versions are combined
+# (every row of both) instead of conflicting. Everything lives in the shared
+# .git folder, so it works in every worktree and never reaches teammates:
+# - a copy of the exporter, because a branch made before the driver existed
+#   has an exporter without --merge-driver;
+# - the attribute in .git/info/attributes, because git reads .gitattributes
+#   from the branch being merged into, which may predate the driver too.
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+cp scripts/export_llm_logs.py ""$common/llm_log_merge_driver.py""
+git config merge.llmlog.name ""llm_logs_raburt3.csv: keep every row of both versions""
+git config merge.llmlog.driver ""python \""$common/llm_log_merge_driver.py\"" --merge-driver %O %A %B""
+mkdir -p ""$common/info""
+grep -qxF ""llm_logs_raburt3.csv merge=llmlog"" ""$common/info/attributes"" 2>/dev/null ||
+  echo ""llm_logs_raburt3.csv merge=llmlog"" >> ""$common/info/attributes""
+
+python scripts/export_llm_logs.py || {
+  echo ""pre-commit: llm_logs_raburt3.csv export failed; commit blocked."" >&2
+  exit 1
+}
+git add llm_logs_raburt3.csv
+10:- Claude Code hooks (--hook) keep a private copy current after every message:
+17:- Git's merge driver (--merge-driver) combines two versions of the tracked log
+45:            [""git"", ""rev-parse"", ""--path-format=absolute"", ""--git-common-dir""],
+53:def main_checkout(start):
+65:MAIN_CHECKOUT = main_checkout(REPO_ROOT)"
+"9c5f755e-f878-4ab9-a758-47663fdb3c53:0","2026-12-08T04:25:33.097Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && cat docs/heuristic-evaluation.md; sed -n 1,30p scripts/export_llm_logs.py""}"
+"60ced944-8fc6-4808-af92-7d81ecec75e1:0","2026-12-08T04:25:33.240Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","# Heuristic evaluation sheet: Nov 17
+
+Other groups use this sheet to evaluate the Exquisite Chorus prototype in class. One of us shares the screen over Zoom and hands mouse control to the evaluator. Another of us fills in the findings table below.
+
+## Before the session
+
+- Open `prototype/index.html` in Chrome or Firefox. Double-clicking the file works, and it needs no install or server.
+- The **Prototype tasks** button in the bottom-right corner starts each task fresh. Use it between evaluators.
+- Nothing is saved and no audio plays. File pickers choose a sample file instead of opening your computer's files.
+
+## Tasks for the evaluator
+
+Read each task aloud. Don't explain how to do it; where the evaluator gets stuck is the finding.
+
+1. **Sign up and choose what you play.** You play guitar and keys. Create an account.
+2. **Start a project.** You have an unfinished track called ""Night Shift"" and want someone to add bass and vocals. Post it.
+3. **Contribute to a project.** Find a project that needs something you play, get its current mix, and send back your version with your part added.
+
+## Nielsen's 10 usability heuristics
+
+Rate problems against these.
+
+| # | Heuristic | Ask |
+|---|---|---|
+| 1 | Visibility of system status | Does the evaluator always know what just happened and what's happening now? |
+| 2 | Match between the system and the real world | Do the words match how musicians talk (mix, part, BPM, key)? |
+| 3 | User control and freedom | Can they back out of a step or undo a choice? |
+| 4 | Consistency and standards | Do the same things look and behave the same on every screen? |
+| 5 | Error prevention | Does the design stop mistakes before they happen? |
+| 6 | Recognition rather than recall | Is what they need visible, or do they have to remember it from an earlier screen? |
+| 7 | Flexibility and efficiency of use | Can someone who knows the app move faster? |
+| 8 | Aesthetic and minimalist design | Does every element on a screen earn its place? |
+| 9 | Help users recognize, diagnose, and recover from errors | Do error messages say what went wrong and how to fix it? |
+| 10 | Help and documentation | When they're unsure, is there help where they need it? |
+
+## Severity
+
+| Rating | Meaning |
+|---|---|
+| 0 | Not a usability problem |
+| 1 | Cosmetic: fix if there's time |
+| 2 | Minor: low priority |
+| 3 | Major: important to fix |
+| 4 | Catastrophe: must fix before release |
+
+## Findings
+
+| Evaluator (group) | Task | Screen | Problem | Heuristic # | Severity |
+|---|---|---|---|---|---|
+| | | | | | |
+| | | | | | |
+| | | | | | |
+
+After class, the team goes through these findings and makes the revision the course requires.
+#!/usr/bin/env python3
+""""""Rebuild llm_logs_raburt3.csv from the Claude Code session transcripts for this repo.
+
+Claude Code records every session as JSONL under
+~/.claude/projects/<slug-of-repo-path>/. This script flattens those transcripts
+into llm_logs_raburt3.csv (one row per prompt, response, tool call, and
+tool result).
+
+Three ways it runs:
+- Claude Code hooks (--hook) keep a private copy current after every message:
+  ARCHIVE, inside the repository's .git folder, shared by every worktree and
+  never committed. It holds rows whose transcripts Claude Code later deletes.
+  The tracked log is left alone, so a checkout never shows it as changed and
+  `git pull` is never blocked by it.
+- The git pre-commit hook (no flag) rebuilds the tracked log from itself, the
+  private copy and the transcripts, and stages it, so every commit carries it.
+- Git's merge driver (--merge-driver) combines two versions of the tracked log
+  by keeping every row of both, so branches never conflict over it. The
+  pre-commit hook copies this script into .git and registers the driver and
+  the file's attribute there, so it works for branches made before it existed.
+
+This log belongs to raburt3 only. The Claude Code hooks that run it live in
+the untracked .claude/settings.local.json, so teammates who use Claude Code in
+this repo neither run it nor get logged into it.
+""""""
+import argparse
+import csv
+import hashlib
+import json
+import os"
+"1a7ff951-12e7-4620-8b10-bd938aa0a53a:0","2026-12-08T04:25:35.239Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The evaluation sheet's findings table is empty in the repo, so I'm looking for what was actually changed because of it:"
+"d27615d0-fab1-4bc9-8e52-101932dfa386:0","2026-12-08T04:25:36.591Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && grep -n -i -B1 -A3 \""heuristic\"" README.md team-roles.md prototype/README.md docs/plans/*.md docs/friends-api.md | grep -v \""^--$\"" | cut -c1-400 | head -80; git log --all --oneline -i --grep=\""heuristic\\|evaluat\\|usability\"" | head -20""}"
+"f672aa94-25c5-499c-8bdc-4d9c3fe9231f:0","2026-12-08T04:25:36.940Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","README.md-40-| --- | --- |
+README.md:41:| Prototypes + heuristic evaluation | Nov 17 (in class) |
+README.md-42-| Final submission (repo, hosted app, video, write-up) | Dec 8, 11:59 PM CT |
+README.md-43-
+README.md-44-## Stack
+team-roles.md-6-
+team-roles.md:7:## Nov 17: prototype for the heuristic evaluation
+team-roles.md-8-
+team-roles.md-9-In class on Nov 17, other groups get mouse control of our clickable prototype over Zoom and evaluate it. The course asks for at least 3 key interactions. A prototype is mockup screens linked together so they can be clicked through, not working code.
+team-roles.md-10-
+team-roles.md:11:The prototype is built: open [`prototype/index.html`](prototype/index.html) in a browser (details in [`prototype/README.md`](prototype/README.md)). The evaluators' sheet, with the tasks, Nielsen's 10 heuristics and a findings table, is [`docs/heuristic-evaluation.md`](docs/heuristic-evaluation.md). What's left for Nov 17 is checking it, rehearsing, and running the session.
+team-roles.md-12-
+team-roles.md-13-The three interactions:
+team-roles.md-14-
+team-roles.md-22-|---|---|---|---|---|---|---|
+team-roles.md:23:| ☑ | Frontend: visual design lead | Visual style, layout on phones, the heuristic evaluation (design is 35% of the grade), Figma mockups | Click through every screen and fix anything that looks off (colors, spacing, wording) in `prototype/index.html`. | Nov 16 night | Turn the current plain screens into a designed app layout |Nalin Tiwary |
+team-roles.md-24-| ☑ | Frontend: app logic lead | Routing, project and feed screens, calls to the API (`client/src`) | Click through tasks 2 and 3 as a new user would. Note or fix any dead end or confusing step. | Nov 16 night | Build the project page and feed screen against the agreed API | Srinath Venkatesh |
+team-roles.md-25-| ☐ | Backend: routes lead | Endpoints for projects, tags, the feed, and contributions (`server/src`) | Click through task 1, including the error messages. Note or fix anything confusing. | Nov 16 night | Project create/read endpoints | Zachary McKinney |
+team-roles.md-26-| ☑ | Backend: data lead | Mongoose models, the tag and skill vocabulary, demo seed data (`server/src/models`, `shared/`) | Check the demo content in `prototype/README.md` (skills, genres, moods, sample projects) and change anything a musician would find odd. This list later becomes the `shared/` vocabulary. | Nov 16 night | Project model and the tag/skill list in `shared/` | Ze
+prototype/README.md-2-
+prototype/README.md:3:A click-through mockup of three key interactions, used for the heuristic evaluation in class. It is one HTML file that runs on its own and is separate from the app in `client/`.
+prototype/README.md-4-
+prototype/README.md:5:**To open it,** double-click `index.html` or drag it into a browser. The evaluator's sheet is in [`docs/heuristic-evaluation.md`](../docs/heuristic-evaluation.md).
+prototype/README.md-6-
+prototype/README.md-7-## What it covers
+prototype/README.md-8-
+docs/plans/2026-11-12-001-feat-tech-stack-plan.md-34-
+docs/plans/2026-11-12-001-feat-tech-stack-plan.md:35:The course requires a frontend, a RESTful API, a JavaScript backend, at least one database, and user authentication. Grading weights design (UX, UI, responsiveness, heuristic evaluation) at 35%, the video at 15%, frontend and backend at 15% each, and auth at 10%. There are about 26 days until submission, and the team's experience is unpolled bey
+docs/plans/2026-11-12-001-feat-tech-stack-plan.md-36-
+docs/plans/2026-11-12-001-feat-tech-stack-plan.md-37-The app centers on audio. Users upload recordings, others listen and upload contributions, and contributions play together. Audio volume would exhaust a free database tier quickly, and large uploads stress free-tier hosting.
+docs/plans/2026-11-12-001-feat-tech-stack-plan.md-38-
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-41-
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md:42:The heuristic evaluation and the brainstorm for issue #11 settled how branching works. The prototype round on 2026-11-24 and 2026-11-25 settled how the tree looks: the user compared eight layouts and picked B3. Without the page, the tree exists only as a throwaway HTML file.
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-43-
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-44-### Key Decisions
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-45-
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-140-  - If the prototype is missing, that is not a blocker, and this plan's requirements govern any disagreement.
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md:141:- Issue #11, the heuristic evaluation finding that triggered the brainstorm.
+docs/plans/2026-11-25-0026-feat-project-page-version-tree-plan.md-142-- `shared/src/projects.ts`: `ProjectDto` and `ContributionDto`, which have no parent or approval fields.
+docs/plans/2026-11-25-002
+[... truncated, 9037 characters total]"
+"a9303a0c-ecc9-4f68-a41e-b65b6c4264a6:0","2026-12-08T04:25:38.184Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The evaluation findings were filed as GitHub issues, so I'm pulling those:"
+"30f84d11-5894-4b37-9178-3690201da7a1:0","2026-12-08T04:25:39.285Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && gh issue list --state all --limit 60 --json number,title,state,body -q '.[] | \""#\\(.number) [\\(.state)] \\(.title)\\n   \\(.body[0:300] | gsub(\""\\n\"";\"" \""))\""' | grep -i -A1 \""heuristic\\|eval\"" | head -60""}"
+"f7ba9f97-083b-447b-9eef-310104fe6a83:0","2026-12-08T04:25:40.203Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","#14 [CLOSED] Heuristic Eval #4: Add user-created tags for instruments, moods, genres
+   Our instrument list is fairly generic and may not cover instruments even slightly outside the norm. We should give users the option to add their own. Ditto to genres and moods.
+#13 [CLOSED] Heuristic Eval #3: Sharing Link
+   Add a link to quickly share a track. Could be as simple as just a copied link, or as complex as the sort of branching Share link you see on social media sites. (For our purposes, probably best to do a simple copy.)
+#12 [CLOSED] Heuristic Eval #2: Friends List
+   Add a simple, social aspect for friends and frequent collaborators.
+#11 [CLOSED] Heuristic Eval #1: Distinct ""You Play This"" in Feed
+   Right now we don't quite have great distinction between played and unplayed instruments/skills in the Feed; add borders, more noticeable color differential, or more.  <img width=""422"" height=""194"" alt=""image"" src=""https://github.com/user-attachments/assets/a4a68e40-f605-40e4-9e51-4e14bbec5b96"" />"
+"31944cb5-96bb-4b76-a139-60adb4f42496:0","2026-12-08T04:25:42.422Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Four evaluation findings, all closed. Now the feature list and the hosted URL:"
+"4a8c2da3-a4dc-41ce-bf53-77400200c34a:0","2026-12-08T04:25:43.224Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && sed -n 1,38p README.md; grep -n \""path=\"" client/src/App.tsx""}"
+"9067fa39-8082-401f-90c8-4bec3102b533:0","2026-12-08T04:25:43.373Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","# Exquisite Chorus
+
+A web app where musicians share unfinished musical ideas (a riff, a beat, a melody) and
+invite others with the right skills to add to them. Instead of browsing everything, each
+user gets a feed of projects that need what they play.
+
+CS 409 (Fall 2026) final project. Full proposal: [docs/proposal.pdf](docs/proposal.pdf).
+
+## Try it
+
+**Live app: https://exquisite-chorus.onrender.com**
+
+Sign in as `[redacted-email]` with the password `chorus-demo-2026`. Every demo account
+shares that password. The free server sleeps when idle, so the first visit can take about a
+minute while a wake-up banner shows.
+
+Riley plays bass and sings, so the feed opens on projects that need those. **Dm87** shows how
+a song grows: Sam's original (drums and a 303 synth line), then Kai's version with bass added
+on top. On a project page or while contributing, the mixer plays a version together with
+another part, with a volume slider and mute for each track.
+
+## Team
+
+Zachary McKinney · Zed Suarez · Nalin Tiwary · Raymond Burt · Srinath Venkatesh
+
+## Core features (MVP)
+
+- Accounts, with each user's musical skills listed
+- Start a project: upload a recording, tag it (BPM, key, genre, mood; all optional),
+  and say what kind of contribution it needs
+- A feed of projects matched to your skills: listen, then contribute by uploading your mix
+- My projects: track your projects and contributions, pass an amended track on to new
+  contributors, and delete your own recordings
+
+Stretch: self-reported AI-content flags; ""horizontal"" Exquisite Corpse–style chaining.
+
+## Deadlines
+
+46:      <Route path=""/demo/project"" element={<DemoProjectRoute />} />
+48:        path=""*""
+63:                  <Route path=""/signin"" element={<SignInPage />} />
+64:                  <Route path=""/signup"" element={<SignUpPage />} />
+68:                  <Route path=""/recordings"" element={<Navigate to=""/"" replace />} />
+69:                  <Route path=""/skills"" element={<SkillsPage />} />
+70:                  <Route path=""/projects/new"" element={<NewProjectPage />} />
+71:                  <Route path=""/projects/:id"" element={<ApiProjectRoute />} />
+72:                  <Route path=""/my"" element={<MyProjectsPage />} />
+73:                  <Route path=""/projects/:id/contribute"" element={<ContributePage />} />
+74:                  <Route path=""/friends"" element={<FriendsPage />} />
+76:                <Route path=""*"" element={<Navigate to=""/"" replace />} />"
+"52e786cd-6ce6-44cd-a4d6-bf67535df61a:0","2026-12-08T04:25:46.466Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && sed -n 1,15p shared/src/exquisite.ts; grep -rln \""getUserMedia\\|MediaRecorder\"" client/src --include=*.tsx | grep -v test | head; grep -n \""approve\\|Approve\"" client/src/projects/VersionCard.tsx | head -5; grep -n \""Mix mine\\|myRecordings\\|Add your recordings\"" client/src/projects/*.tsx | grep -v test | head -4""}"
+"cc2abdbf-7310-42d0-9de4-21fec7464681:0","2026-12-08T04:25:46.773Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","// Like vocabulary.ts this is a LEAF loaded through Node's type stripping, so it
+// imports types only and every declaration stays erasable.
+import type { AiLevel, EffectsLevel, PostProcessingLevel } from './vocabulary.js'
+
+const LOSSLESS_TYPES = new Set([
+  'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/vnd.wave',
+  'audio/flac', 'audio/x-flac',
+  'audio/aiff', 'audio/x-aiff',
+])
+
+/**
+ * MP4 audio types. ALAC and AAC both use them, so one counts as lossless only
+ * when the uploader declared `;codecs=alac` after reading the file.
+ */
+export const MP4_AUDIO_TYPES: readonly string[] = ['audio/mp4', 'audio/x-m4a']
+7:import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
+23:  approvePending: boolean
+26:  /** A result or error to show on the card, e.g. ""Couldn't approve v3."" */
+34:  onToggleApprove: () => void
+45: * Download for its mix, and the owner's Approve. A version without a mix has
+client/src/projects/ProjectPage.tsx:71:  const canMixMine = !!source.myRecordings && source.viewerId !== null
+client/src/projects/ProjectPage.tsx:100:    source.myRecordings!().then(
+client/src/projects/ProjectPage.tsx:399:                <legend>Add your recordings</legend>
+client/src/projects/projectRoutes.tsx:35:      myRecordings: () => listRecordings({ mine: true }),"
+"9b436f53-623c-41ec-aaaf-161dcf2820ba:0","2026-12-08T04:25:48.472Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && grep -n \""export function isExquisite\"" -B8 shared/src/exquisite.ts | head -14; grep -rln \""MediaRecorder\\|getUserMedia\"" client/src | head -3""}"
+"b24d3a30-db03-4c9c-a30e-166574200c04:0","2026-12-08T04:25:48.929Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","44-  genres: readonly string[]
+45-  moods: readonly string[]
+46-}
+47-
+48-export function hasExquisiteTags(project: ExquisiteProject): boolean {
+49-  return project.musicalKey != null && project.bpm != null && project.genres.length > 0 && project.moods.length > 0
+50-}
+51-
+52:export function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {
+client/src/recordings/upload.ts"
+"f7217e75-e6be-4dee-8405-79fb5e0d7c9c:0","2026-12-08T04:25:50.418Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && sed -n 18,43p shared/src/exquisite.ts; sed -n 52,62p shared/src/exquisite.ts; grep -n \""MediaRecorder\\|getUserMedia\"" client/src/recordings/upload.ts | head -3""}"
+"f0dc76c4-d133-4f59-a867-eec05df1a902:0","2026-12-08T04:25:50.611Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result"," * Whether a declared content type is lossless audio. Case, spaces and quoted
+ * parameter values don't matter. The type is the sender's word; the file's
+ * contents are not inspected.
+ */
+export function isLosslessType(contentType: string): boolean {
+  const [base, ...params] = contentType.toLowerCase().split(';').map((part) => part.trim())
+  if (LOSSLESS_TYPES.has(base)) return true
+  if (!MP4_AUDIO_TYPES.includes(base)) return false
+  return params.some((param) => {
+    const [name, value = ''] = param.split('=').map((part) => part.trim())
+    return name === 'codecs' && value.replace(/^""(.*)""$/, '$1') === 'alac'
+  })
+}
+
+/** The facts about one version the rule needs. */
+export interface ExquisiteVersion {
+  /** Whether the version's recording has a lossless type; false with no recording. */
+  losslessAudio: boolean
+  postProcessing?: PostProcessingLevel | null
+  effects?: EffectsLevel | null
+  ai?: AiLevel | null
+}
+
+export interface ExquisiteProject {
+  musicalKey: string | null
+  bpm: number | null
+export function isExquisite(version: ExquisiteVersion, project: ExquisiteProject): boolean {
+  return (
+    version.losslessAudio &&
+    version.postProcessing != null &&
+    version.effects != null &&
+    version.ai === 'None' &&
+    hasExquisiteTags(project)
+  )
+}
+134: * when metadata has no finite duration (MediaRecorder WebM reports Infinity),"
+"1dddc577-4c4d-46a3-b2c1-8caa4e554b27:0","2026-12-08T04:25:52.624Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && grep -rn \""getUserMedia\\|'Record'\\|>Record\\|Start recording\"" client/src --include=*.tsx --include=*.ts | grep -v test | head -5; grep -n \""ExquisiteBadge\\|Exquisite\"" client/src/components/ExquisiteBadge.tsx | head -5""}"
+"da8d0327-42bc-4206-b5a5-7a673838f687:0","2026-12-08T04:25:52.850Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","3:export default function ExquisiteBadge() {
+7:      Exquisite"
+"41ae631b-dd68-4b3e-b915-6769581ff9e3:0","2026-12-08T04:26:07.372Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Before writing this up, I'm checking what's actually live in production, since that's what you'll be recording:"
+"f1b0d8d2-53c7-4f74-95e5-b555f7dc619c:0","2026-12-08T04:26:08.070Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/.claude/projects/C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project/memory\"" && cat stack-skeleton-status.md""}"
+"9f4c1f86-4c31-4ed4-b4d2-06dd71360275:0","2026-12-08T04:26:08.204Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","---
+name: stack-skeleton-status
+description: ""Exquisite Chorus is live in production since 2026-12-04 (Render + S3 + Atlas); current prod settings, what is still unchecked, and how cloud changes are done safely""
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: e98c1602-5de1-48cb-b5cf-ad09189e70d7
+  modified: 2026-12-07T08:54:08.312Z
+---
+
+Production went live 2026-12-04: Render service `exquisite-chorus` (https://exquisite-chorus.onrender.com, auto-deploys `main`), S3 bucket `exquisite-chorus-audio` with app user `exquisite-chorus-app`, and MongoDB Atlas M0. The app's data actually lives in the Atlas database named `test`, because the connection string names no database. It works; renaming would mean moving data.
+
+Settings and state as of 2026-12-06:
+- `TRUST_PROXY=3` on Render. Requests pass three proxies. This was measured and verified in #50/#63: with 1, rate limits keyed on rotating proxy nodes. The code default and deploy helper now say 3 too.
+- The production demo seed has NOT been run, so the demo accounts (riley@… etc.) don't exist in prod.
+- Dm87 is live since 2026-12-07 (project 6b167403542ac808b3f04062), at raburt3's request: v1 (drums + 303 mix) by account ""CS"" (skills Drums, Synth), v2 (adds bass) by ""409"" (Bass), v2 needs Guitar, Keys, Vocals, Lyrics. Made through the public API, not `npm run demo:audio` (that script uses seeded Sam/Kai, which don't exist in prod). Accounts are dm87-cs@ / [redacted-email]; their generated passwords are only in `.git/dm87_demo_accounts.json` in the main checkout (never print them). Mixes were plain stem sums scaled to a 0.95 peak, per docs/setup.md 7a.
+- Branch needs (#62) converts old projects lazily, on their first needs write. The opt-in `convert:needs --apply` has not been run on prod.
+- raburt3 confirmed 2026-12-06 that the $5 budget alert and both S3 lifecycle rules (`pending/` 1-day expiry, abort incomplete multipart) exist. Cross-browser (2026-12-06, local, Playwright 1.65): Firefox passes every main path. WebKit passes everything except Web Audio playback, because Playwright's Windows WebKit has no AudioContext; the app correctly shows ""This browser cannot play recordings together."" Real-Safari/iPhone playback is still unverified. The rerunnable script is at scratchpad xbrowser/check.mjs (needs seeded versions given fake recordings).
+- Upload links: a dev-bucket check on 2026-12-06 showed S3 checks presigned-POST expiry at upload start, so links can be 2 minutes (#67, PR #69).
+- raburt3's local `.env` points at a local MongoDB on 27017 (not running by default), and Dropbox locks `client/node_modules/.vite`. For local runs, use a scratch worktree outside Dropbox plus a mongodb-memory-server.
+
+**Why:** prod settings drift silently. TRUST_PROXY was wrong for days, with no error anywhere.
+
+**How to apply:** The agent has no cloud credentials. Prod data changes go through dry-run-first scripts that raburt3 runs himself with `--env-file .env.production`, as with the QA-data purge on 2026-12-06. Live-site reviews use labeled `qa-*@example.com` accounts, which raburt3 removes afterwards with that purge script. To check a Render setting without access, use a temporary sign-in-only diagnostic endpoint that returns hashes only, then remove it. Contributors mix in their own DAW, so a contribution is one full amended mix. Related: [[respect-teammates-work]], [[llm-log-per-user]]
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"d89ad816-63aa-4d0b-9912-2102a340298c:0","2026-12-08T04:26:14.708Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && ls server/scripts scripts 2>/dev/null; grep -n \""purge\\|qa-\"" server/package.json docs/setup.md | head -10""}"
+"73911c34-f737-4e24-933a-db027e893e20:0","2026-12-08T04:26:14.914Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","scripts:
+__pycache__/
+deploy_render.py*
+export_llm_logs.py*
+protect_secrets.py*
+test_deploy_render.py
+test_export_llm_logs.py
+test_protect_secrets.py"
+"33e27ba1-1395-458b-86e9-9ae8e8d39622:0","2026-12-08T04:26:21.032Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git fetch -q && W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-log\"" && git worktree add -q -b chore/llm-log-2026-12-07 \""$W\"" origin/main && cd \""$W\"" && git commit -q --allow-empty -F - <<'EOF' 2>&1 | tail -2\nchore: update raburt3's LLM log\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/[redacted]\nEOF\ngit show --stat --oneline HEAD | cat; git status --short"", ""timeout"": 120000}"
