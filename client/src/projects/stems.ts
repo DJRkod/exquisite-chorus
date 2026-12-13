@@ -24,6 +24,11 @@ export function stemTitle(stem: Pick<StemDto, 'labels' | 'name'>): string {
   return stem.name ? `${stem.name} (${parts})` : parts
 }
 
+/** A picked stem's name before it is sent: its parts (and name) once it has a part, else its file name. */
+export function newStemLabel(picked: { labels: readonly Skill[]; name?: string; file: { name: string } }): string {
+  return picked.labels.length > 0 ? stemTitle({ labels: [...picked.labels], name: picked.name?.trim() || null }) : picked.file.name
+}
+
 /** One edit in a credit, e.g. "mixed by Jo"; a tag that isn't studio work reads as "edited". */
 function editCredit(edit: StemEditDto): string {
   const verbs = [...new Set(edit.tags.map((tag) => DONE[tag] ?? 'edited'))]

@@ -235,7 +235,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
         {props.onDelete && !isRoot && childCount > 0 && (
           <p className="vc-hint">Someone has built on {v}, so you can’t delete it.</p>
         )}
-        {noRecording && <p className="vc-hint">{noAudioNote(attachments)}</p>}
+        {noRecording && !props.noAudio && <p className="vc-hint">{noAudioNote(attachments)}</p>}
         {props.message && <p className="vc-message">{props.message}</p>}
       </div>
     </article>

@@ -1,6 +1,6 @@
 import type { StemDto } from '@exquisite-chorus/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { downloadFiles, fileLine, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
+import { downloadFiles, fileLine, newStemLabel, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
 
 function stem(over: Partial<StemDto> = {}): StemDto {
   return {
@@ -127,5 +127,14 @@ describe('downloadFiles', () => {
 
   it('is empty for a version with nothing to download', () => {
     expect(downloadFiles({}, url)).toEqual([])
+  })
+})
+
+describe('newStemLabel', () => {
+  it('names a picked stem by its parts and name once it has a part', () => {
+    const file = { name: 'bass5.flac' }
+    expect(newStemLabel({ labels: [], file })).toBe('bass5.flac')
+    expect(newStemLabel({ labels: ['Percussion'], name: 'Shaker', file })).toBe('Shaker (Percussion)')
+    expect(newStemLabel({ labels: ['Bass'], name: '  ', file })).toBe('Bass')
   })
 })

@@ -843,6 +843,7 @@ describe('demo project', () => {
     // Its stems have no audio behind them, so nothing offers to play or download them.
     expect(screen.queryByRole('button', { name: /^Play/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Download all/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/No recording yet/)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /mixer/i })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()

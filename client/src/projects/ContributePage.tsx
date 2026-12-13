@@ -45,7 +45,7 @@ import {
 } from '../recordings/upload.ts'
 import { useAttachmentUploads, type AttachmentUploadResult } from '../recordings/useAttachmentUploads.ts'
 import { filledNotes, formatDuration } from './format.ts'
-import { stemBalance, stemCredit, stemTrackId, stemTracks } from './stems.ts'
+import { newStemLabel, stemBalance, stemCredit, stemTrackId, stemTracks } from './stems.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
@@ -297,7 +297,8 @@ export default function ContributePage() {
   // Picked files are read straight from memory: the CSP allows no fetch of a blob: URL.
   for (const picked of stems.files) {
     playing.push({
-      track: { id: picked.trackId, label: picked.file.name, load: () => picked.file.arrayBuffer() },
+      // Named like the stem it will become once it has a part, so the mixer matches the version's stem list.
+      track: { id: picked.trackId, label: newStemLabel(picked), load: () => picked.file.arrayBuffer() },
       level: levelOf(picked.trackId),
       durationMs: picked.durationMs,
     })

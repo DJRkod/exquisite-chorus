@@ -449,11 +449,11 @@ describe('Contribute: stem lengths', () => {
     const user = userEvent.setup()
     await addStem(user, flac('shaker.flac'), ['Percussion'])
 
-    const warning = await screen.findByText(/shaker\.flac is 0:12 long, but the longest stem is 1:51\./)
+    const warning = await screen.findByText(/Percussion is 0:12 long, but the longest stem is 1:51\./)
     expect(warning).toBeInTheDocument()
     expect(send()).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(screen.queryByText(/shaker\.flac is 0:12 long/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Percussion is 0:12 long/)).not.toBeInTheDocument()
 
     await user.click(send())
     await sentHeading()
@@ -559,7 +559,7 @@ describe('Contribute mixer', () => {
     const { fetch } = page(urls)
     const user = userEvent.setup()
     await addStem(user, flac('shaker.flac'), ['Percussion'])
-    expect(mixerSliders().at(-1)).toBe('Volume for shaker.flac')
+    expect(mixerSliders().at(-1)).toBe('Volume for Percussion')
 
     await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
     await screen.findByRole('button', { name: 'Stop mix' })
@@ -573,7 +573,7 @@ describe('Contribute mixer', () => {
     const { fetch } = page(urls)
     const user = userEvent.setup()
     await addStem(user, flac('shaker.flac'), ['Percussion'])
-    fireEvent.change(screen.getByRole('slider', { name: 'Volume for shaker.flac' }), { target: { value: '50' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume for Percussion' }), { target: { value: '50' } })
     await user.click(screen.getByRole('button', { name: 'Mute Guitar — Ana' }))
     await user.click(send())
 
