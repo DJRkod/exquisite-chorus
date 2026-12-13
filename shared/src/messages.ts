@@ -2,6 +2,24 @@
 // rewording one cannot silently change what the client shows. A LEAF with
 // only erasable syntax, like vocabulary.ts.
 
+/** 201 from sign-up: the account waits for its emailed link. */
+export const CHECK_YOUR_EMAIL = 'Check your email'
+
+/** 403 when an unconfirmed account signs in, whatever the password; the client offers a new link. */
+export const EMAIL_NOT_CONFIRMED = 'Confirm your email first. Open the link we sent you, or get a new one.'
+
+/** 400 for a confirmation link that doesn't exist or was replaced, and for a wrong password on a good link. */
+export const CONFIRM_LINK_INVALID = 'That link or password isn’t right. Check the password, or get a new link.'
+
+/** 410 for a confirmation link more than 24 hours old; the client offers a new link. */
+export const CONFIRM_LINK_EXPIRED = 'This link has expired. Get a new one below.'
+
+/** 409 for a confirmation link that was already used; the client links to sign-in. */
+export const CONFIRM_LINK_USED = 'This email is already confirmed.'
+
+/** 200 from every resend the rate limits let through, so it never reveals whether an address exists. */
+export const CONFIRMATION_RESENT = 'If that address is waiting for confirmation, a new link is on its way.'
+
 /** 400 for a project id that could never exist; the client shows "Project not found". */
 export const INVALID_PROJECT_ID = 'Invalid project id'
 

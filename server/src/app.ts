@@ -16,6 +16,7 @@ import { dbState } from './db.js'
 import { friendsRouter } from './friends/routes.js'
 import { apiNotFound, errorHandler, respond } from './http.js'
 import { limitsRouter } from './limits/routes.js'
+import { mailerFor, type Mailer } from './mail/mailer.js'
 import { projectsRouter } from './projects/routes.js'
 import { recordingsRouter } from './recordings/routes.js'
 import { createS3Client, s3Storage } from './storage/s3.js'
@@ -34,6 +35,8 @@ export interface AppDeps {
   bcryptRounds?: number
   /** S3 client. Defaults to one built from config.aws; tests pass one with fake credentials. */
   s3?: S3Client
+  /** Outgoing mail. Defaults to the one config.mail chooses; tests pass one that captures messages. */
+  mailer?: Mailer
 }
 
 function healthRouter(): Router {
@@ -74,7 +77,7 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   const storage = bucket ? s3Storage(deps.s3 ?? createS3Client(config), bucket) : null
 
   // API: built-in routers, then extra routers.
-  app.use('/api', authRouter(config, { bcryptRounds: deps.bcryptRounds }))
+  app.use('/api', authRouter(config, { bcryptRounds: deps.bcryptRounds, mailer: deps.mailer ?? mailerFor(config) }))
   app.use('/api', friendsRouter())
   app.use('/api', recordingsRouter(storage))
   app.use('/api', projectsRouter(storage))

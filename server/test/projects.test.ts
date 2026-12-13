@@ -12,6 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution, ORIGINAL_TRACK_NOTE } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { signUpConfirmed } from './accounts.js'
 import { keepAll, TEST_STEM_LABELS, withStems } from './fixtures.js'
 
 // The signup limiter is intentionally scoped per Express app (10 attempts
@@ -36,7 +37,7 @@ const alice = {
 
 async function signedIn(profile = alice) {
   const agent = request.agent(app)
-  await agent.post('/api/auth/signup').send(profile).expect(201)
+  expect((await signUpConfirmed(agent, profile)).status).toBe(200)
   return agent
 }
 

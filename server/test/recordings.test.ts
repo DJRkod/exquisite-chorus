@@ -20,6 +20,7 @@ import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
 import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
+import { signUpConfirmed } from './accounts.js'
 import { withStems } from './fixtures.js'
 
 const BUCKET = 'chorus-audio'
@@ -46,7 +47,8 @@ const bob = { email: 'bob@example.com', password: 'battery staple', displayName:
 
 async function signedIn(app: ReturnType<typeof makeApp>, user = alice) {
   const agent = request.agent(app)
-  const res = await agent.post('/api/auth/signup').send(user).expect(201)
+  const res = await signUpConfirmed(agent, user)
+  expect(res.status).toBe(200)
   return { agent, userId: res.body.data.id as string }
 }
 

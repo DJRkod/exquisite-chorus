@@ -9,6 +9,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { signUpConfirmed } from './accounts.js'
 import { withStems } from './fixtures.js'
 
 const bucket = 'chorus-audio'
@@ -57,9 +58,10 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
   const drummer = request.agent(app)
   const bassist = request.agent(app)
   const signup = async (agent: request.Agent, displayName: string, skill: string) => {
-    const res = await agent.post('/api/auth/signup').send({
+    const res = await signUpConfirmed(agent, {
       email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName, skills: [skill],
-    }).expect(201)
+    })
+    expect(res.status).toBe(200)
     return res.body.data.id as string
   }
   const guitaristId = await signup(guitarist, 'Guitarist', 'Guitar')

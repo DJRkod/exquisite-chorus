@@ -15,6 +15,7 @@ import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
+import { signUpConfirmed } from './accounts.js'
 import { withStems } from './fixtures.js'
 
 const HOUR = 60 * 60 * 1000
@@ -49,7 +50,8 @@ const bob = { email: 'bob@example.com', password: 'battery staple', displayName:
 
 async function signedIn(profile = alice) {
   const agent = request.agent(app)
-  const res = await agent.post('/api/auth/signup').send(profile).expect(201)
+  const res = await signUpConfirmed(agent, profile)
+  expect(res.status).toBe(200)
   return { agent, userId: new Types.ObjectId(res.body.data.id as string) }
 }
 

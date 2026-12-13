@@ -22,6 +22,20 @@ export interface SignUpRequest {
   skillNotes?: SkillNotes
 }
 
+/** POST /api/auth/signup answer. No session: the account waits for its emailed link. */
+export interface SignUpResponse {
+  email: string
+}
+
+/** POST /api/auth/confirm-email body: the emailed token and the account's password. */
+export interface ConfirmEmailRequest {
+  token: string
+  password: string
+}
+
+/** POST /api/auth/resend-confirmation body: the address, or a token from an earlier link. */
+export type ResendConfirmationRequest = { email: string } | { token: string }
+
 /** POST /api/auth/login body. */
 export interface SignInRequest {
   email: string
