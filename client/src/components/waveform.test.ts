@@ -1,32 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { barLevels, playheadX, quietUntilMs, seekTime } from './waveform.ts'
+import { barHeights, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 
 /** 256 levels: silence for the first `silentPoints`, then `level`. */
 function lateStart(silentPoints: number, level = 200): Uint8Array {
   return Uint8Array.from({ length: 256 }, (_, i) => (i < silentPoints ? 0 : level))
 }
 
-describe('barLevels', () => {
+describe('barHeights', () => {
   const ramp = Uint8Array.from({ length: 256 }, (_, i) => i)
 
   it('draws one bar per 4 px, up to one per point', () => {
-    expect(barLevels(ramp, 640)).toHaveLength(160)
-    expect(barLevels(ramp, 300)).toHaveLength(75)
-    expect(barLevels(ramp, 2000)).toHaveLength(256)
+    expect(barHeights(ramp, 640, 48)).toHaveLength(160)
+    expect(barHeights(ramp, 300, 48)).toHaveLength(75)
+    expect(barHeights(ramp, 2000, 48)).toHaveLength(256)
+    expect(barHeights(ramp, 0, 48)).toHaveLength(1)
   })
 
-  it('gives each bar the loudest point it covers', () => {
-    const bars = barLevels(ramp, 640)
-    // 160 bars over 256 points: bar 0 covers point 0, bar 1 points 1 and 2, bar 2 point 3.
-    expect(bars.slice(0, 3)).toEqual([0, 2, 3])
-    expect(bars.at(-1)).toBe(255)
+  it('gives each bar the loudest point it covers, and silence no height', () => {
+    // 160 bars over 256 points: bar 0 covers only point 0 (silence), the last bar point 255.
+    const heights = barHeights(ramp, 640, 48)
+    expect(heights[0]).toBe(0)
+    expect(heights[150]).toBeGreaterThan(heights[100])
+    expect(heights.at(-1)).toBe(48)
     const spike = new Uint8Array(256)
     spike[100] = 180
-    expect(Math.max(...barLevels(spike, 300))).toBe(180)
+    expect(barHeights(spike, 300, 48).filter((h) => h > 0)).toEqual([48])
   })
 
-  it('never draws fewer than one bar', () => {
-    expect(barLevels(ramp, 0)).toHaveLength(1)
+  it('draws height in proportion to loudness, scaled to the recording’s loudest bar', () => {
+    // 230 is about 6 dB below 255: half the amplitude, so half the height.
+    const halves = Uint8Array.from({ length: 256 }, (_, i) => (i < 128 ? 255 : 230))
+    const heights = barHeights(halves, 1024, 48)
+    expect(heights[0]).toBe(48)
+    expect(heights.at(-1)! / 48).toBeCloseTo(0.5, 1)
+    // A quiet recording still fills the lane at its loudest.
+    expect(new Set(barHeights(new Uint8Array(256).fill(128), 640, 48))).toEqual(new Set([48]))
+  })
+
+  it('keeps the faintest sound visible', () => {
+    const faint = Uint8Array.from({ length: 256 }, (_, i) => (i < 128 ? 255 : 1))
+    expect(barHeights(faint, 1024, 48).at(-1)).toBe(2)
   })
 })
 

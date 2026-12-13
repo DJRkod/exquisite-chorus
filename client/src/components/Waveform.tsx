@@ -16,7 +16,7 @@ import {
   type RefObject,
 } from 'react'
 import { formatDuration } from '../projects/format.ts'
-import { barLevels, clamp, playheadX, quietUntilMs, seekTime } from './waveform.ts'
+import { barHeights, clamp, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 import './waveform.css'
 
 interface Props {
@@ -90,7 +90,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
   const levels = decodeOutline(outline)
   const quietUntil = showQuietLabel && levels ? quietUntilMs(levels, duration) : null
   const x = playheadX(position, duration, width)
-  const bars = levels ? barLevels(levels, width) : []
+  const bars = levels ? barHeights(levels, width, MAX_BAR_H) : []
   const pitch = width / Math.max(1, bars.length)
   const mid = LANE_H / 2
 
@@ -117,9 +117,8 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
 
   const played: ReactElement[] = []
   const unplayed: ReactElement[] = []
-  bars.forEach((level, i) => {
-    if (level === 0) return
-    const h = Math.max(2, (level / 255) * MAX_BAR_H)
+  bars.forEach((h, i) => {
+    if (h === 0) return
     const left = i * pitch + (pitch - BAR_W) / 2
     const bar = <rect key={i} x={left} y={mid - h / 2} width={BAR_W} height={h} rx={BAR_W / 2} />
     ;(left + BAR_W / 2 < x ? played : unplayed).push(bar)
