@@ -24,47 +24,50 @@
   display: contents;
 }
 
-.new-project .file-pick {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 16px 0 8px;
-  padding: 28px 16px;
-  border: 2px dashed var(--control-line);
-  border-radius: var(--radius);
-  background: var(--sunken);
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
-}
-
-.new-project .file-pick:hover,
-.new-project .file-pick:focus-within {
-  border-color: var(--ink);
-}
-
-/* The input itself is hidden, so the drop zone shows its focus ring. */
-.new-project .file-pick:has(:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.np-track {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 16px 0 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
+/* Says how to bounce stems, before the first one is picked. */
+.np-bounce {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
   border-radius: var(--radius);
   background: var(--surface);
-  font-weight: 600;
 }
 
-/* The optional MIDI and text files, below the track on step 1. */
+/* The length warning: it never blocks Continue, and the owner can dismiss it. */
+.np-notice {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius);
+  background: var(--approved-bg);
+}
+
+.np-notice p {
+  margin: 0;
+}
+
+/* The optional finished mix, between the stems and the MIDI and text files. */
+.np-finished {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.np-finished legend {
+  padding: 0;
+}
+
+/* The stems on the review, one per line. */
+.np-stems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The stems and the optional MIDI and text files on step 1. */
 .new-project .attachment-picker {
   margin-top: 16px;
 }

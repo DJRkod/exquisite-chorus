@@ -1,3 +1,4 @@
+import { EDIT_NEEDS_TAG, STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -87,14 +88,21 @@ function numberedUploads(count: number): Routes {
 
 type User = ReturnType<typeof userEvent.setup>
 
-async function pickTrack(user: User, file: File = mp3()) {
-  await user.upload(await screen.findByLabelText('Choose an audio file'), file)
-  await screen.findByText(/porch\.mp3/)
+const flac = (name: string) => new File(['fLaC-bytes'], name, { type: 'audio/flac' })
+
+/** The parts picker of one picked stem. */
+const partsOf = (name: string) => screen.findByRole('group', { name: `What does ${name} play?` })
+
+/** Picks a stem and labels it with each part given; with none, it stays unlabelled. */
+async function pickStem(user: User, file: File = mp3(), parts: string[] = ['Guitar']) {
+  await user.upload(await screen.findByLabelText('Choose stem files'), file)
+  const picker = await partsOf(file.name)
+  for (const part of parts) await user.click(within(picker).getByRole('checkbox', { name: part }))
 }
 
-/** Step 1 → step 2 with a valid track. */
+/** Step 1 → step 2 with one labelled stem. */
 async function toDetails(user: User) {
-  await pickTrack(user)
+  await pickStem(user)
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await screen.findByRole('heading', { name: 'Describe it' })
 }
@@ -160,7 +168,7 @@ describe('Start a project', () => {
     expect(screen.getByTestId('address')).toHaveTextContent('/projects/new')
   })
 
-  it('uploads the track, then publishes the project with the recording and every tag', async () => {
+  it('uploads the stem, then publishes the project with it and every tag', async () => {
     const { fetch } = page()
     const user = userEvent.setup()
 
@@ -168,7 +176,8 @@ describe('Start a project', () => {
     await fillDetails(user)
 
     // The review shows what will be published; needs are in picker order.
-    expect(screen.getByText('porch.mp3 · 0:03')).toBeInTheDocument()
+    expect(summaryRow('Stems')).toBe('Guitar: porch.mp3 · 0:03')
+    expect(summaryRow('Finished mix')).toBe('None')
     expect(screen.getByText('G major')).toBeInTheDocument()
     expect(screen.getByText('Vocals, Bass')).toBeInTheDocument()
     expect(screen.getByText('Vocals or Bass')).toBeInTheDocument()
@@ -187,7 +196,7 @@ describe('Start a project', () => {
     expect(sentBody(fetch, 'POST /api/projects')).toEqual({
       title: 'Porch Chords',
       needs: ['Vocals', 'Bass'],
-      recordingId: 'rec1',
+      stems: [{ recordingId: 'rec1', labels: ['Guitar'] }],
       description: 'Keep the strumming',
       bpm: 92,
       musicalKey: 'G major',
@@ -208,8 +217,7 @@ describe('Start a project', () => {
     const moov = box('moov', box('trak', box('mdia', box('minf', box('stbl', stsd)))))
     // A real .m4a starts with an ftyp box; the content check looks for it.
     const ftyp = box('ftyp', [...'M4A '].map((c) => c.charCodeAt(0)), [0, 0, 0, 0])
-    await user.upload(await screen.findByLabelText('Choose an audio file'), new File([new Uint8Array([...ftyp, ...moov])], 'porch.m4a', { type: 'audio/mp4' }))
-    await screen.findByText(/porch\.m4a/)
+    await pickStem(user, new File([new Uint8Array([...ftyp, ...moov])], 'porch.m4a', { type: 'audio/mp4' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.type(await screen.findByLabelText('Title'), 'Night Bus')
     await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
@@ -231,7 +239,7 @@ describe('Start a project', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish project' }))
 
     await screen.findByRole('heading', { name: 'Your project is published' })
-    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1' })
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], stems: [{ recordingId: 'rec1', labels: ['Guitar'] }] })
   })
 
   it('describes a custom genre, mood and need, shows them in the review, and sends them', async () => {
@@ -260,7 +268,7 @@ describe('Start a project', () => {
       title: 'Wall of Sound',
       needs: ['Other Woodwinds'],
       needNotes: { 'Other Woodwinds': 'oboe' },
-      recordingId: 'rec1',
+      stems: [{ recordingId: 'rec1', labels: ['Guitar'] }],
       genres: ['Rock', 'Other'],
       genreNote: 'Shoegaze',
       moods: ['Other'],
@@ -283,7 +291,7 @@ describe('Start a project', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish project' }))
 
     await screen.findByRole('heading', { name: 'Your project is published' })
-    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], recordingId: 'rec1', genres: ['Rock'] })
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], stems: [{ recordingId: 'rec1', labels: ['Guitar'] }], genres: ['Rock'] })
   })
 
   it('asks before a fifth genre and leaves it unpicked when declined', async () => {
@@ -300,24 +308,163 @@ describe('Start a project', () => {
     confirm.mockRestore()
   })
 
-  it('needs an audio file before continuing', async () => {
+  it('needs an audio stem before continuing, and says to bounce stems from the first beat', async () => {
     const { fetch } = page()
     const user = userEvent.setup({ applyAccept: false })
 
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeDisabled()
-    expect(screen.getByText('Audio files up to 100 MB.')).toBeInTheDocument()
-    await user.upload(screen.getByLabelText('Choose an audio file'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+    expect(screen.getByText(/bounce it from the song’s first beat/)).toBeInTheDocument()
+    expect(screen.getByText('Audio files up to 100 MB each')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Choose stem files'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT_NOT_AUDIO)
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
-  it('uploads the track and then each MIDI or text file, and publishes with every id', async () => {
+  it('publishes two labelled stems as version 1, in the order picked', async () => {
+    const { fetch } = page(numberedUploads(2))
+    const user = userEvent.setup()
+
+    await pickStem(user, mp3(), ['Guitar', 'Vocals'])
+    await pickStem(user, flac('bass.flac'), ['Bass'])
+    await user.type(screen.getByLabelText('Name for bass.flac (optional)'), '  Fretless ')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    await screen.findByRole('heading', { name: 'Check and publish' })
+    const listed = within(screen.getByText('Stems', { selector: 'dt' }).nextElementSibling as HTMLElement).getAllByRole('listitem')
+    expect(listed.map((item) => item.textContent)).toEqual(['Vocals, Guitar: porch.mp3 · 0:03', 'Fretless (Bass): bass.flac · 0:03'])
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    const presigns = calls(fetch, 'POST /api/recordings').map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+    expect(presigns.map((body) => body.name)).toEqual(['porch.mp3', 'bass.flac'])
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({
+      title: 'Night Bus',
+      needs: ['Keys'],
+      stems: [
+        { recordingId: 'rec1', labels: ['Vocals', 'Guitar'] },
+        { recordingId: 'rec2', labels: ['Bass'], name: 'Fretless' },
+      ],
+    })
+  })
+
+  it('keeps Continue unavailable while a stem has no part, and says why', async () => {
+    const { router } = page()
+    const user = userEvent.setup()
+
+    await pickStem(user, mp3(), [])
+    const next = screen.getByRole('button', { name: 'Continue' })
+    expect(next).toBeDisabled()
+    expect(next).toHaveAccessibleDescription(STEM_NEEDS_PART)
+
+    // Nor can the address skip past it.
+    await act(() => router.navigate('/projects/new?step=details'))
+    expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
+
+    await user.click(within(await partsOf('porch.mp3')).getByRole('checkbox', { name: 'Guitar' }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+  })
+
+  it('never offers studio work as what a stem plays', async () => {
+    page()
+    const user = userEvent.setup()
+
+    await pickStem(user, mp3(), [])
+    const parts = await partsOf('porch.mp3')
+    expect(within(parts).getByRole('checkbox', { name: 'Guitar' })).toBeInTheDocument()
+    for (const studio of ['Production', 'Mixing', 'Mastering']) {
+      expect(within(parts).queryByRole('checkbox', { name: studio })).not.toBeInTheDocument()
+    }
+  })
+
+  it('sends a finished mix with the studio work it shows, after the stems', async () => {
     const { fetch } = page(numberedUploads(3))
     const user = userEvent.setup()
 
-    await pickTrack(user)
+    await pickStem(user)
+    await user.upload(screen.getByLabelText('Choose a finished mix'), flac('master.flac'))
+    const did = await screen.findByRole('group', { name: 'What does it show?' })
+    // A finished mix must say what was done before moving on.
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveAccessibleDescription(EDIT_NEEDS_TAG)
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await user.click(within(did).getByRole('checkbox', { name: 'Mixing' }))
+    await user.click(within(did).getByRole('checkbox', { name: 'Mastering' }))
+    await attach(user, midi())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    await screen.findByRole('heading', { name: 'Check and publish' })
+    expect(summaryRow('Finished mix')).toBe('master.flac · 0:03 (Mixing, Mastering)')
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    const presigns = calls(fetch, 'POST /api/recordings').map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+    expect(presigns.map((body) => body.name)).toEqual(['porch.mp3', 'master.flac', 'riff.mid'])
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({
+      title: 'Night Bus',
+      needs: ['Keys'],
+      stems: [{ recordingId: 'rec1', labels: ['Guitar'] }],
+      finishedMix: { recordingId: 'rec2', tags: ['Mixing', 'Mastering'] },
+      attachmentIds: ['rec3'],
+    })
+  })
+
+  it('retries from the second stem when its upload fails, keeping the first', async () => {
+    const { fetch } = page(numberedUploads(3))
+    const user = userEvent.setup()
+    // The first stem reaches S3; the second is refused once.
+    FakeXHR.statuses = [204, 403]
+
+    await pickStem(user)
+    await pickStem(user, flac('bass.flac'), ['Bass'])
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await fillDetails(user)
+    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/upload failed/i)
+    expect(calls(fetch, 'POST /api/projects')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    const presigns = calls(fetch, 'POST /api/recordings').map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+    expect(presigns.map((body) => body.name)).toEqual(['porch.mp3', 'bass.flac', 'bass.flac'])
+    expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
+    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({
+      stems: [
+        { recordingId: 'rec1', labels: ['Guitar'] },
+        { recordingId: 'rec3', labels: ['Bass'] },
+      ],
+    })
+  })
+
+  it('warns about a stem much shorter than the others without holding it back', async () => {
+    page()
+    const user = userEvent.setup()
+
+    const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(111)
+    await pickStem(user)
+    duration.mockReturnValue(12)
+    await pickStem(user, flac('shaker.flac'), ['Percussion'])
+
+    expect(await screen.findByText('shaker.flac is 0:12 long, but the longest stem is 1:51.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText(/shaker\.flac is 0:12 long/)).not.toBeInTheDocument()
+  })
+
+  it('uploads the stem and then each MIDI or text file, and publishes with every id', async () => {
+    const { fetch } = page(numberedUploads(3))
+    const user = userEvent.setup()
+
+    await pickStem(user)
     await attach(user, midi(), lyrics())
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await screen.findByRole('heading', { name: 'Describe it' })
@@ -340,18 +487,18 @@ describe('Start a project', () => {
     expect(sentBody(fetch, 'POST /api/projects')).toEqual({
       title: 'Night Bus',
       needs: ['Keys'],
-      recordingId: 'rec1',
+      stems: [{ recordingId: 'rec1', labels: ['Guitar'] }],
       attachmentIds: ['rec2', 'rec3'],
     })
   })
 
-  it('resumes at the file that failed, keeping the uploaded track and files', async () => {
+  it('resumes at the file that failed, keeping the uploaded stem and files', async () => {
     const { fetch } = page(numberedUploads(4))
     const user = userEvent.setup()
-    // The track and the MIDI file reach S3; the lyrics are refused once.
+    // The stem and the MIDI file reach S3; the lyrics are refused once.
     FakeXHR.statuses = [204, 204, 403]
 
-    await pickTrack(user)
+    await pickStem(user)
     await attach(user, midi(), lyrics())
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await fillDetails(user)
@@ -365,14 +512,14 @@ describe('Start a project', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(4)
     expect(calls(fetch, 'POST /api/recordings/rec1/confirm')).toHaveLength(1)
     expect(calls(fetch, 'POST /api/recordings/rec2/confirm')).toHaveLength(1)
-    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ recordingId: 'rec1', attachmentIds: ['rec2', 'rec4'] })
+    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({ stems: [{ recordingId: 'rec1', labels: ['Guitar'] }], attachmentIds: ['rec2', 'rec4'] })
   })
 
   it('shows the file upload in the status line', async () => {
     page({ ...numberedUploads(2), 'POST /api/recordings/rec2/confirm': () => new Promise(() => {}) })
     const user = userEvent.setup()
 
-    await pickTrack(user)
+    await pickStem(user)
     await attach(user, midi())
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await fillDetails(user)
@@ -381,7 +528,7 @@ describe('Start a project', () => {
     expect(await screen.findByText('Uploading file 1 of 1… 100%')).toBeInTheDocument()
   })
 
-  it('still needs the audio file when only MIDI or text files are picked', async () => {
+  it('still needs a stem when only MIDI or text files are picked', async () => {
     page()
     const user = userEvent.setup()
 
@@ -413,7 +560,7 @@ describe('Start a project', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     expect(await screen.findByLabelText('Title')).toHaveValue('  Porch Chords ')
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(await screen.findByText(/porch\.mp3/)).toBeInTheDocument()
+    expect(await screen.findByText('porch.mp3 · 0:03')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
 
@@ -553,7 +700,7 @@ describe('Start a project', () => {
     await user.click(await screen.findByRole('button', { name: 'Start another project' }))
 
     expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Choose an audio file')).toBeInTheDocument()
+    expect(screen.getByLabelText('Choose stem files')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 })
@@ -575,7 +722,7 @@ describe('Start a project across history, refresh and leaving', () => {
 
     await browserBack(router)
     expect(await screen.findByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
-    expect(screen.getByText(/porch\.mp3/)).toBeInTheDocument()
+    expect(screen.getByText('porch.mp3 · 0:03')).toBeInTheDocument()
 
     await browserForward(router)
     expect(await screen.findByLabelText('Title')).toHaveValue('Night Bus')
@@ -654,7 +801,7 @@ describe('Start a project across history, refresh and leaving', () => {
     expect(screen.queryByRole('button', { name: 'Publish project' })).not.toBeInTheDocument()
   })
 
-  it('restores every typed detail after a refresh and asks for the file again', async () => {
+  it('restores every typed detail after a refresh and asks for the stems again', async () => {
     const first = page()
     const user = userEvent.setup()
 
@@ -676,7 +823,7 @@ describe('Start a project across history, refresh and leaving', () => {
 
     page({}, '/projects/new?step=details')
     expect(await screen.findByText(REPICK_NOTICE)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Pick the audio file and any MIDI or text files again to continue.')
+    expect(screen.getByRole('status')).toHaveTextContent('Pick the stems, any finished mix and any MIDI or text files again to continue.')
     expect(screen.getByRole('heading', { name: 'Start a project' })).toBeInTheDocument()
     await waitFor(() => expect(address()).toHaveTextContent(/^\/projects\/new$/))
 
@@ -816,11 +963,11 @@ describe('Start a project across history, refresh and leaving', () => {
     const user = userEvent.setup()
 
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Start a project' }))
-    await pickTrack(user)
+    await pickStem(user)
     await browserBack(router)
 
     expect(confirm).toHaveBeenCalledWith(LEAVE_PROMPT)
-    expect(screen.getByText(/porch\.mp3/)).toBeInTheDocument()
+    expect(screen.getByText('porch.mp3 · 0:03')).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/projects\/new$/)
   })
 
@@ -835,9 +982,9 @@ describe('Start a project across history, refresh and leaving', () => {
 
     await screen.findByRole('heading', { name: 'Start a project' })
     expect(unload()).toBe(false)
-    await pickTrack(user)
+    await pickStem(user)
     expect(unload()).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Remove porch.mp3' }))
     expect(unload()).toBe(false)
     await user.upload(screen.getByLabelText('Choose MIDI or text files'), lyrics())
     await screen.findByText('lyrics.txt')
@@ -1004,7 +1151,7 @@ describe('A publish that outlives the step it started on', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     await user.click(await screen.findByRole('button', { name: 'Back' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove porch.mp3' }))
     await toDetails(user)
     await user.click(screen.getByRole('button', { name: 'Review' }))
 
