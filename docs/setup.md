@@ -234,19 +234,53 @@ Do these after the first deploy, and again only if the demo data needs resetting
    LLM session, so the connection string can't reach a chat log), in the repo root:
    `npm run seed -- --env-file .env.production`. The seed prints counts only. Re-running it
    replaces only the projects it defines; anything made through the app, Dm87 included, stays.
-2. **Make the two Dm87 mixes** from the stems in `Dm87.zip`, in a folder outside the repo. Each
-   is a plain sum of its stems, turned down by one uniform amount just big enough not to clip
-   (measure the sum's peak with `astats`, then apply `0.95 / peak` with `volume`):
-   `Dm87 v1 Drums + 303.flac` (drums + 303, about -1.8 dB) and
-   `Dm87 v2 Drums + 303 + Bass.flac` (all three, about -3.5 dB), for example
-   `ffmpeg -i "Dm87 1 Drums.flac" -i "Dm87 2 303.flac" -i "Dm87 5 Bass.flac" -filter_complex "amix=inputs=3:normalize=0,volume=0.668" -c:a flac -sample_fmt s16 "Dm87 v2 Drums + 303 + Bass.flac"`.
+2. **Put the Dm87 stems in one folder** outside the repo: `Dm87 1 Drums.flac`,
+   `Dm87 2 303.flac` and `Dm87 5 Bass.flac` from `Dm87.zip`. They are used as they are; no mix
+   is made from them.
 3. **Put Dm87 on the site** through its public API as the demo users:
-   `npm run demo:audio -- https://<service>.onrender.com "<folder with the three stems and two mixes>"`.
-   It uploads Sam's drums, 303 and v1 mix and creates Dm87, then uploads Kai's bass and v2
-   mix and adds v2 with what the song still needs (guitar, keys, vocals, lyrics). Each step
+   `npm run demo:audio -- https://<service>.onrender.com "<folder with the three stems>"`.
+   It uploads Sam's drums and 303 and creates Dm87 with them as version 1's stems (Drums, and
+   Synth named 303), then uploads Kai's bass and adds v2, which keeps both of Sam's stems, adds
+   the bass and says what the song still needs (guitar, keys, vocals, lyrics). Each step
    checks how far Dm87 already got, so running it again finishes a run that stopped partway
    and changes nothing once v2 exists. It needs no secrets; it uses the public demo password.
 4. Check: sign in as Riley, find Dm87 in the feed, play v1 and v2.
+
+## 7b. Converting the live Dm87 to stems
+
+The live Dm87 was made before stems, so its versions are full mixes. `npm run convert:dm87`
+converts it in place, keeping every version's number, author, note, approval, parent and needs:
+v1 (CS) plays the Drums and 303 stems, v2 (409) keeps both and adds the Bass stem, v4 (RAB)
+keeps v2's three and adds the guitar solo stem, and v5 (UIUC Web) keeps v1's two and plays its
+own 12-second bass as a stem, with its MIDI file unchanged. Every stem plays at full volume:
+the stem files reproduce each old mix at that balance. It refuses, writing nothing, unless
+Dm87's versions are exactly 1, 2, 4 and 5 with those authors and parents, and it prints only
+counts and version numbers.
+
+Never run it against production without raburt3's go-ahead. Run it from your own terminal,
+never inside an LLM session.
+
+1. **Gather the four stems** in one folder outside the repo: `Dm87 1 Drums.flac`,
+   `Dm87 2 303.flac` and `Dm87 5 Bass.flac` from `Dm87.zip`, and the recovered
+   `Dm87 4 Guitar solo.flac`.
+2. **Check the env file.** Besides `MONGODB_URI`, the conversion uploads straight to the
+   bucket, so `.env.production` needs `S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` and
+   `AWS_SECRET_ACCESS_KEY` (the app user's keys). The script names any that are missing,
+   never their values.
+3. **Dry run:** `npm run convert:dm87 -- "<folder>" --env-file .env.production`. It checks
+   Dm87 and the four files, prints what it would do, and writes nothing. Expect versions
+   1, 2, 4, 5 and 4 stem files to upload.
+4. **Apply:** `npm run convert:dm87 -- "<folder>" --apply --env-file .env.production`. It
+   uploads the four stems as their versions' authors, gives each version its stems and marks
+   Dm87 as a stems project. The old mixes stay claimed, so nothing is lost yet. If it stops
+   partway, run the same command again: it reuses the stems already uploaded and finishes.
+5. **Listen** on the live site to v1, v2, v4 and v5: each plays its stems together, and v1,
+   v2 and v4 sound as their old mixes did (overall loudness may differ). v4 still shows RAB,
+   "Added a little guitar solo." and parent v2.
+6. **Release the old mixes** once they sound right:
+   `npm run convert:dm87 -- --release-premixes --env-file .env.production`. It lets go of the
+   recordings Dm87 no longer plays (the three old mixes), and the leftover sweep deletes them
+   from the bucket on its next run. It refuses until step 4 has run.
 
 ## 8. Post-deploy smoke checklist
 

@@ -505,7 +505,7 @@ function distinctIds(ids: Types.ObjectId[]): Types.ObjectId[] {
  * Lets go of a deleted version's files, due for the leftover sweep at once, so
  * a version gone before its files are removed never leaves them claimed.
  */
-async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+export async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
   await Recording.updateMany(
     { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
     { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },

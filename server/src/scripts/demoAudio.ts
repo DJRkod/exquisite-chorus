@@ -1,9 +1,11 @@
 // Puts the Dm87 demo project on a running instance through its public API,
 // the way a browser would: sign in as a demo user, presign, POST to S3,
-// confirm, then create the project or post a contribution. It decides each
-// step from the project's current state, so running it again is safe.
+// confirm, then create the project or post a contribution. Sam's drums and
+// 303 are version 1's stems; Kai's version keeps both and adds the bass. It
+// decides each step from the project's current state, so running it again is
+// safe.
 //
-//   npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>
+//   npm run demo:audio -- <base-url> <folder-with-the-three-flac-files>
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,8 +17,6 @@ export const FILES = {
   drums: 'Dm87 1 Drums.flac',
   synth: 'Dm87 2 303.flac',
   bass: 'Dm87 5 Bass.flac',
-  mixOne: 'Dm87 v1 Drums + 303.flac',
-  mixTwo: 'Dm87 v2 Drums + 303 + Bass.flac',
 } as const
 
 const SAM = 'sam@example.com'
@@ -137,15 +137,18 @@ export async function runDemoAudio(baseUrl: string, folder: string, log: Log): P
   const sam = await signIn(base, SAM, 'sign in as Sam')
   let project = await findProject(sam)
   if (!project) {
-    const recordings = []
-    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) recordings.push(await upload(sam, folder, name, log))
+    const drums = await upload(sam, folder, FILES.drums, log)
+    const synth = await upload(sam, folder, FILES.synth, log)
     project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {
       title: PROJECT_TITLE,
       description: 'A drum and 303 groove in D minor that needs a bass line.',
       musicalKey: 'D minor',
       bpm: 87,
       needs: ['Bass'],
-      recordingId: recordings[2],
+      stems: [
+        { recordingId: drums, labels: ['Drums'] },
+        { recordingId: synth, labels: ['Synth'], name: '303' },
+      ],
     })
     log('create Dm87: version 1')
   }
@@ -157,12 +160,14 @@ export async function runDemoAudio(baseUrl: string, folder: string, log: Log): P
 
   log('sign in as Kai')
   const kai = await signIn(base, KAI, 'sign in as Kai')
-  await upload(kai, folder, FILES.bass, log)
-  const mix = await upload(kai, folder, FILES.mixTwo, log)
+  const bass = await upload(kai, folder, FILES.bass, log)
+  const versions = await kai.call<ContributionDto[]>('read Dm87 version 1', 'GET', `/projects/${project.id}/contributions`)
+  const original = versions.find((version) => version.version === 1)
   const added = await kai.call<ContributionDto>('post Dm87 version 2', 'POST', `/projects/${project.id}/contributions`, {
     baseVersion: 1,
-    recordingId: mix,
-    skillsAdded: ['Bass'],
+    // Every stem version 1 plays is named: Kai keeps the drums and the 303.
+    baseStems: (original?.stems ?? []).map((stem) => ({ recordingId: stem.recordingId, action: 'keep' })),
+    newStems: [{ recordingId: bass, labels: ['Bass'] }],
     needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],
   })
   log(`post Dm87 version 2: version ${added.version}`)
@@ -171,7 +176,7 @@ export async function runDemoAudio(baseUrl: string, folder: string, log: Log): P
 async function main(): Promise<void> {
   const [baseUrl, folder] = process.argv.slice(2).filter((arg) => arg !== '--')
   if (!baseUrl || !folder) {
-    console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>')
+    console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-three-flac-files>')
     process.exitCode = 2
     return
   }
