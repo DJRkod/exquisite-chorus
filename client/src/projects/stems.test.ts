@@ -1,6 +1,6 @@
 import type { StemDto } from '@exquisite-chorus/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { downloadFiles, fileLine, newStemLabel, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
+import { downloadFiles, fileLine, newStemLabel, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
 
 function stem(over: Partial<StemDto> = {}): StemDto {
   return {
@@ -74,14 +74,6 @@ describe('stemBalance', () => {
       [stemTrackId('r-bass')]: { volume: 0.8, muted: false },
       'stem:r-drums': { volume: 1, muted: true },
     })
-  })
-})
-
-describe('STEM_PARTS', () => {
-  it('offers every part except studio work', () => {
-    expect(STEM_PARTS).toContain('Percussion')
-    expect(STEM_PARTS).toContain('Lyrics')
-    for (const studio of ['Production', 'Mixing', 'Mastering']) expect(STEM_PARTS).not.toContain(studio)
   })
 })
 

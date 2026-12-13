@@ -6,6 +6,7 @@
 // feed it their own tracks.
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import {
+  DEFAULT_LEVEL,
   headroomGain,
   loadTracks,
   mixPeak,
@@ -52,8 +53,6 @@ export interface TrackLevel {
   volume: number
   muted: boolean
 }
-
-const DEFAULT: TrackLevel = { volume: 1, muted: false }
 
 /**
  * How long levels must stay unchanged before the headroom is worked out again,
@@ -125,7 +124,7 @@ export default function Mixer({ tracks, balance, onLevelChange, onStateChange, o
   )
 
   /** A track's level: as the listener left it, else from the saved balance, else full volume. */
-  const levelIn = (all: Record<string, TrackLevel>, id: string) => all[id] ?? balance?.[id] ?? DEFAULT
+  const levelIn = (all: Record<string, TrackLevel>, id: string) => all[id] ?? balance?.[id] ?? DEFAULT_LEVEL
 
   /** One gain for every track that keeps the mix at its current levels from clipping. */
   function headroomFor(list: MixTrack[], buffers: AudioBuffer[]): number {

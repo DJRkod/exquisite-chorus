@@ -3,13 +3,14 @@
 // stems a version plays, the file names "Download all" saves, and what a new
 // stem may be labelled. The contribute page, the project page and the new
 // project page share these so a stem reads the same everywhere.
-import type { AttachmentDto, FinishedMixDto, Skill, StemDto, StemEditDto } from '@exquisite-chorus/shared'
-import { isStudioWork } from '@exquisite-chorus/shared/stems'
+import type { AttachmentDto, FinishedMixDto, NewStem, Skill, StemDto, StemEditDto } from '@exquisite-chorus/shared'
+import { isStudioWork, lengthWarnings } from '@exquisite-chorus/shared/stems'
+import { visibleText } from '@exquisite-chorus/shared/text'
 import { SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { TrackLevel } from '../components/Mixer.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { SaveAllFile } from '../recordings/download.ts'
-import type { PickedAudio } from '../recordings/upload.ts'
+import type { PickedAudio, PickedStem } from '../recordings/upload.ts'
 import { audioExtension, formatDuration, listText } from './format.ts'
 
 /** What a stem may play: every part except studio work, which describes work on other stems. */
@@ -63,6 +64,41 @@ export function stemBalance(stems: readonly StemDto[]): Record<string, TrackLeve
 /** A picked file and its length, e.g. "bass.wav · 1:51". */
 export function fileLine(picked: PickedAudio): string {
   return [picked.file.name, formatDuration(picked.durationMs)].filter(Boolean).join(' · ')
+}
+
+/**
+ * Stems whose length differs markedly from the longest, one sentence each:
+ * "Bass is 1:40 long, but the longest stem is 1:51." A sign they weren't
+ * bounced from the first beat. Unknown lengths never warn.
+ */
+export function lengthNotes(items: readonly { label: string; durationMs?: number | null }[]): string[] {
+  const longest = Math.max(0, ...items.map((item) => item.durationMs ?? 0))
+  return lengthWarnings(items.map((item) => item.durationMs)).flatMap((warn, i) =>
+    warn ? [`${items[i].label} is ${formatDuration(items[i].durationMs)} long, but the longest stem is ${formatDuration(longest)}.`] : [],
+  )
+}
+
+/** One file of one upload list; index counts from 0. */
+export interface UploadingFile {
+  list: 'edit' | 'stem' | 'finishedMix' | 'file'
+  index: number
+  count: number
+  percent: number
+}
+
+/** How far a send's upload got, e.g. "Uploading stem 2 of 3… 40%". */
+export function uploadingText(upload: UploadingFile): string {
+  const of = `${upload.index + 1} of ${upload.count}… ${upload.percent}%`
+  if (upload.list === 'edit') return `Uploading edited stem ${of}`
+  if (upload.list === 'stem') return `Uploading stem ${of}`
+  if (upload.list === 'finishedMix') return `Uploading the finished mix… ${upload.percent}%`
+  return `Uploading file ${of}`
+}
+
+/** A picked stem as the request names it, once uploaded: a blank name is left out. */
+export function newStemRequest(picked: Pick<PickedStem, 'labels' | 'name'>, recordingId: string): NewStem {
+  const name = visibleText(picked.name ?? '')
+  return { recordingId, labels: picked.labels, ...(name ? { name } : {}) }
 }
 
 /**

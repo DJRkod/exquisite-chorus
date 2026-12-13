@@ -1,7 +1,7 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { AttachmentDto, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { AttachmentDto, AttachmentKind, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
 import {
   BASE_VERSION_DELETED,
@@ -369,7 +369,7 @@ async function claimFiles(
 
 /** The part each MIDI or text file stands for (MIDI, Lyrics). */
 function partsOfKinds(kinds: string[]): Skill[] {
-  return kinds.filter((kind) => Object.hasOwn(PART_FOR_KIND, kind)).map((kind) => PART_FOR_KIND[kind] as Skill)
+  return kinds.filter((kind): kind is AttachmentKind => Object.hasOwn(PART_FOR_KIND, kind)).map((kind) => PART_FOR_KIND[kind])
 }
 
 /**
@@ -405,8 +405,8 @@ type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix'>
  */
 async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix'>> {
   const stems = versions.flatMap((version) => version.stems ?? [])
-  const fileIds = [...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))]
-  const personIds = stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)])
+  const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))])
+  const personIds = distinctIds(stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)]))
   const [recs, people] = await Promise.all([
     fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1 }).lean() : [],
     personIds.length ? User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean() : [],
@@ -451,7 +451,8 @@ function audioOf(version: AudioSource): Types.ObjectId[] {
  * every stem and its finished mix, if any; an older version's full mix.
  */
 async function losslessVersions(versions: AudioSource[]): Promise<(version: AudioSource) => boolean> {
-  const recordings = await Recording.find({ _id: { $in: versions.flatMap(audioOf) } }, { contentType: 1 }).lean()
+  const ids = distinctIds(versions.flatMap(audioOf))
+  const recordings = ids.length ? await Recording.find({ _id: { $in: ids } }, { contentType: 1 }).lean() : []
   const lossless = new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
   const isLossless = (id: Types.ObjectId | undefined) => id !== undefined && lossless.has(String(id))
   return (version) =>
@@ -553,7 +554,7 @@ function parseProjectUpdate(body: unknown): UpdateProjectRequest {
 }
 
 function projectId(raw: string | string[] | undefined): Types.ObjectId {
-  if (typeof raw !== 'string' || !/^[a-f\d]{24}$/i.test(raw)) {
+  if (!isRecordingId(raw)) {
     throw new HttpError(400, INVALID_PROJECT_ID)
   }
   return new Types.ObjectId(raw)
@@ -1017,6 +1018,19 @@ export function projectsRouter(storage: Storage | null = null): Router {
     respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))
   })
 
+  /** A version as its author sees it after a change, with its stems and finished mix filled in. */
+  async function withStems(version: Parameters<typeof toContributionDto>[0] & StemSource, displayName: string): Promise<ContributionDto> {
+    const stemsOf = await stemsByVersion([version])
+    return { ...toContributionDto(version, displayName), ...stemsOf(version) }
+  }
+
+  /** Deletes the finished mix a version had before a change (if any), like a deleted version's files. */
+  async function releaseOldFinishedMix(before: Pick<ContributionFields, 'finishedMix'>): Promise<void> {
+    const old = before.finishedMix ? [before.finishedMix.recording] : []
+    await releaseForRemoval(old)
+    await removeReleased(storage, old)
+  }
+
   // A version's balance belongs to its author, like its needs: the levels its
   // stems play at for every listener. Works on closed projects too.
   router.put('/projects/:id/contributions/:version/balance', async (req, res) => {
@@ -1032,8 +1046,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
       { returnDocument: 'after', runValidators: true },
     )
     if (!updated) throw new HttpError(404, 'Version not found')
-    const stemsOf = await stemsByVersion([updated])
-    respond<ContributionDto>(res, 200, 'Balance saved', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+    respond<ContributionDto>(res, 200, 'Balance saved', await withStems(updated, req.user!.displayName))
   })
 
   // Only a version's author attaches, replaces or removes its finished mix.
@@ -1062,12 +1075,9 @@ export function projectsRouter(storage: Storage | null = null): Router {
       await releaseClaimed(claimed, id)
       throw err
     }
-    const old = before.finishedMix ? [before.finishedMix.recording] : []
-    await releaseForRemoval(old)
-    await removeReleased(storage, old)
+    await releaseOldFinishedMix(before)
     const updated = { ...before.toObject(), skillsAdded, finishedMix: { recording: claimed[0], tags: finishedMix.tags } }
-    const stemsOf = await stemsByVersion([updated])
-    respond<ContributionDto>(res, 200, 'Finished mix saved', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+    respond<ContributionDto>(res, 200, 'Finished mix saved', await withStems(updated, req.user!.displayName))
   })
 
   router.delete('/projects/:id/contributions/:version/finished-mix', async (req, res) => {
@@ -1081,12 +1091,9 @@ export function projectsRouter(storage: Storage | null = null): Router {
       { returnDocument: 'before', runValidators: true },
     )
     if (!before) throw new HttpError(404, 'Version not found')
-    const old = before.finishedMix ? [before.finishedMix.recording] : []
-    await releaseForRemoval(old)
-    await removeReleased(storage, old)
+    await releaseOldFinishedMix(before)
     const updated = { ...before.toObject(), skillsAdded, finishedMix: undefined }
-    const stemsOf = await stemsByVersion([updated])
-    respond<ContributionDto>(res, 200, 'Finished mix removed', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+    respond<ContributionDto>(res, 200, 'Finished mix removed', await withStems(updated, req.user!.displayName))
   })
 
   // A version's author can take it back, with its files, while nothing is

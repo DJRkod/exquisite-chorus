@@ -209,3 +209,6 @@ export function startTracks(
     },
   }
 }
+
+/** A track's level until it is set: full volume, unmuted. */
+export const DEFAULT_LEVEL = { volume: 1, muted: false } as const

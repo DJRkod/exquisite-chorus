@@ -3,6 +3,7 @@
 // without an audio mix. A LEAF with only erasable syntax, like vocabulary.ts:
 // it imports types only.
 import type { FileKind } from './fileSniff.js'
+import type { Skill } from './vocabulary.js'
 
 /**
  * What a recording holds. Audio is a mix; MIDI and text files are attached
@@ -44,7 +45,7 @@ export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> 
 }
 
 /** The part a MIDI or text file stands for: what a version adds when it carries only such files. */
-export const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+export const PART_FOR_KIND: Readonly<Record<AttachmentKind, Skill>> = { midi: 'MIDI', text: 'Lyrics' }
 
 /** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
 export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'

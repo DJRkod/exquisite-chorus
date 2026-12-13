@@ -17,7 +17,7 @@ import {
   STEM_NEEDS_PART,
 } from '@exquisite-chorus/shared/messages'
 import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
-import { addedParts, lengthWarnings, planStems, uploadsAFile } from '@exquisite-chorus/shared/stems'
+import { addedParts, planStems, uploadsAFile } from '@exquisite-chorus/shared/stems'
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingNeeds, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
@@ -34,18 +34,20 @@ import SkillPicker from '../components/SkillPicker.tsx'
 import StemChoiceRow, { EDIT_NEEDS_FILE, type StemAction } from '../components/StemChoiceRow.tsx'
 import StemsPicker from '../components/StemsPicker.tsx'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
-import type { MixTrack } from '../recordings/mixer.ts'
+import { DEFAULT_LEVEL, type MixTrack } from '../recordings/mixer.ts'
+import { isDailyLimit, SESSION_EXPIRED, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
+import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+import { filledNotes } from './format.ts'
 import {
-  isDailyLimit,
-  publishLimitMessage,
-  SESSION_EXPIRED,
-  type AttachmentProgress,
-  type PickedAudio,
-  type PickedStem,
-} from '../recordings/upload.ts'
-import { useAttachmentUploads, type AttachmentUploadResult } from '../recordings/useAttachmentUploads.ts'
-import { filledNotes, formatDuration } from './format.ts'
-import { newStemLabel, stemBalance, stemCredit, stemTrackId, stemTracks } from './stems.ts'
+  lengthNotes,
+  newStemLabel,
+  newStemRequest,
+  stemBalance,
+  stemCredit,
+  stemTrackId,
+  stemTracks,
+  uploadingText,
+} from './stems.ts'
 import type { VersionNode } from './types.ts'
 import './contributePage.css'
 
@@ -74,16 +76,6 @@ type Send =
   | { phase: 'uploading'; list: UploadList; index: number; count: number; percent: number }
   | { phase: 'sending' }
   | { phase: 'error'; message: string; sessionExpired: boolean; retry: boolean }
-
-const FULL: TrackLevel = { volume: 1, muted: false }
-
-function uploadingText(send: Extract<Send, { phase: 'uploading' }>): string {
-  const of = `${send.index + 1} of ${send.count}… ${send.percent}%`
-  if (send.list === 'edit') return `Uploading edited stem ${of}`
-  if (send.list === 'stem') return `Uploading stem ${of}`
-  if (send.list === 'finishedMix') return `Uploading the finished mix… ${send.percent}%`
-  return `Uploading file ${of}`
-}
 
 /**
  * Whether sending again could succeed: not for a closed project, a missing
@@ -268,7 +260,7 @@ export default function ContributePage() {
   const tagsOf = (stem: StemDto) => editTags[stem.recordingId] ?? []
   /** A track's level: as the sender set it, else as `inherit` (the stem an edit replaces) stands, else as saved. */
   const levelOf = (trackId: string, inherit?: string): TrackLevel =>
-    levels[trackId] ?? (inherit ? levelOf(inherit) : (savedBalance[trackId] ?? FULL))
+    levels[trackId] ?? (inherit ? levelOf(inherit) : (savedBalance[trackId] ?? DEFAULT_LEVEL))
 
   // What the new version plays, in order: each base stem kept or swapped for
   // its edit, minus those left out, then the new stems. Each entry has its
@@ -278,6 +270,8 @@ export default function ContributePage() {
     track: MixTrack
     level: TrackLevel
     durationMs: number | null | undefined
+    /** A base stem kept as it is: its saved recording. Picked files get theirs on upload. */
+    recordingId?: string
   }
   const playing: Playing[] = []
   baseStems.forEach((stem, i) => {
@@ -285,7 +279,7 @@ export default function ContributePage() {
     if (action === 'leaveOut') return
     const edit = action === 'replace' ? editOf(stem) : null
     if (!edit) {
-      playing.push({ track: baseTracks[i], level: levelOf(baseTracks[i].id), durationMs: stem.durationMs })
+      playing.push({ track: baseTracks[i], level: levelOf(baseTracks[i].id), durationMs: stem.durationMs, recordingId: stem.recordingId })
       return
     }
     playing.push({
@@ -306,26 +300,31 @@ export default function ContributePage() {
   const mixTracks = playing.map((p) => p.track)
   const mixBalance = Object.fromEntries(playing.map((p) => [p.track.id, p.level]))
 
-  const longest = Math.max(0, ...playing.map((p) => p.durationMs ?? 0))
-  const mismatched = lengthWarnings(playing.map((p) => p.durationMs)).flatMap((warn, i) =>
-    warn ? [`${playing[i].track.label} is ${formatDuration(playing[i].durationMs)} long, but the longest stem is ${formatDuration(longest)}.`] : [],
-  )
+  const mismatched = lengthNotes(playing.map((p) => ({ label: p.track.label, durationMs: p.durationMs })))
   const warningKey = mismatched.join('\n')
   const showWarning = mismatched.length > 0 && warningKey !== dismissedWarning
+
+  /**
+   * What to do with each base stem: a replaced one names its edit by `withOf`
+   * once it has a file (and, with `tagsRequired`, what the edit did); any
+   * other stem is kept unless it is left out.
+   */
+  const baseChoices = (withOf: (edit: PickedEdit) => string, tagsRequired: boolean) =>
+    baseStems.map((stem): BaseStemChoice => {
+      const action = actionOf(stem)
+      const edit = editOf(stem)
+      if (action === 'replace' && edit && (!tagsRequired || tagsOf(stem).length > 0)) {
+        return { recordingId: stem.recordingId, action, with: withOf(edit), tags: tagsOf(stem) }
+      }
+      return { recordingId: stem.recordingId, action: action === 'leaveOut' ? 'leaveOut' : 'keep' }
+    })
 
   // What the version adds, worked out as the server will: from the stems it
   // would store if sent now. Only finished edits and labelled stems count.
   const version = project.currentVersion + 1
   const preview = planStems({
     base: baseStems,
-    choices: baseStems.map((stem): BaseStemChoice => {
-      const action = actionOf(stem)
-      const edit = editOf(stem)
-      if (action === 'replace' && edit && tagsOf(stem).length > 0) {
-        return { recordingId: stem.recordingId, action, with: edit.trackId, tags: tagsOf(stem) }
-      }
-      return { recordingId: stem.recordingId, action: action === 'leaveOut' ? 'leaveOut' : 'keep' }
-    }),
+    choices: baseChoices((edit) => edit.trackId, true),
     newStems: stems.files
       .filter((picked) => picked.labels.length > 0)
       .map((picked) => ({ recordingId: picked.trackId, labels: picked.labels })),
@@ -338,7 +337,7 @@ export default function ContributePage() {
     stems: previewStems,
     version,
     finishedMixTags: hasFinishedMix && finishedTags.length > 0 ? finishedTags : null,
-    attachmentParts: files.map((f) => PART_FOR_KIND[f.kind] as Skill),
+    attachmentParts: files.map((f) => PART_FOR_KIND[f.kind]),
   })
 
   const baseNeeds = baseNode.needs ?? []
@@ -347,16 +346,16 @@ export default function ContributePage() {
   const newNotes = needNotes ?? baseNode.needNotes ?? {}
   const busy = send.phase === 'uploading' || send.phase === 'sending'
 
-  const replaced = baseStems.filter((stem) => actionOf(stem) === 'replace')
-  const missing = stems.files.some((picked) => picked.labels.length === 0)
-    ? STEM_NEEDS_PART
-    : replaced.some((stem) => !editOf(stem))
-      ? EDIT_NEEDS_FILE
-      : replaced.some((stem) => tagsOf(stem).length === 0) || (hasFinishedMix && finishedTags.length === 0)
-        ? EDIT_NEEDS_TAG
-        : !uploadsAFile({ stems: previewStems, version, finishedMix: hasFinishedMix, attachments: files.length })
-          ? NEEDS_A_FILE
-          : null
+  /** What keeps the version from being sent yet, or null when it can go. */
+  function whatsMissing(): string | null {
+    const replaced = baseStems.filter((stem) => actionOf(stem) === 'replace')
+    if (stems.files.some((picked) => picked.labels.length === 0)) return STEM_NEEDS_PART
+    if (replaced.some((stem) => !editOf(stem))) return EDIT_NEEDS_FILE
+    if (replaced.some((stem) => tagsOf(stem).length === 0) || (hasFinishedMix && finishedTags.length === 0)) return EDIT_NEEDS_TAG
+    if (!uploadsAFile({ stems: previewStems, version, finishedMix: hasFinishedMix, attachments: files.length })) return NEEDS_A_FILE
+    return null
+  }
+  const missing = whatsMissing()
 
   function newTrackId(): string {
     picks.current += 1
@@ -402,60 +401,28 @@ export default function ContributePage() {
   }
 
   async function sendOnce() {
-    const lists: {
-      list: UploadList
-      count: number
-      next: 'upload' | 'confirm' | null
-      upload: (onProgress: (progress: AttachmentProgress) => void) => Promise<AttachmentUploadResult>
-    }[] = [
-      { list: 'edit', count: edits.files.length, next: edits.nextStep(edits.files), upload: (p) => edits.upload(edits.files, p) },
-      { list: 'stem', count: stems.files.length, next: stems.nextStep(stems.files), upload: (p) => stems.upload(stems.files, p) },
+    const ids = await uploadLists<UploadList>(
+      [
+        ['edit', edits],
+        ['stem', stems],
+        ['finishedMix', finished],
+        ['file', uploads],
+      ],
       {
-        list: 'finishedMix',
-        count: finished.files.length,
-        next: finished.nextStep(finished.files),
-        upload: (p) => finished.upload(finished.files, p),
+        mounted,
+        onProgress: (progress) => setSend({ phase: 'uploading', ...progress }),
+        onFailure: ({ message, sessionExpired, dailyLimit }) => setSend({ phase: 'error', message, sessionExpired, retry: !dailyLimit }),
       },
-      { list: 'file', count: files.length, next: uploads.nextStep(files), upload: (p) => uploads.upload(files, p) },
-    ]
-    // Ask about the daily limit before an upload that starts from scratch,
-    // not before one that only has a confirm left.
-    const first = lists.find((l) => l.next !== null)
-    if (first?.next === 'upload') {
-      setSend({ phase: 'uploading', list: first.list, index: 0, count: first.count, percent: 0 })
-      const limit = await publishLimitMessage()
-      if (!mounted.current) return
-      if (limit) {
-        setSend({ phase: 'error', message: limit, sessionExpired: false, retry: false })
-        return
-      }
-    }
-
-    const ids: Record<UploadList, string[]> = { edit: [], stem: [], finishedMix: [], file: [] }
-    for (const { list, upload } of lists) {
-      const result = await upload(({ index, count, percent }) => mounted.current && setSend({ phase: 'uploading', list, index, count, percent }))
-      if (!mounted.current) return
-      if ('message' in result) {
-        setSend({ phase: 'error', message: result.message, sessionExpired: result.sessionExpired, retry: !result.dailyLimit })
-        return
-      }
-      ids[list] = result.ids
-    }
+    )
+    if (!ids) return
 
     // Each picked file's recording, to name it in the request.
     const recordingOf = new Map<string, string>()
     edits.files.forEach((e, i) => recordingOf.set(e.trackId, ids.edit[i]))
     stems.files.forEach((s, i) => recordingOf.set(s.trackId, ids.stem[i]))
-    const baseChoices = baseStems.map((stem): BaseStemChoice => {
-      const action = actionOf(stem)
-      const edit = editOf(stem)
-      if (action === 'replace' && edit) {
-        return { recordingId: stem.recordingId, action, with: recordingOf.get(edit.trackId)!, tags: tagsOf(stem) }
-      }
-      return { recordingId: stem.recordingId, action: action === 'leaveOut' ? 'leaveOut' : 'keep' }
-    })
-    const balance: StemLevel[] = playing.map(({ track, level }) => ({
-      recordingId: track.id.startsWith('stem:') ? track.id.slice('stem:'.length) : recordingOf.get(track.id)!,
+    const choices = baseChoices((edit) => recordingOf.get(edit.trackId)!, false)
+    const balance: StemLevel[] = playing.map(({ track, level, recordingId }) => ({
+      recordingId: recordingId ?? recordingOf.get(track.id)!,
       volume: level.volume,
       muted: level.muted,
     }))
@@ -464,15 +431,8 @@ export default function ContributePage() {
     const trimmed = visibleText(note)
     try {
       const created = await createContribution(project.id, {
-        baseStems: baseChoices,
-        ...(stems.files.length > 0
-          ? {
-              newStems: stems.files.map((s, i) => {
-                const name = visibleText(s.name ?? '')
-                return { recordingId: ids.stem[i], labels: s.labels, ...(name ? { name } : {}) }
-              }),
-            }
-          : {}),
+        baseStems: choices,
+        ...(stems.files.length > 0 ? { newStems: stems.files.map((s, i) => newStemRequest(s, ids.stem[i])) } : {}),
         ...(balance.length > 0 ? { balance } : {}),
         ...(ids.finishedMix.length > 0 ? { finishedMix: { recordingId: ids.finishedMix[0], tags: finishedTags } } : {}),
         ...(ids.file.length > 0 ? { attachmentIds: ids.file } : {}),

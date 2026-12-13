@@ -13,7 +13,6 @@
 // unsaved work asks first.
 import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { EDIT_NEEDS_TAG, STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
-import { lengthWarnings } from '@exquisite-chorus/shared/stems'
 import { visibleText } from '@exquisite-chorus/shared/text'
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -28,17 +27,9 @@ import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import StemsPicker from '../components/StemsPicker.tsx'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
-import {
-  isDailyLimit,
-  publishLimitMessage,
-  SESSION_EXPIRED,
-  type AttachmentProgress,
-  type PickedAttachment,
-  type PickedAudio,
-  type PickedStem,
-} from '../recordings/upload.ts'
-import { useAttachmentUploads, type AttachmentUploadResult } from '../recordings/useAttachmentUploads.ts'
-import { customTags, filledNotes, formatDuration, listText, withNote } from './format.ts'
+import { isDailyLimit, SESSION_EXPIRED, type PickedAttachment, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
+import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+import { customTags, filledNotes, listText, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
   EMPTY_PROJECT_DETAILS,
@@ -50,7 +41,7 @@ import {
   type ProjectDetails,
 } from './projectDetails.ts'
 import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
-import { fileLine, stemTitle } from './stems.ts'
+import { fileLine, lengthNotes, newStemRequest, stemTitle, uploadingText } from './stems.ts'
 import './newProjectPage.css'
 
 export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
@@ -109,13 +100,6 @@ function validate(d: Details): DetailErrors {
   return errors
 }
 
-function uploadingText(publish: Extract<Publish, { phase: 'uploading' }>): string {
-  const of = `${publish.index + 1} of ${publish.count}… ${publish.percent}%`
-  if (publish.list === 'stem') return `Uploading stem ${of}`
-  if (publish.list === 'finishedMix') return `Uploading the finished mix… ${publish.percent}%`
-  return `Uploading file ${of}`
-}
-
 /** What version 1 uploads, once confirmed: the stems, the finished mix with its tags, and the MIDI and text files. */
 interface Uploaded {
   stems: readonly PickedStem[]
@@ -135,10 +119,7 @@ function toRequest(d: Details, { stems, ids, finishedTags }: Uploaded): CreatePr
     title: visibleText(d.title),
     needs: d.needs,
     ...(Object.keys(needNotes).length ? { needNotes } : {}),
-    stems: stems.map((stem, i) => {
-      const name = visibleText(stem.name ?? '')
-      return { recordingId: ids.stem[i], labels: stem.labels, ...(name ? { name } : {}) }
-    }),
+    stems: stems.map((stem, i) => newStemRequest(stem, ids.stem[i])),
     ...(ids.finishedMix.length ? { finishedMix: { recordingId: ids.finishedMix[0], tags: finishedTags } } : {}),
     ...(ids.file.length ? { attachmentIds: ids.file } : {}),
     ...(description ? { description } : {}),
@@ -219,12 +200,7 @@ export default function NewProjectPage() {
 
   // Stems whose length differs markedly from the longest: a sign they weren't
   // bounced from the first beat. Never blocks moving on.
-  const longest = Math.max(0, ...stems.files.map((stem) => stem.durationMs ?? 0))
-  const mismatched = lengthWarnings(stems.files.map((stem) => stem.durationMs)).flatMap((warn, i) =>
-    warn
-      ? [`${stems.files[i].file.name} is ${formatDuration(stems.files[i].durationMs)} long, but the longest stem is ${formatDuration(longest)}.`]
-      : [],
-  )
+  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
   const warningKey = mismatched.join('\n')
   const showWarning = mismatched.length > 0 && warningKey !== dismissedWarning
 
@@ -346,44 +322,19 @@ export default function NewProjectPage() {
   }
 
   async function publishOnce() {
-    const lists: {
-      list: UploadList
-      count: number
-      next: 'upload' | 'confirm' | null
-      upload: (onProgress: (progress: AttachmentProgress) => void) => Promise<AttachmentUploadResult>
-    }[] = [
-      { list: 'stem', count: stems.files.length, next: stems.nextStep(stems.files), upload: (p) => stems.upload(stems.files, p) },
+    const ids = await uploadLists<UploadList>(
+      [
+        ['stem', stems],
+        ['finishedMix', finished],
+        ['file', uploads],
+      ],
       {
-        list: 'finishedMix',
-        count: finished.files.length,
-        next: finished.nextStep(finished.files),
-        upload: (p) => finished.upload(finished.files, p),
+        mounted,
+        onProgress: (progress) => setPublish({ phase: 'uploading', ...progress }),
+        onFailure: ({ message, sessionExpired, dailyLimit }) => setPublish({ phase: 'error', message, sessionExpired, dailyLimit }),
       },
-      { list: 'file', count: files.length, next: uploads.nextStep(files), upload: (p) => uploads.upload(files, p) },
-    ]
-    // Ask about the daily limit before an upload that starts from scratch,
-    // not before one that only has a confirm left.
-    const first = lists.find((l) => l.next !== null)
-    if (first?.next === 'upload') {
-      setPublish({ phase: 'uploading', list: first.list, index: 0, count: first.count, percent: 0 })
-      const limit = await publishLimitMessage()
-      if (!mounted.current) return
-      if (limit) {
-        setPublish({ phase: 'error', message: limit, sessionExpired: false, dailyLimit: true })
-        return
-      }
-    }
-
-    const ids: Record<UploadList, string[]> = { stem: [], finishedMix: [], file: [] }
-    for (const { list, upload } of lists) {
-      const result = await upload(({ index, count, percent }) => mounted.current && setPublish({ phase: 'uploading', list, index, count, percent }))
-      if (!mounted.current) return
-      if ('message' in result) {
-        setPublish({ phase: 'error', message: result.message, sessionExpired: result.sessionExpired, dailyLimit: result.dailyLimit })
-        return
-      }
-      ids[list] = result.ids
-    }
+    )
+    if (!ids) return
 
     setPublish({ phase: 'creating' })
     try {
