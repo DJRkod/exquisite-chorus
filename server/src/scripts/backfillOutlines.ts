@@ -87,13 +87,13 @@ export function ffmpegDecoder(spawn: Spawn = nodeSpawn as unknown as Spawn): Dec
         const whole = bytes.length - (bytes.length % FRAME_BYTES)
         const stereo = new Float32Array(whole / 4)
         new Uint8Array(stereo.buffer).set(bytes.subarray(0, whole))
-        const mono = new Float32Array(stereo.length / 2)
-        for (let i = 0; i < mono.length; i++) {
-          // The same steps as outlineFromChannels, so the rounding matches too.
-          mono[i] = stereo[2 * i] / 2
-          mono[i] += stereo[2 * i + 1] / 2
+        const left = new Float32Array(stereo.length / 2)
+        const right = new Float32Array(stereo.length / 2)
+        for (let i = 0; i < left.length; i++) {
+          left[i] = stereo[2 * i]
+          right[i] = stereo[2 * i + 1]
         }
-        accumulator.push(mono)
+        accumulator.pushChannels([left, right])
         carry = Buffer.from(bytes.subarray(whole))
       })
       return accumulator.finish()

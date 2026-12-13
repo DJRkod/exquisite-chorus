@@ -412,8 +412,9 @@ async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSou
     personIds.length ? User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean() : [],
   ])
   const files = new Map(recs.map((rec) => [String(rec._id), { contentType: rec.contentType ?? null, durationMs: rec.durationMs ?? null, outline: rec.outline ?? null }]))
+  const noFile = { contentType: null, durationMs: null, outline: null }
   const names = new Map(people.map((user) => [String(user._id), user.displayName]))
-  const file = (id: Types.ObjectId) => files.get(String(id)) ?? { contentType: null, durationMs: null, outline: null }
+  const file = (id: Types.ObjectId) => files.get(String(id)) ?? noFile
   return (version) => {
     if (!version.stems) return {}
     return {

@@ -8,6 +8,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -87,10 +88,11 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
 
   const duration = durationMs && durationMs > 0 ? durationMs : null
   const position = duration ? clamp(positionMs, 0, duration) : 0
-  const levels = decodeOutline(outline)
+  // The playhead moves many times a second during playback; the outline and bars change only with the recording or width.
+  const levels = useMemo(() => decodeOutline(outline), [outline])
   const quietUntil = showQuietLabel && levels ? quietUntilMs(levels, duration) : null
   const x = playheadX(position, duration, width)
-  const bars = levels ? barHeights(levels, width, MAX_BAR_H) : []
+  const bars = useMemo(() => (levels ? barHeights(levels, width, MAX_BAR_H) : []), [levels, width])
   const pitch = width / Math.max(1, bars.length)
   const mid = LANE_H / 2
 
@@ -110,7 +112,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
       Home: 0,
       End: duration ?? 0,
     }
-    if (!(event.key in target)) return
+    if (!Object.hasOwn(target, event.key)) return
     event.preventDefault()
     if (duration) onSeek(clamp(target[event.key], 0, duration))
   }

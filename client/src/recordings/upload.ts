@@ -140,9 +140,8 @@ export interface MeasureDeps {
   revokeObjectURL?: (url: string) => void
   /** Decodes the bytes and returns seconds. */
   decode?: (data: ArrayBuffer) => Promise<number>
-  /** Decodes the bytes into audio, for the outline. */
   decodeAudio?: (data: ArrayBuffer) => Promise<DecodedAudio>
-  /** Metadata timeout. */
+  /** How long to wait for the file's metadata. */
   timeoutMs?: number
   decodeTimeoutMs?: number
 }
@@ -207,6 +206,11 @@ async function decodeOffline(data: ArrayBuffer): Promise<DecodedAudio> {
   return new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE).decodeAudioData(data)
 }
 
+/** The length metadata reported, in whole ms, when it reported a usable one. */
+function metadataDurationMs(seconds: number): number | undefined {
+  return Number.isFinite(seconds) && seconds > 0 ? toDurationMs(seconds * 1000) : undefined
+}
+
 /**
  * The tail of the single-slot decode queue. Pickers measure several files at
  * once, and decoding large lossless stems side by side can run a phone out of
@@ -238,8 +242,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * metadata length.
  */
 async function measureAudio(blob: Blob, deps: MeasureDeps): Promise<{ durationMs?: number; outline?: string }> {
-  const seconds = await metadataSeconds(blob, metadataDeps(deps))
-  const metadataMs = Number.isFinite(seconds) && seconds > 0 ? toDurationMs(seconds * 1000) : undefined
+  const metadataMs = metadataDurationMs(await metadataSeconds(blob, metadataDeps(deps)))
   const decode = deps.decodeAudio ?? decodeOffline
   const decoded = await inDecodeSlot(() =>
     withTimeout(
@@ -261,8 +264,8 @@ async function measureAudio(blob: Blob, deps: MeasureDeps): Promise<{ durationMs
  * and undefined when neither works. The server treats duration as optional.
  */
 export async function measureDuration(blob: Blob, deps: MeasureDeps = {}): Promise<number | undefined> {
-  const seconds = await metadataSeconds(blob, metadataDeps(deps))
-  if (Number.isFinite(seconds) && seconds > 0) return toDurationMs(seconds * 1000)
+  const metadataMs = metadataDurationMs(await metadataSeconds(blob, metadataDeps(deps)))
+  if (metadataMs !== undefined) return metadataMs
   try {
     const decoded = await (deps.decode ?? decodeSeconds)(await blob.arrayBuffer())
     return toDurationMs(decoded * 1000)

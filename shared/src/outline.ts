@@ -17,8 +17,8 @@ export const OUTLINE_POINTS = 256
 /** The quietest level drawn as sound, in dBFS; anything at or below it is 0. */
 export const OUTLINE_FLOOR_DB = -60
 
-/** An encoded outline's length in base64 characters. */
-export const OUTLINE_LENGTH = 344
+/** An encoded outline's length in base64 characters: 344. */
+export const OUTLINE_LENGTH = 4 * Math.ceil(OUTLINE_POINTS / 3)
 
 /**
  * Frames per block. Peaks are kept per block as samples stream in, so a long
@@ -27,9 +27,17 @@ export const OUTLINE_LENGTH = 344
  */
 const BLOCK_FRAMES = 64
 
+/** Frames mixed to mono at a time, so a long recording is never copied whole. */
+const MIX_FRAMES = 65_536
+
 export interface OutlineAccumulator {
   /** Adds the next mono samples, in order. Chunk sizes do not matter. */
   push(samples: Float32Array): void
+  /**
+   * Adds the next frames of every channel, averaged to mono. The browser and
+   * the backfill both mix through here, so their outlines match exactly.
+   */
+  pushChannels(channels: readonly Float32Array[]): void
   /** The 256 levels of everything pushed so far. */
   finish(): Uint8Array
 }
@@ -39,16 +47,29 @@ export function createOutlineAccumulator(): OutlineAccumulator {
   const blocks: number[] = []
   let frames = 0
   let peak = 0
+  const push = (samples: Float32Array) => {
+    for (let i = 0; i < samples.length; i++) {
+      const level = Math.abs(samples[i])
+      if (level > peak) peak = level
+      frames++
+      if (frames % BLOCK_FRAMES === 0) {
+        blocks.push(peak)
+        peak = 0
+      }
+    }
+  }
   return {
-    push(samples) {
-      for (let i = 0; i < samples.length; i++) {
-        const level = Math.abs(samples[i])
-        if (level > peak) peak = level
-        frames++
-        if (frames % BLOCK_FRAMES === 0) {
-          blocks.push(peak)
-          peak = 0
+    push,
+    pushChannels(channels) {
+      const length = channels[0]?.length ?? 0
+      const mono = new Float32Array(Math.min(length, MIX_FRAMES))
+      for (let start = 0; start < length; start += MIX_FRAMES) {
+        const chunk = mono.subarray(0, Math.min(MIX_FRAMES, length - start))
+        chunk.fill(0)
+        for (const channel of channels) {
+          for (let i = 0; i < chunk.length; i++) chunk[i] += channel[start + i] / channels.length
         }
+        push(chunk)
       }
     },
     finish() {
@@ -80,12 +101,7 @@ function toLevel(peak: number): number {
 /** The outline of decoded audio, its channels averaged to mono. */
 export function outlineFromChannels(channels: readonly Float32Array[]): Uint8Array {
   const accumulator = createOutlineAccumulator()
-  const length = channels[0]?.length ?? 0
-  const mono = new Float32Array(length)
-  for (const channel of channels) {
-    for (let i = 0; i < length; i++) mono[i] += channel[i] / channels.length
-  }
-  accumulator.push(mono)
+  accumulator.pushChannels(channels)
   return accumulator.finish()
 }
 
