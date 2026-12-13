@@ -19,6 +19,7 @@ import {
 } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import CreditsFooter from '../components/CreditsFooter.tsx'
+import PlayerProvider from '../player/PlayerProvider.tsx'
 import { DEMO_OWNER_ID, DEMO_PROJECT } from './demoProject.ts'
 import ProjectPage from './ProjectPage.tsx'
 import type { ProjectSource } from './types.ts'
@@ -66,8 +67,9 @@ export function DemoProjectRoute() {
     }),
     [],
   )
+  // The demo plays nothing, but its page still asks for a player.
   return (
-    <>
+    <PlayerProvider>
       <header className="app-header">
         <div className="app-header-inner">
           <span className="app-name">
@@ -81,6 +83,6 @@ export function DemoProjectRoute() {
       </header>
       <ProjectPage source={source} />
       <CreditsFooter />
-    </>
+    </PlayerProvider>
   )
 }

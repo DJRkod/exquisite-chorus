@@ -1,0 +1,147 @@
+/* The player bar: fixed to the bottom of the window, one row on wide screens
+   (play, title, seek line, time, close) and two on phones (the seek line
+   takes its own row). While it shows, <html> gets .has-player and leaves room
+   for it, so the end of every page scrolls clear of the bar. */
+html.has-player {
+  --player-room: 4.25rem;
+  padding-bottom: calc(var(--player-room) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(var(--player-room) + env(safe-area-inset-bottom, 0px));
+}
+
+.player-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* Over the sticky header's layer, under the skip link. */
+  z-index: 6;
+  display: grid;
+  grid-template-columns: auto fit-content(20rem) minmax(6rem, 1fr) auto auto;
+  grid-template-areas: 'play title seek time close';
+  align-items: center;
+  gap: 12px;
+  padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px))
+    max(14px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -4px 16px var(--shadow);
+}
+
+.pb-play,
+.pb-retry {
+  grid-area: play;
+}
+
+.pb-play {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.pb-play:hover {
+  filter: brightness(1.06);
+}
+
+.pb-play[disabled] {
+  opacity: 0.45;
+  cursor: progress;
+  filter: none;
+}
+
+.pb-retry {
+  padding: 8px 14px;
+}
+
+.pb-title {
+  grid-area: title;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.pb-title a {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pb-detail,
+.pb-error {
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pb-detail {
+  color: var(--muted);
+}
+
+.pb-error {
+  color: var(--error);
+  white-space: normal;
+}
+
+.pb-seek {
+  grid-area: seek;
+  display: flex;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+
+.seek-line {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.pb-time {
+  grid-area: time;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.pb-close {
+  grid-area: close;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.pb-close:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  html.has-player {
+    --player-room: 6.5rem;
+  }
+
+  .player-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'play title time close'
+      'seek seek seek seek';
+    gap: 6px 10px;
+  }
+}

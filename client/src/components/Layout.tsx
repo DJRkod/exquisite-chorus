@@ -2,29 +2,39 @@ import { useState, type MouseEvent } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import PlayerBar from '../player/PlayerBar.tsx'
+import PlayerProvider from '../player/PlayerProvider.tsx'
+import { usePlayer } from '../player/usePlayer.ts'
 import CreditsFooter from './CreditsFooter.tsx'
+import { focusMain, MAIN_ID } from './focusMain.ts'
 
-const MAIN_ID = 'main-content'
-
-/**
- * Moves focus past the header to the page's <main>. Each page renders its own
- * <main>, so the link gives it the id and tabIndex it needs when used.
- */
+/** Moves focus past the header to the page's <main>. */
 function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault()
-  const main = document.querySelector('main')
-  if (!main) return
-  main.id = MAIN_ID
-  main.tabIndex = -1
-  main.focus()
+  focusMain()
 }
 
-/** The signed-in shell: header with the main navigation, the user's name (to edit skills), and Sign out. */
+/**
+ * The signed-in shell: header with the main navigation, the user's name (to
+ * edit skills), and Sign out, and the player bar under every page. Playback
+ * carries on across these pages and stops on signing out.
+ */
 export default function Layout() {
+  return (
+    <PlayerProvider>
+      <Shell />
+    </PlayerProvider>
+  )
+}
+
+function Shell() {
   const { user, signOut } = useAuth()
+  const { engine } = usePlayer()
   const [error, setError] = useState<string | null>(null)
 
   async function handleSignOut() {
+    // Before the request, so the bar goes at once.
+    engine.close()
     setError(null)
     try {
       await signOut()
@@ -70,6 +80,7 @@ export default function Layout() {
       </header>
       <Outlet />
       <CreditsFooter />
+      <PlayerBar />
     </>
   )
 }
