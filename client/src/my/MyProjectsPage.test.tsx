@@ -83,7 +83,7 @@ const rowFor = (id: string) => {
   return recordingRows().find((row) => within(row).queryAllByRole('button', { name: date }).length > 0)!
 }
 const deleteButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^Delete/ })
-const playButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^(Play|Loading|Stop)/ })
+const playButton = (row: HTMLElement) => within(row).getByRole('button', { name: /^(Play|Loading|Pause)/ })
 const confirmWith = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
@@ -209,7 +209,7 @@ describe('My projects recordings', () => {
     expect(within(used).queryByRole('button', { name: /^Delete/ })).toBeNull()
   })
 
-  it('ignores the silent unlock clip ending while the URL is pending, then shows Stop', async () => {
+  it('ignores the silent unlock clip ending while the URL is pending, then shows Pause', async () => {
     const url = held(playbackUrl('m1'))
     page({ 'GET /api/recordings/m1/playback-url': url.route })
     const user = userEvent.setup()
@@ -224,7 +224,7 @@ describe('My projects recordings', () => {
     expect(within(rowFor('m1')).getByRole('button', { name: /^Loading/ })).toBeDisabled()
 
     url.release()
-    expect(await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })).toBeInTheDocument()
     expect(media.play).toHaveBeenCalled()
     expect(audio.src).toBe('https://s3/m1')
   })
@@ -341,19 +341,66 @@ describe('My projects recordings', () => {
     expect(await screen.findByText(/^Deleted your recording/)).toBeInTheDocument()
   })
 
+  it('plays in the player bar, and the row’s button follows the bar', async () => {
+    // Like an old WebM recording, the media reports no length of its own.
+    media.restore()
+    media = installMedia({ durationSeconds: Number.POSITIVE_INFINITY })
+    page({}, [{ ...NEW, name: 'porch-riff.wav' }, MID])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    await user.click(playButton(rowFor('m1')))
+    await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(within(bar).getByRole('link', { name: 'porch-riff.wav' })).toHaveAttribute('href', '/my')
+    expect(within(bar).getByText(/^Your recording · Nov 14, 2026/)).toBeInTheDocument()
+    // The recording's stored length, since this media reports none of its own.
+    expect(within(bar).getByText('0:00 / 1:05')).toBeInTheDocument()
+
+    await user.click(within(bar).getByRole('button', { name: /^Pause your recording/ }))
+    expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
+    await user.click(playButton(rowFor('m1')))
+    expect(within(bar).getByRole('button', { name: /^Pause your recording/ })).toBeInTheDocument()
+  })
+
+  it('shows a recording that cannot play in the bar, with Retry', async () => {
+    page({ 'GET /api/recordings/m1/playback-url': envelope(500, 'Server error') })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    await user.click(playButton(rowFor('m1')))
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(await within(bar).findByRole('alert')).toHaveTextContent('Server error')
+    expect(within(bar).getByRole('button', { name: /^Retry your recording/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('keeps playing when another recording is deleted', async () => {
+    confirmWith(true)
+    page({ 'DELETE /api/recordings/m3': { status: 204 } })
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    await user.click(playButton(rowFor('m1')))
+    await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })
+
+    await user.click(deleteButton(rowFor('m3')))
+    await screen.findByText(/^Deleted your recording/)
+
+    expect(within(screen.getByRole('region', { name: 'Player' })).getByRole('button', { name: /^Pause your recording/ })).toBeInTheDocument()
+  })
+
   it('stops playback of the recording being deleted', async () => {
     confirmWith(true)
     page({ 'DELETE /api/recordings/m1': { status: 204 } })
     const user = userEvent.setup()
     await screen.findByRole('list', { name: 'Your recordings' })
     await user.click(playButton(rowFor('m1')))
-    await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })
+    await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })
     media.pause.mockClear()
 
     await user.click(deleteButton(rowFor('m1')))
     await screen.findByText(/^Deleted your recording/)
 
     expect(media.pause).toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument()
   })
 
   it('stops playback started on the row while its delete was in flight', async () => {
@@ -365,7 +412,7 @@ describe('My projects recordings', () => {
 
     await user.click(deleteButton(rowFor('m1')))
     await user.click(playButton(rowFor('m1')))
-    await within(rowFor('m1')).findByRole('button', { name: /^Stop/ })
+    await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })
     media.pause.mockClear()
     pending.release()
 
@@ -387,7 +434,7 @@ describe('My projects recordings', () => {
 
     await user.click(playButton(rowFor('m1')))
     await user.click(playButton(rowFor('m3')))
-    expect(await within(rowFor('m3')).findByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(await within(rowFor('m3')).findByRole('button', { name: /^Pause/ })).toBeInTheDocument()
 
     first.release()
     await settle()
@@ -395,7 +442,7 @@ describe('My projects recordings', () => {
     expect(audio.src).toBe('https://s3/m3')
     expect(played).not.toContain('https://s3/m1')
     expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
-    expect(within(rowFor('m3')).getByRole('button', { name: /^Stop/ })).toBeInTheDocument()
+    expect(within(rowFor('m3')).getByRole('button', { name: /^Pause/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
