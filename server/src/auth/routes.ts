@@ -13,7 +13,7 @@ import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import bcrypt from 'bcryptjs'
 import { Router, type Request, type Response } from 'express'
-import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit'
+import { ipKeyGenerator, MemoryStore, rateLimit, type Options } from 'express-rate-limit'
 import type { Config } from '../config.js'
 import { field, HttpError, isRecord, respond } from '../http.js'
 import { confirmationEmail } from '../mail/confirmationEmail.js'
@@ -39,6 +39,8 @@ const CONFIRM_IP_LIMIT = 30
 /** Resends allowed per IP and address (or link), and per IP across addresses. */
 const RESEND_LIMIT = 5
 const RESEND_IP_LIMIT = 20
+/** Confirmation emails one IP can cause per window, by sign-up and resend together. */
+const MAIL_IP_LIMIT = 20
 
 const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000
 /** At most one confirmation email per account per minute, however it was asked for. */
@@ -189,8 +191,22 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
   // Bounds how much mail one IP can trigger across many addresses.
   const resendIpLimiter = rateLimit(limiterOptions(RESEND_IP_LIMIT))
 
-  /** Emails a confirmation link. A failure is logged (never the token) and not thrown: the page offers a resend. */
-  async function sendConfirmation(to: string, token: string): Promise<void> {
+  // Counts emails actually sent, not requests, so sign-up keeps its own
+  // higher limit while the mail one network can cause (and the provider's
+  // sending quota it spends) stays bounded.
+  const mailSends = new MemoryStore()
+  mailSends.init({ windowMs: RATE_WINDOW_MS } as Options)
+
+  /**
+   * Emails a confirmation link, unless this IP has used up its email budget.
+   * Neither case is reported to the caller, whose answer must not change: a
+   * failure is logged (never the token), and the page offers a resend.
+   */
+  async function sendConfirmation(req: Request, to: string, token: string): Promise<void> {
+    if ((await mailSends.increment(ip(req))).totalHits > MAIL_IP_LIMIT) {
+      console.warn('Confirmation email not sent: this network reached its email limit')
+      return
+    }
     try {
       await mailer.send(confirmationEmail(to, `${config.mail.appUrl}/confirm-email?token=${token}`))
     } catch (err) {
@@ -238,7 +254,7 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
       }
       throw err
     }
-    if (!coolingDown) await sendConfirmation(input.email, token)
+    if (!coolingDown) await sendConfirmation(req, input.email, token)
     respond<SignUpResponse>(res, 201, CHECK_YOUR_EMAIL, { email: input.email })
   })
 
@@ -285,7 +301,7 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
       { $set: { emailConfirmation: confirmation } },
       { projection: { email: 1 } },
     )
-    if (user) await sendConfirmation(user.email, fresh)
+    if (user) await sendConfirmation(req, user.email, fresh)
     respond(res, 200, CONFIRMATION_RESENT)
   })
 

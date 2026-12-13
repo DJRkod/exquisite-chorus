@@ -94,6 +94,18 @@ describe('Friends API', () => {
     await agent.post(`/api/friends/${pending.id}`).expect(404)
   })
 
+  it('finds and saves accounts stored before email confirmation existed', async () => {
+    const { agent } = await signup('Alice', 'a@example.com')
+    const now = new Date()
+    // A raw insert, as documents created before the field existed are stored.
+    const { insertedId } = await User.collection.insertOne({
+      email: 'legacy@example.com', displayName: 'Alicia Legacy', passwordHash: 'not-a-real-hash', skills: [], friendIds: [], createdAt: now, updatedAt: now,
+    })
+    const result = await agent.get('/api/users?search=legacy').expect(200)
+    expect(result.body.data.map((m: { displayName: string }) => m.displayName)).toEqual(['Alicia Legacy'])
+    await agent.post(`/api/friends/${String(insertedId)}`).expect(200)
+  })
+
   it('omits stale references to deleted musicians', async () => {
     const alice = await signup('Alice', 'a@example.com')
     const bob = await signup('Bob', 'b@example.com')

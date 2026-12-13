@@ -238,6 +238,30 @@ describe('POST /api/auth/signup', () => {
     expect(await bcrypt.compare('wrong password', user!.passwordHash)).toBe(false)
   })
 
+  it('sends at most 20 confirmation emails per 15 minutes from one IP, still answering 201', async () => {
+    const app = makeApp()
+    for (let i = 0; i < 21; i++) {
+      await request(app).post('/api/auth/signup').send({ ...alice, email: `user${i}@example.com` }).expect(201)
+    }
+    expect(sent).toHaveLength(20)
+    expect(await User.countDocuments({ emailConfirmed: false })).toBe(21)
+  })
+
+  it('counts resends and sign-ups against the same per-IP email budget', async () => {
+    const app = makeApp()
+    for (let i = 0; i < 19; i++) {
+      await request(app).post('/api/auth/signup').send({ ...alice, email: `user${i}@example.com` }).expect(201)
+    }
+    await ageLink('user0@example.com', 2 * MINUTE)
+    await ageLink('user1@example.com', 2 * MINUTE)
+    await request(app).post('/api/auth/resend-confirmation').send({ email: 'user0@example.com' }).expect(200)
+    expect(sent).toHaveLength(20)
+    const res = await request(app).post('/api/auth/resend-confirmation').send({ email: 'user1@example.com' })
+    expect(res.status).toBe(200)
+    expect(res.body.message).toBe(CONFIRMATION_RESENT)
+    expect(sent).toHaveLength(20)
+  })
+
   it('rate-limits sign-ups from one IP: the 31st returns 429', async () => {
     const app = makeApp()
     for (let i = 0; i < 30; i++) {
@@ -355,6 +379,16 @@ describe('POST /api/auth/confirm-email', () => {
     const limited = await request(app).post('/api/auth/confirm-email').send({ token, password: alice.password })
     expect(limited.status).toBe(429)
     expect(limited.body.data).toBeNull()
+  })
+
+  it('rate-limits wrong attempts across links from one IP: the 31st answers 429, even for a new link', async () => {
+    const app = makeApp()
+    const token = (i: number) => String(i).padStart(43, 'A')
+    for (let i = 0; i < 30; i++) {
+      await request(app).post('/api/auth/confirm-email').send({ token: token(i), password: alice.password }).expect(400)
+    }
+    const limited = await request(app).post('/api/auth/confirm-email').send({ token: token(30), password: alice.password })
+    expect(limited.status).toBe(429)
   })
 })
 

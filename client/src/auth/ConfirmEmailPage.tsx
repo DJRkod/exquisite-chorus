@@ -116,7 +116,7 @@ export default function ConfirmEmailPage() {
         </button>
       </form>
       {problem?.offerResend && (
-        <div className="panel">
+        <div>
           <p>Need a new link?</p>
           <ResendConfirmation />
         </div>

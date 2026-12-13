@@ -67,7 +67,7 @@ export default function SignInPage() {
         </button>
       </form>
       {unconfirmed && (
-        <div className="panel">
+        <div>
           <ResendConfirmation key={unconfirmed} email={unconfirmed} />
         </div>
       )}
