@@ -1,3 +1,4 @@
+import type { StemDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
 import type { VersionNode } from './types.ts'
 import { allNeeds, buildTree, defaultVersion, descendantCounts, lineage, versionElements } from './versionTree.ts'
@@ -137,6 +138,59 @@ describe('what is in a version’s mix', () => {
     expect(versionElements(longer, 3)).toEqual([
       { skill: 'Bass', own: false },
       { skill: 'Drums', own: true },
+    ])
+  })
+})
+
+describe('versionElements on a stems version', () => {
+  const stem = (recordingId: string, labels: StemDto['labels'], addedIn: number, extra: Partial<StemDto> = {}): StemDto => ({
+    recordingId,
+    labels,
+    name: null,
+    playerId: 'u1',
+    addedIn,
+    edits: [],
+    replaces: null,
+    volume: 1,
+    muted: false,
+    ...extra,
+  })
+  const guitar = stem('sg', ['Guitar'], 1)
+  const vocals = stem('sv', ['Vocals'], 1)
+  const bass = stem('sb', ['Bass'], 2)
+  const mixedBass = stem('sbm', ['Bass'], 3, { replaces: 'sb', edits: [{ editorId: 'u3', tags: ['Mixing'] }] })
+  const tree = buildTree([
+    v(1, { stems: [guitar, vocals], skillsAdded: ['Guitar', 'Vocals'] }),
+    v(2, { stems: [guitar, vocals, bass], skillsAdded: ['Bass'] }),
+    v(3, {
+      parentVersion: 2,
+      stems: [guitar, mixedBass],
+      finishedMix: { recordingId: 'fm', tags: ['Mastering'] },
+      skillsAdded: ['Mixing', 'Mastering'],
+    }),
+  ])
+
+  it('lists the original’s own parts from its stems', () => {
+    expect(versionElements(tree, 1)).toEqual([
+      { skill: 'Guitar', own: true },
+      { skill: 'Vocals', own: true },
+    ])
+  })
+
+  it('lists what the stems it plays carry, with the edits’ and finished mix’s work, and leaves out a stem it dropped', () => {
+    expect(versionElements(tree, 3)).toEqual([
+      { skill: 'Guitar', own: false },
+      { skill: 'Bass', own: false },
+      { skill: 'Mixing', own: true },
+      { skill: 'Mastering', own: true },
+    ])
+  })
+
+  it('still lists a MIDI or Lyrics part a version adds without audio', () => {
+    const lyrics = buildTree([v(1, { stems: [guitar], skillsAdded: ['Guitar'] }), v(2, { stems: [guitar], skillsAdded: ['Lyrics'] })])
+    expect(versionElements(lyrics, 2)).toEqual([
+      { skill: 'Guitar', own: false },
+      { skill: 'Lyrics', own: true },
     ])
   })
 })

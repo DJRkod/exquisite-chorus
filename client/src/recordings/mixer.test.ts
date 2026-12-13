@@ -209,6 +209,15 @@ describe('mixer', () => {
       expect(mixPeak([fakeBuffer([[-0.8]]), fakeBuffer([[-0.7]])])).toBeCloseTo(1.5)
     })
 
+    it('scales each track by its level and leaves muted tracks out', () => {
+      const a = fakeBuffer([[0.8]])
+      const b = fakeBuffer([[0.8]])
+      // At full volume the two sum to 1.6 and clip; at half volume each they sum to 0.8.
+      expect(mixPeak([a, b], [0.5, 0.5])).toBeCloseTo(0.8)
+      expect(headroomGain(mixPeak([a, b], [0.5, 0.5]))).toBe(1)
+      expect(mixPeak([a, b], [1, 0])).toBeCloseTo(0.8)
+    })
+
     it('is 0 for no tracks', () => {
       expect(mixPeak([])).toBe(0)
     })
@@ -228,6 +237,18 @@ describe('mixer', () => {
       mix.mute(0)
       mix.unmute(0)
       expect(ctx.gains[0].gain.value).toBe(0.5)
+    })
+
+    it('changes the master gain live, keeping each volume and mute', () => {
+      const ctx = new FakeAudioContext()
+      const mix = startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], undefined, { masterGain: 0.5 })
+      mix.setVolume(1, 0.4)
+      mix.mute(0)
+      mix.setMasterGain(0.8)
+      expect(ctx.gains[0].gain.value).toBe(0)
+      expect(ctx.gains[1].gain.value).toBeCloseTo(0.32)
+      mix.unmute(0)
+      expect(ctx.gains[0].gain.value).toBe(0.8)
     })
   })
 })

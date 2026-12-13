@@ -2,6 +2,7 @@
 // groups. Used for "What do you play?" at sign-up
 // and "What does it need?" when starting a project. When the caller collects
 // descriptions, each ticked Other entry gets a description box below its group.
+// A caller can offer only some of the skills, such as what a stem may play.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
@@ -23,12 +24,17 @@ interface Props {
   onNotesChange?: (notes: SkillNotes) => void
   /** Locks every choice and description, e.g. while a save is in flight. */
   disabled?: boolean
+  /** The only skills to offer; groups with none of them are left out. Omit to offer every skill. */
+  skills?: readonly Skill[]
 }
 
 const isOther = (skill: Skill) => OTHER_SKILLS.includes(skill)
 
-export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange, disabled }: Props) {
+export default function SkillPicker({ id, legend, hint, value, onChange, error, notes, onNotesChange, disabled, skills }: Props) {
   const chosen = new Set<Skill>(value)
+  const offered = (category: keyof typeof SKILL_CATEGORIES) =>
+    (SKILL_CATEGORIES[category] as readonly Skill[]).filter((skill) => !skills || skills.includes(skill))
+  const categories = (Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).filter((c) => offered(c).length > 0)
 
   function toggle(skill: Skill) {
     const next = new Set(chosen)
@@ -57,7 +63,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
           {hint}
         </p>
       )}
-      {(Object.keys(SKILL_CATEGORIES) as (keyof typeof SKILL_CATEGORIES)[]).map((category, index) => (
+      {categories.map((category, index) => (
         // Group names like "Guitar & bass" contain spaces, which aria-labelledby
         // would read as several ids, so the heading id uses the group's position.
         <div key={category} className="skill-group" role="group" aria-labelledby={`${id}-group-${index}`}>
@@ -65,7 +71,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
             {category}
           </p>
           <div className="skill-choices tiles">
-            {SKILL_CATEGORIES[category].map((skill) => (
+            {offered(category).map((skill) => (
               <label key={skill} className="skill-choice skill-tile">
                 <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
                 <SkillIcon skill={skill} />
@@ -74,7 +80,7 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
             ))}
           </div>
           {onNotesChange &&
-            (SKILL_CATEGORIES[category] as readonly Skill[])
+            offered(category)
               .filter((skill) => isOther(skill) && chosen.has(skill))
               .map((skill) => (
                 <NoteInput

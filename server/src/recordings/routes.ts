@@ -104,16 +104,23 @@ function isAcceptableObject(info: ObjectInfo, kind: RecordingKind): boolean {
   return isValidSize(info.size, kind) && isAcceptableType(info.contentType, kind)
 }
 
-/** The owner always; anyone else once a published version links it as its mix or an attachment. */
+/**
+ * The owner always; anyone else once a published version links it as its mix,
+ * a stem, its finished mix or an attachment. A stem kept by later versions is
+ * judged by the earliest version that plays it.
+ */
 async function canPlay(rec: Pick<RecordingFields, 'owner' | 'project'> & { _id: Types.ObjectId }, viewer: Types.ObjectId): Promise<boolean> {
   if (rec.owner.equals(viewer)) return true
   if (!rec.project) return false
   const [project, version] = await Promise.all([
     Project.findById(rec.project, { currentVersion: 1 }).lean(),
     Contribution.findOne(
-      { project: rec.project, $or: [{ recording: rec._id }, { attachments: rec._id }] },
+      {
+        project: rec.project,
+        $or: [{ recording: rec._id }, { attachments: rec._id }, { 'stems.recording': rec._id }, { 'finishedMix.recording': rec._id }],
+      },
       { version: 1 },
-    ).lean(),
+    ).sort({ version: 1 }).lean(),
   ])
   return project !== null && version !== null && version.version <= project.currentVersion
 }

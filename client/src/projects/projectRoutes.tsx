@@ -10,6 +10,9 @@ import {
   getProject,
   listRecordings,
   listVersions,
+  removeFinishedMix,
+  saveBalance,
+  setFinishedMix,
   setVersionNeeds,
   unapproveVersion,
   updateProject,
@@ -33,6 +36,9 @@ export function ApiProjectRoute() {
       },
       setApproved: (version, approved) => (approved ? approveVersion(id, version) : unapproveVersion(id, version)),
       setVersionNeeds: (version, needs, needNotes) => setVersionNeeds(id, version, { needs, needNotes }),
+      saveBalance: (version, balance) => saveBalance(id, version, balance),
+      setFinishedMix: (version, input) => setFinishedMix(id, version, input),
+      removeFinishedMix: (version) => removeFinishedMix(id, version),
       deleteVersion: (version) => deleteVersion(id, version),
       deleteProject: () => deleteProject(id),
       recordingUrl: async (recordingId) => (await getPlaybackUrl(recordingId)).url,
@@ -51,6 +57,7 @@ export function DemoProjectRoute() {
     () => ({
       viewerId: DEMO_OWNER_ID,
       demoLabel: 'Demo project with made-up data. You are viewing as the owner; nothing is saved.',
+      noAudio: true,
       load: async () => structuredClone(DEMO_PROJECT),
       setApproved: async () => {},
       recordingUrl: async () => {

@@ -225,7 +225,11 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
     const ownedProjects = await Project.find({ $or: seedProjectKeys }).select({ _id: 1 }).lean()
     const ownedProjectIds = ownedProjects.map((p) => p._id)
     const doomed = { project: { $in: ownedProjectIds } }
-    const usedRecordings = await Contribution.distinct('recording', doomed)
+    const usedRecordings = [
+      ...(await Contribution.distinct('recording', doomed)),
+      ...(await Contribution.distinct('stems.recording', doomed)),
+      ...(await Contribution.distinct('finishedMix.recording', doomed)),
+    ]
     await Contribution.deleteMany(doomed)
     await Project.deleteMany({ _id: { $in: ownedProjectIds } })
     // Release the audio those versions used, or it would stay marked as used
@@ -272,6 +276,8 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
       genres: project.genres,
       moods: project.moods,
       needs: project.needs,
+      // Stems projects, so the app can send new versions to them.
+      stems: true,
       currentVersion: latestVersionByTitle.get(project.title) ?? 1,
       createdAt: new Date(now - project.createdHoursAgo * HOUR),
     })),
@@ -298,6 +304,8 @@ export async function seedDatabase(now = Date.now()): Promise<SeedSummary> {
       contributor: idByEmail.get(contribution.contributor),
       version: contribution.version,
       note: contribution.note,
+      // The demo versions carry no audio, so each plays no stems.
+      stems: [],
       createdAt: new Date(now - contribution.hoursAgo * HOUR),
     })),
   )

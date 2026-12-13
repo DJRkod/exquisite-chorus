@@ -27,13 +27,19 @@ export type {
   ContributionLevels,
   CreateContributionRequest,
   CreateProjectRequest,
+  FinishedMixDto,
+  FinishedMixRequest,
   MyContributionDto,
   ProjectDto,
   ProjectStatus,
+  StemDto,
+  StemEditDto,
   TagOptionsDto,
+  UpdateBalanceRequest,
   UpdateProjectRequest,
   UpdateVersionNeedsRequest,
 } from './projects.js'
+export type { BaseStemChoice, NewStem, StemEdit, StemEntry, StemLevel } from './stems.js'
 // The vocabulary's runtime lists (SKILLS, GENRES, ...) are NOT re-exported
 // here: the root entry stays types-only. Import values from
 // '@exquisite-chorus/shared/vocabulary' instead.

@@ -222,7 +222,7 @@ describe('VersionCard', () => {
   })
 
   it('has no Play or Download without a recording, and says so', () => {
-    renderCard()
+    renderCard({ node: { ...NODE, stems: [] } })
     expect(screen.queryByRole('button', { name: 'Play v3' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
     expect(screen.getByText('No recording yet')).toBeInTheDocument()

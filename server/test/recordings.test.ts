@@ -20,7 +20,7 @@ import { Recording } from '../src/recordings/recording.model.js'
 import { NAME_MAX } from '../src/recordings/routes.js'
 import { sweepRecordings, SWEEP_UNUSED_MS } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
-import { withMix } from './fixtures.js'
+import { withStems } from './fixtures.js'
 
 const BUCKET = 'chorus-audio'
 const REGION = 'us-east-2'
@@ -321,7 +321,7 @@ describe('POST /api/recordings/:id/confirm', () => {
     ])
     expect(JSON.stringify(s3Mock.calls().map((call) => call.args[0].input))).not.toContain(`audio/${userId}/`)
 
-    const publish = await agent.post('/api/projects').send({ title: 'Not audio', needs: ['Bass'], recordingId: id })
+    const publish = await agent.post('/api/projects').send(await withStems(agent, { title: 'Not audio', needs: ['Bass'], recordingId: id }))
     expect(publish.status).toBe(409)
     expect(await Contribution.countDocuments()).toBe(0)
   })
@@ -670,9 +670,9 @@ describe('GET /api/recordings/:id/playback-url', () => {
     const { agent: owner } = await signedIn(app, alice)
     const { agent: other } = await signedIn(app, bob)
     const original = await readyRecording(owner)
-    const created = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: original }).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'], recordingId: original })).expect(201)
     const mix = await readyRecording(other)
-    await other.post(`/api/projects/${created.body.data.id}/contributions`).send({ recordingId: mix }).expect(201)
+    await other.post(`/api/projects/${created.body.data.id}/contributions`).send(await withStems(other, { recordingId: mix }, `/api/projects/${created.body.data.id}/contributions`)).expect(201)
 
     expect((await other.get(`/api/recordings/${original}/playback-url`)).status).toBe(200)
     expect((await owner.get(`/api/recordings/${mix}/playback-url`)).status).toBe(200)
@@ -682,7 +682,7 @@ describe('GET /api/recordings/:id/playback-url', () => {
     const app = makeApp()
     const { agent: owner } = await signedIn(app, alice)
     const { agent: other } = await signedIn(app, bob)
-    const created = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
     const project = new mongoose.Types.ObjectId(created.body.data.id as string)
     const id = await readyRecording(other)
     // Mid-submission: the version is saved and the recording claimed, but the
@@ -757,7 +757,7 @@ describe('DELETE /api/recordings/:id', () => {
     const app = makeApp()
     const { agent } = await signedIn(app)
     const { id } = await readyRecording(agent)
-    await agent.post('/api/projects').send({ ...project, recordingId: id }).expect(201)
+    await agent.post('/api/projects').send(await withStems(agent, { ...project, recordingId: id })).expect(201)
 
     const res = await agent.delete(`/api/recordings/${id}`)
 
@@ -804,7 +804,7 @@ describe('DELETE /api/recordings/:id', () => {
     s3Mock.on(DeleteObjectCommand).rejects(new Error('S3 is down'))
     await agent.delete(`/api/recordings/${id}`).expect(500)
 
-    const attach = await agent.post('/api/projects').send({ ...project, recordingId: id })
+    const attach = await agent.post('/api/projects').send(await withStems(agent, { ...project, recordingId: id }))
 
     expect(attach.status).toBe(409)
     expect((await Recording.findById(id).lean())?.project).toBeUndefined()
@@ -878,7 +878,7 @@ describe('DELETE /api/recordings/:id', () => {
       const { id } = await readyRecording(agent)
 
       const [attach, remove] = await Promise.all([
-        agent.post('/api/projects').send({ ...project, recordingId: id }),
+        agent.post('/api/projects').send(await withStems(agent, { ...project, recordingId: id })),
         agent.delete(`/api/recordings/${id}`),
       ])
 
@@ -902,7 +902,7 @@ describe('DELETE /api/recordings/:id', () => {
     const { agent } = await signedIn(app)
     const attached = await readyRecording(agent)
     const loose = await readyRecording(agent)
-    await agent.post('/api/projects').send({ ...project, recordingId: attached.id }).expect(201)
+    await agent.post('/api/projects').send(await withStems(agent, { ...project, recordingId: attached.id })).expect(201)
 
     const list = await agent.get('/api/recordings').expect(200)
     const byId = new Map(list.body.data.map((r: { id: string; inProject: boolean }) => [r.id, r.inProject]))

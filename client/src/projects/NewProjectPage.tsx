@@ -1,42 +1,36 @@
 // "Start a project", in the prototype's three steps: pick the unfinished
-// track and any MIDI or text files, describe it (title and needs required,
-// every tag optional), then check and publish. Publishing uploads the track
-// and then each file (presign → S3 → confirm, the recordings flow) and then
-// creates the project with them attached. A failed step retries from where it
-// stopped: a confirmed recording is never uploaded twice.
+// song's stems, each labelled with what it plays, plus an optional finished
+// mix and any MIDI or text files; describe it (title and needs required, every
+// tag optional); then check and publish. Publishing uploads the stems, then
+// the finished mix, then each MIDI or text file (presign → S3 → confirm, the
+// recordings flow), and then creates the project with them as version 1. A
+// failed step retries from where it stopped: a confirmed recording is never
+// uploaded twice.
 //
 // Each step is its own history entry (?step=details, ?step=review), so browser
 // Back and Forward walk the steps. Typed details are kept for the tab (see
-// newProjectDraft), picked files are not, and leaving with unsaved work asks first.
+// newProjectDraft), picked files and their labels are not, and leaving with
+// unsaved work asks first.
 import type { ContributionLevels, CreateProjectRequest, ProjectDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
+import { EDIT_NEEDS_TAG, STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
 import { visibleText } from '@exquisite-chorus/shared/text'
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, createProject } from '../api/client.ts'
-import { errorMessage, GENERIC_ERROR } from '../auth/errorMessage.ts'
+import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import AttachmentPicker from '../components/AttachmentPicker.tsx'
+import LengthWarning from '../components/LengthWarning.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
-import type { Take } from '../recordings/recorder.ts'
-import {
-  checkAudioFile,
-  isDailyLimit,
-  measureDuration,
-  publishLimitMessage,
-  SaveError,
-  saveTake,
-  SESSION_EXPIRED,
-  type PickedAttachment,
-  type SaveFrom,
-} from '../recordings/upload.ts'
-import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
-import { uploadType } from '../recordings/uploadType.ts'
-import { customTags, filledNotes, formatDuration, listText, withNote } from './format.ts'
+import StemsPicker from '../components/StemsPicker.tsx'
+import StudioFilePicker from '../components/StudioFilePicker.tsx'
+import { isDailyLimit, SESSION_EXPIRED, type PickedAttachment, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
+import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+import { customTags, filledNotes, listText, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
   EMPTY_PROJECT_DETAILS,
@@ -48,31 +42,28 @@ import {
   type ProjectDetails,
 } from './projectDetails.ts'
 import { clearDraft, readDraft, saveDraft } from './newProjectDraft.ts'
+import { fileLine, lengthNotes, newStemRequest, stemTitle, uploadingText } from './stems.ts'
 import './newProjectPage.css'
 
 export { BPM_INVALID, TITLE_REQUIRED } from './projectDetails.ts'
 export const NEEDS_REQUIRED = 'Pick at least one part it needs.'
-export const REPICK_NOTICE = 'Your details are kept. Pick the audio file and any MIDI or text files again to continue.'
+export const REPICK_NOTICE =
+  'Your details are kept. Pick the stems, any finished mix and any MIDI or text files again to continue.'
 export const LEAVE_PROMPT =
-  'Leave this project? Your typed details stay in this tab, but you will need to pick the audio file and any MIDI or text files again.'
+  'Leave this project? Your typed details stay in this tab, but you will need to pick the stems, any finished mix and any MIDI or text files again.'
 
-
-type Step = 'track' | 'details' | 'review' | 'published'
+type Step = 'files' | 'details' | 'review' | 'published'
 
 /** The step the address asks for; the first step has no ?step. */
 function requestedStep(step: string | null): Step {
-  return step === 'details' || step === 'review' || step === 'published' ? step : 'track'
+  return step === 'details' || step === 'review' || step === 'published' ? step : 'files'
 }
 
-const stepSearch = (step: Step) => (step === 'track' ? '' : `?step=${step}`)
+const stepSearch = (step: Step) => (step === 'files' ? '' : `?step=${step}`)
 
 /** Marks a history entry this page pushed, so its own Back can go back to it. */
 interface StepState {
   pushedByPage?: boolean
-}
-
-interface Track extends Take {
-  name: string
 }
 
 interface Details extends ProjectDetails {
@@ -88,12 +79,13 @@ interface DetailErrors extends ProjectDetailErrors {
   needs?: string
 }
 
+/** The lists a publish uploads, in the order it uploads them. */
+type UploadList = 'stem' | 'finishedMix' | 'file'
+
 type Publish =
   | { phase: 'idle' }
-  | { phase: 'uploading'; percent: number }
-  | { phase: 'finalizing' }
-  /** A MIDI or text file; index counts from 0. */
-  | { phase: 'uploadingFile'; index: number; count: number; percent: number }
+  /** One file of one list; index counts from 0. */
+  | { phase: 'uploading'; list: UploadList; index: number; count: number; percent: number }
   | { phase: 'creating' }
   /** dailyLimit: the daily limit refused it, so there is no Retry. */
   | { phase: 'error'; message: string; sessionExpired: boolean; dailyLimit?: boolean }
@@ -109,8 +101,15 @@ function validate(d: Details): DetailErrors {
   return errors
 }
 
+/** What version 1 uploads, once confirmed: the stems, the finished mix with its tags, and the MIDI and text files. */
+interface Uploaded {
+  stems: readonly PickedStem[]
+  ids: Record<UploadList, string[]>
+  finishedTags: Skill[]
+}
+
 /** The request body: blank optional fields are left out, as the API expects. */
-function toRequest(d: Details, recordingId: string, attachmentIds: string[]): CreateProjectRequest {
+function toRequest(d: Details, { stems, ids, finishedTags }: Uploaded): CreateProjectRequest {
   const description = visibleText(d.description)
   const needNotes = filledNotes(d.needNotes)
   const key = musicalKey(d)
@@ -121,8 +120,9 @@ function toRequest(d: Details, recordingId: string, attachmentIds: string[]): Cr
     title: visibleText(d.title),
     needs: d.needs,
     ...(Object.keys(needNotes).length ? { needNotes } : {}),
-    recordingId,
-    ...(attachmentIds.length ? { attachmentIds } : {}),
+    stems: stems.map((stem, i) => newStemRequest(stem, ids.stem[i])),
+    ...(ids.finishedMix.length ? { finishedMix: { recordingId: ids.finishedMix[0], tags: finishedTags } } : {}),
+    ...(ids.file.length ? { attachmentIds: ids.file } : {}),
     ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm }),
     ...(key ? { musicalKey: key } : {}),
@@ -145,23 +145,21 @@ export default function NewProjectPage() {
   const [searchParams] = useSearchParams()
 
   const [restored] = useState(() => readDraft(userId, EMPTY_DETAILS))
-  const [track, setTrack] = useState<Track | null>(null)
-  const [trackNotice, setTrackNotice] = useState<string | null>(null)
+  // One upload list each, uploaded in this order; each resumes from the file that failed.
+  const stems = useAttachmentUploads<PickedStem>()
+  const finished = useAttachmentUploads<PickedAudio>()
+  const [finishedTags, setFinishedTags] = useState<Skill[]>([])
   const uploads = useAttachmentUploads()
   const { files } = uploads
-  // A draft came back but its file could not, so the file must be picked again.
+  // The length warning the owner dismissed, kept here so it stays away between the steps.
+  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null)
+  // A draft came back but its files could not, so the stems must be picked again.
   const [repick, setRepick] = useState(restored !== null)
-  const [preparing, setPreparing] = useState(false)
   const [details, setDetails] = useState<Details>(restored ?? EMPTY_DETAILS)
   const [errors, setErrors] = useState<DetailErrors>({})
   const [publish, setPublish] = useState<Publish>({ phase: 'idle' })
   const [published, setPublished] = useState<ProjectDto | null>(null)
 
-  // The confirmed recording for the current track, once uploaded, so a retry
-  // after a failed create skips the upload.
-  const recordingId = useRef<string | null>(null)
-  // Where the upload resumes after a failure (see saveTake).
-  const resumeFrom = useRef<SaveFrom>({ step: 'upload' })
   // Set before the first await of a publish, so a second click in the same
   // frame (before `busy` re-renders) can't start a second upload and project.
   const publishing = useRef(false)
@@ -181,15 +179,29 @@ export default function NewProjectPage() {
     if (requested === 'review') setErrors(invalid)
   }
 
+  // What keeps the first step from moving on: every stem needs a part, and a
+  // finished mix needs the studio work it shows. With no stem picked at all,
+  // Continue is simply unavailable.
+  const missing = stems.files.some((stem) => stem.labels.length === 0)
+    ? STEM_NEEDS_PART
+    : finished.files.length > 0 && finishedTags.length === 0
+      ? EDIT_NEEDS_TAG
+      : null
+  const filesReady = stems.files.length > 0 && missing === null
+
   // The step to show: the project just published, else what the address asks
-  // for, unless the page can't show it: a later step needs the file, and the
-  // review needs valid details.
+  // for, unless the page can't show it: a later step needs labelled stems, and
+  // the review needs valid details.
   let step: Step = requested
   if (published) step = 'published'
-  else if (requested === 'published' || (requested !== 'track' && !track)) step = 'track'
+  else if (requested === 'published' || (requested !== 'files' && !filesReady)) step = 'files'
   else if (requested === 'review' && Object.keys(invalid).length > 0) step = 'details'
 
-  const unsaved = track !== null || files.length > 0 || !isEmpty(details)
+  const unsaved = stems.files.length > 0 || finished.files.length > 0 || files.length > 0 || !isEmpty(details)
+
+  // Stems whose length differs markedly from the longest: a sign they weren't
+  // bounced from the first beat. Never blocks moving on.
+  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
 
   useEffect(() => {
     mounted.current = true
@@ -240,11 +252,7 @@ export default function NewProjectPage() {
     return () => window.removeEventListener('beforeunload', ask)
   }, [unsaved])
 
-  const busy =
-    publish.phase === 'uploading' ||
-    publish.phase === 'finalizing' ||
-    publish.phase === 'uploadingFile' ||
-    publish.phase === 'creating'
+  const busy = publish.phase === 'uploading' || publish.phase === 'creating'
 
   function goTo(next: Step) {
     navigate({ search: stepSearch(next) }, { state: { pushedByPage: true } satisfies StepState })
@@ -265,41 +273,27 @@ export default function NewProjectPage() {
     setDetails((d) => ({ ...d, [key]: value }))
   }
 
-  // ---- step 1: the track ----
+  // ---- step 1: the files ----
 
-  async function handlePick(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    const problem = await checkAudioFile(file)
-    if (problem) {
-      setTrackNotice(problem)
-      return
-    }
-    setTrackNotice(null)
-    setPreparing(true)
-    const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
-    if (!mounted.current) return
-    setPreparing(false)
-    setRepick(false)
-    // A new file needs a new upload.
-    recordingId.current = null
-    resumeFrom.current = { step: 'upload' }
-    setTrack({ blob: file, contentType, name: file.name, ...(durationMs === undefined ? {} : { durationMs }) })
+  /** A failure belonged to the files as they were; changed files start fresh. */
+  function filesChanged() {
+    if (!publishing.current) setPublish({ phase: 'idle' })
   }
 
-  function clearTrack() {
-    recordingId.current = null
-    resumeFrom.current = { step: 'upload' }
-    setTrack(null)
-    // A failure belonged to the old file; the next one starts fresh.
-    if (!publishing.current) setPublish({ phase: 'idle' })
+  function changeStems(next: PickedStem[]) {
+    if (next.length > 0) setRepick(false)
+    stems.change(next)
+    filesChanged()
+  }
+
+  function changeFinished(next: PickedAudio | null) {
+    finished.change(next ? [next] : [])
+    filesChanged()
   }
 
   function changeFiles(next: PickedAttachment[]) {
-    // Changed files need a new upload; a confirmed track is kept.
     uploads.change(next)
-    if (!publishing.current) setPublish({ phase: 'idle' })
+    filesChanged()
   }
 
   // ---- step 2: details ----
@@ -317,85 +311,44 @@ export default function NewProjectPage() {
   // ---- step 3: publish ----
 
   async function handlePublish() {
-    if (!track || publishing.current) return
+    if (!filesReady || publishing.current) return
     publishing.current = true
     try {
-      await publishOnce(track, files)
+      await publishOnce()
     } finally {
       publishing.current = false
     }
   }
 
-  async function publishOnce(picked: Track, attached: PickedAttachment[]) {
-    // Ask about the daily limit before an upload that starts from scratch,
-    // not before one that only has a confirm left.
-    const firstStep = !recordingId.current ? resumeFrom.current.step : uploads.nextStep(attached)
-    if (firstStep === 'upload') {
-      setPublish(
-        !recordingId.current
-          ? { phase: 'uploading', percent: 0 }
-          : { phase: 'uploadingFile', index: 0, count: attached.length, percent: 0 },
-      )
-      const limit = await publishLimitMessage()
-      if (!mounted.current) return
-      if (limit) {
-        setPublish({ phase: 'error', message: limit, sessionExpired: false, dailyLimit: true })
-        return
-      }
-    }
-
-    let id = recordingId.current
-    if (!id) {
-      const from = resumeFrom.current
-      setPublish(from.step === 'upload' ? { phase: 'uploading', percent: 0 } : { phase: 'finalizing' })
-      try {
-        const saved = await saveTake(picked, from, {
-          onProgress: (percent) => mounted.current && setPublish({ phase: 'uploading', percent }),
-          onFinalizing: () => mounted.current && setPublish({ phase: 'finalizing' }),
-        })
-        id = saved.id
-        recordingId.current = id
-      } catch (err) {
-        if (!mounted.current) return
-        const failure = err instanceof SaveError ? err : null
-        resumeFrom.current = failure?.resume ?? { step: 'upload' }
-        setPublish({
-          phase: 'error',
-          message: failure?.message ?? GENERIC_ERROR,
-          sessionExpired: failure?.sessionExpired ?? false,
-          dailyLimit: failure?.dailyLimit ?? false,
-        })
-        return
-      }
-      if (!mounted.current) return
-    }
-
-    const uploaded = await uploads.upload(attached, ({ index, count, percent }) =>
-      mounted.current && setPublish({ phase: 'uploadingFile', index, count, percent }),
+  async function publishOnce() {
+    const ids = await uploadLists<UploadList>(
+      [
+        ['stem', stems],
+        ['finishedMix', finished],
+        ['file', uploads],
+      ],
+      {
+        mounted,
+        onProgress: (progress) => setPublish({ phase: 'uploading', ...progress }),
+        onFailure: ({ message, sessionExpired, dailyLimit }) => setPublish({ phase: 'error', message, sessionExpired, dailyLimit }),
+      },
     )
-    if (!mounted.current) return
-    if ('message' in uploaded) {
-      setPublish({
-        phase: 'error',
-        message: uploaded.message,
-        sessionExpired: uploaded.sessionExpired,
-        dailyLimit: uploaded.dailyLimit,
-      })
-      return
-    }
-    const fileIds = uploaded.ids
+    if (!ids) return
 
     setPublish({ phase: 'creating' })
     try {
-      const project = await createProject(toRequest(details, id, fileIds))
+      const project = await createProject(toRequest(details, { stems: stems.files, ids, finishedTags }))
       // Forget the draft even if the user has already left the page, so it
       // can't come back and be published a second time.
       clearDraft(userId)
       if (!mounted.current) return
       // Nothing is left unsaved, so leaving afterwards doesn't ask. The
       // address follows to ?step=published.
-      clearTrack()
-      changeFiles([])
+      stems.change([])
+      finished.change([])
+      setFinishedTags([])
+      uploads.change([])
+      setDismissedWarning(null)
       setDetails(EMPTY_DETAILS)
       setPublished(project)
       setPublish({ phase: 'idle' })
@@ -413,7 +366,7 @@ export default function NewProjectPage() {
 
   /** Leaves the published screen for an empty first step. */
   function startOver() {
-    replaceWith('track')
+    replaceWith('files')
   }
 
   // ---- render ----
@@ -439,11 +392,23 @@ export default function NewProjectPage() {
     )
   }
 
-  if (step === 'review' && track) {
+  if (step === 'review') {
     const key = musicalKey(details)
+    const finishedMix = finished.files[0]
     // [label, value, what an empty value shows as]
-    const rows: [string, string | null, string?][] = [
-      ['Track', [track.name, formatDuration(track.durationMs)].filter(Boolean).join(' · ')],
+    const rows: [string, ReactNode, string?][] = [
+      [
+        'Stems',
+        <ul key="stems" className="np-stems">
+          {stems.files.map((stem, i) => (
+            // Two picked files may share a name, so the position keys them.
+            <li key={i}>
+              {stemTitle({ labels: stem.labels, name: visibleText(stem.name ?? '') || null })}: {fileLine(stem)}
+            </li>
+          ))}
+        </ul>,
+      ],
+      ['Finished mix', finishedMix ? `${fileLine(finishedMix)} (${finishedTags.map(skillLabel).join(', ')})` : null, 'None'],
       ['Files', files.map(({ file }) => file.name).join(', ') || null, 'None'],
       ['Title', visibleText(details.title)],
       ['BPM', bpmOf(details)?.toString() ?? null],
@@ -452,7 +417,7 @@ export default function NewProjectPage() {
       ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
       ['Needs', details.needs.map((need) => withNote(need, visibleText(details.needNotes[need] ?? ''))).join(', ')],
       ['Note to contributors', visibleText(details.description) || null],
-      ...LEVEL_FIELDS.map((field): [string, string | null, string] => [
+      ...LEVEL_FIELDS.map((field): [string, ReactNode, string] => [
         LEVEL_LABELS[field],
         details.levels[field] ?? null,
         NOT_STATED,
@@ -476,9 +441,7 @@ export default function NewProjectPage() {
           It goes to musicians who play <strong>{orList(details.needs)}</strong>.
         </p>
         <p role="status">
-          {publish.phase === 'uploading' && `Uploading your track… ${publish.percent}%`}
-          {publish.phase === 'finalizing' && 'Finishing the upload…'}
-          {publish.phase === 'uploadingFile' && `Uploading file ${publish.index + 1} of ${publish.count}… ${publish.percent}%`}
+          {publish.phase === 'uploading' && uploadingText(publish)}
           {publish.phase === 'creating' && 'Publishing your project…'}
         </p>
         {publish.phase === 'error' && (
@@ -510,7 +473,7 @@ export default function NewProjectPage() {
     )
   }
 
-  if (step !== 'track' && track) {
+  if (step === 'details') {
     return (
       <main className="new-project">
         <p className="label">Step 2 of 3</p>
@@ -544,7 +507,7 @@ export default function NewProjectPage() {
           </fieldset>
 
           <div className="np-actions">
-            <button type="button" className="btn" onClick={() => goBackTo('track')}>
+            <button type="button" className="btn" onClick={() => goBackTo('files')}>
               Back
             </button>
             <button type="submit" className="btn primary">
@@ -562,31 +525,39 @@ export default function NewProjectPage() {
       <h1 ref={heading} tabIndex={-1}>
         Start a project
       </h1>
-      <p className="hint">Upload the unfinished track. It can be rough: a voice memo, a loop, a demo.</p>
-      {repick && !track && <p role="status">{REPICK_NOTICE}</p>}
-      {track ? (
-        <div className="np-track">
-          <span>
-            {track.name}
-            {formatDuration(track.durationMs) && ` · ${formatDuration(track.durationMs)}`}
-          </span>
-          <button type="button" className="btn" disabled={busy} onClick={clearTrack}>
-            Remove
-          </button>
-        </div>
-      ) : (
-        <label className="file-pick">
-          Choose an audio file
-          <input type="file" accept="audio/*" className="visually-hidden" disabled={preparing} onChange={handlePick} />
-        </label>
-      )}
-      <p className="hint">Audio files up to {MAX_UPLOAD_MB} MB.</p>
-      {preparing && <p role="status">Reading the file…</p>}
-      {trackNotice && (
-        <p className="form-error" role="alert">
-          {trackNotice}
-        </p>
-      )}
+      <p className="hint">
+        Upload the unfinished song as stems: one audio file for each part, each labelled with what it plays. It can be
+        rough: a voice memo, a loop, a demo.
+      </p>
+      <p className="np-bounce">
+        Every stem must start at the top of the song: bounce it from the song’s first beat to the end, even if the part
+        comes in later, so all the parts line up.
+      </p>
+      {repick && stems.files.length === 0 && <p role="status">{REPICK_NOTICE}</p>}
+      <StemsPicker id="np-stems" label="Stems" stems={stems.files} onChange={changeStems} disabled={busy} />
+      <LengthWarning
+        notes={mismatched}
+        action="go on"
+        className="np-notice"
+        dismissed={dismissedWarning}
+        onDismiss={setDismissedWarning}
+      />
+      <fieldset className="np-finished">
+        <legend className="attachment-picker-label">
+          Finished mix <span className="muted">(optional)</span>
+        </legend>
+        <p className="hint">A finished mix plays first; listeners can still switch to the stems.</p>
+        <StudioFilePicker
+          id="np-finished"
+          pickLabel="Choose a finished mix"
+          tagsLegend="What does it show?"
+          file={finished.files[0] ?? null}
+          onFile={changeFinished}
+          tags={finishedTags}
+          onTags={setFinishedTags}
+          disabled={busy}
+        />
+      </fieldset>
       <AttachmentPicker
         id="np-files"
         label={
@@ -599,10 +570,21 @@ export default function NewProjectPage() {
         disabled={busy}
       />
       <div className="np-actions">
-        <button type="button" className="btn primary" disabled={!track} onClick={() => goTo('details')}>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!filesReady}
+          aria-describedby={missing ? 'np-continue-hint' : undefined}
+          onClick={() => goTo('details')}
+        >
           Continue
         </button>
       </div>
+      {missing && (
+        <p className="hint" id="np-continue-hint">
+          {missing}
+        </p>
+      )}
     </main>
   )
 }

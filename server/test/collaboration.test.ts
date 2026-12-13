@@ -9,7 +9,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
-import { withMix } from './fixtures.js'
+import { withStems } from './fixtures.js'
 
 const bucket = 'chorus-audio'
 const region = 'us-east-2'
@@ -68,7 +68,7 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
 
   const original = await uploadRecording(guitarist)
   const created = await guitarist.post('/api/projects').send({
-    title: 'Guitar riff', recordingId: original, needs: ['Drums'], genres: ['Rock'], bpm: 120,
+    title: 'Guitar riff', stems: [{ recordingId: original, labels: ['Guitar'] }], needs: ['Drums'], genres: ['Rock'], bpm: 120,
   }).expect(201)
   const id = created.body.data.id as string
   const path = `/api/projects/${id}`
@@ -77,7 +77,7 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
   expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id }])
   expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
   const history = await drummer.get(`${path}/contributions`).expect(200)
-  expect(history.body.data).toMatchObject([{ version: 1, recordingId: original, contributorId: guitaristId }])
+  expect(history.body.data).toMatchObject([{ version: 1, skillsAdded: ['Guitar'], stems: [{ recordingId: original, playerDisplayName: 'Guitarist' }], contributorId: guitaristId }])
   const playback = await drummer.get(`/api/recordings/${original}/playback-url`).expect(200)
   const originalUrl = new URL(playback.body.data.url)
   expect(originalUrl.pathname).toMatch(new RegExp(`^/audio/${guitaristId}/`))
@@ -85,15 +85,16 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
 
   const mix = await uploadRecording(drummer)
   const contributed = await drummer.post(`${path}/contributions`).send({
-    recordingId: mix, note: 'Added drums', baseVersion: 1, skillsAdded: ['Drums'], needs: ['Bass'],
+    baseStems: [{ recordingId: original, action: 'keep' }], newStems: [{ recordingId: mix, labels: ['Drums'] }],
+    note: 'Added drums', baseVersion: 1, needs: ['Bass'],
   }).expect(201)
-  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, recordingId: mix, needs: ['Bass'] })
+  expect(contributed.body.data).toMatchObject({ version: 2, contributorId: drummerId, skillsAdded: ['Drums'], needs: ['Bass'] })
   // The original still needs drums; the drummer's version needs bass.
   expect((await guitarist.get(path).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Bass', 'Drums'] })
   expect((await drummer.get(matched).expect(200)).body.data).toMatchObject([{ id, matchedVersions: [1] }])
   expect((await bassist.get(matched).expect(200)).body.data).toMatchObject([{ id, currentVersion: 2, matchedVersions: [2] }])
   expect((await bassist.get(`${path}/contributions`).expect(200)).body.data).toMatchObject([
-    { version: 2, recordingId: mix }, { version: 1, recordingId: original },
+    { version: 2, stems: [{ recordingId: original }, { recordingId: mix }] }, { version: 1, stems: [{ recordingId: original }] },
   ])
   const nextPlayback = await bassist.get(`/api/recordings/${mix}/playback-url`).expect(200)
   expect(new URL(nextPlayback.body.data.url).pathname).toMatch(new RegExp(`^/audio/${drummerId}/`))
@@ -104,7 +105,7 @@ it('connects signup, audio confirmation, publishing, matched discovery, contribu
   await guitarist.patch(path).send({ status: 'closed' }).expect(200)
   expect((await bassist.get(matched).expect(200)).body.data).toEqual([])
   expect((await guitarist.get('/api/projects?mine=true').expect(200)).body.data).toMatchObject([{ id, status: 'closed' }])
-  await bassist.post(`${path}/contributions`).send(await withMix(bassist, { note: 'Bass idea', baseVersion: 2 })).expect(409)
+  await bassist.post(`${path}/contributions`).send(await withStems(bassist, { note: 'Bass idea', baseVersion: 2 }, `${path}/contributions`)).expect(409)
   await guitarist.post('/api/auth/logout').expect(204)
   await guitarist.get(path).expect(401)
 })

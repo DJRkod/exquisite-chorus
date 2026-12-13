@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
-import { approvedLabel, formatDuration, listText, noAudioNote, projectTagList, projectTags, recordingLabel, withNote } from './format.ts'
+import { approvedLabel, audioExtension, formatDuration, listText, noAudioNote, projectTagList, projectTags, recordingLabel, withNote } from './format.ts'
 
 const base: ProjectDto = {
   id: 'p1',
@@ -113,5 +113,24 @@ describe('noAudioNote', () => {
     [[], 'No recording yet'],
   ])('says why a version with %j has no Play', (attachments, note) => {
     expect(noAudioNote(attachments)).toBe(note)
+  })
+})
+
+describe('audioExtension', () => {
+  it('names the extension for each audio type an upload may have, ignoring codec parameters', () => {
+    expect(audioExtension('audio/wav')).toBe('.wav')
+    expect(audioExtension('audio/x-wav')).toBe('.wav')
+    expect(audioExtension('audio/flac')).toBe('.flac')
+    expect(audioExtension('audio/mpeg')).toBe('.mp3')
+    expect(audioExtension('audio/x-m4a')).toBe('.m4a')
+    expect(audioExtension('audio/aiff')).toBe('.aif')
+    expect(audioExtension('audio/webm;codecs=opus')).toBe('.webm')
+    expect(audioExtension('audio/ogg; codecs=vorbis')).toBe('.ogg')
+  })
+
+  it('gives no extension when the type is unknown or missing', () => {
+    expect(audioExtension('audio/something-new')).toBe('')
+    expect(audioExtension(null)).toBe('')
+    expect(audioExtension(undefined)).toBe('')
   })
 })

@@ -35,6 +35,10 @@
     "./text": {
       "types": "./src/text.ts",
       "default": "./src/text.ts"
+    },
+    "./stems": {
+      "types": "./src/stems.ts",
+      "default": "./src/stems.ts"
     }
   },
   "scripts": {

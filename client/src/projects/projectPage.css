@@ -495,6 +495,8 @@
 
 /* A version's mix and needs: a label over its chips, and the author's editor. */
 .vc-mix,
+.vc-stems,
+.vc-finished,
 .vc-needs,
 .vc-needs-editor {
   display: grid;
@@ -503,12 +505,43 @@
 }
 
 .vc-mix .label,
+.vc-stems .label,
 .vc-needs .label {
   margin: 0;
 }
 
 .vc-needs-editor {
   justify-items: stretch;
+}
+
+/* Each stem's credit on its own line: "Bass — Kai, mixed by Jo". */
+.vc-stems ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.92rem;
+}
+
+.vc-finished-line {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.vc-finished-editor {
+  display: grid;
+  gap: 8px;
+  justify-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.vc-finished-editor legend {
+  padding: 0 4px;
+  font-weight: 600;
 }
 
 /* The editor sits in a 300px card whose height sets the tree pane's, so its
@@ -612,6 +645,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The author's Save balance under the mixer's tracks. */
+.pp-balance {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.pp-balance .hint,
+.pp-balance .form-error {
+  margin: 0;
 }
 
 /* Narrow screens: the card goes under the tree, and the tree pane is capped

@@ -36,7 +36,7 @@ export const SKILL_CATEGORIES = {
   Brass: ['Brass', 'Trumpet', 'French horn', 'Other Brass'],
   Woodwinds: ['Woodwinds', 'Saxophone', 'Clarinet', 'Flute', 'Recorder', 'Bagpipes', 'Other Woodwinds'],
   Other: ['Other instrument'],
-  Studio: ['Production', 'Mixing', 'Lyrics', 'Other studio skill'],
+  Studio: ['Production', 'Mixing', 'Mastering', 'Lyrics', 'Other studio skill'],
 } as const
 
 /** Every skill, in picker order. */

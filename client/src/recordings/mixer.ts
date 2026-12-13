@@ -89,26 +89,29 @@ const PEAK_BLOCK = 16384
 type Samples = Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData'>
 
 /**
- * The loudest absolute sample of the tracks summed at full volume, channel by
- * channel. A mono track counts on every channel, and a shorter track is
- * silence after its end. Above 1 the mix clips.
+ * The loudest absolute sample of the tracks summed channel by channel, each
+ * scaled by its level in `levels` (0 to 1, 0 for a muted track; full volume
+ * when left out). A mono track counts on every channel, and a shorter track
+ * is silence after its end. Above 1 the mix clips.
  */
-export function mixPeak(buffers: Samples[]): number {
-  const channels = Math.max(0, ...buffers.map((b) => b.numberOfChannels))
-  const length = Math.max(0, ...buffers.map((b) => b.length))
+export function mixPeak(buffers: Samples[], levels?: readonly number[]): number {
+  const level = (index: number) => levels?.[index] ?? 1
+  const heard = buffers.map((buffer, index) => ({ buffer, level: level(index) })).filter((t) => t.level > 0)
+  const channels = Math.max(0, ...heard.map((t) => t.buffer.numberOfChannels))
+  const length = Math.max(0, ...heard.map((t) => t.buffer.length))
   // Summed a block at a time, so a long track doesn't need a second full-length copy.
   const sum = new Float32Array(Math.min(length, PEAK_BLOCK))
   let peak = 0
   for (let channel = 0; channel < channels; channel++) {
-    const sources = buffers
-      .filter((b) => b.numberOfChannels === 1 || channel < b.numberOfChannels)
-      .map((b) => b.getChannelData(b.numberOfChannels === 1 ? 0 : channel))
+    const sources = heard
+      .filter(({ buffer: b }) => b.numberOfChannels === 1 || channel < b.numberOfChannels)
+      .map(({ buffer: b, level }) => ({ data: b.getChannelData(b.numberOfChannels === 1 ? 0 : channel), level }))
     for (let start = 0; start < length; start += PEAK_BLOCK) {
       const end = Math.min(length, start + PEAK_BLOCK)
       sum.fill(0)
-      for (const data of sources) {
+      for (const { data, level } of sources) {
         const stop = Math.min(end, data.length)
-        for (let i = start; i < stop; i++) sum[i - start] += data[i]!
+        for (let i = start; i < stop; i++) sum[i - start] += data[i]! * level
       }
       for (let i = 0; i < end - start; i++) peak = Math.max(peak, Math.abs(sum[i]!))
     }
@@ -133,6 +136,8 @@ export interface PlayingMix {
   mute(index: number): void
   /** Restores a muted track to its last volume. */
   unmute(index: number): void
+  /** Replaces the gain applied to every track on top of its own volume. */
+  setMasterGain(gain: number): void
   stop(): void
 }
 
@@ -145,8 +150,9 @@ export function startTracks(
   ctx: AudioContext,
   buffers: AudioBuffer[],
   onEnded?: () => void,
-  { masterGain = 1 }: { masterGain?: number } = {},
+  { masterGain: initialMasterGain = 1 }: { masterGain?: number } = {},
 ): PlayingMix {
+  let masterGain = initialMasterGain
   const when = ctx.currentTime + START_DELAY_S
   let remaining = buffers.length
   let stopped = false
@@ -187,6 +193,10 @@ export function startTracks(
       muted[index] = false
       apply(index)
     },
+    setMasterGain(gain) {
+      masterGain = gain
+      buffers.forEach((_buffer, index) => apply(index))
+    },
     stop() {
       stopped = true
       for (const source of sources) {
@@ -199,3 +209,6 @@ export function startTracks(
     },
   }
 }
+
+/** A track's level until it is set: full volume, unmuted. */
+export const DEFAULT_LEVEL = { volume: 1, muted: false } as const

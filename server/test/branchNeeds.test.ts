@@ -12,7 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
-import { withMix } from './fixtures.js'
+import { withStems } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
 beforeEach(() => {
@@ -42,7 +42,7 @@ async function signedIn(skills: Skill[] = ['Guitar']) {
 }
 
 async function startProject(owner: request.Agent, needs: Skill[], needNotes?: Record<string, string>) {
-  const res = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs, ...(needNotes ? { needNotes } : {}) })).expect(201)
+  const res = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs, ...(needNotes ? { needNotes } : {}) })).expect(201)
   return res.body.data.id as string
 }
 
@@ -66,7 +66,7 @@ describe('a new version’s needs', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass', 'Drums'])
     const { agent: bassist } = await signedIn(['Bass'])
-    const res = await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bass line', baseVersion: 1, skillsAdded: ['Bass'] })).expect(201)
+    const res = await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass line', baseVersion: 1, skillsAdded: ['Bass'] }, `/api/projects/${id}/contributions`)).expect(201)
     expect(res.body.data).toMatchObject({ version: 2, needs: ['Drums'], needNotes: {} })
     expect(await versionNeeds(owner, id)).toEqual([
       { version: 1, needs: ['Bass', 'Drums'], needNotes: {} },
@@ -79,7 +79,7 @@ describe('a new version’s needs', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass', 'Drums'])
     const { agent: bassist } = await signedIn(['Bass'])
-    const res = await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bass line', skillsAdded: ['Bass'], needs: ['Vocals'] })).expect(201)
+    const res = await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass line', skillsAdded: ['Bass'], needs: ['Vocals'] }, `/api/projects/${id}/contributions`)).expect(201)
     expect(res.body.data.needs).toEqual(['Vocals'])
     expect((await versionNeeds(owner, id))[0].needs).toEqual(['Bass', 'Drums'])
     expect((await summary(owner, id)).needs).toEqual(['Vocals', 'Bass', 'Drums'])
@@ -89,7 +89,7 @@ describe('a new version’s needs', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Woodwinds'])
     const { agent: sax } = await signedIn(['Saxophone'])
-    const res = await sax.post(`/api/projects/${id}/contributions`).send(await withMix(sax, { note: 'Sax solo', skillsAdded: ['Saxophone'], needs: [] })).expect(201)
+    const res = await sax.post(`/api/projects/${id}/contributions`).send(await withStems(sax, { note: 'Sax solo', skillsAdded: ['Saxophone'], needs: [] }, `/api/projects/${id}/contributions`)).expect(201)
     expect(res.body.data.needs).toEqual([])
   })
 
@@ -97,12 +97,12 @@ describe('a new version’s needs', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Other Strings', 'Bass'], { 'Other Strings': 'cello' })
     const { agent: bassist } = await signedIn(['Bass'])
-    const inherited = await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bass', skillsAdded: ['Bass'] })).expect(201)
+    const inherited = await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass', skillsAdded: ['Bass'] }, `/api/projects/${id}/contributions`)).expect(201)
     expect(inherited.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } })
     const own = await bassist.post(`/api/projects/${id}/contributions`)
-      .send(await withMix(bassist, { note: 'Bass again', baseVersion: 1, skillsAdded: ['Bass'], needNotes: { 'Other Strings': 'viola' } })).expect(201)
+      .send(await withStems(bassist, { note: 'Bass again', baseVersion: 1, skillsAdded: ['Bass'], needNotes: { 'Other Strings': 'viola' } }, `/api/projects/${id}/contributions`)).expect(201)
     expect(own.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } })
-    await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bad', needs: ['Bass'], needNotes: { 'Other Strings': 'viola' } })).expect(400)
+    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bad', needs: ['Bass'], needNotes: { 'Other Strings': 'viola' } }, `/api/projects/${id}/contributions`)).expect(400)
     expect((await summary(owner, id)).needNotes).toEqual({ 'Other Strings': 'cello' })
   })
 
@@ -115,7 +115,7 @@ describe('a new version’s needs', () => {
       owner: new Types.ObjectId(bassistId), status: 'ready', key: 'audio/x.webm', name: 'x.webm', contentType: 'audio/webm', size: 1,
       project: new Types.ObjectId(ownerId), createdAt: now, updatedAt: now,
     })
-    await bassist.post(`/api/projects/${id}/contributions`).send({ recordingId: String(insertedId), needs: ['Keys'] }).expect(409)
+    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { recordingId: String(insertedId), needs: ['Keys'] }, `/api/projects/${id}/contributions`)).expect(409)
     expect(await Contribution.countDocuments({ project: id })).toBe(1)
     expect((await summary(owner, id)).needs).toEqual(['Bass'])
   })
@@ -126,12 +126,12 @@ describe('nobody changes another person’s version', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Other Strings', 'Drums'], { 'Other Strings': 'cello' })
     const { agent: drummer } = await signedIn(['Drums'])
-    await drummer.post(`/api/projects/${id}/contributions`).send(await withMix(drummer, { note: 'Drums', skillsAdded: ['Drums'] })).expect(201)
+    await drummer.post(`/api/projects/${id}/contributions`).send(await withStems(drummer, { note: 'Drums', skillsAdded: ['Drums'] }, `/api/projects/${id}/contributions`)).expect(201)
     const before = await versionNeeds(owner, id)
 
     const { agent: stranger } = await signedIn(['Lyrics'])
     await stranger.post(`/api/projects/${id}/contributions`)
-      .send(await withMix(stranger, { note: 'x', baseVersion: 1, needs: ['Lyrics'], needNotes: {}, version: 1, parentVersion: null })).expect(201)
+      .send(await withStems(stranger, { note: 'x', baseVersion: 1, needs: ['Lyrics'], needNotes: {}, version: 1, parentVersion: null }, `/api/projects/${id}/contributions`)).expect(201)
     const after = await versionNeeds(owner, id)
     expect(after.slice(0, 2)).toEqual(before)
     expect(after[2]).toMatchObject({ version: 3, needs: ['Lyrics'] })
@@ -141,7 +141,7 @@ describe('nobody changes another person’s version', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass', 'Drums'])
     const { agent: bassist } = await signedIn(['Bass'])
-    await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bass', skillsAdded: ['Bass'], needs: ['Vocals'] })).expect(201)
+    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass', skillsAdded: ['Bass'], needs: ['Vocals'] }, `/api/projects/${id}/contributions`)).expect(201)
 
     const edited = await bassist.put(`/api/projects/${id}/contributions/2/needs`).send({ needs: ['Vocals', 'Keys'] }).expect(200)
     expect(edited.body.data).toMatchObject({ version: 2, needs: ['Vocals', 'Keys'] })
@@ -170,7 +170,7 @@ describe('nobody changes another person’s version', () => {
     const id = await startProject(owner, ['Bass'])
     await owner.put(`/api/projects/000000000000000000000000/contributions/1/needs`).send({ needs: [] }).expect(404)
     await owner.put(`/api/projects/${id}/contributions/2/needs`).send({ needs: [] }).expect(404)
-    await owner.post(`/api/projects/${id}/contributions`).send(await withMix(owner, { note: 'Hidden' })).expect(201)
+    await owner.post(`/api/projects/${id}/contributions`).send(await withStems(owner, { note: 'Hidden' }, `/api/projects/${id}/contributions`)).expect(201)
     await Project.updateOne({ _id: id }, { $set: { currentVersion: 1 } })
     await owner.put(`/api/projects/${id}/contributions/2/needs`).send({ needs: [] }).expect(404)
     await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Triangle'] }).expect(400)
@@ -184,17 +184,20 @@ describe('nobody changes another person’s version', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass'])
     await owner.patch(`/api/projects/${id}`).send({ status: 'closed' }).expect(200)
-    await owner.post(`/api/projects/${id}/contributions`).send(await withMix(owner, { note: 'Late' })).expect(409)
+    await owner.post(`/api/projects/${id}/contributions`).send(await withStems(owner, { note: 'Late' }, `/api/projects/${id}/contributions`)).expect(409)
     await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Keys'] }).expect(200)
   })
 })
 
-/** A project and versions as production holds them from before versions had needs. */
+/**
+ * A project and versions as production holds them from before versions had
+ * needs, marked as a stems project so it still takes new versions.
+ */
 async function legacyProject(ownerId: string, contributorId: string) {
   const now = new Date()
   const owner = new Types.ObjectId(ownerId)
   const { insertedId } = await Project.collection.insertOne({
-    owner, title: 'Old Song', needs: ['Bass', 'Drums'], status: 'open', currentVersion: 2, createdAt: now, updatedAt: now,
+    owner, title: 'Old Song', needs: ['Bass', 'Drums'], status: 'open', stems: true, currentVersion: 2, createdAt: now, updatedAt: now,
   })
   await Contribution.collection.insertMany([
     { project: insertedId, contributor: owner, version: 1, parentVersion: null, skillsAdded: [], createdAt: now, updatedAt: now },
@@ -220,7 +223,7 @@ describe('projects saved before versions had needs', () => {
     const { id: bassistId } = await signedIn(['Bass'])
     const id = await legacyProject(ownerId, bassistId)
     const { agent: singer } = await signedIn(['Vocals'])
-    await singer.post(`/api/projects/${id}/contributions`).send(await withMix(singer, { note: 'Vocals', baseVersion: 2, needs: ['Keys'] })).expect(201)
+    await singer.post(`/api/projects/${id}/contributions`).send(await withStems(singer, { note: 'Vocals', baseVersion: 2, needs: ['Keys'] }, `/api/projects/${id}/contributions`)).expect(201)
     expect((await versionNeeds(owner, id)).map((v) => v.needs)).toEqual([['Bass', 'Drums'], ['Drums'], ['Keys']])
     expect((await summary(owner, id)).needs).toEqual(['Bass', 'Drums', 'Keys'])
     expect(await Contribution.countDocuments({ project: id, needs: { $exists: true } })).toBe(3)
@@ -232,7 +235,7 @@ describe('the matched feed', () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Bass', 'Drums'])
     const { agent: bassist } = await signedIn(['Bass'])
-    await bassist.post(`/api/projects/${id}/contributions`).send(await withMix(bassist, { note: 'Bass', skillsAdded: ['Bass'] })).expect(201)
+    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass', skillsAdded: ['Bass'] }, `/api/projects/${id}/contributions`)).expect(201)
     const { agent: secondBassist } = await signedIn(['Bass'])
     const { agent: drummer } = await signedIn(['Drums'])
     expect(await matchedFeed(secondBassist)).toMatchObject([{ id, matchedVersions: [1] }])
@@ -249,7 +252,7 @@ describe('the matched feed', () => {
   it('leaves out a version that is not yet published', async () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Drums'])
-    await owner.post(`/api/projects/${id}/contributions`).send(await withMix(owner, { note: 'Hidden', needs: ['Bass'] })).expect(201)
+    await owner.post(`/api/projects/${id}/contributions`).send(await withStems(owner, { note: 'Hidden', needs: ['Bass'] }, `/api/projects/${id}/contributions`)).expect(201)
     await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'] }).expect(200)
     await Project.updateOne({ _id: id }, { $set: { currentVersion: 1 } })
     const { agent: bassist } = await signedIn(['Bass'])

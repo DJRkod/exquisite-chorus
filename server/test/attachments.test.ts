@@ -1,8 +1,7 @@
-// MIDI and text files on versions: which versions may go without an audio
-// mix, how attachments are claimed and released, and how the version list
-// shows them.
+// MIDI and text files on versions: versions that carry only them, how
+// attachments are claimed and released, and how the version list shows them.
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
+import { NEEDS_A_FILE } from '@exquisite-chorus/shared/messages'
 import { mockClient } from 'aws-sdk-client-mock'
 import session from 'express-session'
 import mongoose from 'mongoose'
@@ -16,7 +15,7 @@ import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { sweepRecordings } from '../src/recordings/sweep.js'
 import { s3Storage } from '../src/storage/s3.js'
-import { readyFile, withMix } from './fixtures.js'
+import { keepAll, readyFile, withStems } from './fixtures.js'
 
 const BUCKET = 'chorus-audio'
 const s3 = new S3Client({
@@ -59,7 +58,7 @@ async function signedIn(profile = alice) {
 async function projectWithContributor() {
   const owner = await signedIn(alice)
   const contributor = await signedIn(bob)
-  const created = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
+  const created = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
   const id = created.body.data.id as string
   return { owner, contributor, id, path: `/api/projects/${id}/contributions` }
 }
@@ -70,76 +69,67 @@ describe('versions with MIDI and text files', () => {
   it('sends a mix with a MIDI file: the version has both, and the MIDI file keeps its name', async () => {
     const { contributor, path } = await projectWithContributor()
     const midi = await readyFile(contributor, 'midi', 'bass-line.mid')
-    const res = await contributor.post(path).send(await withMix(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] })).expect(201)
-    expect(res.body.data.recordingId).toEqual(expect.any(String))
+    const res = await contributor.post(path).send(await withStems(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] }, path)).expect(201)
+    expect(res.body.data.stems).toHaveLength(2)
     expect(res.body.data.attachments).toEqual([{ id: midi, kind: 'midi', name: 'bass-line.mid', size: 1000 }])
   })
 
-  it('sends a MIDI part as only a MIDI file, with no mix', async () => {
+  it('sends a MIDI part as only a MIDI file, with no new stem', async () => {
     const { contributor, path } = await projectWithContributor()
     const midi = await readyFile(contributor, 'midi')
-    const res = await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [midi] }).expect(201)
-    expect(res.body.data.recordingId).toBeNull()
+    const res = await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [midi] }).expect(201)
+    expect(res.body.data).toMatchObject({ recordingId: null, skillsAdded: ['MIDI'] })
     expect(res.body.data.attachments.map((a: { kind: string }) => a.kind)).toEqual(['midi'])
   })
 
   it('sends Lyrics as only a text file', async () => {
     const { contributor, path } = await projectWithContributor()
     const text = await readyFile(contributor, 'text', 'lyrics.txt')
-    const res = await contributor.post(path).send({ skillsAdded: ['Lyrics'], attachmentIds: [text] }).expect(201)
-    expect(res.body.data).toMatchObject({ recordingId: null, attachments: [{ id: text, kind: 'text', name: 'lyrics.txt' }] })
-  })
-
-  it('refuses a Bass part sent as only a MIDI file, leaving the file unclaimed', async () => {
-    const { contributor, path, id } = await projectWithContributor()
-    const midi = await readyFile(contributor, 'midi')
-    const res = await contributor.post(path).send({ skillsAdded: ['Bass'], attachmentIds: [midi] }).expect(400)
-    expect(res.body.message).toBe(MIX_REQUIRED)
-    expect(await projectOf(midi)).toBeUndefined()
-    expect(await Contribution.countDocuments({ project: id })).toBe(1)
+    const res = await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [text] }).expect(201)
+    expect(res.body.data).toMatchObject({ skillsAdded: ['Lyrics'], attachments: [{ id: text, kind: 'text', name: 'lyrics.txt' }] })
   })
 
   it('refuses a version with only a note', async () => {
     const { contributor, path } = await projectWithContributor()
-    expect((await contributor.post(path).send({ note: 'A lyric idea', skillsAdded: ['Lyrics'] }).expect(400)).body.message).toBe(MIX_REQUIRED)
+    expect((await contributor.post(path).send({ note: 'A lyric idea', baseStems: await keepAll(path) }).expect(400)).body.message).toBe(NEEDS_A_FILE)
   })
 
   it('refuses a new project without its original track, and attaches a text file to version 1', async () => {
     const owner = await signedIn()
-    await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'] }).expect(400)
+    await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], stems: [] }).expect(400)
     const text = await readyFile(owner, 'text', 'words.txt')
-    const created = await owner.post('/api/projects').send(await withMix(owner, { title: 'Porch Song', needs: ['Bass'], attachmentIds: [text] })).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'], attachmentIds: [text] })).expect(201)
     const history = await owner.get(`/api/projects/${created.body.data.id}/contributions`).expect(200)
     expect(history.body.data[0]).toMatchObject({ version: 1, attachments: [{ id: text, kind: 'text', name: 'words.txt', size: 1000 }] })
   })
 
-  it('refuses audio as an attachment and a MIDI file as the mix, claiming nothing', async () => {
+  it('refuses audio as an attachment and a MIDI file as a stem, claiming nothing', async () => {
     const { contributor, path, id } = await projectWithContributor()
     const audio = await readyFile(contributor)
     const midi = await readyFile(contributor, 'midi')
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], recordingId: audio, attachmentIds: [audio] }).expect(409)
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], recordingId: midi }).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: audio, attachmentIds: [audio] }, path)).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: midi }, path)).expect(409)
     expect(await Recording.countDocuments({ project: id })).toBe(1)
   })
 
   it("answers 404 for someone else's attachment and 409 for one another version already uses", async () => {
     const { owner, contributor, path } = await projectWithContributor()
     const theirs = await readyFile(owner, 'midi')
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [theirs] }).expect(404)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [theirs] }).expect(404)
 
     const used = await readyFile(contributor, 'midi')
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [used] }).expect(201)
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [used] }).expect(409)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [used] }).expect(201)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [used] }).expect(409)
   })
 
   it('releases only the files this request claimed when a later one fails', async () => {
     const { contributor, path, id } = await projectWithContributor()
     const earlier = await readyFile(contributor, 'midi')
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [earlier] }).expect(201)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [earlier] }).expect(201)
 
     const first = await readyFile(contributor, 'midi')
     const second = await readyFile(contributor, 'text')
-    const res = await contributor.post(path).send({ skillsAdded: ['MIDI', 'Lyrics'], attachmentIds: [first, second, earlier] })
+    const res = await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [first, second, earlier] })
     expect(res.status).toBe(409)
     expect(await projectOf(first)).toBeUndefined()
     expect(await projectOf(second)).toBeUndefined()
@@ -157,7 +147,7 @@ describe('versions with MIDI and text files', () => {
         .updateOne({ _id: new mongoose.Types.ObjectId(midi) }, { $set: { status: 'deleting' } })
         .then(() => original(...args))) as unknown as typeof Recording.findOneAndUpdate)
 
-    expect((await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [midi] })).status).toBe(409)
+    expect((await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [midi] })).status).toBe(409)
     expect(await Contribution.countDocuments({ project: id })).toBe(1)
     expect(await Recording.findById(midi).lean()).toMatchObject({ status: 'deleting' })
     expect(await projectOf(midi)).toBeUndefined()
@@ -168,7 +158,7 @@ describe('versions with MIDI and text files', () => {
     const mix = await readyFile(owner)
     const audio = await readyFile(owner)
     const midi = await readyFile(owner, 'midi')
-    const res = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] })
+    const res = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] }))
     expect(res.status).toBe(409)
     expect(await Project.countDocuments()).toBe(0)
     expect(await Contribution.countDocuments()).toBe(0)
@@ -184,23 +174,23 @@ describe('versions with MIDI and text files', () => {
     // The first release (the mix) fails; the MIDI file's release must still run.
     vi.spyOn(Recording, 'updateOne').mockImplementationOnce((() => Promise.reject(new Error('database hiccup'))) as unknown as typeof Recording.updateOne)
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const res = await owner.post('/api/projects').send({ title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] })
+    const res = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'], recordingId: mix, attachmentIds: [midi, audio] }))
     expect(res.status).toBe(409)
     expect(await projectOf(midi)).toBeUndefined()
   })
 
-  it('treats a recording saved before kinds existed as audio: a mix, never an attachment', async () => {
+  it('treats a recording saved before kinds existed as audio: a stem, never an attachment', async () => {
     const { contributor, path } = await projectWithContributor()
     const legacy = await readyFile(contributor)
     await Recording.collection.updateOne({ _id: new mongoose.Types.ObjectId(legacy) }, { $unset: { kind: '' } })
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], recordingId: await readyFile(contributor), attachmentIds: [legacy] }).expect(409)
-    await contributor.post(path).send({ recordingId: legacy }).expect(201)
+    await contributor.post(path).send(await withStems(contributor, { attachmentIds: [legacy] }, path)).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: legacy }, path)).expect(201)
   })
 
   it('keeps an attachment of a published version through the leftover sweep', async () => {
     const { contributor, path } = await projectWithContributor()
     const midi = await readyFile(contributor, 'midi')
-    await contributor.post(path).send({ skillsAdded: ['MIDI'], attachmentIds: [midi] }).expect(201)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [midi] }).expect(201)
     await Recording.updateOne({ _id: midi }, { $set: { sweepAt: new Date(Date.now() - 1000) } })
 
     await sweepRecordings(s3Storage(s3, BUCKET))
@@ -214,7 +204,7 @@ describe('versions with MIDI and text files', () => {
     const { contributor, path, id } = await projectWithContributor()
     const text = await readyFile(contributor, 'text', 'b.txt')
     const midi = await readyFile(contributor, 'midi', 'a.mid')
-    await contributor.post(path).send({ skillsAdded: ['MIDI', 'Lyrics'], attachmentIds: [text, midi] }).expect(201)
+    await contributor.post(path).send({ baseStems: await keepAll(path), attachmentIds: [text, midi] }).expect(201)
     // A version saved before attachments existed has no list at all.
     await Contribution.collection.updateOne({ project: new mongoose.Types.ObjectId(id), version: 1 }, { $unset: { attachments: '' } })
 
@@ -225,19 +215,19 @@ describe('versions with MIDI and text files', () => {
 })
 
 describe('deleting a version with its files', () => {
-  /** Bob's v2 with a mix and a MIDI file; returns their ids and storage keys. */
+  /** Bob's v2 with a new stem and a MIDI file; returns their ids and storage keys. */
   async function versionWithFiles() {
     const setup = await projectWithContributor()
     const midi = await readyFile(setup.contributor, 'midi', 'bass.mid')
-    const sent = await setup.contributor.post(setup.path).send(await withMix(setup.contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] })).expect(201)
-    const ids = [sent.body.data.recordingId as string, midi]
+    const sent = await setup.contributor.post(setup.path).send(await withStems(setup.contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] }, setup.path)).expect(201)
+    const ids = [sent.body.data.stems.at(-1).recordingId as string, midi]
     const keys = (await Recording.find({ _id: { $in: ids } }).lean()).map((rec) => rec.key)
     return { ...setup, ids, keys }
   }
 
   const deletedKeys = () => s3Mock.commandCalls(DeleteObjectCommand).map((call) => call.args[0].input.Key)
 
-  it('removes the mix and every attachment from storage, and their recordings', async () => {
+  it('removes the new stem and every attachment from storage, and their recordings', async () => {
     const { contributor, path, ids, keys } = await versionWithFiles()
     await contributor.delete(`${path}/2`).expect(204)
     expect(deletedKeys().sort()).toEqual([...keys].sort())
@@ -273,7 +263,7 @@ describe('deleting a project with its files', () => {
   it('removes every version’s mix and attachments from storage, and their recordings', async () => {
     const { owner, contributor, id, path } = await projectWithContributor()
     const midi = await readyFile(contributor, 'midi', 'bass.mid')
-    await contributor.post(path).send(await withMix(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] })).expect(201)
+    await contributor.post(path).send(await withStems(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] }, path)).expect(201)
     const files = await Recording.find({ project: id }).lean()
     expect(files).toHaveLength(3)
 

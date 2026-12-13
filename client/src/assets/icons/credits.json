@@ -91,6 +91,16 @@
   },
   {
     "used_for": [
+      "Mastering"
+    ],
+    "icon_title": "VU meter",
+    "creator": "ing.mixa",
+    "icon_url": "https://thenounproject.com/icon/vu-meter-2375524/",
+    "collection_url": "https://thenounproject.com/browse/collection-icon/music-studio-solid-71135/",
+    "license": "CC BY 3.0"
+  },
+  {
+    "used_for": [
       "Lyrics"
     ],
     "icon_title": "compose song",

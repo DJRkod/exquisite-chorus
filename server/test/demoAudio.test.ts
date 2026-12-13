@@ -108,16 +108,25 @@ describe('runDemoAudio', () => {
     expect(project.musicalKey).toBe('D minor')
     expect(project.bpm).toBe(87)
 
+    expect(project.stems).toBe(true)
+
     const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
     expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
-    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    expect(versions.map((v) => v.skillsAdded)).toEqual([['Drums', 'Synth'], ['Bass']])
     expect(versions.map((v) => v.needs)).toEqual([['Bass'], ['Guitar', 'Keys', 'Vocals', 'Lyrics']])
     const kai = await User.findOne({ email: 'kai@example.com' })
     expect(String(versions[1].contributor)).toBe(String(kai!._id))
 
+    // Sam's drums and 303 are version 1's stems; Kai's version keeps both and adds the bass.
     const recordings = await Recording.find({ status: 'ready' })
     expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())
-    expect(s3Posts).toBe(5)
+    const named = (id: unknown) => recordings.find((r) => String(r._id) === String(id))!.name
+    const stems = versions.map((v) => v.stems!.map((s) => [named(s.recording), s.labels, s.name ?? null, s.addedIn]))
+    const drums = [FILES.drums, ['Drums'], null, 1]
+    const synth = [FILES.synth, ['Synth'], '303', 1]
+    expect(stems).toEqual([[drums, synth], [drums, synth, [FILES.bass, ['Bass'], null, 2]]])
+    expect(versions.every((v) => v.recording === undefined)).toBe(true)
+    expect(s3Posts).toBe(3)
     expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
     await cleanup()
   })
@@ -130,21 +139,21 @@ describe('runDemoAudio', () => {
 
     expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
     expect(await Contribution.countDocuments()).toBe(2)
-    expect(await Recording.countDocuments()).toBe(5)
+    expect(await Recording.countDocuments()).toBe(3)
     expect(s3Posts).toBe(0)
     expect(lines.join('\n')).toContain('already has version 2')
     await cleanup()
   })
 
   it('finishes a run that stopped after version 1 without a second Dm87', async () => {
-    // Remove Kai's mix so the first run stops after Sam's part.
-    const aside = path.join(folder, FILES.mixTwo)
+    // A missing file stops the run before it starts.
+    const aside = path.join(folder, FILES.bass)
     await rm(aside)
-    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.mixTwo)
+    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.bass)
     expect(await Project.countDocuments()).toBe(0)
 
     // Make the stop happen mid-run: a server-side failure for Kai's upload.
-    await writeFiles(folder, [FILES.mixTwo])
+    await writeFiles(folder, [FILES.bass])
     const kai = await User.findOne({ email: 'kai@example.com' })
     await User.deleteOne({ _id: kai!._id })
     await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toMatchObject({ step: 'sign in as Kai', status: 401 })
@@ -164,8 +173,8 @@ describe('runDemoAudio', () => {
     const project = (await Project.findOne({ title: 'Dm87' }))!
     expect(project.currentVersion).toBe(2)
     expect((await Contribution.findOne({ project: project._id, version: 2 }))!.parentVersion).toBe(1)
-    // Only Kai's two files went up on the last run; Sam's were not uploaded again.
-    expect(s3Posts).toBe(2)
+    // Only Kai's bass went up on the last run; Sam's files were not uploaded again.
+    expect(s3Posts).toBe(1)
     expect(await Recording.countDocuments({ name: FILES.drums })).toBe(1)
     await cleanup()
   })
@@ -180,19 +189,19 @@ describe('runDemoAudio', () => {
     await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toMatchObject({ status: 500 })
     failCreate.mockRestore()
     expect(await Project.countDocuments()).toBe(0)
-    expect(s3Posts).toBe(3)
+    expect(s3Posts).toBe(2)
 
     s3Posts = 0
     const { log, lines } = collect()
     await runDemoAudio(baseUrl, folder, log)
 
     expect(await Project.countDocuments({ title: 'Dm87' })).toBe(1)
-    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) {
+    for (const name of [FILES.drums, FILES.synth]) {
       expect(await Recording.countDocuments({ name })).toBe(1)
       expect(lines).toContain(`upload ${name}: already uploaded`)
     }
-    // Only Kai's two files went up on the second run.
-    expect(s3Posts).toBe(2)
+    // Only Kai's bass went up on the second run.
+    expect(s3Posts).toBe(1)
     await cleanup()
   })
 
