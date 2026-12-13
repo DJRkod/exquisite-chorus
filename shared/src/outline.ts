@@ -35,7 +35,8 @@ export interface OutlineAccumulator {
   push(samples: Float32Array): void
   /**
    * Adds the next frames of every channel, averaged to mono. The browser and
-   * the backfill both mix through here, so their outlines match exactly.
+   * the backfill both mix through here, so a mono or stereo 44.1 kHz file
+   * gives the same outline either way; the browser resamples other rates.
    */
   pushChannels(channels: readonly Float32Array[]): void
   /** The 256 levels of everything pushed so far. */
