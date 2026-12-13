@@ -586,6 +586,22 @@ describe('Contribute mixer', () => {
     expect(FakeAudioContext.instances[0].sources.every((s) => s.stop.mock.calls.length === 0)).toBe(true)
   })
 
+  it('treats each visit as a new preview, so coming back shows Play mix while the bar plays on', async () => {
+    const { router } = page(urls)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Pause mix' })
+    await user.click(screen.getByRole('link', { name: 'Feed' }))
+
+    await act(() => router.navigate(-1))
+
+    const mixer = await screen.findByRole('region', { name: 'Mixer' })
+    expect(within(mixer).getByRole('button', { name: 'Play mix' })).toBeEnabled()
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(within(bar).getByRole('button', { name: `Pause ${PROJECT.title} preview over v3` })).toBeInTheDocument()
+  })
+
   it('stops the preview when another file is picked', async () => {
     page(urls)
     const user = userEvent.setup()

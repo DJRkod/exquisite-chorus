@@ -401,7 +401,8 @@ export function createPlayerEngine(): PlayerEngine {
     retry() {
       if (!request) return
       if (request.kind === 'file') startFile(request, fileAt)
-      else startMix(request)
+      // With the levels set since, which the mixer shows.
+      else startMix({ ...request, levels: state?.levels ?? request.levels })
     },
 
     close() {

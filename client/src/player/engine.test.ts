@@ -177,6 +177,27 @@ describe('player engine', () => {
       expect(state()?.phase).toBe('playing')
     })
 
+    it('keeps the levels set after a failed load when Retry plays the mix', async () => {
+      let fail = true
+      const flaky: MixTrack = {
+        ...KEYS,
+        load: async () => {
+          if (fail) throw new Error('HTTP 403')
+          return new ArrayBuffer(8)
+        },
+      }
+      playMix([BASS, flaky])
+      await settle()
+      expect(state()?.phase).toBe('error')
+      engine.setLevel('bass', { volume: 0.3, muted: false })
+
+      fail = false
+      engine.retry()
+      await settle()
+      expect(state()?.phase).toBe('playing')
+      expect(ctx().gains.map((g) => g.gain.value)).toEqual([0.3, 1])
+    })
+
     it('lands paused at the start when the last source ends, and ignores sources it replaced', async () => {
       playMix()
       await settle()
