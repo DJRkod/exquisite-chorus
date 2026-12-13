@@ -1,10 +1,12 @@
 // Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
-// straight to S3 with progress, then confirm with the measured duration.
+// straight to S3 with progress, then confirm with the measured duration and
+// loudness outline.
 // Each step can be resumed: a failed confirm retries confirm alone. Stems,
 // a finished mix and MIDI or text files all go through one loop that uploads
 // a version's files in order and resumes at the first one not yet confirmed.
 import type { AttachmentKind, CreateUploadResponse, RecordingDto, Skill } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+import { encodeOutline, outlineFromChannels } from '@exquisite-chorus/shared/outline'
 import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
 import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
@@ -26,6 +28,8 @@ export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMI
 export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
 export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
 const METADATA_TIMEOUT_MS = 4_000
+/** How long one file's outline may take to read and decode before the pick goes on without it. */
+const DECODE_TIMEOUT_MS = 30_000
 /** S3 upload timeout: 120 s plus 30 s per MB, so a stalled upload fails instead of hanging. */
 const UPLOAD_BASE_TIMEOUT_MS = 120_000
 const UPLOAD_TIMEOUT_MS_PER_MB = 30_000
@@ -73,13 +77,15 @@ export interface PickedAttachment {
 /**
  * An audio file picked as a stem or a finished mix, with the type to upload
  * it as and its length, measured when picked so stems of differing lengths
- * can be pointed out before anything is sent.
+ * can be pointed out before anything is sent, and its loudness outline when
+ * the browser could decode it.
  */
 export interface PickedAudio {
   file: File
   kind: 'audio'
   contentType: string
   durationMs?: number
+  outline?: string
 }
 
 /** A picked stem: an audio file and what it plays, with an optional name. */
@@ -93,14 +99,20 @@ export type PickedFile = PickedAttachment | PickedAudio
 
 /**
  * A picked audio file ready to upload, or the message to show when it can't
- * be. Checks it like checkAudioFile, then measures its length and works out
- * its upload type.
+ * be. Checks it like checkAudioFile, then measures its length and outline and
+ * works out its upload type.
  */
-export async function pickAudio(file: File): Promise<PickedAudio | { error: string }> {
+export async function pickAudio(file: File, deps: MeasureDeps = {}): Promise<PickedAudio | { error: string }> {
   const problem = await checkAudioFile(file)
   if (problem) return { error: problem }
-  const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
-  return { file, kind: 'audio', contentType, ...(durationMs === undefined ? {} : { durationMs }) }
+  const [{ durationMs, outline }, contentType] = await Promise.all([measureAudio(file, deps), uploadType(file)])
+  return {
+    file,
+    kind: 'audio',
+    contentType,
+    ...(durationMs === undefined ? {} : { durationMs }),
+    ...(outline === undefined ? {} : { outline }),
+  }
 }
 
 /**
@@ -128,10 +140,27 @@ export interface MeasureDeps {
   revokeObjectURL?: (url: string) => void
   /** Decodes the bytes and returns seconds. */
   decode?: (data: ArrayBuffer) => Promise<number>
+  /** Decodes the bytes into audio, for the outline. */
+  decodeAudio?: (data: ArrayBuffer) => Promise<DecodedAudio>
+  /** Metadata timeout. */
   timeoutMs?: number
+  decodeTimeoutMs?: number
 }
 
-function metadataSeconds(blob: Blob, deps: Required<Omit<MeasureDeps, 'decode'>>): Promise<number> {
+type DecodedAudio = Pick<AudioBuffer, 'duration' | 'numberOfChannels' | 'getChannelData'>
+
+type MetadataDeps = Required<Pick<MeasureDeps, 'createAudio' | 'createObjectURL' | 'revokeObjectURL' | 'timeoutMs'>>
+
+function metadataDeps(deps: MeasureDeps): MetadataDeps {
+  return {
+    createAudio: deps.createAudio ?? (() => new Audio()),
+    createObjectURL: deps.createObjectURL ?? ((b) => URL.createObjectURL(b)),
+    revokeObjectURL: deps.revokeObjectURL ?? ((u) => URL.revokeObjectURL(u)),
+    timeoutMs: deps.timeoutMs ?? METADATA_TIMEOUT_MS,
+  }
+}
+
+function metadataSeconds(blob: Blob, deps: MetadataDeps): Promise<number> {
   const url = deps.createObjectURL(blob)
   const audio = deps.createAudio()
   return new Promise<number>((resolve) => {
@@ -165,18 +194,74 @@ async function decodeSeconds(data: ArrayBuffer): Promise<number> {
   }
 }
 
+/** The rate decoded audio is resampled to for the outline; any common rate would do. */
+const DECODE_SAMPLE_RATE = 44_100
+
+/**
+ * Decodes with an offline context, which opens no audio output, so measuring
+ * picked files never competes with the mixer for the speakers. Browsers
+ * without one give no outline.
+ */
+async function decodeOffline(data: ArrayBuffer): Promise<DecodedAudio> {
+  if (typeof OfflineAudioContext === 'undefined') throw new Error('Web Audio is unavailable')
+  return new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE).decodeAudioData(data)
+}
+
+/**
+ * The tail of the single-slot decode queue. Pickers measure several files at
+ * once, and decoding large lossless stems side by side can run a phone out of
+ * memory, so each file's bytes are read and decoded only after the previous
+ * file's are done with.
+ */
+let decodeQueue: Promise<unknown> = Promise.resolve()
+
+function inDecodeSlot<T>(task: () => Promise<T>): Promise<T> {
+  const run = decodeQueue.then(task)
+  decodeQueue = run.catch(() => {})
+  return run
+}
+
+/** Rejects after `ms` unless `promise` settles first, so a decode that never ends cannot hold the slot. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out')), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * A picked file's length in whole ms and its loudness outline, each
+ * undefined when it can't be measured. The length comes from metadata when
+ * it has one; one full decode, one file at a time, gives the outline and the
+ * length when metadata had none. A file that won't decode still has its
+ * metadata length.
+ */
+async function measureAudio(blob: Blob, deps: MeasureDeps): Promise<{ durationMs?: number; outline?: string }> {
+  const seconds = await metadataSeconds(blob, metadataDeps(deps))
+  const metadataMs = Number.isFinite(seconds) && seconds > 0 ? toDurationMs(seconds * 1000) : undefined
+  const decode = deps.decodeAudio ?? decodeOffline
+  const decoded = await inDecodeSlot(() =>
+    withTimeout(
+      (async () => {
+        const audio = await decode(await blob.arrayBuffer())
+        const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i))
+        return { seconds: audio.duration, outline: encodeOutline(outlineFromChannels(channels)) }
+      })(),
+      deps.decodeTimeoutMs ?? DECODE_TIMEOUT_MS,
+    ),
+  ).catch(() => undefined)
+  const durationMs = metadataMs ?? (decoded ? toDurationMs(decoded.seconds * 1000) : undefined)
+  return { durationMs, outline: decoded?.outline }
+}
+
 /**
  * Duration of a picked file in whole ms: metadata first, a full decode only
  * when metadata has no finite duration (MediaRecorder WebM reports Infinity),
  * and undefined when neither works. The server treats duration as optional.
  */
 export async function measureDuration(blob: Blob, deps: MeasureDeps = {}): Promise<number | undefined> {
-  const seconds = await metadataSeconds(blob, {
-    createAudio: deps.createAudio ?? (() => new Audio()),
-    createObjectURL: deps.createObjectURL ?? ((b) => URL.createObjectURL(b)),
-    revokeObjectURL: deps.revokeObjectURL ?? ((u) => URL.revokeObjectURL(u)),
-    timeoutMs: deps.timeoutMs ?? METADATA_TIMEOUT_MS,
-  })
+  const seconds = await metadataSeconds(blob, metadataDeps(deps))
   if (Number.isFinite(seconds) && seconds > 0) return toDurationMs(seconds * 1000)
   try {
     const decoded = await (deps.decode ?? decodeSeconds)(await blob.arrayBuffer())
@@ -283,7 +368,7 @@ const isUnauthorized = (err: unknown) => err instanceof ApiError && err.status =
  * as audio. Rejects with a SaveError naming the step to resume.
  */
 async function uploadRecording(
-  take: Take & { name?: string; kind?: AttachmentKind },
+  take: Take & { name?: string; kind?: AttachmentKind; outline?: string },
   from: SaveFrom,
   deps: PostDeps,
 ): Promise<RecordingDto> {
@@ -308,8 +393,8 @@ async function uploadRecording(
   }
 
   try {
-    // JSON.stringify drops an undefined durationMs, so the body is {} without one.
-    return await confirmUpload(recordingId, { durationMs: take.durationMs })
+    // JSON.stringify drops an undefined durationMs or outline, so the body is {} without them.
+    return await confirmUpload(recordingId, { durationMs: take.durationMs, outline: take.outline })
   } catch (err) {
     const confirm: SaveFrom = { step: 'confirm', recordingId }
     if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
@@ -363,7 +448,7 @@ export interface AttachmentDeps {
 /**
  * Uploads and confirms the files one at a time, in order, and returns their
  * recording ids in the same order. Audio goes up with its own type and is
- * confirmed with its measured length; MIDI and text go up as their kind. Rejects with an AttachmentUploadError
+ * confirmed with its measured length and outline; MIDI and text go up as their kind. Rejects with an AttachmentUploadError
  * whose `resume` skips the files already confirmed, and the failed file's
  * upload too once its bytes are in S3.
  */
@@ -381,7 +466,7 @@ export async function uploadAttachments(
     try {
       const take =
         item.kind === 'audio'
-          ? { blob: item.file, contentType: item.contentType, durationMs: item.durationMs, name: item.file.name }
+          ? { blob: item.file, contentType: item.contentType, durationMs: item.durationMs, outline: item.outline, name: item.file.name }
           : { blob: item.file, kind: item.kind, contentType: ATTACHMENT_CONTENT_TYPES[item.kind], name: item.file.name }
       const saved = await uploadRecording(take, next, {
         XHR,

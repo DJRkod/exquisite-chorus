@@ -1,6 +1,7 @@
+import { encodeOutline, outlineFromChannels } from '@exquisite-chorus/shared/outline'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, fakeApi, type Reply, type Routes } from '../test/fakeApi.ts'
-import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import { fakeBuffer, FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import {
   AttachmentUploadError,
   checkAttachmentFile,
@@ -371,6 +372,27 @@ describe('uploading stems', () => {
     expect(bodiesOf(fetch, (url) => url === '/api/recordings').map((body) => body.name)).toEqual(['bass.wav', 'keys.wav'])
   })
 
+  it('confirms audio with its length and outline, and MIDI with neither, resending the outline on a retried confirm', async () => {
+    const outline = encodeOutline(new Uint8Array(256).fill(7))
+    const files = [
+      { ...stem('drums.wav', 180_000), outline },
+      { file: picked(MIDI, 'bass.mid', 'audio/midi'), kind: 'midi' as const },
+    ]
+    const { fetch, routes } = stemApi()
+    const replies = [envelope(500, 'Server error')]
+    routes['POST /api/recordings/s1/confirm'] = () => replies.shift() ?? envelope(200, 'OK', { ...READY, id: 's1' })
+
+    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect((err as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'confirm', recordingId: 's1' } })
+    expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['s1', 's2'])
+
+    expect(bodiesOf(fetch, (url) => url.endsWith('/confirm'))).toEqual([
+      { durationMs: 180_000, outline },
+      { durationMs: 180_000, outline },
+      {},
+    ])
+  })
+
   it('flags the daily limit on a later stem and keeps the stems already sent', async () => {
     const { routes } = stemApi()
     let presigns = 0
@@ -394,9 +416,109 @@ describe('pickAudio', () => {
   })
   afterEach(() => media.restore())
 
-  it('checks a picked audio file and measures its length and upload type', async () => {
+  /** Two seconds of a quiet start then a loud end, in two channels. */
+  const SAMPLES = [
+    [0, 0, 0, 0.5, -0.9, 0.7],
+    [0, 0, 0.001, 0.5, -0.8, 0.6],
+  ]
+  const outlineOf = (channels: number[][]) => encodeOutline(outlineFromChannels(channels.map((c) => Float32Array.from(c))))
+
+  /** A decoder whose calls wait until the test settles them, in order. */
+  function heldDecoder() {
+    const calls: { resolve: (buffer: AudioBuffer) => void; reject: (err: Error) => void }[] = []
+    const decodeAudio = vi.fn(
+      () => new Promise<AudioBuffer>((resolve, reject) => calls.push({ resolve, reject })),
+    )
+    return { decodeAudio, calls }
+  }
+
+  /** A picked WAV whose full read (not the header checks, which slice it) is spied on. */
+  function spiedFile(name: string) {
+    const file = picked(WAV_HEAD, name, 'audio/wav')
+    const read = vi.spyOn(file, 'arrayBuffer')
+    return { file, read }
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it('checks a picked audio file and measures its length, upload type and outline', async () => {
     const file = picked(WAV_HEAD, 'drums.wav', 'audio/wav')
-    expect(await pickAudio(file)).toEqual({ file, kind: 'audio', contentType: 'audio/wav', durationMs: 61_500 })
+    const decodeAudio = vi.fn(async () => fakeBuffer(SAMPLES, 2))
+    expect(await pickAudio(file, { decodeAudio })).toEqual({
+      file,
+      kind: 'audio',
+      contentType: 'audio/wav',
+      durationMs: 61_500,
+      outline: outlineOf(SAMPLES),
+    })
+    expect(decodeAudio).toHaveBeenCalledTimes(1)
+  })
+
+  it('decodes with an offline Web Audio context by default, and goes without an outline where there is none', async () => {
+    const file = picked(WAV_HEAD, 'drums.wav', 'audio/wav')
+    expect(await pickAudio(file)).not.toHaveProperty('outline')
+
+    const decodeAudioData = vi.fn(async () => fakeBuffer(SAMPLES, 2))
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      vi.fn(function () {
+        return { decodeAudioData }
+      }),
+    )
+    expect(await pickAudio(file)).toMatchObject({ durationMs: 61_500, outline: outlineOf(SAMPLES) })
+    expect(decodeAudioData).toHaveBeenCalledTimes(1)
+  })
+
+  it('still picks a file the browser cannot decode, with its length and no outline', async () => {
+    const file = picked(WAV_HEAD, 'drums.wav', 'audio/wav')
+    const decodeAudio = vi.fn(async () => {
+      throw new Error('EncodingError')
+    })
+    expect(await pickAudio(file, { decodeAudio })).toEqual({ file, kind: 'audio', contentType: 'audio/wav', durationMs: 61_500 })
+  })
+
+  it('takes both length and outline from one decode when metadata has no length', async () => {
+    media.restore()
+    media = installMedia({ durationSeconds: Infinity })
+    const decodeAudio = vi.fn(async () => fakeBuffer(SAMPLES, 4.25))
+    const result = await pickAudio(picked(WAV_HEAD, 'take.wav', 'audio/wav'), { decodeAudio })
+    expect(result).toMatchObject({ durationMs: 4250, outline: outlineOf(SAMPLES) })
+    expect(decodeAudio).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads and decodes picked files one at a time, a failure not blocking the next', async () => {
+    const { decodeAudio, calls } = heldDecoder()
+    const first = spiedFile('drums.wav')
+    const second = spiedFile('bass.wav')
+    const picks = [pickAudio(first.file, { decodeAudio }), pickAudio(second.file, { decodeAudio })]
+
+    await flush()
+    expect(first.read).toHaveBeenCalledTimes(1)
+    expect(second.read).not.toHaveBeenCalled()
+
+    calls[0].reject(new Error('EncodingError'))
+    await flush()
+    expect(second.read).toHaveBeenCalledTimes(1)
+    calls[1].resolve(fakeBuffer(SAMPLES, 2))
+
+    const [a, b] = await Promise.all(picks)
+    expect(a).not.toHaveProperty('outline')
+    expect(b).toMatchObject({ outline: outlineOf(SAMPLES) })
+  })
+
+  it('gives up on a decode that never settles, and the next file still decodes', async () => {
+    const decodeAudio = vi
+      .fn<(data: ArrayBuffer) => Promise<AudioBuffer>>()
+      .mockReturnValueOnce(new Promise<AudioBuffer>(() => {}))
+      .mockResolvedValueOnce(fakeBuffer(SAMPLES, 2))
+    const deps = { decodeAudio, decodeTimeoutMs: 20 }
+    const [stuck, next] = await Promise.all([
+      pickAudio(picked(WAV_HEAD, 'drums.wav', 'audio/wav'), deps),
+      pickAudio(picked(WAV_HEAD, 'bass.wav', 'audio/wav'), deps),
+    ])
+    expect(stuck).toMatchObject({ durationMs: 61_500 })
+    expect(stuck).not.toHaveProperty('outline')
+    expect(next).toMatchObject({ outline: outlineOf(SAMPLES) })
   })
 
   it('answers the same message as the audio check for a file it refuses', async () => {
