@@ -353,7 +353,6 @@ describe('My projects recordings', () => {
     const bar = screen.getByRole('region', { name: 'Player' })
     expect(within(bar).getByRole('link', { name: 'porch-riff.wav' })).toHaveAttribute('href', '/my')
     expect(within(bar).getByText(/^Your recording · Nov 14, 2026/)).toBeInTheDocument()
-    // The recording's stored length, since this media reports none of its own.
     expect(within(bar).getByText('0:00 / 1:05')).toBeInTheDocument()
 
     await user.click(within(bar).getByRole('button', { name: /^Pause your recording/ }))

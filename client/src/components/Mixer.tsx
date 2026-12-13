@@ -14,8 +14,6 @@ import { Icon, SkillIcon } from './Icon.tsx'
 import './mixer.css'
 
 export interface MixerHandle {
-  /** Stops this mixer's mix in the player, e.g. because the version it plays is going away. */
-  stop(): void
   /** Starts the tracks as Play mix does; call it inside a click so Safari allows the audio. */
   play(): void
 }
@@ -73,17 +71,13 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
     engine.playMix({ key: playKey, details, tracks, levels })
   }
 
-  function stop() {
-    if (holds(engine.getSnapshot(), playKey)) engine.close()
-  }
-
   function toggle() {
     if (ours?.phase === 'playing') engine.pause()
     else if (ours?.phase === 'paused') engine.resume()
     else play()
   }
 
-  useImperativeHandle(ref, () => ({ stop, play }))
+  useImperativeHandle(ref, () => ({ play }))
 
   const playing = ours?.phase === 'playing'
   const loading = ours?.phase === 'loading'

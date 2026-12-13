@@ -1,7 +1,7 @@
 // The player bar, docked at the bottom of every signed-in page while
 // something is in the player: play/pause, what plays with a link back to
 // where it started, a seek line, the time, and Close.
-import { useEffect, useReducer } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -18,15 +18,17 @@ const ROOM_CLASS = 'has-player'
 
 export default function PlayerBar() {
   const { state, engine } = usePlayer()
-  // The position lives in the engine; this re-renders to read it again.
-  const [, refresh] = useReducer((n: number) => n + 1, 0)
+  // The position lives in the engine. The bar shows whole seconds, so it
+  // re-renders only when the whole second it shows changes.
+  const [, setSecond] = useState(0)
+  const showPosition = () => setSecond(Math.floor(engine.position()))
   const phase = state?.phase
 
   useEffect(() => {
     if (phase !== 'playing') return
-    const timer = setInterval(refresh, TICK_MS)
+    const timer = setInterval(() => setSecond(Math.floor(engine.position())), TICK_MS)
     return () => clearInterval(timer)
-  }, [phase])
+  }, [phase, engine])
 
   const showing = state !== null
   useEffect(() => {
@@ -88,7 +90,7 @@ export default function PlayerBar() {
           disabled={phase !== 'playing' && phase !== 'paused'}
           onSeek={(seconds) => {
             engine.seek(seconds)
-            refresh()
+            showPosition()
           }}
         />
       </div>

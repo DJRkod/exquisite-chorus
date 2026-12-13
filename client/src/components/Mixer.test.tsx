@@ -267,17 +267,12 @@ describe('Mixer', () => {
     expect(within(bar()!).getByRole('button', { name: 'Pause Dm87 v4' })).toBeInTheDocument()
   })
 
-  it('plays from the page’s handle, and stops its own mix when the page asks', async () => {
+  it('plays from the page’s handle', async () => {
     const handle = createRef<MixerHandle>()
     renderWithPlayer(<TestMixer ref={handle} />)
     act(() => handle.current!.play())
-    await screen.findByRole('button', { name: 'Pause mix' })
-
-    act(() => handle.current!.stop())
-
-    expect(ctx().sources[0].stop).toHaveBeenCalled()
-    expect(bar()).not.toBeInTheDocument()
-    expect(play()).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(2)
   })
 
   it('turns every track down by one amount when the parts together would clip, and says by how much', async () => {

@@ -209,13 +209,14 @@ export default function ProjectPage({
     )
   }
 
+  /** What the player's keys for this project's versions start with: one version's, or every version's when left out. */
+  const versionPrefix = (version?: number) => `version:${project.id}:${version === undefined ? '' : `${version}:`}`
   /** What the player calls each way of hearing a version. */
-  const versionKey = (version: number, what: 'mix' | 'stems') => `version:${project.id}:${version}:${what}`
+  const versionKey = (version: number, what: 'mix' | 'stems') => `${versionPrefix(version)}${what}`
 
   /** Closes the player if it holds this version (any version when left out), which is going away or changing. */
   function closeIfPlaying(version?: number) {
-    const key = engine.getSnapshot()?.key ?? ''
-    if (key.startsWith(version === undefined ? `version:${project.id}:` : `version:${project.id}:${version}:`)) engine.close()
+    if (engine.getSnapshot()?.key.startsWith(versionPrefix(version))) engine.close()
   }
 
   /** How the player bar shows one way of hearing a version. */
@@ -475,7 +476,8 @@ export default function ProjectPage({
   // The open version's Play follows the player: what it plays now (its stems
   // with the mixer's tracks, or its file) is what the player holds.
   const cardHeld = playsStems ? holds(player, stemsKey, mixTrackIds) : open !== null && holds(player, versionKey(open, 'mix'))
-  const heldPhase = cardHeld ? player!.phase : null
+  const held = cardHeld ? player : null
+  const heldPhase = held?.phase ?? null
   const cardPlayState = heldPhase === 'playing' || heldPhase === 'loading' ? heldPhase : 'idle'
 
   function togglePlay(node: VersionNode) {
@@ -491,7 +493,7 @@ export default function ProjectPage({
   const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
   // While the player plays these stems, the levels heard are the player's,
   // even those set on an earlier visit.
-  const changedLevels = playsStems && cardHeld ? player!.levels : levels.version === open ? levels.byTrack : {}
+  const changedLevels = playsStems && held ? held.levels : levels.version === open ? levels.byTrack : {}
   const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
     changedLevels[stemTrackId(stem.recordingId)] ?? { volume: stem.volume, muted: stem.muted }
   const balanceChanged = openStems.some((stem) => {
