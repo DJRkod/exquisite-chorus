@@ -10,6 +10,7 @@ import type {
   RecordingKind,
 } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+import { isOutline } from '@exquisite-chorus/shared/outline'
 import { ATTACHMENT_CONTENT_TYPES, RECORDING_KINDS, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
 import { Router, type Response } from 'express'
 import { Types } from 'mongoose'
@@ -91,6 +92,14 @@ function parseDurationMs(body: unknown): number | undefined {
     throw new HttpError(400, `durationMs must be a whole number from 1 to ${DURATION_MAX_MS}`)
   }
   return durationMs as number
+}
+
+/** The browser's loudness outline; only its shape is checked, since it is cosmetic. */
+function parseOutline(body: unknown): string | undefined {
+  const outline = field(body, 'outline')
+  if (outline === undefined) return undefined
+  if (!isOutline(outline)) throw new HttpError(400, 'outline must be 344 base64 characters (256 levels)')
+  return outline
 }
 
 function parseId(raw: string | string[] | undefined): Types.ObjectId {
@@ -176,6 +185,7 @@ export function recordingsRouter(storage: Storage | null): Router {
   router.post('/recordings/:id/confirm', async (req, res) => {
     const id = parseId(req.params.id)
     const durationMs = parseDurationMs(req.body)
+    const outline = parseOutline(req.body)
     const owner = req.user!._id
     const rec = await Recording.findOne({ _id: id, owner })
     if (!rec) throw new HttpError(404, 'Recording not found')
@@ -246,6 +256,7 @@ export function recordingsRouter(storage: Storage | null): Router {
         format: sniffed.format,
         sweepAt: sweepIn(SWEEP_UNUSED_MS),
         ...(durationMs === undefined || kind !== 'audio' ? {} : { durationMs }),
+        ...(outline === undefined || kind !== 'audio' ? {} : { outline }),
       },
       { returnDocument: 'after' },
     )

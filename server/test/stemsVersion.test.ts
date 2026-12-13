@@ -2,6 +2,7 @@
 // mix, and which files deleting a version or a whole project lets go of.
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { EDIT_NEEDS_TAG } from '@exquisite-chorus/shared/messages'
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { mockClient } from 'aws-sdk-client-mock'
 import session from 'express-session'
 import { Types } from 'mongoose'
@@ -111,6 +112,27 @@ describe('saving a version’s balance', () => {
     const old = await Project.create({ owner: new Types.ObjectId(jo.id), title: 'Old Song', needs: ['Bass'] })
     await Contribution.create({ project: old._id, contributor: new Types.ObjectId(jo.id), version: 1, parentVersion: null, recording: new Types.ObjectId() })
     await jo.agent.put(`/api/projects/${String(old._id)}/contributions/1/balance`).send({ balance: [] }).expect(409)
+  })
+})
+
+describe('loudness outlines in version lists', () => {
+  it('lists each stem’s and the finished mix’s outline, and null for a stem without one', async () => {
+    const { lee, path, bass, drums, guitar } = await jamWithLee()
+    const master = await readyFile(lee.agent)
+    await lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: master, tags: ['Mastering'] }).expect(200)
+    const outlines = {
+      [bass]: encodeOutline(new Uint8Array(256).fill(10)),
+      [guitar]: encodeOutline(new Uint8Array(256).fill(20)),
+      [master]: encodeOutline(new Uint8Array(256).fill(30)),
+    }
+    for (const [id, outline] of Object.entries(outlines)) await Recording.updateOne({ _id: id }, { outline })
+
+    const v2 = (await lee.agent.get(path).expect(200)).body.data.find((v: { version: number }) => v.version === 2)
+    const byId = new Map(v2.stems.map((stem: { recordingId: string; outline: unknown }) => [stem.recordingId, stem.outline]))
+    expect(byId.get(bass)).toBe(outlines[bass])
+    expect(byId.get(guitar)).toBe(outlines[guitar])
+    expect(byId.get(drums)).toBeNull()
+    expect(v2.finishedMix.outline).toBe(outlines[master])
   })
 })
 

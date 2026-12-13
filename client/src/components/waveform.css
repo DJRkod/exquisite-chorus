@@ -1,0 +1,60 @@
+/* The waveform: an optional "quiet until" pill on its own row, then a lane
+   of mirrored bars. Colours come from the --wave-* theme tokens; the glow's
+   strength is set in Waveform.tsx, since SVG filters cannot read CSS. */
+.waveform {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.waveform-label {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.waveform-quiet {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.waveform-lane {
+  min-width: 0;
+  height: 56px;
+  border-radius: 8px;
+  background: var(--wave-lane);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.waveform-lane[aria-disabled='true'] {
+  cursor: default;
+}
+
+.waveform-lane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.waveform-from {
+  stop-color: var(--wave-from);
+}
+
+.waveform-to {
+  stop-color: var(--wave-to);
+}
+
+.waveform-unplayed {
+  fill: var(--wave-unplayed);
+}
+
+.waveform-silence {
+  stroke: var(--wave-silence);
+}
+
+.waveform-playhead {
+  stroke: var(--wave-playhead);
+}

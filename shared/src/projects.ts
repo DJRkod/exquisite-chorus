@@ -133,6 +133,8 @@ export interface StemDto extends Omit<StemEntry, 'edits'> {
   playerDisplayName?: string
   contentType?: string | null
   durationMs?: number | null
+  /** The file's loudness outline, or null when it has none. */
+  outline?: string | null
 }
 
 /** A version's finished mix: one rendered file, tagged with the work it shows (e.g. Mastering). */
@@ -141,6 +143,8 @@ export interface FinishedMixDto {
   tags: Skill[]
   contentType?: string | null
   durationMs?: number | null
+  /** The file's loudness outline, or null when it has none. */
+  outline?: string | null
 }
 
 /** A finished mix to attach: a confirmed audio recording of the sender's and what it shows. */

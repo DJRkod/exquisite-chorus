@@ -408,12 +408,13 @@ async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSou
   const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))])
   const personIds = distinctIds(stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)]))
   const [recs, people] = await Promise.all([
-    fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1 }).lean() : [],
+    fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1, outline: 1 }).lean() : [],
     personIds.length ? User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean() : [],
   ])
-  const files = new Map(recs.map((rec) => [String(rec._id), { contentType: rec.contentType ?? null, durationMs: rec.durationMs ?? null }]))
+  const files = new Map(recs.map((rec) => [String(rec._id), { contentType: rec.contentType ?? null, durationMs: rec.durationMs ?? null, outline: rec.outline ?? null }]))
+  const noFile = { contentType: null, durationMs: null, outline: null }
   const names = new Map(people.map((user) => [String(user._id), user.displayName]))
-  const file = (id: Types.ObjectId) => files.get(String(id)) ?? { contentType: null, durationMs: null }
+  const file = (id: Types.ObjectId) => files.get(String(id)) ?? noFile
   return (version) => {
     if (!version.stems) return {}
     return {

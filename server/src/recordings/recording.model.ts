@@ -22,6 +22,8 @@ export interface RecordingFields {
   contentType: string
   size?: number
   durationMs?: number
+  /** The loudness outline a waveform draws (base64, see shared outline.ts); audio only. */
+  outline?: string
   /** The uploaded file's name, shown only to the owner. */
   name?: string
   /** The project whose version uses this recording; set by the projects API's claim. */
@@ -44,6 +46,7 @@ const recordingSchema = new Schema<RecordingFields>(
     contentType: { type: String, required: true },
     size: { type: Number },
     durationMs: { type: Number },
+    outline: { type: String },
     name: { type: String },
     project: { type: Schema.Types.ObjectId },
     format: { type: String },
@@ -78,7 +81,7 @@ export const ATTACHMENT_KIND = { $in: RECORDING_KINDS.filter((kind) => kind !== 
 export function toRecordingDto(
   rec: Pick<
     RecordingFields,
-    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'outline' | 'name' | 'project' | 'createdAt'
   > & {
     sweepAt?: Date
     _id: unknown
@@ -99,6 +102,7 @@ export function toRecordingDto(
     contentType: rec.contentType,
     size: rec.size ?? null,
     durationMs: rec.durationMs ?? null,
+    outline: rec.outline ?? null,
     inProject: rec.project != null,
     ...(deleteAfter === undefined ? {} : { deleteAfter }),
     createdAt: new Date(rec.createdAt).toISOString(),

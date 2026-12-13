@@ -28,6 +28,13 @@
   --exquisite: #6b4e00;
   --exquisite-bg: #fbf1cc;
   --shadow: rgb(19 41 75 / 0.16);
+  /* Waveforms: played bars run from orange to pink in a pale sunken lane. */
+  --wave-from: #ff5f05;
+  --wave-to: #e0287a;
+  --wave-unplayed: rgb(19 41 75 / 0.2);
+  --wave-silence: rgb(19 41 75 / 0.18);
+  --wave-playhead: #13294b;
+  --wave-lane: var(--sunken);
   /* None of the three fonts has ♯ or ♭, so those fall back to a symbol font. */
   --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif,
     'Segoe UI Symbol', 'Apple Symbols';
@@ -66,6 +73,12 @@
     --exquisite: #f2d27a;
     --exquisite-bg: #3a3010;
     --shadow: rgb(0 0 0 / 0.4);
+    --wave-from: #ff7a33;
+    --wave-to: #ff3d8b;
+    --wave-unplayed: rgb(255 255 255 / 0.18);
+    --wave-silence: rgb(255 255 255 / 0.15);
+    --wave-playhead: #ffffff;
+    --wave-lane: transparent;
 
     color-scheme: dark;
   }

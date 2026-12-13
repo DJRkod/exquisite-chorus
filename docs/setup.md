@@ -286,6 +286,30 @@ never inside an LLM session.
    them from the bucket on its next run. Versions added or deleted since step 4 don't stop
    it. It refuses until step 4 has run (while any version still plays a full mix).
 
+## 7c. Adding waveform outlines to existing recordings
+
+New audio uploads save a loudness outline, which the waveform draws, measured in the browser.
+Recordings uploaded before that have none and draw as a plain lane. `npm run backfill:outlines`
+fills them in: it fetches each ready audio recording without an outline through a short-lived
+playback link, decodes it with ffmpeg, and saves the outline. It needs S3 read and recording
+writes only, and prints counts only.
+
+Run it after the pull request that added outlines is merged and deployed, from your own
+terminal, never inside an LLM session.
+
+1. **Install ffmpeg** and check that `ffmpeg -version` runs. Render never needs it.
+2. **Check the env file.** `.env.production` needs `MONGODB_URI`, `S3_BUCKET`, `AWS_REGION`,
+   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The script names any that are missing,
+   never their values.
+3. **Dry run:** `npm run backfill:outlines -- --env-file .env.production`. It checks that
+   ffmpeg runs and prints how many recordings it would fill in and how many already have an
+   outline. It writes nothing.
+4. **Apply:** `npm run backfill:outlines -- --apply --env-file .env.production`. It fills them
+   in one at a time and prints how many it filled, skipped and failed. A recording that can't
+   be fetched or decoded is left without an outline and the command exits non-zero; running
+   it again retries only the ones still without one.
+5. **Check:** run the dry run again. It should report 0 to fill, apart from any failures.
+
 ## 8. Post-deploy smoke checklist
 
 Run on the Render URL after each deploy that changes infrastructure; record results in the PR.

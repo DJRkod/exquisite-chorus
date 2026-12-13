@@ -7,6 +7,7 @@ import {
   NotFound,
   S3Client,
 } from '@aws-sdk/client-s3'
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { mockClient } from 'aws-sdk-client-mock'
 import mongoose from 'mongoose'
 import request from 'supertest'
@@ -179,6 +180,7 @@ describe('POST /api/recordings/:id/confirm', () => {
       contentType: 'audio/mp4',
       size: 5 * 1024 * 1024,
       durationMs: 4200,
+      outline: null,
       inProject: false,
       deleteAfter: expect.any(String),
       createdAt: expect.any(String),
@@ -468,6 +470,60 @@ describe('POST /api/recordings/:id/confirm', () => {
     expect(b.body.data.status).toBe('ready')
     expect(await Recording.countDocuments()).toBe(1)
     expect(await Recording.countDocuments({ status: 'ready' })).toBe(1)
+  })
+})
+
+describe('confirm with a loudness outline', () => {
+  const OUTLINE = encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => i))
+  const OTHER_OUTLINE = encodeOutline(new Uint8Array(256).fill(9))
+
+  it('stores a valid outline and returns it on confirm and in the list', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({ durationMs: 4200, outline: OUTLINE })
+    expect(res.status).toBe(200)
+    expect(res.body.data.outline).toBe(OUTLINE)
+    const list = await agent.get('/api/recordings').expect(200)
+    expect(list.body.data[0]).toMatchObject({ id, outline: OUTLINE })
+  })
+
+  it('returns a null outline when none was sent', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({ durationMs: 4200 })
+    expect(res.body.data.outline).toBeNull()
+  })
+
+  it.each([
+    ['a too-short', OUTLINE.slice(4)],
+    ['a numeric', 12],
+    ['a bad-character', `${'*'.repeat(342)}==`],
+  ])('rejects %s outline with 400 naming the shape, leaving the recording pending', async (_name, outline) => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    const res = await agent.post(`/api/recordings/${id}/confirm`).send({ outline })
+    expect(res.status).toBe(400)
+    expect(res.body.message).toMatch(/344 base64 characters \(256 levels\)/)
+    expect(s3Mock.calls()).toHaveLength(0)
+    expect((await Recording.findById(id))?.status).toBe('pending')
+
+    mockStoredObject(1000, 'audio/mp4')
+    const retry = await agent.post(`/api/recordings/${id}/confirm`).send({ outline: OUTLINE })
+    expect(retry.status).toBe(200)
+    expect(retry.body.data.outline).toBe(OUTLINE)
+  })
+
+  it('keeps the stored outline when a ready recording is confirmed again with another', async () => {
+    const { agent } = await signedIn(makeApp())
+    const { id } = await presign(agent)
+    mockStoredObject(1000, 'audio/mp4')
+    await agent.post(`/api/recordings/${id}/confirm`).send({ outline: OUTLINE }).expect(200)
+    const again = await agent.post(`/api/recordings/${id}/confirm`).send({ outline: OTHER_OUTLINE })
+    expect(again.status).toBe(200)
+    expect(again.body.data.outline).toBe(OUTLINE)
+    expect((await Recording.findById(id).lean())?.outline).toBe(OUTLINE)
   })
 })
 
@@ -1092,6 +1148,17 @@ describe('MIDI and text files', () => {
     const id = await readyFile(agent, 'midi', MIDI_HEAD)
     const doc = await Recording.findById(id).lean()
     expect(doc).toMatchObject({ status: 'ready', kind: 'midi', format: 'midi' })
+  })
+
+  it('drops a length and outline sent with a MIDI or text confirm', async () => {
+    const { agent } = await signedIn(makeApp())
+    const outline = encodeOutline(new Uint8Array(256).fill(200))
+    for (const [kind, head] of [['midi', MIDI_HEAD], ['text', 'la la la\n']] as const) {
+      const { recordingId } = await presignKind(agent, kind)
+      mockStoredObject(2000, kind === 'midi' ? 'audio/midi' : TEXT_TYPE, head)
+      const res = await agent.post(`/api/recordings/${recordingId}/confirm`).send({ durationMs: 1000, outline }).expect(200)
+      expect(res.body.data).toMatchObject({ durationMs: null, outline: null })
+    }
   })
 
   it('confirms a text upload whose bytes are UTF-8 text, and returns its kind', async () => {
