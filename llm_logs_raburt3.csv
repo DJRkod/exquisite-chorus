@@ -512183,3 +512183,2209 @@ projects/ContributePage.test.tsx:100:  envelope(200, 'OK', { id, ownerId: 'u-jo'
 TestingLibraryElementError: Found multiple elements with the role ""alert""
       Tests  1 failed | 37 passed (38)
 [This command modified 2 files you've previously read: ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\projects\ContributePage.test.tsx, ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\components\StemsPicker.test.tsx. Call Read before editing.]"
+"bf838666-5fba-4125-850c-6774f2679aca:0","2026-12-13T11:38:33.541Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client\""; sed -i 's/  expect(await screen.findByRole(.alert.)).toHaveTextContent(`cover.png: ${NOT_AUDIO}`)/  expect(await screen.findByText(`cover.png: ${NOT_AUDIO}`)).toBeInTheDocument()/' src/components/StemsPicker.test.tsx; grep -n \""cover.png:\"" src/components/StemsPicker.test.tsx; npx vitest run src/components/StemsPicker.test.tsx 2>&1 | grep -E \""×|Tests \""; grep -rln \""Upload your mix\\|Try a part\\|What did you add\"" src"", ""description"": ""Fix refusal assertion and find old-copy references"", ""timeout"": 200000}"
+"0d27d72c-fc28-453c-92ca-204e8c7edd95:0","2026-12-13T11:38:37.765Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","76:  expect(await screen.findByText(`cover.png: ${NOT_AUDIO}`)).toBeInTheDocument()
+      Tests  5 passed (5)
+src/components/skillPicker.css
+src/projects/contributePage.css
+src/projects/ContributePage.test.tsx
+src/projects/ProjectPage.test.tsx
+[This command modified 1 file you've previously read: ..\..\..\..\..\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\components\StemsPicker.test.tsx. Call Read before editing.]"
+"d18f580d-b08d-4bf2-afda-e7952003e00e:0","2026-12-13T11:38:40.266Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src\""; grep -n \""Upload your mix\\|Try a part\\|What did you add\"" projects/ContributePage.test.tsx projects/ProjectPage.test.tsx components/skillPicker.css; grep -n \""starts a contribution on the open version\"" -A25 projects/ProjectPage.test.tsx | head -40"", ""description"": ""Inspect remaining references""}"
+"09d4427c-328c-4269-8a6f-a6e678067c77:0","2026-12-13T11:38:40.491Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","projects/ContributePage.test.tsx:170:    expect(screen.queryByRole('group', { name: 'What did you add?' })).not.toBeInTheDocument()
+projects/ProjectPage.test.tsx:217:    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+components/skillPicker.css:72:   the top-left corner, in an even grid. Contribute's ""What did you add?""
+212:  it('starts a contribution on the open version from Add your part', async () => {
+213-    const user = userEvent.setup()
+214-    page('/projects/p1?v=3')
+215-    await card()
+216-    await user.click(screen.getByRole('button', { name: 'Add your part on top of v3' }))
+217-    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+218-    expect(address()).toBe('/projects/p1/contribute?base=3')
+219-  })
+220-
+221-  it('offers no Add your part on a closed project', async () => {
+222-    page('/projects/p1?v=3', { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, status: 'closed' }) })
+223-    await card()
+224-    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+225-    expect(screen.getByText('Closed to new parts.')).toBeInTheDocument()
+226-  })
+227-
+228-  it('says nothing about closing on an open project', async () => {
+229-    page('/projects/p1?v=3')
+230-    await card()
+231-    expect(screen.queryByText('Closed to new parts.')).not.toBeInTheDocument()
+232-  })
+233-
+234-})
+235-
+236-describe('ProjectPage version needs', () => {
+237-  // Maya owns the project and v1; Riley made v2 on v1 and v3 on v2."
+"640615d4-67cc-4975-b5bc-d411798ad01e:0","2026-12-13T11:38:49.273Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src\""; grep -rn \""tile-mark\\|chips tiles\\|aria-pressed\"" --include=*.tsx . | grep -v test | head; python - <<'EOF'\nimport io\np='projects/ProjectPage.test.tsx'\ns=io.open(p,encoding='utf-8').read()\nold=\""\""\""    page('/projects/p1?v=3')\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Add your part on top of v3' }))\n    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()\""\""\""\nnew=\""\""\""    page('/projects/p1?v=3', { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, stems: true }) })\n    await card()\n    await user.click(screen.getByRole('button', { name: 'Add your part on top of v3' }))\n    expect(await screen.findByRole('heading', { level: 1, name: 'Build on v3' })).toBeInTheDocument()\""\""\""\nassert old in s\ns=s.replace(old,new)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\n"", ""description"": ""Check tile-mark usage; minimally update ProjectPage test""}"
+"12131cf0-6866-454d-8800-b75e7e76aa60:0","2026-12-13T11:38:49.538Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","./components/Mixer.tsx:238:                  aria-pressed={s.muted}
+./feed/FeedPage.tsx:129:            aria-pressed={genre === null}
+./feed/FeedPage.tsx:139:              aria-pressed={genre === g}
+./projects/VersionCard.tsx:166:              aria-pressed={!!node.approved}
+./projects/VersionTree.tsx:146:        <button type=""button"" className=""btn small"" aria-pressed={listView} onClick={() => setListView((on) => !on)}>"
+"7bd2a29d-50ce-4d26-b5d9-13f62607c731:0","2026-12-13T11:38:56.991Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","llm_logs_raburt3.csv: 29258 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+cb16414 feat: server stems: sending, balances, finished mixes, deletes, Exquisite
+MM llm_logs_raburt3.csv
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"7755c5a5-91b0-417c-ac46-efcca2041a1c:0","2026-12-13T11:38:58.480Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src/components\""; python - <<'EOF'\nimport io\np='skillPicker.css'\ns=io.open(p,encoding='utf-8').read()\nreps=[\n(\""\""\""   the top-left corner, in an even grid. Contribute's \""What did you add?\""\n   buttons use the same tile, with a tick box in place of the checkbox.\n   Selectors\""\""\"",\""\""\""   the top-left corner, in an even grid.\n   Selectors\""\""\""),\n(\""\""\"".skill-choices.tiles,\n.chips.tiles {\""\""\"",\""\""\"".skill-choices.tiles {\""\""\""),\n(\""\""\"".tiles > .skill-tile:has(input:checked),\n.tiles > .skill-tile[aria-pressed='true'] {\n  background\""\""\"",\""\""\"".tiles > .skill-tile:has(input:checked) {\n  background\""\""\""),\n(\""\""\""/* Contribute's tick box: empty until the tile is pressed. */\n.tile-mark {\n  position: absolute;\n  top: 8px;\n  left: 8px;\n  display: grid;\n  place-items: center;\n  width: 16px;\n  height: 16px;\n  border: 1.5px solid var(--control-line);\n  border-radius: 3px;\n  background: var(--surface);\n  color: var(--ink);\n}\n\n.tile-mark .icon {\n  width: 12px;\n  height: 12px;\n  visibility: hidden;\n}\n\n[aria-pressed='true'] > .tile-mark {\n  border-color: var(--surface);\n}\n\n[aria-pressed='true'] > .tile-mark .icon {\n  visibility: visible;\n}\n\n\""\""\"",\""\""),\n(\""\""\"".tiles > .skill-tile:has(input:disabled),\n.tiles > .skill-tile:disabled,\n.tag-chips\""\""\"",\""\""\"".tiles > .skill-tile:has(input:disabled),\n.tag-chips\""\""\""),\n(\""\""\"".tiles > .skill-tile:has(input:disabled):not(:has(input:checked)):hover,\n.tiles > .skill-tile:disabled:not([aria-pressed='true']):hover,\n\""\""\"",\""\""\"".tiles > .skill-tile:has(input:disabled):not(:has(input:checked)):hover,\n\""\""\""),\n(\""\""\""  .tiles > .skill-tile:has(input:checked),\n  .tiles > .skill-tile[aria-pressed='true'],\n\""\""\"",\""\""\""  .tiles > .skill-tile:has(input:checked),\n\""\""\""),\n]\nfor a,b in reps:\n    assert a in s, a[:60]\n    s=s.replace(a,b)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ngit diff --stat ."", ""description"": ""Remove dead tile-button CSS from skill picker styles""}"
+"e48cc56c-090f-4011-8d34-013c02d9f42b:0","2026-12-13T11:38:58.699Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," client/src/components/SkillPicker.test.tsx | 11 ++++++++
+ client/src/components/SkillPicker.tsx      | 14 +++++++---
+ client/src/components/skillPicker.css      | 41 +++---------------------------
+ 3 files changed, 24 insertions(+), 42 deletions(-)"
+"f3e241a5-5259-42b2-8434-5a64eadd7968:0","2026-12-13T11:38:59.108Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The server work is committed. The Dm87 conversion script only touches server files, so it can start now alongside the contribute page."
+"bd251354-ad90-46e5-a8c6-631616b008dc:0","2026-12-13T11:39:08.947Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src/projects\""; python - <<'EOF'\nimport io\np='contributePage.css'\ns=io.open(p,encoding='utf-8').read()\nreps=[\n(\""\""\""/* \""Upload your mix\"" and its sent confirmation, in the prototype's look: a\n   narrow column with the form on one panel. Scoped under .contribute. */\""\""\"",\""\""\""/* Building on a version, and its sent confirmation, in the prototype's look:\n   a column with the form on one panel. Scoped under .contribute. */\""\""\""),\n(\""\""\""/* The form holds two skill pickers, so it uses the feed's wider column. The\n   sent, loading and error states keep the narrow one. */\""\""\"",\""\""\""/* The form holds a skill picker per new stem and one for the needs, so it\n   uses the feed's wider column. The sent, loading and error states keep the\n   narrow one. */\""\""\""),\n(\""\""\"".ct-field legend.ct-label {\n  margin-bottom: 6px;\n}\n\""\""\"",\""\""\"".ct-field legend.ct-label {\n  margin-bottom: 6px;\n}\n\n.ct-field h2.ct-label {\n  margin: 0;\n  font-family: inherit;\n}\n\n/* Every stem starts at the song's first beat: said before any file is picked. */\n.ct-bounce {\n  padding: 10px 14px;\n  border-left: 4px solid var(--accent);\n  border-radius: var(--radius);\n  background: var(--surface);\n}\n\n/* The length warning: it never blocks Send, and the sender can dismiss it. */\n.ct-notice {\n  display: grid;\n  justify-items: start;\n  gap: 6px;\n  padding: 12px 14px;\n  border: 1px solid var(--accent-text);\n  border-radius: var(--radius);\n  background: var(--approved-bg);\n}\n\n.ct-notice p {\n  margin: 0;\n}\n\n.ct-added {\n  font-weight: 600;\n}\n\""\""\""),\n(\""\""\"".ct-drop {\n  display: grid;\n  justify-items: center;\n  gap: 6px;\n  width: 100%;\n  padding: 28px 16px;\n  border: 2px dashed var(--control-line);\n  border-radius: var(--radius);\n  background: var(--sunken);\n  text-align: center;\n  cursor: pointer;\n}\n\n.ct-drop:hover,\n.ct-drop:focus-within {\n  border-color: var(--ink);\n}\n\n.ct-drop:focus-within {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}\n\n.ct-file {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.75rem;\n  padding: 12px 14px;\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n  background: var(--sunken);\n  font-weight: 600;\n}\n\n\""\""\"",\""\""),\n(\""\""\""\n/* The mixer's own part picker, separate from \""Your mix\"". */\n.ct-try-row {\n  display: grid;\n  justify-items: start;\n  gap: 6px;\n}\n\n.ct-try:focus-within {\n  outline: 2px solid var(--focus);\n  outline-offset: 2px;\n}\n\""\""\"",\""\""),\n]\nfor a,b in reps:\n    assert a in s, a[:60]\n    s=s.replace(a,b)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ntail -5 contributePage.css"", ""description"": ""Update contribute page CSS for stems""}"
+"046dc0f6-6f3c-45aa-a3f9-c8886548b578:0","2026-12-13T11:39:09.173Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result",".done-mark .icon {
+  width: 28px;
+  height: 28px;
+}"
+"803d64dc-9f27-4c3e-acbd-b7259b63b97a:0","2026-12-13T11:39:11.865Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client\""; npx tsc --noEmit -p . 2>&1 | head -30; echo \""--- lint\""; npx oxlint src 2>&1 | tail -15"", ""description"": ""Typecheck and lint client"", ""timeout"": 300000}"
+"bf2112fd-da3c-443a-910d-45af6221c647:0","2026-12-13T11:39:17.505Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/projects/NewProjectPage.tsx(124,5): error TS2353: Object literal may only specify known properties, and 'recordingId' does not exist in type 'CreateProjectRequest'.
+--- lint
+src/components/StemsPicker.test.tsx:20:3: warning react(globals): Cannot reassign variables declared outside of the component/hook help: Variable `latest` is declared outside of the component/hook. Reassigning this value during render is a side effect which can cause unpredictable behavior. If this variable is used in rendering, use useState instead. Otherwise, update it in an effect
+src/components/StemsPicker.tsx:24:14: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/StemsPicker.tsx:38:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/projects/ContributePage.tsx:291:21: warning react(refs): Cannot access refs during render help: React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected
+src/projects/ContributePage.tsx:308:21: warning react(refs): Cannot access refs during render help: React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected
+src/projects/ContributePage.tsx:330:28: warning react(refs): Cannot access refs during render help: React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected
+src/projects/ContributePage.tsx:340:12: warning react(refs): Cannot access refs during render help: React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected"
+"dcd8a00c-6119-4f60-b260-f57ea95b101d:0","2026-12-13T11:39:20.626Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client\""; npx oxlint src 2>&1 | grep -E \""warning|error|Found\"" | sed 's/ help:.*//' ; git stash list >/dev/null; git -C \""$W\"" show HEAD:client/src/projects/ContributePage.tsx > /tmp/oldcp.tsx 2>/dev/null; echo; ls src/projects/ContributePage.tsx"", ""description"": ""Full lint summary"", ""timeout"": 120000}"
+"6efc26a5-64ed-484d-a6fc-d7df2f0f9df0:0","2026-12-13T11:39:22.013Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/components/StemsPicker.tsx:24:14: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/StemsPicker.tsx:38:17: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/components/StemsPicker.test.tsx:20:3: warning react(globals): Cannot reassign variables declared outside of the component/hook
+src/projects/ContributePage.tsx:291:21: warning react(refs): Cannot access refs during render
+src/projects/ContributePage.tsx:308:21: warning react(refs): Cannot access refs during render
+src/projects/ContributePage.tsx:330:28: warning react(refs): Cannot access refs during render
+src/projects/ContributePage.tsx:340:12: warning react(refs): Cannot access refs during render
+
+src/projects/ContributePage.tsx"
+"2a44b485-942c-4355-b6f1-61f91182cf8e:0","2026-12-13T11:39:24.310Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Agent {""description"": ""U9 Dm87 conversion script"", ""subagent_type"": ""general-purpose"", ""run_in_background"": ""true"", ""prompt"": ""You are implementing one unit (U9, \""Dm87 conversion script\"") of a planned feature in a git worktree. Work ONLY in: C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems (branch feat/stems; HEAD cb16414). Verify HEAD before editing; if different, stop and report. Another worker is concurrently editing client/ (uncommitted); never touch client/.\n\nPlan: <worktree>/docs/plans/2026-12-13-0434-feat-stems-plan.md. Read ONLY (scan headings with grep): Goal Capsule; Product Contract → Key Decisions, Requirements R19, R20, AE7, Dependencies / Assumptions; Planning Contract → KTD1, KTD2, KTD10, the Dm87 conversion flowchart, Risks; Implementation Units → \""### U9. Dm87 conversion script\"" (your unit); Verification Contract; Definition of Done. Also read docs/solutions/developer-experience/agent-cloud-setup-without-leaking-secrets-to-llm-log.md.\n\nFacts already established (use them; do not redo the offline analysis):\n- The offline subtraction check is done and passed: with the original stems, every Dm87 version's old mix is reproduced with ALL stems at volume 1 (residual about −93 to −101 dB, far below −60 dB). The guitar-solo stem was rescaled to make that true. So every converted version's balance is volume 1, unmuted, for every stem, and no premix needs to be kept as a finished mix (keep the code path that never releases a premix kept as a finished mix only if it costs nothing; no version uses it now).\n- Stem files (16-bit/44.1 kHz stereo FLAC, all 111.379 s, bounced from the first beat): `Dm87 1 Drums.flac`, `Dm87 2 303.flac`, `Dm87 5 Bass.flac` (originals) and `Dm87 4 Guitar solo.flac` (the recovered solo). The script takes a folder path argument containing these four; for local testing a copy is at C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\dm87-stems\\ (do not commit audio into the repo; tests should use tiny generated FLAC fixtures or the existing approach in server/test/demoAudio.test.ts).\n- Live Dm87 (production; you must NOT access it): project title \""Dm87\"", owner account display name \""CS\"". Versions: v1 by CS (parent none, note \""Original track\"", needs ['Bass']), v2 by \""409\"" built on v1 (skillsAdded Bass), v4 by \""RAB\"" built on v2 (skillsAdded Electric guitar, note \""Added a little guitar solo.\""), v5 by \""UIUC Web\"" built on v1 (skillsAdded Bass, its recording is a 12-second 16-bit WAV bass that is already a stem, plus one MIDI attachment selekt-bass.mid). v3 was deleted. Version numbers, authors, notes, approvals, parents, needs must be preserved.\n- Target stems: v1 = Drums stem + 303 stem (labels Drums and Synth — check the vocabulary for the right skill names for a drum kit and a 303 acid synth line; player CS); v2 = v1's two kept + Bass stem (player 409); v4 = v2's three kept + Guitar solo stem (label Electric guitar, player RAB); v5 = v1's two kept + its existing 12-second recording reused in place as a Bass stem (player UIUC Web) with its MIDI attachment unchanged. New recordings are owned by each version's author and claimed to the project; durations come from flacDurationMs (already exported by server/src/scripts/demoAudio.ts); set size, contentType 'audio/flac' and format like other recordings. Project gets stems: true.\n\nYour scope (U9):\n1. New server/src/scripts/convertDm87Stems.ts modelled on server/src/scripts/convertVersionNeeds.ts (header usage comment, dry run by default printing \""nothing is written\"", `--apply`, a separate later `--release-premixes`, `--env-file` via loadSeedEnvFile, connectDb/loadConfig, exported pure-ish function returning a report, main only when run as a script). It finds Dm87 by title and the owner's display name, refuses without writing unless the versions are exactly 1, 2, 4 and 5 with the expected authors and parents (print the unexpected version numbers), uploads the four stem files through the existing storage calls (presignUpload → HTTP POST of the form to S3 → promote; read server/src/storage/s3.ts — do not add a new storage method unless impossible, and report if so), creates ready recordings, rewrites each version's stems with the shared entry shape (server/src/models/contribution.model.ts helpers toStoredStem etc.) and sets skillsAdded consistently with shared addedParts, sets the project flag, keeps the old premix recordings claimed on --apply, and --release-premixes releases them via the existing releaseForRemoval semantics. Idempotent: re-running --apply after a partial failure finishes without duplicating recordings. Output is counts and version numbers only — never a connection string, bucket key, URL or password. Report missing env variables by name only.\n2. Wire `convert:dm87` scripts in server/package.json and the root package.json like convert:needs.\n3. Convert server/src/scripts/demoAudio.ts (used for local/seeded instances via the public API) to send Drums and 303 as v1's labelled stems and Bass as a v2 stem with the base-stem keep list, dropping its two premix inputs; un-skip and update server/test/demoAudio.test.ts (currently it.skip with a comment) so it passes against the stems API.\n4. docs/setup.md: update the demo:audio steps and add the Dm87 conversion run steps: dry run, apply, listen to v1, v2, v4 (and v5) on the live site, then --release-premixes; it needs the S3 credentials in the env file and raburt3's go-ahead; never run against production without that go-ahead.\nTests: new server/test/convertDm87Stems.test.ts against the in-memory database with mocked S3 (see server/test/attachments.test.ts and convertVersionNeeds.test.ts patterns): dry run writes nothing (snapshot compare); apply produces the target stems for v1, v2, v4, v5 with the project flagged; each version keeps number, author, note, approval, parent; an extra v6 is refused without writes and named; wrong author/parent refused; --apply releases no premix and --release-premixes releases them; re-run after simulated partial failure doesn't duplicate; every converted stem has a duration; output contains no URI/URL/key-like strings. \n\nRules (verbatim from the work skill):\n- Build what was asked. The plan's units and scope define what gets built. Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or leaving it out lets harm land before anyone catches it, or adding it later would be expensive because it concerns stored data or its format, a public or shared interface, money, or security. Report anything you considered and did not build.\n- Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts, and skills. Write what the requirement or decision says instead.\n- Tests prove the behavior the unit builds; proof-first: observe the test fail for the right reason before implementing, and capture that.\n- Follow repo conventions; write files with LF line endings (Python on this machine defaults to CRLF — use newline='\\n').\n\nLimits from the user: never run anything against production; never run the script with a real env file; never open .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt, ~/.aws/*, anything under .git (including .git/dm87_demo_accounts.json), or llm_logs_raburt3.csv. Never print passwords. Never run git commands that write the index or commit. Never touch the Dropbox main checkout. Do not edit client/ or shared/. Do not run npm install. At the end run the full server suite, `npx tsc --noEmit -p .` and `npx oxlint src test` in server/. If a step is blocked, hold it and report.\n\nFinal message: (a) files changed/created; (b) verification evidence incl. red-first observations and final results; (c) what did not go as briefed, plus the exact commands raburt3 will run.""}"
+"5f69de93-c27c-4933-87ba-38f91a1b2a24:0","2026-12-13T11:39:24.312Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_prompt","You are implementing one unit (U9, ""Dm87 conversion script"") of a planned feature in a git worktree. Work ONLY in: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems (branch feat/stems; HEAD cb16414). Verify HEAD before editing; if different, stop and report. Another worker is concurrently editing client/ (uncommitted); never touch client/.
+
+Plan: <worktree>/docs/plans/2026-12-13-0434-feat-stems-plan.md. Read ONLY (scan headings with grep): Goal Capsule; Product Contract → Key Decisions, Requirements R19, R20, AE7, Dependencies / Assumptions; Planning Contract → KTD1, KTD2, KTD10, the Dm87 conversion flowchart, Risks; Implementation Units → ""### U9. Dm87 conversion script"" (your unit); Verification Contract; Definition of Done. Also read docs/solutions/developer-experience/agent-cloud-setup-without-leaking-secrets-to-llm-log.md.
+
+Facts already established (use them; do not redo the offline analysis):
+- The offline subtraction check is done and passed: with the original stems, every Dm87 version's old mix is reproduced with ALL stems at volume 1 (residual about −93 to −101 dB, far below −60 dB). The guitar-solo stem was rescaled to make that true. So every converted version's balance is volume 1, unmuted, for every stem, and no premix needs to be kept as a finished mix (keep the code path that never releases a premix kept as a finished mix only if it costs nothing; no version uses it now).
+- Stem files (16-bit/44.1 kHz stereo FLAC, all 111.379 s, bounced from the first beat): `Dm87 1 Drums.flac`, `Dm87 2 303.flac`, `Dm87 5 Bass.flac` (originals) and `Dm87 4 Guitar solo.flac` (the recovered solo). The script takes a folder path argument containing these four; for local testing a copy is at C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\dm87-stems\ (do not commit audio into the repo; tests should use tiny generated FLAC fixtures or the existing approach in server/test/demoAudio.test.ts).
+- Live Dm87 (production; you must NOT access it): project title ""Dm87"", owner account display name ""CS"". Versions: v1 by CS (parent none, note ""Original track"", needs ['Bass']), v2 by ""409"" built on v1 (skillsAdded Bass), v4 by ""RAB"" built on v2 (skillsAdded Electric guitar, note ""Added a little guitar solo.""), v5 by ""UIUC Web"" built on v1 (skillsAdded Bass, its recording is a 12-second 16-bit WAV bass that is already a stem, plus one MIDI attachment selekt-bass.mid). v3 was deleted. Version numbers, authors, notes, approvals, parents, needs must be preserved.
+- Target stems: v1 = Drums stem + 303 stem (labels Drums and Synth — check the vocabulary for the right skill names for a drum kit and a 303 acid synth line; player CS); v2 = v1's two kept + Bass stem (player 409); v4 = v2's three kept + Guitar solo stem (label Electric guitar, player RAB); v5 = v1's two kept + its existing 12-second recording reused in place as a Bass stem (player UIUC Web) with its MIDI attachment unchanged. New recordings are owned by each version's author and claimed to the project; durations come from flacDurationMs (already exported by server/src/scripts/demoAudio.ts); set size, contentType 'audio/flac' and format like other recordings. Project gets stems: true.
+
+Your scope (U9):
+1. New server/src/scripts/convertDm87Stems.ts modelled on server/src/scripts/convertVersionNeeds.ts (header usage comment, dry run by default printing ""nothing is written"", `--apply`, a separate later `--release-premixes`, `--env-file` via loadSeedEnvFile, connectDb/loadConfig, exported pure-ish function returning a report, main only when run as a script). It finds Dm87 by title and the owner's display name, refuses without writing unless the versions are exactly 1, 2, 4 and 5 with the expected authors and parents (print the unexpected version numbers), uploads the four stem files through the existing storage calls (presignUpload → HTTP POST of the form to S3 → promote; read server/src/storage/s3.ts — do not add a new storage method unless impossible, and report if so), creates ready recordings, rewrites each version's stems with the shared entry shape (server/src/models/contribution.model.ts helpers toStoredStem etc.) and sets skillsAdded consistently with shared addedParts, sets the project flag, keeps the old premix recordings claimed on --apply, and --release-premixes releases them via the existing releaseForRemoval semantics. Idempotent: re-running --apply after a partial failure finishes without duplicating recordings. Output is counts and version numbers only — never a connection string, bucket key, URL or password. Report missing env variables by name only.
+2. Wire `convert:dm87` scripts in server/package.json and the root package.json like convert:needs.
+3. Convert server/src/scripts/demoAudio.ts (used for local/seeded instances via the public API) to send Drums and 303 as v1's labelled stems and Bass as a v2 stem with the base-stem keep list, dropping its two premix inputs; un-skip and update server/test/demoAudio.test.ts (currently it.skip with a comment) so it passes against the stems API.
+4. docs/setup.md: update the demo:audio steps and add the Dm87 conversion run steps: dry run, apply, listen to v1, v2, v4 (and v5) on the live site, then --release-premixes; it needs the S3 credentials in the env file and raburt3's go-ahead; never run against production without that go-ahead.
+Tests: new server/test/convertDm87Stems.test.ts against the in-memory database with mocked S3 (see server/test/attachments.test.ts and convertVersionNeeds.test.ts patterns): dry run writes nothing (snapshot compare); apply produces the target stems for v1, v2, v4, v5 with the project flagged; each version keeps number, author, note, approval, parent; an extra v6 is refused without writes and named; wrong author/parent refused; --apply releases no premix and --release-premixes releases them; re-run after simulated partial failure doesn't duplicate; every converted stem has a duration; output contains no URI/URL/key-like strings. 
+
+Rules (verbatim from the work skill):
+- Build what was asked. The plan's units and scope define what gets built. Add a mechanism neither asked for, such as a guard, retry, fallback, validation layer, option, mode, abstraction, or support on another interface, only when an existing contract requires it or leaving it out lets harm land before anyone catches it, or adding it later would be expensive because it concerns stored data or its format, a public or shared interface, money, or security. Report anything you considered and did not build.
+- Plan IDs stay out of written files. U-, R-, A-, F-, AE-, and KTD-IDs mean something only to a reader who has the plan open. Keep them out of the files the work writes, including code, comments, docs, scripts, and skills. Write what the requirement or decision says instead.
+- Tests prove the behavior the unit builds; proof-first: observe the test fail for the right reason before implementing, and capture that.
+- Follow repo conventions; write files with LF line endings (Python on this machine defaults to CRLF — use newline='\n').
+
+Limits from the user: never run anything against production; never run the script with a real env file; never open .env, .env.production, .render_api_key, .aws_credentials, .llm_log_redact.txt, ~/.aws/*, anything under .git (including .git/dm87_demo_accounts.json), or llm_logs_raburt3.csv. Never print passwords. Never run git commands that write the index or commit. Never touch the Dropbox main checkout. Do not edit client/ or shared/. Do not run npm install. At the end run the full server suite, `npx tsc --noEmit -p .` and `npx oxlint src test` in server/. If a step is blocked, hold it and report.
+
+Final message: (a) files changed/created; (b) verification evidence incl. red-first observations and final results; (c) what did not go as briefed, plus the exact commands raburt3 will run."
+"2630b588-a82e-44fd-a4dc-6035c760cacb:0","2026-12-13T11:39:24.316Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)
+agentId: a5e5174838006af1c (internal ID - do not mention to user. Use SendMessage with to: 'a5e5174838006af1c', summary: '<5-10 word recap>' to continue this agent.)
+The agent is working in the background. You will be notified automatically when it completes. You know nothing about its results until that notification arrives — do not report, assume, or predict them; continue other work or respond to the user in the meantime.
+Do not duplicate this agent's work — avoid working with the same files or topics it is using.
+output_file: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\816fd2e6-90ee-4ca8-8995-c1e3836948d2\tasks\a5e5174838006af1c.output
+Do NOT Read or tail this file via the shell tool — it is the full subagent JSONL transcript and reading it will overflow your context. If the user asks for progress, say the agent is still running; you'll get a completion notification."
+"35c695d7-7f56-4d07-af6e-ecae71b14448:0","2026-12-13T11:39:25.488Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Two workers are running: the contribute page and the Dm87 conversion script."
+"f3702b91-5c79-4e7c-b202-425a1c29213e:0","2026-12-13T11:39:26.330Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && git rev-parse --short HEAD && git branch --show-current && git status --short | head -30 && grep -n \""^#\"" docs/plans/2026-12-13-0434-feat-stems-plan.md""}"
+"050610e4-0767-4aa4-8161-90bce4adc1f3:0","2026-12-13T11:39:26.607Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","cb16414
+feat/stems
+ M client/src/components/SkillPicker.test.tsx
+ M client/src/components/SkillPicker.tsx
+ M client/src/components/skillPicker.css
+ M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/contributePage.css
+MM llm_logs_raburt3.csv
+?? client/src/components/AudioPicker.tsx
+?? client/src/components/StemChoiceRow.tsx
+?? client/src/components/StemsPicker.test.tsx
+?? client/src/components/StemsPicker.tsx
+?? client/src/components/StudioFilePicker.tsx
+?? client/src/components/stems.css
+?? client/src/projects/stems.test.ts
+?? client/src/projects/stems.ts
+11:# Stems - Plan
+13:## Goal Capsule
+25:## Product Contract
+27:### Summary
+33:### Problem Frame
+42:### Actors
+49:### Key Decisions
+63:### Requirements
+104:### Key Flows
+127:### Acceptance Examples
+138:### Success Criteria
+143:### Scope Boundaries
+166:### Dependencies / Assumptions
+173:### Sources / Research
+185:## Planning Contract
+189:### Key Technical Decisions
+203:### High-Level Technical Design
+252:### Assumptions
+258:### Risks
+270:## Implementation Units
+285:### U1. Mastering part and icon
+302:### U2. Shared stems contract
+326:### U3. Server models and sending
+355:### U4. Server balance, finished mix, deletes, Exquisite
+377:### U5. Client audio plumbing
+397:### U6. Contribute page with stems
+421:### U7. New project with stems
+435:### U8. Project page with stems
+457:### U9. Dm87 conversion script
+484:### U10. Docs
+496:## Verification Contract
+509:## Definition of Done"
+"827d7bba-59a7-4520-ae04-2de7fe756d31:0","2026-12-13T11:39:28.591Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && P=docs/plans/2026-12-13-0434-feat-stems-plan.md; sed -n '13,24p;49,103p;127,137p;166,172p;185,270p;457,520p' $P""}"
+"4281cbce-e6e2-4213-91a1-ecee4a6853ed:0","2026-12-13T11:39:28.764Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","## Goal Capsule
+
+- **Objective:** Whoever finishes a song on Exquisite Chorus can rebalance, fix or replace any one part without undoing everyone else's work, and contributors still hear ""the song so far"" when they build on a version.
+- **Means:** Every new version carries its parts as separate labelled stems instead of one baked-in mix; a finished mix becomes an optional extra.
+- **Product authority:** raburt3 (GitHub issue #91). The persistent player (#96), waveforms (#97) and keeping recordings outside a project (#95) are related but not active scope.
+- **Open blockers:** none.
+- **Execution profile:** one pull request covering U1–U10 (see Implementation Units); the Dm87 conversion script ships in it, and raburt3 runs it against production after the deploy.
+- **Stop conditions:** stop and ask if the offline Dm87 check (U9, residual below −60 dB) fails for v1, v2 or v4 and keeping that version's old mix as its finished mix (R20) would not be acceptable, if the Mastering icon's licence is not CC BY, or if a settled Key Decision proves unbuildable.
+- **Who finishes:** the implementing agent builds, verifies and opens the PR; raburt3 reviews, merges, and runs the Dm87 conversion.
+
+---
+
+### Key Decisions
+
+- **Stems are the default; a finished mix is an optional extra.** Baked-in mixes block finishing. Governs R1, R13. (session-settled: user-directed — chosen over keeping full mixes as the default: mixing and mastering are nearly impossible on baked-in tracks.)
+- **Finishing happens both in the app and in a DAW.** The app saves a level balance per version, and stems download for real production work. Governs R11, R12, R15. (session-settled: user-directed — chosen over DAW-only and app-mixer-only.)
+- **Building on a version may add, leave out, or replace earlier stems with edited copies.** Production and Mixing are almost by definition re-uploads of other people's parts. Governs R4, R5, R6. (session-settled: user-directed — chosen over add-only and add-or-leave-out.)
+- **Every stem is bounced from the song's first beat.** No per-stem offsets. Governs R2, R3. (session-settled: user-approved — chosen over per-stem offsets and offsets as a fix-up.)
+- **Stem labels replace ""What did you add?"".** A version's added parts come from its stems, which also removes the pre-selection confusion in #93. Governs R7, R8. (session-settled: user-approved — chosen over keeping both pickers and free-text names only.)
+- **An edited stem keeps its label and original credit, and is tagged with what the editor did.** Option A of the sketch: ""Bass — Kai, mixed by Jo"". Governs R6, R7, R16. (session-settled: user-approved — chosen over a version-level process picker and treating edits as new stems, which lost the player's credit.)
+- **A finished mix, when present, is what plays first.** Governs R14. (session-settled: user-directed — chosen over always playing stems and letting the author pick.)
+- **Old full-mix projects stay mix-only.** Governs R18. (session-settled: user-directed — chosen over converting every old mix into one stem and over starting fresh.)
+- **Dm87 is converted in place, keeping its versions and history, including the guitar solo and the grader's branch.** Governs R19, R20. (session-settled: user-directed — chosen over rebuilding Dm87 as a new project and over leaving it mix-only.)
+- **Every new version uploads at least one file.** A version that only rebalances or leaves stems out cannot be sent; in-app balance refines your own version. Governs R21. (session-settled: user-directed — chosen over allowing file-less versions tagged with a studio part.)
+- **Only a version's author sets its balance and its finished mix.** Mastering someone else's version means sending a new version of that project that keeps every stem and adds a finished mix. Governs R11, R13. (session-settled: user-approved — confirmed in the scoping summary after raburt3 checked the mastering case.)
+
+### Requirements
+
+**Stems in a version**
+
+- R1. Every new version carries its audio as one or more stems; a version that adds only MIDI or Lyrics may still carry no audio, as today.
+- R2. Every stem must start at the song's first beat, and the upload screen says so before the first file is picked.
+- R3. A stem whose length differs markedly from the version's other stems gets a warning that the sender can dismiss; it is never refused for its length.
+- R4. A version plays every stem along its line together: its own stems plus every earlier stem it kept, so it sounds like the song so far.
+- R5. When building on a version, the contributor can leave out any stem the base version plays; the base version and its other children keep that stem, and leaving a stem out does not bring back the need it filled.
+- R6. The contributor can replace any stem the base version plays with an edited copy; the edit keeps the stem's labels and its original player's credit, and records who edited it and what they did; an edit of an edit keeps the whole chain of editors.
+
+**Labels, p
+[... truncated, 24674 characters total]"
+"fe1cfd03-bc7b-4842-852a-1adb116d98f4:0","2026-12-13T11:39:30.903Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && cat docs/solutions/developer-experience/agent-cloud-setup-without-leaking-secrets-to-llm-log.md; ls server/src/scripts server/test server/src/models server/src/storage; git log --oneline -5""}"
+"8156145f-9f6d-46e6-ab88-a2cbd545f1fe:0","2026-12-13T11:39:31.153Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","---
+title: Letting an agent set up AWS and Render without secrets reaching the public LLM log
+date: 2026-12-04
+category: developer-experience
+module: cloud setup by a coding agent (aws CLI, scripts/deploy_render.py, LLM log export)
+problem_type: developer_experience
+component: development_workflow
+related_components: [infrastructure]
+severity: high
+applies_when:
+  - ""A coding agent is asked to create or change AWS, Render or Atlas resources for this repo""
+  - ""A human offers to give the agent credentials so it can do cloud setup itself""
+  - ""An agent runs a command or browser step whose output can include keys, account ids or signed URLs""
+tags: [secrets, llm-log, aws-cli, iam, render, deploy, redaction]
+---
+
+# Letting an agent set up AWS and Render without secrets reaching the public LLM log
+
+## Context
+
+Everything a coding agent sees in a session is exported to `llm_logs_raburt3.csv` by `scripts/export_llm_logs.py`. That CSV is committed to a public repo (`scripts/export_llm_logs.py:30`; `CLAUDE.md` says the script regenerates it). The export redacts four kinds of text:
+- **Listed values:** anything in the gitignored `.llm_log_redact.txt` (`scripts/export_llm_logs.py:33`, `:162`).
+- **Known token formats:** private keys, GitHub tokens, Anthropic and OpenAI-style `sk-` keys, `AKIA`/`ASIA` AWS access key IDs, Slack and npm tokens, JWTs (`scripts/export_llm_logs.py:38-48`).
+- **URL passwords:** the password in `user:password@host` (`scripts/export_llm_logs.py:50`).
+- **Email addresses:** any address not on a short public allowlist (`scripts/export_llm_logs.py:34-35`).
+
+`scripts/protect_secrets.py` fills `.llm_log_redact.txt` from the gitignored env files. It reads `.env`, `server/.env`, `.env.production`, `.render_api_key` and `.aws_credentials` (`scripts/protect_secrets.py:22-23`). So the list only covers secrets that were already in those files when the script last ran.
+
+That leaves a gap. An AWS **secret** access key has no fixed prefix, and neither does an Atlas password, so neither matches a pattern. The pattern list also includes nothing for Render keys. If one of these is printed while the agent is working, and it wasn't in an env file beforehand, it reaches the committed log.
+
+When the production stack was set up on 2026-12-04, the user asked whether they could give the agent credentials to do the setup itself. The pattern below came from that, and it worked end to end.
+
+## Guidance
+
+**Give the agent a temporary, named CLI profile, never raw keys.**
+
+1. **The human creates a throwaway IAM user** in the console, for example `ec-setup-temp`, with the managed policies the job needs (S3 and IAM full access for bucket and user setup). Never use root keys.
+2. **The human stores its key in their own terminal, outside the agent:** `aws configure --profile ec-setup`. This writes `~/.aws/credentials`, which the agent never opens. Don't use the agent's shell-escape prefix (`!` in Claude Code) for this, because that output lands in the session too.
+3. **The agent passes `--profile ec-setup` on every `aws` command.** It shows each command before running it and reads the settings back afterwards to confirm them.
+
+**Keep secret-producing steps on the human's side.**
+
+- **Never run `aws iam create-access-key` from the agent.** It prints `SecretAccessKey`. The human creates the app user's key in the console (**Application running outside AWS**) and pastes it straight into `.env.production` and Render.
+- **The human writes `.env.production` and `.render_api_key`,** then runs `python scripts/protect_secrets.py` in their own terminal. Only after that may the agent run scripts that read those files.
+- **The agent may run `scripts/deploy_render.py`.** It prints variable names and counts, never values (`scripts/deploy_render.py:108-117`), and removes the key and env values from API error text (`scripts/deploy_render.py:121-125`, applied at `:141`). `--dry-run` makes no network calls, so it proves the files parse but doesn't test the key.
+- **Atlas stays manual.** The database password lives only in `MONGODB_URI`.
+
+**Watch for secret-adjacent output the patterns don't catch.**
+
+- **AWS account number.** `aws s3api list-buckets` lists every bucket in the account, including bucket names that embed the 12-digit account number (for example `cdk-…-<account>-us-east-1`) and other projects' buckets. Scope listings with `--query` or `--prefix` to this project's names. Mask the account number in `sts get-caller-identity` output, for example with `sed -E 's/[0-9]{12}/<account>/'`.
+- **Presigned S3 URLs.** Browser network logs from Playwright include the app user's access key ID in `X-Amz-Credential`. The export's `AKIA` pattern redacts it, and the URLs expire in an hour. Still, prefer filtering network output to status codes when you don't need the URL.
+- **Smoke-test accounts.** A smoke-test account's password typed into the browser ends up in the log, so treat that account as public and delete it afterwards. `docs/setup.md` §8 has t
+[... truncated, 8880 characters total]"
+"cce29126-9454-4f00-bc2f-288d13d7f835:0","2026-12-13T11:39:32.917Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && cat src/scripts/convertVersionNeeds.ts; cat src/storage/s3.ts""}"
+"1f5e2398-1a0b-44b1-9657-d76362a0b803:0","2026-12-13T11:39:33.007Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// Stores every version's needs on projects saved before versions had their
+// own. The app already reads those projects correctly and converts each one on
+// its first needs change, so this is optional: it lets the tolerant read be
+// removed later. A dry run by default: it prints what each project would get
+// and writes nothing. Only --apply writes.
+//
+//   npm run convert:needs                    dry run against the .env database
+//   npm run convert:needs -- --apply         write
+//   npm run convert:needs -- --env-file <f>  use another env file
+import { pathToFileURL } from 'node:url'
+import type { Skill } from '@exquisite-chorus/shared'
+import { loadConfig } from '../config.js'
+import { connectDb, disconnectDb } from '../db.js'
+import { Contribution } from '../models/contribution.model.js'
+import { Project } from '../models/project.model.js'
+import { loadSeedEnvFile } from '../models/seed.js'
+import { plainNotes } from '../notes.js'
+import { effectiveNeeds, materializeVersionNeeds, needsSummary, refreshNeedsSummary } from '../versionNeeds.js'
+
+export interface ConversionReport {
+  /** Projects looked at. */
+  projects: number
+  /** Projects with a version to store or a summary to correct. */
+  toConvert: number
+}
+
+const listed = (needs: readonly Skill[]) => (needs.length ? needs.join(', ') : 'nothing')
+
+const sameSummary = (a: { needs: readonly Skill[]; notes: object }, b: { needs: readonly Skill[]; notes: object }) =>
+  a.needs.length === b.needs.length && a.needs.every((need) => b.needs.includes(need)) &&
+  JSON.stringify(Object.entries(a.notes).sort()) === JSON.stringify(Object.entries(b.notes).sort())
+
+export async function convertVersionNeeds({ apply, log }: { apply: boolean; log: (line: string) => void }): Promise<ConversionReport> {
+  log(apply ? 'Converting version needs (--apply).' : 'Dry run: nothing is written. Add --apply to write.')
+  const projects = await Project.find({}, { title: 1, needs: 1, needNotes: 1, currentVersion: 1 }).sort({ _id: 1 }).lean()
+  let toConvert = 0
+  for (const project of projects) {
+    const versions = await Contribution.find({ project: project._id }, { version: 1, parentVersion: 1, skillsAdded: 1, needs: 1, needNotes: 1 }).lean()
+    const needs = effectiveNeeds(project, versions)
+    const unconverted = versions.filter((v) => !v.needs).sort((a, b) => a.version - b.version)
+    const published = new Map([...needs].filter(([version]) => version <= project.currentVersion))
+    const summary = needsSummary(published)
+    const summaryChanges = !sameSummary(
+      { needs: summary.needs, notes: summary.needNotes },
+      { needs: project.needs, notes: plainNotes(project.needNotes) },
+    )
+    if (!unconverted.length && !summaryChanges) continue
+    toConvert += 1
+    const parts = [
+      ...unconverted.map((v) => `v${v.version} needs ${listed(needs.get(v.version)!.needs)}`),
+      `summary ${listed(summary.needs)}`,
+    ]
+    log(`${project.title} (${String(project._id)}): ${parts.join('; ')}`)
+    if (apply) {
+      await materializeVersionNeeds(project._id)
+      await refreshNeedsSummary(project._id)
+    }
+  }
+  if (!toConvert) log(`Nothing to convert in ${projects.length} projects.`)
+  else log(`${toConvert} of ${projects.length} projects ${apply ? 'converted' : 'would be converted'}.`)
+  return { projects: projects.length, toConvert }
+}
+
+async function main(): Promise<void> {
+  try {
+    loadSeedEnvFile(process.argv)
+    await connectDb(loadConfig(process.env).mongodbUri)
+    await convertVersionNeeds({ apply: process.argv.includes('--apply'), log: (line) => console.log(line) })
+  } catch (err) {
+    console.error('Conversion failed:', err instanceof Error ? err.message : err)
+    process.exitCode = 1
+  } finally {
+    await disconnectDb()
+  }
+}
+
+// Run as a script, not on import.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main()
+}
+// The app's only S3 access: presigned POST for uploads; HeadObject, a ranged
+// GetObject of the first bytes and copy/delete for confirm; and presigned GET
+// for playback.
+// Tests inject an S3Client with fake credentials and mock its commands.
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { createPresignedPost } from '@aws-sdk/s3-presigned-post'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import type { Config } from '../config.js'
+
+/**
+ * How long an upload link lasts. The browser starts the upload as soon as it has
+ * the link. S3 checks expiry when the POST starts, not when it ends: on the dev
+ * bucket a throttled 60 MB upload started inside its 5-minute link finished
+ * 3.5 minutes after the link expired and was accepted (#67).
+ */
+export const UPLOAD_POLICY_SECONDS = 2 * 60
+export const PLAYBACK_URL_SECONDS = 60 * 60
+
+/** One client per app. Explicit keys if configured, else the default provider chain. */
+export function createS3Client(config: Config): S3Client {
+  
+[... truncated, 9054 characters total]"
+"db8f7da4-f41c-4959-9d72-1d51c67d53e4:0","2026-12-13T11:39:33.816Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && cat src/models/contribution.model.ts; cat src/models/project.model.ts""}"
+"d68f289c-fb81-4632-86b1-19097c7a80d1:0","2026-12-13T11:39:33.916Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// One version of a project's mix. Version 1 is the owner's original track,
+// created together with the project; every later version is a contribution
+// someone submitted (""pass an amended track on to new contributors""). The
+// version history the project page shows is these documents, newest first.
+//
+// A version made with stems lists every stem it plays (kept from the version
+// it built on, edited, or new), so reading what it plays is one document read.
+// A version made before stems has a single `recording` mix instead; a version
+// that carries only MIDI or text files has neither.
+import type { ContributionDto, ContributionLevels, FinishedMixDto, Skill, SkillNotes, StemDto, StemEntry } from '@exquisite-chorus/shared'
+import { LEVEL_SCALES, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { model, Schema, Types, type HydratedDocument } from 'mongoose'
+import type { StoredNotes } from '../notes.js'
+import { textLimit } from '../text.js'
+
+export const NOTE_MAX = 500
+/** Characters in a stem's optional name, e.g. '303'. */
+export const STEM_NAME_MAX = 60
+export const ORIGINAL_TRACK_NOTE = 'Original track'
+
+/** One person's change to a stem, as stored. */
+export interface StoredStemEdit {
+  editor: Types.ObjectId
+  tags: Skill[]
+}
+
+/** One stem a version plays, as stored (see StemEntry in shared/src/stems.ts). */
+export interface StoredStem {
+  recording: Types.ObjectId
+  labels: Skill[]
+  /** Absent when the sender gave the stem no name. */
+  name?: string
+  /** Who played it; an edit keeps the original player. */
+  player: Types.ObjectId
+  /** The version that uploaded this recording. */
+  addedIn: number
+  /** Edits from the first to the latest; empty for an original take. */
+  edits: StoredStemEdit[]
+  /** The recording this edit replaced; absent for an original take. */
+  replaces?: Types.ObjectId
+  volume: number
+  muted: boolean
+}
+
+/** A version's finished mix: one rendered file and the work it shows. */
+export interface StoredFinishedMix {
+  recording: Types.ObjectId
+  tags: Skill[]
+}
+
+export interface ContributionFields extends ContributionLevels {
+  project: Types.ObjectId
+  contributor: Types.ObjectId
+  /** 1 = the owner's original track; one document per version. */
+  version: number
+  /** Absent on legacy entries; null for the original, otherwise an older version. */
+  parentVersion?: number | null
+  approved?: boolean
+  skillsAdded?: Skill[]
+  /**
+   * What this version still needs, controlled by its author. Absent on
+   * versions saved before versions had their own needs; versionNeeds.ts
+   * derives those.
+   */
+  needs?: Skill[]
+  /** Typed descriptions of Other entries in `needs`, keyed by entry. */
+  needNotes?: StoredNotes
+  /** What changed in this version, e.g. 'Added brushed drums'. */
+  note?: string
+  /**
+   * The full mix of a version made before stems; absent on stems versions and
+   * on versions that carry only MIDI or text files.
+   */
+  recording?: Types.ObjectId
+  /** Every stem this version plays, in order; absent on versions made before stems. */
+  stems?: StoredStem[]
+  /** The optional finished mix, played first; absent when the version has none. */
+  finishedMix?: StoredFinishedMix
+  /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */
+  attachments?: Types.ObjectId[]
+  /**
+   * Set while its author's delete runs, so a send built on it at the same
+   * moment refuses itself. Only the delete and the send read it.
+   */
+  removing?: boolean
+  createdAt: Date
+  updatedAt: Date
+}
+
+const stemEditSchema = new Schema<StoredStemEdit>(
+  {
+    editor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    tags: { type: [String], enum: [...SKILLS], required: true },
+  },
+  { _id: false },
+)
+
+const stemSchema = new Schema<StoredStem>(
+  {
+    recording: { type: Schema.Types.ObjectId, ref: 'Recording', required: true },
+    labels: { type: [String], enum: [...SKILLS], required: true },
+    name: { type: String, trim: true, validate: textLimit(STEM_NAME_MAX) },
+    player: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    addedIn: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    edits: { type: [stemEditSchema], default: [] },
+    replaces: { type: Schema.Types.ObjectId, ref: 'Recording' },
+    volume: { type: Number, required: true, min: 0, max: 1 },
+    muted: { type: Boolean, required: true },
+  },
+  { _id: false },
+)
+
+const finishedMixSchema = new Schema<StoredFinishedMix>(
+  {
+    recording: { type: Schema.Types.ObjectId, ref: 'Recording', required: true },
+    tags: { type: [String], enum: [...SKILLS], required: true },
+  },
+  { _id: false },
+)
+
+const contributionSchema = new Schema<ContributionFields>(
+  {
+    project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
+    contributor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    version: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+
+[... truncated, 16869 characters total]"
+"cfffb40d-9cbc-4ff2-8397-64dc472d4a52:0","2026-12-13T11:39:35.615Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && ls shared/src; cat shared/src/stems.ts; cat server/src/scripts/demoAudio.ts""}"
+"a5ab8910-fdc3-4989-9765-12e23c66d2be:0","2026-12-13T11:39:35.770Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","auth.ts
+exquisite.ts
+fileSniff.ts
+friends.ts
+index.ts
+limits.ts
+messages.ts
+projects.ts
+recordings.ts
+stems.ts
+text.ts
+vocabulary.ts
+// Stems: how a version's list of separate tracks is built from the version it
+// builds on, what the version adds, and the checks on a send. The server
+// stores what these functions return and the contribute page previews the
+// same result, so both sides agree on every rule.
+//
+// Like vocabulary.ts this is a LEAF loaded through Node's type stripping: it
+// imports types only and every declaration stays erasable. Anything it needs
+// from another module (whether a file is lossless, which part a MIDI or text
+// file stands for) is worked out by the caller and passed in.
+import type { Skill } from './vocabulary.js'
+
+/**
+ * Parts that describe work done on other stems rather than what a stem plays.
+ * They tag edits and finished mixes and never label a stem.
+ */
+export const STUDIO_WORK = ['Production', 'Mixing', 'Mastering'] as const satisfies readonly Skill[]
+
+export function isStudioWork(part: string): boolean {
+  return (STUDIO_WORK as readonly string[]).includes(part)
+}
+
+/** One person's change to a stem: who re-uploaded it and what they did. */
+export interface StemEdit {
+  editorId: string
+  tags: Skill[]
+}
+
+/** One stem a version plays. */
+export interface StemEntry {
+  recordingId: string
+  /** What the stem plays, e.g. ['Bass']. */
+  labels: Skill[]
+  name: string | null
+  /** Who played it. An edit keeps the original player. */
+  playerId: string
+  /** The version that uploaded this recording. */
+  addedIn: number
+  /** Edits from the first to the latest; empty for an original take. */
+  edits: StemEdit[]
+  /** The recording this edit replaced; null for an original take. */
+  replaces: string | null
+  /** 0 to 1. */
+  volume: number
+  muted: boolean
+}
+
+/** What the sender does with one stem the base version plays. */
+export type BaseStemChoice =
+  | { recordingId: string; action: 'keep' }
+  | { recordingId: string; action: 'leaveOut' }
+  | { recordingId: string; action: 'replace'; with: string; tags: Skill[] }
+
+export interface NewStem {
+  recordingId: string
+  labels: Skill[]
+  name?: string
+}
+
+export interface StemLevel {
+  recordingId: string
+  volume: number
+  muted: boolean
+}
+
+export type StemPlanError =
+  | 'base-stem-missing'
+  | 'unknown-base-stem'
+  | 'duplicate-stem'
+  | 'stem-needs-part'
+  | 'studio-label'
+  | 'edit-needs-tag'
+
+export interface StemPlanInput {
+  base: readonly StemEntry[]
+  /** Exactly one choice for every stem the base plays. */
+  choices: readonly BaseStemChoice[]
+  newStems: readonly NewStem[]
+  /** The sender's user id. */
+  sender: string
+  /** The number the new version will get. */
+  version: number
+}
+
+export type StemPlan = { ok: true; stems: StemEntry[] } | { ok: false; error: StemPlanError }
+
+/**
+ * The stems a new version plays: the base's stems in their order, kept or
+ * swapped for an edit, minus the ones left out, then the new stems. Kept stems
+ * and edits keep the base's level; new stems start at full volume.
+ */
+export function planStems({ base, choices, newStems, sender, version }: StemPlanInput): StemPlan {
+  const baseIds = new Set(base.map((s) => s.recordingId))
+  const chosen = new Map<string, BaseStemChoice>()
+  for (const choice of choices) {
+    if (!baseIds.has(choice.recordingId)) return { ok: false, error: 'unknown-base-stem' }
+    if (chosen.has(choice.recordingId)) return { ok: false, error: 'duplicate-stem' }
+    chosen.set(choice.recordingId, choice)
+  }
+  if (chosen.size !== baseIds.size) return { ok: false, error: 'base-stem-missing' }
+
+  const stems: StemEntry[] = []
+  for (const entry of base) {
+    const choice = chosen.get(entry.recordingId)!
+    if (choice.action === 'keep') stems.push(entry)
+    else if (choice.action === 'replace') {
+      if (choice.tags.length === 0) return { ok: false, error: 'edit-needs-tag' }
+      stems.push({
+        ...entry,
+        recordingId: choice.with,
+        addedIn: version,
+        edits: [...entry.edits, { editorId: sender, tags: [...choice.tags] }],
+        replaces: entry.recordingId,
+      })
+    }
+  }
+  for (const added of newStems) {
+    if (added.labels.length === 0) return { ok: false, error: 'stem-needs-part' }
+    if (added.labels.some(isStudioWork)) return { ok: false, error: 'studio-label' }
+    stems.push({
+      recordingId: added.recordingId,
+      labels: [...added.labels],
+      name: added.name ?? null,
+      playerId: sender,
+      addedIn: version,
+      edits: [],
+      replaces: null,
+      volume: 1,
+      muted: false,
+    })
+  }
+
+  const ids = stems.map((s) => s.recordingId)
+  if (new Set(ids).size !== ids.length) return { ok: false, error: 'duplicate-stem' }
+  return { ok: true, stems }
+}
+
+/** Whether this stem was uploaded by `version` (a new stem or an edit), not kept from an earlier one. */
+export function isOwnStem(stem: StemEntry, version: number): boolean {
+  return stem.addedIn === version
+}
+
+export interface AddedPartsInput {
+  s
+[... truncated, 15698 characters total]"
+"67befd9c-d5e3-4149-96a4-a420058da3b1:0","2026-12-13T11:39:37.510Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && cat test/demoAudio.test.ts; cat test/convertVersionNeeds.test.ts | head -120""}"
+"df421153-8236-435b-b43c-15fab9bddf86:0","2026-12-13T11:39:37.642Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { mockClient } from 'aws-sdk-client-mock'
+import bcrypt from 'bcryptjs'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Project } from '../src/models/project.model.js'
+import { DEMO_PASSWORD } from '../src/models/seed.js'
+import { Recording } from '../src/recordings/recording.model.js'
+import { DemoAudioError, FILES, flacDurationMs, runDemoAudio } from '../src/scripts/demoAudio.js'
+
+const config = loadConfig({ NODE_ENV: 'test', S3_BUCKET: 'chorus-audio', AWS_REGION: 'us-east-2' })
+
+let s3Server: http.Server
+let appServer: http.Server
+let baseUrl: string
+let folder: string
+let s3Posts = 0
+const s3Mock = mockClient(S3Client)
+
+function listen(server: http.Server): Promise<string> {
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+  })
+}
+
+async function writeFiles(dir: string, names: string[] = Object.values(FILES)) {
+  for (const name of names) await writeFile(path.join(dir, name), Buffer.from(`fake flac ${name}`))
+}
+
+async function seedUsers() {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 4)
+  await User.create([
+    { email: '[redacted-email]', displayName: 'Sam Adeyemi', passwordHash, skills: ['Drums'] },
+    { email: '[redacted-email]', displayName: 'Kai Mendes', passwordHash, skills: ['Bass'] },
+  ])
+}
+
+beforeAll(async () => {
+  // A tiny stand-in for S3: accepts the presigned form POST and counts it.
+  s3Server = http.createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      s3Posts += 1
+      res.writeHead(204).end()
+    })
+  })
+  const s3Url = await listen(s3Server)
+  // The real presigner, pointed at the local stand-in instead of amazonaws.com.
+  const s3 = new S3Client({
+    region: 'us-east-2',
+    endpoint: s3Url,
+    forcePathStyle: true,
+    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+  })
+  await Promise.all([User.init(), Recording.init(), Project.init(), Contribution.init()])
+  appServer = http.createServer(createApp(config, { clientDist: null, bcryptRounds: 4, s3 }))
+  baseUrl = await listen(appServer)
+})
+
+afterAll(async () => {
+  appServer.close()
+  s3Server.close()
+})
+
+beforeEach(async () => {
+  s3Posts = 0
+  s3Mock.reset()
+  s3Mock.on(HeadObjectCommand).resolves({ ContentLength: 100, ContentType: 'audio/flac' })
+  // Confirm reads the stored object's first bytes; a FLAC file starts with fLaC.
+  const flacHead = new TextEncoder().encode('fLaC')
+  s3Mock.on(GetObjectCommand).resolves({ Body: { transformToByteArray: async () => flacHead } } as never)
+  s3Mock.on(CopyObjectCommand).resolves({})
+  s3Mock.on(DeleteObjectCommand).resolves({})
+  folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-'))
+  await writeFiles(folder)
+  await seedUsers()
+})
+
+async function cleanup() {
+  await rm(folder, { recursive: true, force: true })
+}
+
+function collect() {
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('runDemoAudio', () => {
+  // Skipped: the demo script still sends a single mix; the stems Dm87 demo script replaces it.
+  it.skip('creates Dm87 with version 1 by Sam and version 2 by Kai', async () => {
+    const { log, lines } = collect()
+    await runDemoAudio(baseUrl, folder, log)
+
+    const projects = await Project.find({ title: 'Dm87' })
+    expect(projects).toHaveLength(1)
+    const [project] = projects
+    expect(project.currentVersion).toBe(2)
+    // Kai's version needs the rest; Sam's original still needs bass.
+    expect(project.needs).toEqual(['Vocals', 'Guitar', 'Bass', 'Keys', 'Lyrics'])
+    expect(project.musicalKey).toBe('D minor')
+    expect(project.bpm).toBe(87)
+
+    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })
+    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])
+    expect(versions[1].skillsAdded).toEqual(['Bass'])
+    expect(versions.map((v) => v.needs)).toEqual([['Bass'], ['Guitar', 'Keys', 'Vocals', 'Lyrics']])
+    const kai = await User.findOne({ email: '[redacted-email]' })
+    expect(String(versions[1].contributor)).toBe(String(kai!._id))
+
+    const recordings = await Recording.find({ status: 'ready' })
+    expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())
+    expect(s3Posts).toBe(5)
+    expect(lines.join('\n')).not.toContain(DEMO_PASSWORD)
+    await cleanup()
+  })
+
+  //
+[... truncated, 15031 characters total]"
+"58b0c29f-c9fa-43aa-af02-b0e2d0c00547:0","2026-12-13T11:39:38.947Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Lint flags refs read during render and non-component exports. I'll move shared helpers into `projects/stems.ts` and give picked files their track ids when they're picked rather than during render."
+"d360f8c8-336f-4199-a2f4-6e820d137ca9:0","2026-12-13T11:39:40.106Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && ls src src/*/ ; cat src/recordings/recording.model.ts; grep -rn \""releaseForRemoval\"" src | head; grep -n \""loadSeedEnvFile\"" -A25 src/models/seed.ts | head -50""}"
+"8b796efe-8f0f-47d0-9ae4-d719b3103f25:0","2026-12-13T11:39:40.323Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src:
+app.ts
+auth/
+config.ts
+db.ts
+friends/
+http.ts
+index.ts
+limits/
+models/
+notes.ts
+projects/
+recordings/
+scripts/
+storage/
+text.ts
+versionNeeds.ts
+
+src/auth/:
+guards.ts
+routes.ts
+session.ts
+user.model.ts
+
+src/friends/:
+routes.ts
+
+src/limits/:
+dailyLimit.ts
+routes.ts
+usage.model.ts
+
+src/models/:
+contribution.model.ts
+project.model.ts
+seed.ts
+
+src/projects/:
+routes.ts
+
+src/recordings/:
+recording.model.ts
+removal.ts
+routes.ts
+sweep.ts
+
+src/scripts/:
+convertVersionNeeds.ts
+demoAudio.ts
+
+src/storage/:
+s3.ts
+// Recording metadata: the file itself lives only in S3. Most recordings
+// are audio mixes; MIDI and text files are recordings too, attached to a
+// version beside its mix. A recording is
+// `pending` from presign until confirm promotes its object to `audio/` (KTD8).
+// JSON serialization never includes S3 keys.
+import type { RecordingDto, RecordingKind, RecordingStatus } from '@exquisite-chorus/shared'
+import type { FileFormat } from '@exquisite-chorus/shared/fileSniff'
+import { RECORDING_KINDS } from '@exquisite-chorus/shared/recordings'
+import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+
+export const RECORDING_STATUSES: readonly RecordingStatus[] = ['pending', 'ready', 'rejected', 'deleting']
+
+export interface RecordingFields {
+  owner: Types.ObjectId
+  /** Absent on recordings saved before kinds existed, which are all audio (see AUDIO_KIND). */
+  kind?: RecordingKind
+  status: RecordingStatus
+  /** `pending/{userId}/{uuid}`: where the browser uploads. */
+  pendingKey: string
+  /** `audio/{userId}/{uuid}`: set when the recording becomes ready. */
+  key?: string
+  contentType: string
+  size?: number
+  durationMs?: number
+  /** The uploaded file's name, shown only to the owner. */
+  name?: string
+  /** The project whose version uses this recording; set by the projects API's claim. */
+  project?: Types.ObjectId
+  /** The container its first bytes showed on confirm, e.g. `wav` or `webm`. Never sent to clients. */
+  format?: FileFormat
+  /** When the leftover sweep next looks at it (see sweep.ts); absent on recordings it never touches. */
+  sweepAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+const recordingSchema = new Schema<RecordingFields>(
+  {
+    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    kind: { type: String, enum: RECORDING_KINDS },
+    status: { type: String, enum: RECORDING_STATUSES, required: true, default: 'pending' },
+    pendingKey: { type: String, required: true },
+    key: { type: String, unique: true, sparse: true },
+    contentType: { type: String, required: true },
+    size: { type: Number },
+    durationMs: { type: Number },
+    name: { type: String },
+    project: { type: Schema.Types.ObjectId },
+    format: { type: String },
+    sweepAt: { type: Date },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      versionKey: false,
+      transform: (_doc, ret): RecordingDto => toRecordingDto(ret as unknown as RecordingFields & { _id: unknown }),
+    },
+  },
+)
+
+recordingSchema.index({ status: 1, createdAt: -1 })
+recordingSchema.index({ sweepAt: 1 }, { sparse: true })
+
+export const Recording = model<RecordingFields>('Recording', recordingSchema)
+
+export type RecordingDocument = HydratedDocument<RecordingFields>
+
+/** Matches audio in a query, including older recordings that have no `kind` at all. */
+export const AUDIO_KIND = { $nin: RECORDING_KINDS.filter((kind) => kind !== 'audio') }
+
+/** Matches the kinds a version may attach beside its mix. */
+export const ATTACHMENT_KIND = { $in: RECORDING_KINDS.filter((kind) => kind !== 'audio') }
+
+/**
+ * The client-facing shape, from a document or a lean object. The name is
+ * included only when `viewerId` is the owner, so other users never see it.
+ */
+export function toRecordingDto(
+  rec: Pick<
+    RecordingFields,
+    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'name' | 'project' | 'createdAt'
+  > & {
+    sweepAt?: Date
+    _id: unknown
+  },
+  { ownerDisplayName, viewerId }: { ownerDisplayName?: string; viewerId?: string } = {},
+): RecordingDto {
+  const isOwner = viewerId !== undefined && viewerId === String(rec.owner)
+  const showName = rec.name !== undefined && isOwner
+  // Only the owner learns when an unused recording goes.
+  const deleteAfter = isOwner && rec.project == null && rec.sweepAt != null ? new Date(rec.sweepAt).toISOString() : undefined
+  return {
+    id: String(rec._id),
+    ownerId: String(rec.owner),
+    kind: rec.kind ?? 'audio',
+    ...(ownerDisplayName === undefined ? {} : { ownerDisplayName }),
+    ...(showName ? { name: rec.name } : {}),
+    status: rec.status,
+    contentType: rec.contentType,
+    size: rec.size ?? null,
+    durationMs: rec.durationMs ?? null,
+    inProject: rec.project != null,
+    ...(deleteAfter === undefined ? {} : { deleteAfter }),
+    createdAt: new Date(rec.createdAt).toISOString(),
+  }
+}
+src/projects/routes.ts:508:async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+src/projects/routes.ts:846:
+[... truncated, 7071 characters total]"
+"89d40327-3c05-4c6e-bd90-a7f1e0890da2:0","2026-12-13T11:39:40.348Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src\""; grep -n \""localId\\|localIds\\|localSeq\\|PickedEdit\\|stems.files\\|stems.change\"" projects/ContributePage.tsx"", ""description"": ""Locate local track id usages""}"
+"aae8f4ac-f64e-44cb-a9cf-b28a3addf22b:0","2026-12-13T11:39:40.517Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","56:type PickedEdit = PickedAudio & { replaces: string }
+109:  const edits = useAttachmentUploads<PickedEdit>()
+133:  const localIds = useRef(new WeakMap<File, string>())
+134:  const localSeq = useRef(0)
+268:  function localId(file: File): string {
+269:    let trackId = localIds.current.get(file)
+271:      localSeq.current += 1
+272:      trackId = `local:${localSeq.current}`
+273:      localIds.current.set(file, trackId)
+299:    const trackId = localId(edit.file)
+307:  for (const picked of stems.files) {
+308:    const trackId = localId(picked.file)
+334:        return { recordingId: stem.recordingId, action, with: localId(edit.file), tags: tagsOf(stem) }
+338:    newStems: stems.files
+340:      .map((picked) => ({ recordingId: localId(picked.file), labels: picked.labels })),
+360:  const missing = stems.files.some((picked) => picked.labels.length === 0)
+416:      { list: 'stem', count: stems.files.length, next: stems.nextStep(stems.files), upload: (p) => stems.upload(stems.files, p) },
+451:    edits.files.forEach((e, i) => recordingOf.set(localId(e.file), ids.edit[i]))
+452:    stems.files.forEach((s, i) => recordingOf.set(localId(s.file), ids.stem[i]))
+457:        return { recordingId: stem.recordingId, action, with: recordingOf.get(localId(edit.file))!, tags: tagsOf(stem) }
+472:        ...(stems.files.length > 0
+474:              newStems: stems.files.map((s, i) => {
+543:          stems={stems.files}
+545:            stems.change(next)"
+"73035308-95fa-43a0-9968-e4cbf64214f5:0","2026-12-13T11:39:43.235Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 480,540p src/projects/routes.ts; cat src/recordings/removal.ts | head -80; grep -n \""router\\.\\(post\\|get\\|put\\|patch\\|delete\\)\"" src/projects/routes.ts src/recordings/routes.ts""}"
+"3ec5e712-2017-4a2e-b18f-3ae5c862d761:0","2026-12-13T11:39:43.403Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","type FileSource = Pick<ContributionFields, 'version' | 'recording' | 'stems' | 'finishedMix' | 'attachments'>
+
+/** What to read to know a version's files. */
+const FILE_FIELDS = { version: 1, recording: 1, stems: 1, finishedMix: 1, attachments: 1 } as const
+
+/**
+ * The files a version uploaded: its full mix or the stems and edits it added,
+ * its finished mix, and its MIDI and text attachments. Never a stem it kept:
+ * that belongs to the version that added it.
+ */
+function versionFiles(version: FileSource): Types.ObjectId[] {
+  return [
+    version.recording,
+    ...(version.stems ?? []).filter((stem) => stem.addedIn === version.version).map((stem) => stem.recording),
+    version.finishedMix?.recording,
+    ...(version.attachments ?? []),
+  ].filter((file) => file !== undefined)
+}
+
+/** Each id once. */
+function distinctIds(ids: Types.ObjectId[]): Types.ObjectId[] {
+  return [...new Map(ids.map((id) => [String(id), id])).values()]
+}
+
+/**
+ * Lets go of a deleted version's files, due for the leftover sweep at once, so
+ * a version gone before its files are removed never leaves them claimed.
+ */
+async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+  await Recording.updateMany(
+    { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
+    { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
+  )
+}
+
+/** Removes released files from storage now; a failure is logged where it happens, and the sweep retries it. */
+async function removeReleased(storage: Storage | null, files: Types.ObjectId[]): Promise<void> {
+  if (!storage) return
+  for (const rec of await Recording.find({ _id: { $in: files }, status: 'deleting' }, { status: 1, key: 1 }).lean()) {
+    await removeRecording(storage, rec).catch(() => {})
+  }
+}
+
+// PATCH accepts only editable fields. Null clears optional metadata, while
+// absent fields retain their previous values.
+function parseProjectUpdate(body: unknown): UpdateProjectRequest {
+  // Needs belong to each version, so they are edited per version, not here.
+  const allowed = ['title', 'description', 'bpm', 'musicalKey', 'genres', 'moods', 'status', 'genreNote', 'moodNote']
+  if (!isRecord(body) || Array.isArray(body) || Object.keys(body).length === 0 || Object.keys(body).some((key) => !allowed.includes(key))) {
+    throw new HttpError(400, 'Provide one or more editable project fields')
+  }
+  const input: UpdateProjectRequest = {}
+  if (body.title !== undefined) input.title = parseTitle(body.title)
+  if (body.description !== undefined) input.description = body.description === null ? null : optionalText(body, 'description', DESCRIPTION_MAX) || null
+  if (body.bpm !== undefined) {
+    const bpm = body.bpm
+    if (bpm !== null && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
+      throw new HttpError(400, `BPM must be a whole number between ${BPM_MIN} and ${BPM_MAX}`)
+    }
+    input.bpm = bpm
+  }
+// Removing a recording nobody's version uses: the owner's delete and the
+// leftover sweep both come through here, so the guard against a project
+// claiming it mid-delete lives in one place.
+import type { Types } from 'mongoose'
+import type { Storage } from '../storage/s3.js'
+import { Recording, type RecordingFields } from './recording.model.js'
+
+type Removable = Pick<RecordingFields, 'status' | 'key'> & { _id: Types.ObjectId }
+
+/**
+ * Marks a ready recording `deleting`, which hides it and stops the projects
+ * API claiming it (a claim needs `ready` and no project), then deletes its
+ * audio and its document. A failure after the mark leaves it `deleting`, and
+ * calling this again finishes the job.
+ *
+ * Answers `in-use` when a project claimed it first, and `gone` when it
+ * disappeared or changed in between; both leave it untouched.
+ */
+export async function removeRecording(storage: Storage, rec: Removable): Promise<'removed' | 'in-use' | 'gone'> {
+  if (rec.status === 'ready') {
+    const marked = await Recording.updateOne(
+      { _id: rec._id, status: 'ready', project: { $exists: false } },
+      { status: 'deleting' },
+    )
+    if (marked.modifiedCount === 0) {
+      // A project claimed it, or a concurrent delete marked it, in between.
+      const current = await Recording.findById(rec._id).lean()
+      if (current?.project) return 'in-use'
+      if (current?.status !== 'deleting') return 'gone'
+    }
+  }
+
+  if (rec.key) {
+    try {
+      await storage.deleteObject(rec.key)
+    } catch (err) {
+      console.error(`Could not delete ${rec.key}; recording ${String(rec._id)} stays ""deleting"" until a retry.`, err)
+      throw err
+    }
+  }
+  await Recording.deleteOne({ _id: rec._id, status: 'deleting' })
+  return 'removed'
+}
+src/projects/routes.ts:650:  router.get('/tags', (_req, res) => {
+src/projects/routes.ts:657:  router.post('/projects', async (req, res) => {
+src/projects/routes.ts:694:  router.get('/projects', async (req, res) => {
+src/projects/routes.ts:780:  router.get('/projects/:id', async (req, res)
+[... truncated, 6668 characters total]"
+"6b045314-e154-4cd5-a36a-da72f0af815d:0","2026-12-13T11:39:46.154Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 657,700p src/projects/routes.ts; sed -n 906,995p src/projects/routes.ts""}"
+"339dec79-09bf-4008-a280-d4b5c977afa7:0","2026-12-13T11:39:46.250Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  router.post('/projects', async (req, res) => {
+    const { project: input, audio: sent } = parseCreateProject(req.body)
+    const levels = parseLevels(req.body)
+    const owner = req.user!._id
+    const audio = await planVersionAudio({ ...sent, base: [], choices: [] }, owner, 1)
+    const project = new Project({ ...input, owner, stems: true })
+    const usage = await reserveDaily(owner, 'publish')
+    const claimed: Types.ObjectId[] = []
+    try {
+      const { attachments } = await claimFiles({ audioIds: audio.newAudio, attachmentIds: sent.attachmentIds }, owner, project._id, claimed)
+      await Contribution.create({
+        project: project._id,
+        contributor: owner,
+        version: 1,
+        parentVersion: null,
+        approved: false,
+        // Version 1 lists its parts like any other version: from its stems.
+        skillsAdded: audio.skillsAdded,
+        needs: input.needs,
+        ...(input.needNotes ? { needNotes: input.needNotes } : {}),
+        note: ORIGINAL_TRACK_NOTE,
+        ...levels,
+        ...audioFields(audio),
+        ...(attachments.length ? { attachments } : {}),
+      })
+      await project.save()
+    } catch (err) {
+      // Compensate if any write fails; the current test DB is standalone.
+      await Project.deleteOne({ _id: project._id })
+      await Contribution.deleteMany({ project: project._id })
+      await releaseClaimed(claimed, project._id)
+      await releaseDaily(usage)
+      throw err
+    }
+    respond<ProjectDto>(res, 201, 'Project created', toProjectDto(project, req.user!.displayName))
+  })
+
+  router.get('/projects', async (req, res) => {
+    const matched = flag(req.query.matched, 'matched')
+    const mine = flag(req.query.mine, 'mine')
+    if (matched && mine) throw new HttpError(400, 'Choose either matched or mine')
+
+    // General browsing and skill-matched feeds show only open projects.
+    // The mine filter also includes closed projects in the owner's dashboard.
+  router.post('/projects/:id/contributions', async (req, res) => {
+    const id = projectId(req.params.id)
+    const input = parseContribution(req.body)
+    const levels = parseLevels(req.body)
+    const contributor = req.user!._id
+    const project = await Project.findById(id).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    if (project.status !== 'open') throw new HttpError(409, 'This project is closed')
+    if (!project.stems) throw new HttpError(409, MIX_ONLY_PROJECT)
+    // A page from before stems sends one recordingId instead.
+    if (!input.baseStems) throw new HttpError(400, STEMS_OUT_OF_DATE)
+    // A contribution can branch from any published version of this project.
+    // Omitted baseVersion preserves the existing default (latest numbered mix).
+    const parentVersion = input.baseVersion ?? project.currentVersion
+    const base = await checkBase(id, parentVersion, project.currentVersion)
+    const version = project.currentVersion + 1
+    const audio = await planVersionAudio({ ...input.audio, base, choices: input.baseStems }, contributor, version)
+    const { skillsAdded } = audio
+
+    // The new version starts from its parent's needs minus what its added
+    // parts fill, unless the contributor said what it needs. No other
+    // version changes, beyond storing the needs older versions derive.
+    const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!
+    const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)
+    const needs: VersionNeeds = {
+      needs: needList,
+      needNotes: parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes') ?? keptNotes(parentNeeds.needNotes, needList),
+    }
+
+    // The unique project/version index prevents simultaneous submissions from
+    // creating duplicate versions. The conditional update also checks that
+    // the project is still open and still at the version we read.
+    const contribution = new Contribution({
+      project: id,
+      contributor,
+      version,
+      parentVersion,
+      approved: false,
+      skillsAdded,
+      ...audioFields(audio),
+      needs: needs.needs,
+      ...notesField(needs),
+      ...levels,
+      ...(input.note ? { note: input.note } : {}),
+    })
+    const usage = await reserveDaily(contributor, 'publish')
+    const claimed: Types.ObjectId[] = []
+    let saved = false
+    try {
+      // Only this version's own files: the stems it keeps stay with the versions that added them.
+      const { attachments } = await claimFiles({ audioIds: audio.newAudio, attachmentIds: input.audio.attachmentIds }, contributor, id, claimed)
+      if (attachments.length) contribution.attachments = attachments
+      try {
+        await contribution.save()
+      } catch (err) {
+        if (isRecord(err) && err.code === 11000) throw new HttpError(409, SENT_AT_SAME_MOMENT)
+        throw err
+      }
+      saved = true
+      // Checked again now that this version is saved: a delete of the base
+      // that started meanwhile either sees this version or i
+[... truncated, 6346 characters total]"
+"903717f6-2e2b-4c5a-8568-696c416bca89:0","2026-12-13T11:39:47.205Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 1,140p src/recordings/routes.ts; sed -n 140,260p src/recordings/routes.ts""}"
+"f163bd77-b969-4ee0-80cf-dec468934a60:0","2026-12-13T11:39:47.310Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","// /api/recordings: presign an upload, confirm it against S3, list the
+// caller's ready recordings, issue playback URLs, and let owners delete their
+// own. Every route needs a session.
+import { randomUUID } from 'node:crypto'
+import type {
+  CreateUploadRequest,
+  CreateUploadResponse,
+  PlaybackUrlResponse,
+  RecordingDto,
+  RecordingKind,
+} from '@exquisite-chorus/shared'
+import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
+import { ATTACHMENT_CONTENT_TYPES, RECORDING_KINDS, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+import { Router, type Response } from 'express'
+import { Types } from 'mongoose'
+import { requireAuth } from '../auth/guards.js'
+import { field, flag, HttpError, respond } from '../http.js'
+import { reserveDaily } from '../limits/dailyLimit.js'
+import { Contribution } from '../models/contribution.model.js'
+import { Project } from '../models/project.model.js'
+import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
+import { AUDIO_KIND, Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
+import { removeRecording } from './removal.js'
+import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
+
+export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
+export const CONTENT_TYPE_MAX = 100
+export const DURATION_MAX_MS = 30 * 60 * 1000
+export const LIST_LIMIT = 100
+export const USED_IN_PROJECT = 'Used in a project'
+/** Longer names are cut to this many characters, not rejected. */
+export const NAME_MAX = 200
+
+function isAudioType(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('audio/') && value.length <= CONTENT_TYPE_MAX
+}
+
+function isValidSize(value: unknown, kind: RecordingKind): value is number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= UPLOAD_LIMITS[kind].bytes
+}
+
+/** Audio keeps the browser's audio/ type; MIDI and text always get the server's. */
+function isAcceptableType(value: unknown, kind: RecordingKind): boolean {
+  return kind === 'audio' ? isAudioType(value) : value === ATTACHMENT_CONTENT_TYPES[kind]
+}
+
+/** Why confirm refused a file, naming what it had to be. */
+const REJECTED: Record<RecordingKind, string> = {
+  audio: `Upload must be an audio file from 1 byte to ${UPLOAD_LIMITS.audio.label}`,
+  midi: `Upload must be a MIDI file from 1 byte to ${UPLOAD_LIMITS.midi.label}`,
+  text: `Upload must be plain UTF-8 text from 1 byte to ${UPLOAD_LIMITS.text.label}`,
+}
+
+function parseKind(body: unknown): RecordingKind {
+  const kind = field(body, 'kind')
+  if (kind === undefined) return 'audio'
+  if (!RECORDING_KINDS.includes(kind as RecordingKind)) {
+    throw new HttpError(400, `kind must be one of ${RECORDING_KINDS.join(', ')}`)
+  }
+  return kind as RecordingKind
+}
+
+function parseCreateUpload(body: unknown): CreateUploadRequest & { kind: RecordingKind } {
+  const kind = parseKind(body)
+  const size = field(body, 'size')
+  let contentType = field(body, 'contentType')
+  if (kind !== 'audio') contentType = ATTACHMENT_CONTENT_TYPES[kind]
+  else if (!isAudioType(contentType)) {
+    throw new HttpError(400, `contentType must be an audio/ type of at most ${CONTENT_TYPE_MAX} characters`)
+  }
+  if (!isValidSize(size, kind)) {
+    throw new HttpError(400, `size must be a whole number of bytes from 1 to ${UPLOAD_LIMITS[kind].bytes}`)
+  }
+  const name = optionalName(body)
+  return { kind, contentType: contentType as string, size, ...(name === undefined ? {} : { name }) }
+}
+
+/** Trimmed and cut to NAME_MAX; undefined when absent or blank. */
+function optionalName(body: unknown): string | undefined {
+  const value = field(body, 'name')
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new HttpError(400, 'name must be text')
+  const name = value.trim().slice(0, NAME_MAX).trim()
+  return name === '' ? undefined : name
+}
+
+function parseDurationMs(body: unknown): number | undefined {
+  const durationMs = field(body, 'durationMs')
+  if (durationMs === undefined) return undefined
+  if (!Number.isInteger(durationMs) || (durationMs as number) < 1 || (durationMs as number) > DURATION_MAX_MS) {
+    throw new HttpError(400, `durationMs must be a whole number from 1 to ${DURATION_MAX_MS}`)
+  }
+  return durationMs as number
+}
+
+function parseId(raw: string | string[] | undefined): Types.ObjectId {
+  if (typeof raw !== 'string' || !/^[0-9a-f]{24}$/i.test(raw)) {
+    throw new HttpError(400, 'Invalid recording id')
+  }
+  return new Types.ObjectId(raw)
+}
+
+function isAcceptableObject(info: ObjectInfo, kind: RecordingKind): boolean {
+  return isValidSize(info.size, kind) && isAcceptableType(info.contentType, kind)
+}
+
+/**
+ * The owner always; anyone else once a published version links it as its mix,
+ * a stem, its finished mix or an attachment. A stem kept by later versions is
+ * judged by the earliest version that plays it.
+ */
+asyn
+[... truncated, 10945 characters total]"
+"ef853ad3-a656-4ceb-a422-216fb4bade68:0","2026-12-13T11:39:50.187Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && grep -n \""Request\\b\\|interface\\|stems\\|newStems\\|baseStems\\|finishedMix\"" shared/src/projects.ts | head -60; grep -n \""function parseCreateProject\\|function parseContribution\\|function parseAudio\\|function planVersionAudio\\|function claimFiles\\|function audioFields\"" -A30 server/src/projects/routes.ts | head -200""}"
+"f18b4b1e-e22e-4d66-ab57-baf529e33a91:0","2026-12-13T11:39:50.337Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","5:import type { BaseStemChoice, NewStem, StemEdit, StemEntry, StemLevel } from './stems.js'
+11:export interface ProjectDto {
+49:   * True for projects made with stems. Projects made before stems (absent or
+52:  stems?: boolean
+65:export interface ContributionLevels {
+72:export interface ContributionDto {
+100:   * The full mix of a version made before stems; null on stems versions, on
+106:   * on, edited, or new. Absent on versions made before stems.
+108:  stems?: StemDto[]
+110:  finishedMix?: FinishedMixDto | null
+126:export interface StemEditDto extends StemEdit {
+131:export interface StemDto extends Omit<StemEntry, 'edits'> {
+139:export interface FinishedMixDto {
+147:export interface FinishedMixRequest {
+153:export interface AttachmentDto {
+163:export interface MyContributionDto extends ContributionDto {
+172:export interface CreateProjectRequest extends ContributionLevels {
+174:  /** Version 1's stems: confirmed audio recordings, each labelled with what it plays. */
+175:  stems: NewStem[]
+176:  /** Starting levels for those stems; omitted stems play at full volume. */
+178:  finishedMix?: FinishedMixRequest
+197:export interface CreateContributionRequest extends ContributionLevels {
+200:  baseStems: BaseStemChoice[]
+201:  /** New stems, each labelled with what it plays. */
+202:  newStems?: NewStem[]
+203:  /** Levels for the new version's stems; kept stems and edits otherwise keep the base's level. */
+205:  finishedMix?: FinishedMixRequest
+221:export interface UpdateVersionNeedsRequest {
+229:export interface UpdateBalanceRequest {
+234:export interface UpdateProjectRequest {
+249:export interface TagOptionsDto {
+106:function parseCreateProject(body: unknown): { project: ProjectInput; audio: VersionAudioInput } {
+107-  const title = parseTitle(field(body, 'title'))
+108-
+109-  const needs = parseNeeds(field(body, 'needs'))
+110-  // A page from before stems sends one recordingId instead.
+111-  if (field(body, 'stems') === undefined) throw new HttpError(400, STEMS_OUT_OF_DATE)
+112-  const audio = parseVersionAudio(body, 'stems')
+113-  if (audio.newStems.length === 0) throw new HttpError(400, 'A new project needs its original track: upload it first')
+114-  const description = optionalText(body, 'description', DESCRIPTION_MAX)
+115-  const musicalKey = optionalTag(body, 'musicalKey', MUSICAL_KEYS)
+116-  const genres = optionalTagList(body, 'genres', GENRES) ?? []
+117-  const moods = optionalTagList(body, 'moods', MOODS) ?? []
+118-  const needNotes = parseSkillNotes(field(body, 'needNotes'), needs, 'needNotes')
+119-  const genreNote = parseTagNote(field(body, 'genreNote'), 'genreNote')
+120-  const moodNote = parseTagNote(field(body, 'moodNote'), 'moodNote')
+121-  checkTagNote(genreNote, genres, 'genres')
+122-  checkTagNote(moodNote, moods, 'moods')
+123-
+124-  const bpm = field(body, 'bpm')
+125-  if (bpm !== undefined && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
+126-    throw new HttpError(400, `BPM must be a whole number between ${BPM_MIN} and ${BPM_MAX}`)
+127-  }
+128-  const project: ProjectInput = {
+129-    title,
+130-    needs,
+131-    ...(description ? { description } : {}),
+132-    ...(bpm === undefined ? {} : { bpm: bpm as number }),
+133-    ...(musicalKey === undefined ? {} : { musicalKey }),
+134-    ...(genres.length ? { genres } : {}),
+135-    ...(moods.length ? { moods } : {}),
+136-    ...(needNotes && Object.keys(needNotes).length ? { needNotes } : {}),
+--
+257:async function planVersionAudio(
+258-  input: VersionAudioInput & { base: StemEntry[]; choices: BaseStemChoice[] },
+259-  sender: Types.ObjectId,
+260-  version: number,
+261-): Promise<VersionAudio> {
+262-  const plan = planStems({ base: input.base, choices: input.choices, newStems: input.newStems, sender: String(sender), version })
+263-  if (!plan.ok) throw new HttpError(400, STEM_PLAN_MESSAGES[plan.error])
+264-  const balanced = applyBalance(plan.stems, input.balance)
+265-  if (!balanced.ok) throw new HttpError(400, STEMS_OUT_OF_DATE)
+266-  const stems = balanced.stems
+267-  if (!uploadsAFile({ stems, version, finishedMix: input.finishedMix !== undefined, attachments: input.attachmentIds.length })) {
+268-    throw new HttpError(400, NEEDS_A_FILE)
+269-  }
+270-  const kinds = await attachmentKinds(input.attachmentIds, sender)
+271-  const skillsAdded = addedParts({ stems, version, finishedMixTags: input.finishedMix?.tags ?? null, attachmentParts: partsOfKinds(kinds) })
+272-  const newAudio = [
+273-    ...stems.filter((stem) => isOwnStem(stem, version)).map((stem) => stem.recordingId),
+274-    ...(input.finishedMix ? [input.finishedMix.recordingId] : []),
+275-  ]
+276-  return { stems, ...(input.finishedMix ? { finishedMix: input.finishedMix } : {}), skillsAdded, newAudio }
+277-}
+278-
+279-/** The stems and finished mix to store on a version. */
+280:function audioFields(audio: VersionAudio): Pick<ContributionFields, 'stems' | 'finishedMix'> {
+281-  return {
+282-    stems: audio.stems.map(toStoredStem),
+283-   
+[... truncated, 9520 characters total]"
+"b3690f11-64b9-4c4b-acef-896feb870dd8:0","2026-12-13T11:39:52.884Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && grep -n \""SKILL\\|'Drums'\\|Synth\\|Electric\\|Bass'\"" shared/src/vocabulary.ts | head -40; cat server/package.json; grep -n \""convert\"" package.json; grep -n \""demo:audio\\|convert:needs\\|Dm87\"" -n docs/setup.md""}"
+"d853e3ce-d476-4994-adf8-c0fd7bceeee3:0","2026-12-13T11:39:53.066Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","26: * group like ""Folk"" is not a family, and matching follows SKILL_FAMILIES.
+28:export const SKILL_CATEGORIES = {
+30:  'Guitar & bass': ['Guitar', 'Electric guitar', 'Bass', 'Other Guitar'],
+32:  'Drums & percussion': ['Percussion', 'Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+34:  Electronic: ['Synth', 'Turntables', 'Samples', 'MIDI', 'Modular', 'Other electronic'],
+43:export const SKILLS = Object.values(SKILL_CATEGORIES).flat() as readonly Skill[]
+46:export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][number]
+52:export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
+56:  Percussion: ['Drums', 'Tambourine', 'Maracas', 'Xylophone', 'Other Percussion'],
+58:  Guitar: ['Electric guitar', 'Other Guitar'],
+66:export const OTHER_SKILLS: readonly Skill[] = [
+78:  return (OTHER_SKILLS as readonly string[]).includes(skill) ? `Other ${skill.slice('Other '.length).toLowerCase()}` : skill
+82:export const SKILL_NOTE_MAX = 40
+88:  (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
+97:  return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
+{
+  ""name"": ""@exquisite-chorus/server"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""scripts"": {
+    ""dev"": ""tsx watch src/index.ts"",
+    ""build"": ""tsc -p tsconfig.build.json"",
+    ""start"": ""node dist/index.js"",
+    ""typecheck"": ""tsc --noEmit -p ."",
+    ""test"": ""vitest run"",
+    ""test:watch"": ""vitest"",
+    ""seed"": ""tsx src/models/seed.ts --"",
+    ""demo:audio"": ""tsx src/scripts/demoAudio.ts --"",
+    ""convert:needs"": ""tsx src/scripts/convertVersionNeeds.ts --""
+  },
+  ""dependencies"": {
+    ""@aws-sdk/client-s3"": ""3.1169.0"",
+    ""@aws-sdk/s3-presigned-post"": ""3.1169.0"",
+    ""@aws-sdk/s3-request-presigner"": ""3.1169.0"",
+    ""bcryptjs"": ""^3.0.3"",
+    ""connect-mongo"": ""^6.0.0"",
+    ""dotenv"": ""^18.0.10"",
+    ""express"": ""^5.3.0"",
+    ""express-rate-limit"": ""^8.7.4"",
+    ""express-session"": ""^1.19.0"",
+    ""helmet"": ""^8.3.0"",
+    ""mongoose"": ""^9.13.2""
+  },
+  ""devDependencies"": {
+    ""@exquisite-chorus/shared"": ""*"",
+    ""@types/express"": ""^5.0.6"",
+    ""@types/express-session"": ""^1.19.0"",
+    ""@types/node"": ""^24.19.2"",
+    ""@types/supertest"": ""^7.2.1"",
+    ""aws-sdk-client-mock"": ""^4.1.0"",
+    ""mongodb-memory-server"": ""^11.3.0"",
+    ""supertest"": ""^7.3.2"",
+    ""tsx"": ""^4.23.15"",
+    ""vitest"": ""^5.1.0""
+  }
+}
+23:    ""convert:needs"": ""npm run convert:needs -w server --""
+229:## 7a. Seeding production and the Dm87 demo
+236:   replaces only the projects it defines; anything made through the app, Dm87 included, stays.
+237:2. **Make the two Dm87 mixes** from the stems in `Dm87.zip`, in a folder outside the repo. Each
+240:   `Dm87 v1 Drums + 303.flac` (drums + 303, about -1.8 dB) and
+241:   `Dm87 v2 Drums + 303 + Bass.flac` (all three, about -3.5 dB), for example
+242:   `ffmpeg -i ""Dm87 1 Drums.flac"" -i ""Dm87 2 303.flac"" -i ""Dm87 5 Bass.flac"" -filter_complex ""amix=inputs=3:normalize=0,volume=0.668"" -c:a flac -sample_fmt s16 ""Dm87 v2 Drums + 303 + Bass.flac""`.
+243:3. **Put Dm87 on the site** through its public API as the demo users:
+244:   `npm run demo:audio -- https://<service>.onrender.com ""<folder with the three stems and two mixes>""`.
+245:   It uploads Sam's drums, 303 and v1 mix and creates Dm87, then uploads Kai's bass and v2
+247:   checks how far Dm87 already got, so running it again finishes a run that stopped partway
+249:4. Check: sign in as Riley, find Dm87 in the feed, play v1 and v2.
+281:Chrome/Firefox/Safari pass, and the demo check (Riley sees Dm87 in the feed, v1 and v2 play,"
+"01e44eda-416d-4532-a51d-eb9645255fd4:0","2026-12-13T11:39:55.255Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && sed -n 1,40p package.json; sed -n 200,290p docs/setup.md; grep -n \""aws\\|S3_BUCKET\\|mongodbUri\\|missing\\|throw\"" server/src/config.ts | head -30; cat server/src/db.ts | head -40""}"
+"6cb0eeaa-2d93-4aea-adaa-2cea427e395a:0","2026-12-13T11:39:55.453Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","{
+  ""name"": ""exquisite-chorus"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""workspaces"": [
+    ""shared"",
+    ""server"",
+    ""client""
+  ],
+  ""engines"": {
+    ""node"": "">=24 <25""
+  },
+  ""scripts"": {
+    ""dev"": ""concurrently -k -n server,client -c blue,magenta \""npm run dev -w server\"" \""npm run dev -w client\"""",
+    ""lint"": ""oxlint"",
+    ""typecheck"": ""npm run typecheck --workspaces"",
+    ""test"": ""npm run test -w server -w client"",
+    ""build"": ""npm run build -w client -w server"",
+    ""start"": ""npm run start -w server"",
+    ""seed"": ""npm run seed -w server --"",
+    ""demo:audio"": ""npm run demo:audio -w server --"",
+    ""convert:needs"": ""npm run convert:needs -w server --""
+  },
+  ""devDependencies"": {
+    ""concurrently"": ""^10.0.7"",
+    ""oxlint"": ""^1.93.0"",
+    ""typescript"": ""~6.0.3""
+  }
+}
+   Create the key under **Account Settings → API Keys → Create API key**. Keys are scoped to one
+   workspace; click **Clear all**, then grant only what the script uses:
+
+   | Category → subcategory | Level |
+   | --- | --- |
+   | Services → Web and private services, static sites, background workers, and cron jobs | Read & write |
+   | Services → Environment variables and secret files | Write |
+   | Deploys → Deployment information | Read |
+   | Deploys → Run deployments | Run |
+   | Workspaces → Members, notifications, webhooks, and log and metric streams | Read |
+
+   This set created and deployed the production service on Dec 4, 2026. Keys have no expiry:
+   revoke the key (trash icon) and delete `.render_api_key` once the deploy is live. The running
+   service does not need it.
+6. If the service URL differs from what you put in `APP_ORIGIN` or the production CORS rule,
+   fix both and redeploy.
+7. The free instance sleeps after 15 minutes idle; the first request takes about a minute and
+   the app shows a wake-up banner meanwhile. Open the URL a minute before demos and grading.
+
+## 7. Local development
+
+1. `npm install`.
+2. Copy `.env.example` to `.env` in the repo root and fill it in. Keep
+   `NODE_ENV=development`, `APP_ORIGIN=http://localhost:5173`, leave `TRUST_PROXY` empty.
+3. Use dev resources only: `S3_BUCKET=<bucket>-dev`, the dev IAM user's keys, and either a local
+   MongoDB (`mongodb://localhost:27017/exquisite-chorus`) or the Atlas dev database.
+4. `npm run dev`, open http://localhost:5173. Without a database the API still starts and
+   `/api/health` reports the database state.
+
+## 7a. Seeding production and the Dm87 demo
+
+Do these after the first deploy, and again only if the demo data needs resetting.
+
+1. **Seed the demo users and prototype projects.** From your own terminal (never inside an
+   LLM session, so the connection string can't reach a chat log), in the repo root:
+   `npm run seed -- --env-file .env.production`. The seed prints counts only. Re-running it
+   replaces only the projects it defines; anything made through the app, Dm87 included, stays.
+2. **Make the two Dm87 mixes** from the stems in `Dm87.zip`, in a folder outside the repo. Each
+   is a plain sum of its stems, turned down by one uniform amount just big enough not to clip
+   (measure the sum's peak with `astats`, then apply `0.95 / peak` with `volume`):
+   `Dm87 v1 Drums + 303.flac` (drums + 303, about -1.8 dB) and
+   `Dm87 v2 Drums + 303 + Bass.flac` (all three, about -3.5 dB), for example
+   `ffmpeg -i ""Dm87 1 Drums.flac"" -i ""Dm87 2 303.flac"" -i ""Dm87 5 Bass.flac"" -filter_complex ""amix=inputs=3:normalize=0,volume=0.668"" -c:a flac -sample_fmt s16 ""Dm87 v2 Drums + 303 + Bass.flac""`.
+3. **Put Dm87 on the site** through its public API as the demo users:
+   `npm run demo:audio -- https://<service>.onrender.com ""<folder with the three stems and two mixes>""`.
+   It uploads Sam's drums, 303 and v1 mix and creates Dm87, then uploads Kai's bass and v2
+   mix and adds v2 with what the song still needs (guitar, keys, vocals, lyrics). Each step
+   checks how far Dm87 already got, so running it again finishes a run that stopped partway
+   and changes nothing once v2 exists. It needs no secrets; it uses the public demo password.
+4. Check: sign in as Riley, find Dm87 in the feed, play v1 and v2.
+
+## 8. Post-deploy smoke checklist
+
+Run on the Render URL after each deploy that changes infrastructure; record results in the PR.
+
+- [ ] `https://<service>.onrender.com` loads over HTTPS (padlock, no mixed-content warnings).
+- [ ] After 15+ minutes idle, the first load shows the wake-up banner, then the app.
+- [ ] `https://<service>.onrender.com/api/health` returns 200 with the database connected.
+- [ ] Sign up, reload (still signed in), sign out, sign in again.
+- [ ] Start a project by uploading a recording (a file); open the project page and play it.
+- [ ] S3 console: the object is under `audio/<userId>/`; nothing lingers under `pending/` after
+      confirm.
+- [ ] AWS Budgets shows the $5 budget with its alerts.
+- [ ] Secret scan: for each secret value, `git grep -F ""<value>""` and
+      `git log -p -S ""<value>""` find nothing, and `llm_logs_rab
+[... truncated, 8354 characters total]"
+"d8b7b1ce-82d8-450d-a57d-57f2fe2e0ba7:0","2026-12-13T11:39:57.676Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 60,110p src/config.ts; grep -n \""createS3Client\\|s3Storage\"" src/*.ts; sed -n 1,80p test/attachments.test.ts; cat test/setup.ts; cat vitest.config.* 2>/dev/null""}"
+"a223e941-f4f1-453d-9d5d-588f75455429:0","2026-12-13T11:39:57.861Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","}
+
+export function loadConfig(env: Env): Config {
+  const nodeEnv = parseNodeEnv(value(env, 'NODE_ENV'))
+  const production = nodeEnv === 'production'
+
+  if (production) {
+    const required = ['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION']
+    const missing = required.filter((name) => value(env, name) === undefined)
+    if (missing.length > 0) {
+      throw new Error(`Missing required environment variables: ${missing.join(', ')}`)
+    }
+  }
+
+  const sessionSecret = value(env, 'SESSION_SECRET') ?? 'dev-only-session-secret-not-for-production'
+  if (production && sessionSecret.length < MIN_SECRET_LENGTH) {
+    throw new Error(`SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters in production`)
+  }
+
+  const appOrigins = (value(env, 'APP_ORIGIN') ?? 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0)
+
+  const region = value(env, 'AWS_REGION') ?? 'us-east-2'
+  const bucket = value(env, 'S3_BUCKET') ?? ''
+
+  return {
+    nodeEnv,
+    port: parsePort(value(env, 'PORT')),
+    mongodbUri: value(env, 'MONGODB_URI') ?? 'mongodb://127.0.0.1:27017/exquisite-chorus',
+    sessionSecret,
+    appOrigins,
+    trustProxy: parseTrustProxy(value(env, 'TRUST_PROXY'), nodeEnv),
+    aws: {
+      region,
+      bucket,
+      accessKeyId: value(env, 'AWS_ACCESS_KEY_ID'),
+      secretAccessKey: value(env, 'AWS_SECRET_ACCESS_KEY'),
+    },
+    s3Origin: bucket ? `https://${bucket}.s3.${region}.amazonaws.com` : undefined,
+  }
+}
+src/app.ts:21:import { createS3Client, s3Storage } from './storage/s3.js'
+src/app.ts:74:  const storage = bucket ? s3Storage(deps.s3 ?? createS3Client(config), bucket) : null
+// MIDI and text files on versions: versions that carry only them, how
+// attachments are claimed and released, and how the version list shows them.
+import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { NEEDS_A_FILE } from '@exquisite-chorus/shared/messages'
+import { mockClient } from 'aws-sdk-client-mock'
+import session from 'express-session'
+import mongoose from 'mongoose'
+import request from 'supertest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../src/app.js'
+import { User } from '../src/auth/user.model.js'
+import { loadConfig } from '../src/config.js'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Project } from '../src/models/project.model.js'
+import { Recording } from '../src/recordings/recording.model.js'
+import { sweepRecordings } from '../src/recordings/sweep.js'
+import { s3Storage } from '../src/storage/s3.js'
+import { keepAll, readyFile, withStems } from './fixtures.js'
+
+const BUCKET = 'chorus-audio'
+const s3 = new S3Client({
+  region: 'us-east-2',
+  credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+})
+const s3Mock = mockClient(s3)
+
+let app: ReturnType<typeof createApp>
+beforeEach(() => {
+  s3Mock.reset()
+  s3Mock.on(DeleteObjectCommand).resolves({})
+  app = createApp(loadConfig({ NODE_ENV: 'test', S3_BUCKET: BUCKET, AWS_REGION: 'us-east-2' }), {
+    clientDist: null,
+    bcryptRounds: 4,
+    sessionStore: new session.MemoryStore(),
+    s3,
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+beforeAll(async () => {
+  await Promise.all([User.init(), Project.init(), Contribution.init(), Recording.init()])
+})
+
+const alice = { email: '[redacted-email]', password: 'correct horse', displayName: 'Alice' }
+const bob = { email: '[redacted-email]', password: 'battery staple', displayName: 'Bob' }
+
+async function signedIn(profile = alice) {
+  const agent = request.agent(app)
+  await agent.post('/api/auth/signup').send(profile).expect(201)
+  return agent
+}
+
+/** A project owned by Alice, and Bob signed in to contribute to it. */
+async function projectWithContributor() {
+  const owner = await signedIn(alice)
+  const contributor = await signedIn(bob)
+  const created = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs: ['Bass'] })).expect(201)
+  const id = created.body.data.id as string
+  return { owner, contributor, id, path: `/api/projects/${id}/contributions` }
+}
+
+const projectOf = async (recordingId: string) => (await Recording.findById(recordingId).lean())?.project
+
+describe('versions with MIDI and text files', () => {
+  it('sends a mix with a MIDI file: the version has both, and the MIDI file keeps its name', async () => {
+    const { contributor, path } = await projectWithContributor()
+    const midi = await readyFile(contributor, 'midi', 'bass-line.mid')
+    const res = await contributor.post(path).send(await withStems(contributor, { skillsAdded: ['Bass'], attachmentIds: [midi] }, path)).expect(201)
+    expect(res.body.data.stems).toHaveLength(2)
+    expect(res.body.data.attachments).toEqual([{ id: midi, kind: 'midi', name: 'bass-line.mid', size: 1000 }])
+  })
+
+  it('sends a MIDI part as only a MIDI file, with no ne
+[... truncated, 6421 characters total]"
+"d218d2bd-5399-47e2-b534-46bead964c18:0","2026-12-13T11:40:05.379Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src\""; python - <<'EOF'\nimport io\np='projects/ContributePage.tsx'\ns=io.open(p,encoding='utf-8').read()\nreps=[\n(\""\""\""/** An edited copy of the base stem it replaces. */\ntype PickedEdit = PickedAudio & { replaces: string }\n\""\""\"",\""\""\""/** A picked file with its mixer track id, given when it is picked so its level stays with it. */\ntype Tracked<T> = T & { trackId: string }\n\n/** An edited copy of the base stem it replaces. */\ntype PickedEdit = Tracked<PickedAudio> & { replaces: string }\n\""\""\""),\n(\""  const stems = useAttachmentUploads<PickedStem>()\"",\""  const stems = useAttachmentUploads<Tracked<PickedStem>>()\""),\n(\""\""\""  // A mixer track id for each picked file, so a track keeps its level while\n  // the lists around it change.\n  const localIds = useRef(new WeakMap<File, string>())\n  const localSeq = useRef(0)\n\""\""\"",\""\""\""  // Counts the picked files, to give each its own mixer track id.\n  const picks = useRef(0)\n\""\""\""),\n(\""\""\""  function localId(file: File): string {\n    let trackId = localIds.current.get(file)\n    if (!trackId) {\n      localSeq.current += 1\n      trackId = `local:${localSeq.current}`\n      localIds.current.set(file, trackId)\n    }\n    return trackId\n  }\n\""\""\"",\""\""),\n(\""\""\""    const trackId = localId(edit.file)\n    playing.push({\n      track: { id: trackId, label: `${stemCredit(stem)} (your edit)`, load: () => edit.file.arrayBuffer() },\n      level: levelOf(trackId, stemTrackId(stem.recordingId)),\""\""\"",\""\""\""    playing.push({\n      track: { id: edit.trackId, label: `${stemCredit(stem)} (your edit)`, load: () => edit.file.arrayBuffer() },\n      level: levelOf(edit.trackId, stemTrackId(stem.recordingId)),\""\""\""),\n(\""\""\""  for (const picked of stems.files) {\n    const trackId = localId(picked.file)\n    playing.push({\n      track: { id: trackId, label: picked.file.name, load: () => picked.file.arrayBuffer() },\n      level: levelOf(trackId),\""\""\"",\""\""\""  for (const picked of stems.files) {\n    playing.push({\n      track: { id: picked.trackId, label: picked.file.name, load: () => picked.file.arrayBuffer() },\n      level: levelOf(picked.trackId),\""\""\""),\n(\""with: localId(edit.file), tags: tagsOf(stem) }\"",\""with: edit.trackId, tags: tagsOf(stem) }\""),\n(\"".map((picked) => ({ recordingId: localId(picked.file), labels: picked.labels })),\"",\"".map((picked) => ({ recordingId: picked.trackId, labels: picked.labels })),\""),\n(\""\""\""    edits.files.forEach((e, i) => recordingOf.set(localId(e.file), ids.edit[i]))\n    stems.files.forEach((s, i) => recordingOf.set(localId(s.file), ids.stem[i]))\""\""\"",\""\""\""    edits.files.forEach((e, i) => recordingOf.set(e.trackId, ids.edit[i]))\n    stems.files.forEach((s, i) => recordingOf.set(s.trackId, ids.stem[i]))\""\""\""),\n(\""with: recordingOf.get(localId(edit.file))!, tags\"",\""with: recordingOf.get(edit.trackId)!, tags\""),\n(\""\""\""        return edit ? [{ ...edit, replaces: s.recordingId }] : []\""\""\"",\""\""\""        return edit ? [{ ...edit, replaces: s.recordingId, trackId: newTrackId() }] : []\""\""\""),\n(\""\""\""  /** Any change to what is sent clears\""\""\"",\""\""\""  function newTrackId(): string {\n    picks.current += 1\n    return `picked:${picks.current}`\n  }\n\n  /** Any change to what is sent clears\""\""\""),\n(\""\""\""          onChange={(next) => {\n            stems.change(next)\n            changed()\n          }}\""\""\"",\""\""\""          onChange={(next) => {\n            // Stems already listed keep their track id; new ones get one.\n            stems.change(next.map((stem) => ('trackId' in stem ? (stem as Tracked<PickedStem>) : { ...stem, trackId: newTrackId() })))\n            changed()\n          }}\""\""\""),\n]\nfor a,b in reps:\n    assert a in s, a[:70]\n    s=s.replace(a,b)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\n# Move STEM_PARTS and fileLine out of the component file.\np='components/StemsPicker.tsx'\ns=io.open(p,encoding='utf-8').read()\nreps=[\n(\""\""\""import { isStudioWork } from '@exquisite-chorus/shared/stems'\n\""\""\"",\""\""),\n(\""\""\""import { SKILLS } from '@exquisite-chorus/shared/vocabulary'\n\""\""\"",\""\""),\n(\""\""\""import { formatDuration } from '../projects/format.ts'\nimport type { PickedAudio, PickedStem } from '../recordings/upload.ts'\""\""\"",\""\""\""import { fileLine, STEM_PARTS } from '../projects/stems.ts'\nimport type { PickedStem } from '../recordings/upload.ts'\""\""\""),\n(\""\""\""/** What a stem may play: every part except studio work. */\nexport const STEM_PARTS: readonly Skill[] = SKILLS.filter((skill) => !isStudioWork(skill))\n\n\""\""\"",\""\""),\n(\""\""\""/** A picked file and its length, e.g. \""bass.wav · 1:51\"". */\nexport function fileLine(picked: PickedAudio): string {\n  return [picked.file.name, formatDuration(picked.durationMs)].filter(Boolean).join(' · ')\n}\n\n\""\""\"",\""\""),\n(\""import type { Skill } from '@exquisite-chorus/shared'\\n\"",\""\""),\n]\nfor a,b in reps:\n    assert a in s, a[:70]\n    s=s.replace(a,b)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\np='components/StudioFilePicker.tsx'\ns=io.open(p,encoding='utf-8').read()\ns=s.replace(\""import { fileLine } from './StemsPicker.tsx'\\n\"",\""\"")\ns=s.replace(\""import type { PickedAudio } from '../recordings/upload.ts'\"",\""import { fileLine } from '../projects/stems.ts'\\nimport type { PickedAudio } from '../recordings/upload.ts'\"")\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\np='projects/stems.ts'\ns=io.open(p,encoding='utf-8').read()\ns=s.replace(\""\""\""// How a version's stems are named and played: the credit each stem shows\n// (\""Bass — Kai, mixed by Jo\""), and the mixer tracks and saved levels for the\n// stems a version plays.\""\""\"",\""\""\""// How a version's stems are named and played: the credit each stem shows\n// (\""Bass — Kai, mixed by Jo\""), the mixer tracks and saved levels for the\n// stems a version plays, and what a new stem may be labelled.\""\""\"")\ns=s.replace(\""\""\""import type { StemDto, StemEditDto } from '@exquisite-chorus/shared'\nimport { skillLabel } from '@exquisite-chorus/shared/vocabulary'\nimport type { TrackLevel } from '../components/Mixer.tsx'\nimport { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'\nimport { listText } from './format.ts'\n\""\""\"",\""\""\""import type { Skill, StemDto, StemEditDto } from '@exquisite-chorus/shared'\nimport { isStudioWork } from '@exquisite-chorus/shared/stems'\nimport { SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'\nimport type { TrackLevel } from '../components/Mixer.tsx'\nimport { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'\nimport type { PickedAudio } from '../recordings/upload.ts'\nimport { formatDuration, listText } from './format.ts'\n\n/** What a stem may play: every part except studio work, which describes work on other stems. */\nexport const STEM_PARTS: readonly Skill[] = SKILLS.filter((skill) => !isStudioWork(skill))\n\""\""\"")\ns+=\""\""\""\n/** A picked file and its length, e.g. \""bass.wav · 1:51\"". */\nexport function fileLine(picked: PickedAudio): string {\n  return [picked.file.name, formatDuration(picked.durationMs)].filter(Boolean).join(' · ')\n}\n\""\""\""\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\n\np='components/StemsPicker.test.tsx'\ns=io.open(p,encoding='utf-8').read()\na=\""\""\""let latest: PickedStem[] = []\n\nfunction Harness({ disabled }: { disabled?: boolean }) {\n  const [stems, setStems] = useState<PickedStem[]>([])\n  latest = stems\n  return <StemsPicker id=\""t\"" label=\""Add stems\"" stems={stems} onChange={setStems} disabled={disabled} />\n}\""\""\""\nb=\""\""\""/** Every list the picker reported, latest last. */\nlet reported: PickedStem[][] = []\nconst latest = () => reported.at(-1) ?? []\n\nfunction Harness({ disabled }: { disabled?: boolean }) {\n  const [stems, setStems] = useState<PickedStem[]>([])\n  function change(next: PickedStem[]) {\n    reported.push(next)\n    setStems(next)\n  }\n  return <StemsPicker id=\""t\"" label=\""Add stems\"" stems={stems} onChange={change} disabled={disabled} />\n}\""\""\""\nassert a in s\ns=s.replace(a,b)\ns=s.replace(\""\""\""beforeEach(() => {\n  media = installMedia({ durationSeconds: 111 })\n})\""\""\"",\""\""\""beforeEach(() => {\n  media = installMedia({ durationSeconds: 111 })\n  reported = []\n})\""\""\"")\ns=s.replace(\""latest.map(\"",\""latest().map(\"").replace(\""latest[0]\"",\""latest()[0]\"")\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ngrep -n \""latest\"" components/StemsPicker.test.tsx | head; grep -n \""useRef\\|picks\"" projects/ContributePage.tsx | head"", ""description"": ""Move helpers, assign track ids at pick time, fix test global""}"
+"f50fea59-36a9-4bd0-b787-e8c3536b6bb4:0","2026-12-13T11:40:05.751Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","17:/** Every list the picker reported, latest last. */
+19:const latest = () => reported.at(-1) ?? []
+48:  expect(latest().map((s) => [s.file.name, s.durationMs, s.labels])).toEqual([
+63:  expect(latest()[0].labels).toEqual(['Percussion'])
+71:  expect(latest()[0].name).toBe('Shaker')
+74:  expect(latest().map((s) => s.file.name)).toEqual(['organ.flac'])
+84:  expect(latest().map((s) => s.file.name)).toEqual(['bass.flac'])
+23:import { useEffect, useRef, useState } from 'react'
+135:  const picks = useRef(0)
+138:  const sending = useRef(false)
+139:  const sentHeading = useRef<HTMLHeadingElement>(null)
+140:  const mounted = useRef(true)
+361:    picks.current += 1
+362:    return `picked:${picks.current}`"
+"bdbe4381-1bb1-48c0-ad95-cd020c0ce457:0","2026-12-13T11:40:15.875Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src/projects\""; python - <<'EOF'\nimport io\np='stems.ts'\ns=io.open(p,encoding='utf-8').read()\na=\""\""\""// How a version's stems are named and played: the credit each stem shows\n// (\""Bass — Kai, mixed by Jo\""), the mixer tracks and saved levels for the\n// stems a version plays, and what a new stem may be labelled. The contribute page, the project page and the new\n// project page share these so a stem reads the same everywhere.\""\""\""\nb=\""\""\""// How a version's stems are named and played: the credit each stem shows\n// (\""Bass — Kai, mixed by Jo\""), the mixer tracks and saved levels for the\n// stems a version plays, and what a new stem may be labelled. The contribute\n// page, the project page and the new project page share these so a stem\n// reads the same everywhere.\""\""\""\nassert a in s\ns=s.replace(a,b)\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\np='stems.test.ts'\ns=io.open(p,encoding='utf-8').read()\ns=s.replace(\""import { stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'\"",\""import { fileLine, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'\"")\ns+=\""\""\""\ndescribe('STEM_PARTS', () => {\n  it('offers every part except studio work', () => {\n    expect(STEM_PARTS).toContain('Percussion')\n    expect(STEM_PARTS).toContain('Lyrics')\n    for (const studio of ['Production', 'Mixing', 'Mastering']) expect(STEM_PARTS).not.toContain(studio)\n  })\n})\n\ndescribe('fileLine', () => {\n  it('shows a picked file with its length when known', () => {\n    const file = new File(['x'], 'bass.flac', { type: 'audio/flac' })\n    expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac', durationMs: 111_000 })).toBe('bass.flac · 1:51')\n    expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac' })).toBe('bass.flac')\n  })\n})\n\""\""\""\nio.open(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ncd \""$W/client\""; npx tsc --noEmit -p . 2>&1 | head; echo \""--- lint\""; npx oxlint src 2>&1 | grep -E \""warning|error|Found\"" | sed 's/ help:.*//'"", ""description"": ""Add helper tests, re-typecheck and lint"", ""timeout"": 300000}"
+"3a9dc3d8-2fbb-40dd-b8eb-a2bc83a8cb87:0","2026-12-13T11:40:21.505Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/projects/NewProjectPage.tsx(124,5): error TS2353: Object literal may only specify known properties, and 'recordingId' does not exist in type 'CreateProjectRequest'.
+--- lint"
+"7762307c-4b18-4b1e-9758-6ba141fc5a37:0","2026-12-13T11:40:22.969Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Typecheck shows only the expected NewProjectPage error; lint is clean. Full client suite now."
+"18fe122f-8e5a-462d-a7e5-712e884f4646:0","2026-12-13T11:40:24.519Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client\""; npx vitest run 2>&1 | grep -E \""FAIL|×|Test Files|Tests |Error:\"" | head -30"", ""description"": ""Run full client test suite"", ""timeout"": 600000}"
+"a811bf44-dcda-447a-b674-ac4888f4bd81:0","2026-12-13T11:40:39.888Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 338,353p src/projects/routes.ts; sed -n 1,60p src/recordings/sweep.ts; cat test/fixtures.ts; grep -n \""displayName\"" src/auth/user.model.ts | head -5; grep -n \""FileFormat\"" -A5 ../shared/src/fileSniff.ts | head -20""}"
+"43475626-5cf8-4272-9d9e-1530ff054c7a:0","2026-12-13T11:40:40.103Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  const claimed = await Recording.findOneAndUpdate(
+    { _id: id, owner, status: 'ready', project: { $exists: false }, kind: as === 'audio' ? AUDIO_KIND : ATTACHMENT_KIND },
+    { $set: { project } },
+    { returnDocument: 'after' },
+  )
+  if (!claimed) throw new HttpError(409, 'Recording already attached to a project')
+  return claimed._id
+}
+
+/**
+ * Claims each new audio file (stems, edits, finished mix), then each
+ * attachment, in order, into `claimed` as it goes, so a failure part way
+ * leaves exactly what this request holds for the caller to release. Never a
+ * blanket release by project: another version of the same project holds its
+ * own files, and the stems it keeps, under the same project.
+ */
+// The leftover sweep. Every new recording gets a `sweepAt` time; once it
+// passes, the sweep removes what nobody needs:
+//   - pending or rejected (never confirmed): its pending object and document;
+//   - ready, or stuck `deleting`: its pending key (a form posted again after
+//     confirm lands there), then the recording itself unless a version uses
+//     it, in which case only `sweepAt` is cleared.
+// Recordings without `sweepAt` (made before the sweep existed) are never
+// touched. Render's web service has no scheduler, so the sweep runs after
+// each upload request, when leftovers accumulate.
+import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+import type { Storage } from '../storage/s3.js'
+import { Recording, type RecordingDocument } from './recording.model.js'
+import { removeRecording } from './removal.js'
+
+const HOUR_MS = 60 * 60 * 1000
+
+/**
+ * An upload never confirmed is removed this long after presign: longer than
+ * the client's longest upload timeout (about 52 minutes for 100 MB).
+ */
+export const SWEEP_UNCONFIRMED_MS = HOUR_MS
+
+/**
+ * A confirmed recording no version uses is removed this long after confirm,
+ * or after a failed publish lets it go. Longer than the daily publish
+ * window, so a recording kept after an over-limit publish survives the wait.
+ */
+export const SWEEP_UNUSED_MS = UNUSED_RECORDING_HOURS * HOUR_MS
+
+/** At most this many recordings per run, so one run stays short. */
+export const SWEEP_BATCH = 20
+
+/** `ms` from now, for a recording's `sweepAt`. */
+export const sweepIn = (ms: number) => new Date(Date.now() + ms)
+
+async function sweepOne(storage: Storage, rec: RecordingDocument): Promise<void> {
+  await storage.deleteObject(rec.pendingKey)
+  if (rec.status === 'pending' || rec.status === 'rejected') {
+    await Recording.deleteOne({ _id: rec._id, status: rec.status })
+  } else if (rec.project) {
+    await Recording.updateOne({ _id: rec._id, project: rec.project }, { $unset: { sweepAt: 1 } })
+  } else {
+    await removeRecording(storage, rec)
+  }
+}
+
+/** One bounded pass. A recording that fails is logged and left for a later run. */
+export async function sweepRecordings(storage: Storage): Promise<void> {
+  const due = await Recording.find({ sweepAt: { $lte: new Date() } })
+    .sort({ sweepAt: 1 })
+    .limit(SWEEP_BATCH)
+  for (const rec of due) {
+    try {
+      await sweepOne(storage, rec)
+    } catch (err) {
+      console.error(`Could not sweep recording ${String(rec._id)}; a later sweep retries it.`, err)
+    }
+  }
+}
+// Ready recordings and stems sends for tests that create projects and
+// versions. A project needs at least one stem, and a version names every stem
+// its base plays and uploads at least one file, so most tests need these
+// before they can send anything. Recordings are inserted straight into the
+// database, as a confirmed upload leaves them, because some suites run without
+// storage; the recordings suite covers the real upload and confirm steps.
+import { randomUUID } from 'node:crypto'
+import type { RecordingKind, Skill } from '@exquisite-chorus/shared'
+import { Types } from 'mongoose'
+import type request from 'supertest'
+import { Contribution } from '../src/models/contribution.model.js'
+import { Project } from '../src/models/project.model.js'
+import { Recording } from '../src/recordings/recording.model.js'
+
+const CONTENT_TYPES: Record<RecordingKind, string> = {
+  audio: 'audio/mp4',
+  midi: 'audio/midi',
+  text: 'text/plain; charset=utf-8',
+}
+
+/** What a test stem plays when the test names no part: one no test project needs, so it fills no need. */
+export const TEST_STEM_LABELS: Skill[] = ['Harmonica']
+
+/** A ready recording of `kind` owned by the agent's signed-in user; returns its id. */
+export async function readyFile(agent: request.Agent, kind: RecordingKind = 'audio', name?: string): Promise<string> {
+  const me = await agent.get('/api/auth/me').expect(200)
+  const owner = new Types.ObjectId(me.body.data.id as string)
+  const uuid = randomUUID()
+  const rec = await Recording.create({
+    owner,
+    kind,
+    status: 'ready',
+    pendingKey: `pending/${owner}/${uuid}`,
+    key: `audio/${owner}/${uuid}`,
+    contentType: CONTENT_TYPES[kind],
+    size: 1000,
+    ...(name === undefined ? {} : { name }),
+  })
+  return Strin
+[... truncated, 7715 characters total]"
+"085d734a-7d18-4b79-882d-c335293e0103:0","2026-12-13T11:41:24.394Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  41 passed (41)
+      Tests  708 passed (708)"
+"3c98915c-b7c4-400c-bac6-cca24c070b57:0","2026-12-13T11:41:30.109Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","All 708 client tests pass. Quick review of the final page logic section."
+"8251dff4-29d6-4fb7-be5c-84c85a6931ad:0","2026-12-13T11:41:31.562Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src/projects\""; sed -n 258,300p ContributePage.tsx; git -C \""$W\"" status --short -- client"", ""description"": ""Review page render logic and changed files""}"
+"47965d43-0441-44e1-8de3-bd52687f7824:0","2026-12-13T11:41:31.761Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","          </Link>
+        </div>
+      </main>
+    )
+  }
+
+  const baseStems: StemDto[] = baseNode.stems ?? []
+  const savedBalance = stemBalance(baseStems)
+  const actionOf = (stem: StemDto): StemAction => actions[stem.recordingId] ?? 'keep'
+  const editOf = (stem: StemDto) => edits.files.find((e) => e.replaces === stem.recordingId) ?? null
+  const tagsOf = (stem: StemDto) => editTags[stem.recordingId] ?? []
+  /** A track's level: as the sender set it, else as `inherit` (the stem an edit replaces) stands, else as saved. */
+  const levelOf = (trackId: string, inherit?: string): TrackLevel =>
+    levels[trackId] ?? (inherit ? levelOf(inherit) : (savedBalance[trackId] ?? FULL))
+
+  // What the new version plays, in order: each base stem kept or swapped for
+  // its edit, minus those left out, then the new stems. Each entry has its
+  // mixer track, its level, and its length for the length check.
+  const baseTracks = stemTracks(baseNode, async (recordingId) => (await getPlaybackUrl(recordingId)).url)
+  interface Playing {
+    track: MixTrack
+    level: TrackLevel
+    durationMs: number | null | undefined
+  }
+  const playing: Playing[] = []
+  baseStems.forEach((stem, i) => {
+    const action = actionOf(stem)
+    if (action === 'leaveOut') return
+    const edit = action === 'replace' ? editOf(stem) : null
+    if (!edit) {
+      playing.push({ track: baseTracks[i], level: levelOf(baseTracks[i].id), durationMs: stem.durationMs })
+      return
+    }
+    playing.push({
+      track: { id: edit.trackId, label: `${stemCredit(stem)} (your edit)`, load: () => edit.file.arrayBuffer() },
+      level: levelOf(edit.trackId, stemTrackId(stem.recordingId)),
+      durationMs: edit.durationMs,
+    })
+  })
+  // Picked files are read straight from memory: the CSP allows no fetch of a blob: URL.
+  for (const picked of stems.files) {
+    playing.push({
+      track: { id: picked.trackId, label: picked.file.name, load: () => picked.file.arrayBuffer() },
+ M client/src/components/SkillPicker.test.tsx
+ M client/src/components/SkillPicker.tsx
+ M client/src/components/skillPicker.css
+ M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/contributePage.css
+?? client/src/components/AudioPicker.tsx
+?? client/src/components/StemChoiceRow.tsx
+?? client/src/components/StemsPicker.test.tsx
+?? client/src/components/StemsPicker.tsx
+?? client/src/components/StudioFilePicker.tsx
+?? client/src/components/stems.css
+?? client/src/projects/stems.test.ts
+?? client/src/projects/stems.ts"
+"e4933232-4f74-4124-960c-969bd5c4d845:0","2026-12-13T11:41:31.786Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -n 881,905p src/projects/routes.ts; grep -n \""UPLOAD_LIMITS\"" -A6 ../shared/src/recordings.ts | head -12; grep -n \""export\"" ../shared/package.json ../shared/src/index.ts | head; sed -n 1,30p ../shared/package.json""}"
+"44dd86d9-d3ee-40c7-8bd4-ebd1d3396ec6:0","2026-12-13T11:41:31.957Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","  router.get('/projects/:id/contributions', async (req, res) => {
+    const id = projectId(req.params.id)
+    const project = await Project.findById(id).lean()
+    if (!project) throw new HttpError(404, 'Project not found')
+    // Only versions published by the project update are visible.
+    const versions = await Contribution.find({ project: id, version: { $lte: project.currentVersion } })
+      .sort({ version: -1 })
+      .lean()
+    const contributorIds = [...new Set(versions.map((version) => String(version.contributor)))]
+    const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
+    const names = new Map(users.map((user) => [String(user._id), user.displayName]))
+    const needs = effectiveNeeds(project, versions)
+    const [lossless, attachmentsOf, stemsOf] = await Promise.all([
+      losslessVersions(versions),
+      attachmentsByVersion(versions),
+      stemsByVersion(versions),
+    ])
+    respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
+      ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
+      ...stemsOf(version),
+      losslessAudio: lossless(version),
+      attachments: attachmentsOf(version),
+    })))
+  })
+
+34:export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
+35-  audio: { bytes: MAX_UPLOAD_BYTES, label: `${MAX_UPLOAD_MB} MB` },
+36-  midi: { bytes: 1024 * 1024, label: '1 MB' },
+37-  text: { bytes: 100 * 1024, label: '100 KB' },
+38-}
+39-
+40-/** The content type the server stores for each attachment kind, whatever the browser claimed. */
+--
+102:  /** Bytes, up to the kind's limit in UPLOAD_LIMITS. */
+103-  size: number
+104-  /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
+105-  name?: string
+../shared/package.json:7:  ""exports"": {
+../shared/src/index.ts:6:export interface ApiEnvelope<T> {
+../shared/src/index.ts:11:export type { PublicUser, SignInRequest, SignUpRequest, UpdateSkillsRequest } from './auth.js'
+../shared/src/index.ts:12:export type { MusicianDto } from './friends.js'
+../shared/src/index.ts:13:export type { DailyAllowanceDto } from './limits.js'
+../shared/src/index.ts:14:export type {
+../shared/src/index.ts:24:export type {
+../shared/src/index.ts:42:export type { BaseStemChoice, NewStem, StemEdit, StemEntry, StemLevel } from './stems.js'
+../shared/src/index.ts:43:// The vocabulary's runtime lists (SKILLS, GENRES, ...) are NOT re-exported
+../shared/src/index.ts:46:export type {
+{
+  ""name"": ""@exquisite-chorus/shared"",
+  ""private"": true,
+  ""version"": ""0.0.0"",
+  ""type"": ""module"",
+  ""description"": ""API payload types shared by client and server. Types only: consumers use `import type`."",
+  ""exports"": {
+    ""."": {
+      ""types"": ""./src/index.ts""
+    },
+    ""./vocabulary"": {
+      ""types"": ""./src/vocabulary.ts"",
+      ""default"": ""./src/vocabulary.ts""
+    },
+    ""./friends"": {
+      ""types"": ""./src/friends.ts"",
+      ""default"": ""./src/friends.ts""
+    },
+    ""./recordings"": {
+      ""types"": ""./src/recordings.ts"",
+      ""default"": ""./src/recordings.ts""
+    },
+    ""./fileSniff"": {
+      ""types"": ""./src/fileSniff.ts"",
+      ""default"": ""./src/fileSniff.ts""
+    },
+    ""./exquisite"": {
+      ""types"": ""./src/exquisite.ts"",
+      ""default"": ""./src/exquisite.ts""
+    },"
+"33f8b32e-8032-45a5-a5e4-20f4e6546640:0","2026-12-13T11:41:34.335Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && grep -n \""stems\"" ../shared/package.json; grep -n \""from '@exquisite-chorus/shared/stems'\"" -r src | head -3; grep -n \""function sniffFile\"" -A3 ../shared/src/fileSniff.ts; grep -n \""SNIFF_BYTES =\"" ../shared/src/fileSniff.ts""}"
+"1fcc76b6-8eac-4f12-b46d-f9f4771029f9:0","2026-12-13T11:41:34.503Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","39:    ""./stems"": {
+40:      ""types"": ""./src/stems.ts"",
+41:      ""default"": ""./src/stems.ts""
+src/projects/routes.ts:19:import { addedParts, applyBalance, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
+109:export function sniffFile(head: Uint8Array): SniffResult | null {
+110-  const found = SIGNATURES.find((signature) => signature.matches(head))
+111-  return found ? { kind: found.kind, format: found.format } : null
+112-}
+15:export const SNIFF_BYTES = 4096"
+"5ac852c6-4a6d-4020-b17d-c02419234564:0","2026-12-13T11:41:35.508Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""W=\""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\""; cd \""$W/client/src\""; grep -nE \""\\b(AE[0-9]|KTD[0-9]+|U[0-9]+\\b|R[0-9]+\\b|F[0-9]\\b)\"" components/AudioPicker.tsx components/StemChoiceRow.tsx components/StemsPicker.tsx components/StemsPicker.test.tsx components/StudioFilePicker.tsx components/stems.css projects/stems.ts projects/stems.test.ts projects/ContributePage.tsx projects/ContributePage.test.tsx projects/contributePage.css components/SkillPicker.tsx || echo \""no plan IDs\""; git -C \""$W\"" rev-parse --short HEAD"", ""description"": ""Check for plan IDs in written files""}"
+"3a1b8ff9-f67b-415d-94a1-ea7976ecffe8:0","2026-12-13T11:41:35.635Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Writing the test first."
+"32b01ab9-a9ee-4dba-bb07-febd4dc544ce:0","2026-12-13T11:41:35.684Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","no plan IDs
+cb16414"
+"2289a5c2-9ae4-4682-9276-439b13eba809:0","2026-12-13T11:41:58.070Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","I've rebuilt the contribute page for stems. The whole client suite passes (41 files, 708 tests) and lint is clean. Typecheck shows only the expected `NewProjectPage.tsx(124,5)` request-type error. Nothing is committed, and I didn't touch `server/`, `shared/` or `client/src/api/client.ts` (it needed no change). HEAD was 8bab69e when I started and is now cb16414; I made no commits myself, so I assume that is your commit.
+
+Worktree: `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems`
+
+## (a) Files
+
+**Modified**
+- `client/src/projects/ContributePage.tsx` (rewritten)
+- `client/src/projects/ContributePage.test.tsx` (rewritten)
+- `client/src/projects/contributePage.css`
+- `client/src/components/SkillPicker.tsx` (new optional `skills` prop)
+- `client/src/components/SkillPicker.test.tsx` (one test added)
+- `client/src/components/skillPicker.css` (removed the tile-button styles only the old ""What did you add?"" used)
+- `client/src/projects/ProjectPage.test.tsx` (forced one-test change, see (c))
+
+**Created**
+- `client/src/projects/stems.ts` and `stems.test.ts`
+- `client/src/components/StemsPicker.tsx` and `StemsPicker.test.tsx`
+- `client/src/components/StemChoiceRow.tsx`
+- `client/src/components/StudioFilePicker.tsx`
+- `client/src/components/AudioPicker.tsx`
+- `client/src/components/stems.css`
+
+## (b) Verification
+
+**What the page does now**
+- **Blocked projects:** on a closed project, or a project made before stems, it shows an explanation instead of the form. The mix-only heading is ""This project takes no new versions"", followed by `MIX_ONLY_PROJECT`.
+- **Base stems:** every stem the base version plays gets a row named by its credit (e.g. ""Bass — Kai, mixed by Lee""), with Keep / Leave out / Replace with an edit as radio buttons.
+- **Edits:** replacing a stem asks for the edited file, then ""What did you do?"" with Production, Mixing and Mastering as choices.
+- **Add stems:** each new stem gets a parts picker that excludes studio work, plus an optional name.
+- **Blocked Send:** a row that isn't finished shows its message on the row, and Send stays disabled with that message. The messages are `STEM_NEEDS_PART`, ""Choose your edited copy of this stem."", `EDIT_NEEDS_TAG`, and `NEEDS_A_FILE` (checked with `uploadsAFile`).
+- **Guidance and preview:** the bounce-from-the-first-beat instruction sits at the top. A length warning built on `lengthWarnings` can be dismissed and never blocks Send. ""Your version adds …"" comes from `addedParts`.
+- **Finished mix:** optional, with studio tags. When the base version has one, a note says it isn't carried over.
+- **Mixer:**
+  - It plays the base stems at their saved balance, with left-out stems removed.
+  - Edits take their original's place at its level, and new stems are read with `file.arrayBuffer()`.
+  - The sender's levels are sent as `balance` for every stem the new version plays.
+- **Send:** uploads go edits, then new stems, then finished mix, then MIDI/text files. Each list resumes on its own, with the daily-limit check, retry and re-sign-in kept. The request includes `baseStems` for every base stem. Needs start from the base's needs minus the added parts.
+
+**Tests**
+- I replaced the old picker, mix and ""Try a part"" tests rather than keeping them.
+- The new page tests cover the four acceptance examples, the failed-second-stem retry, studio parts not offered as stem labels, the mix-only and closed pages, keyboard reach (Tab plus arrow key between choices), and accessible names on stem rows. They also cover the daily limit, retrying only the version, re-sign-in, double clicks, the made-with levels, note and needs, the owner's own project, a MIDI-only version, the finished mix, and the mixer.
+- I also added tests for the new helpers, `StemsPicker`, and the `SkillPicker` `skills` prop.
+
+**Red before implementing:** all the new page tests failed (e.g. `Unable to find role=""heading"" and name ""Build on v3""`). The `stems.ts` and `StemsPicker.tsx` imports didn't resolve. The SkillPicker test failed with `expected ['Vocals','Choir',…] to deeply equal ['Production','Mixing','Mastering']`.
+
+**Final runs:** `npx vitest run` passed (41 files, 708 tests). `npx tsc --noEmit -p .` shows only the NewProjectPage error. `npx oxlint src` shows no warnings. I did not do the local browser run from the plan.
+
+## (c) What didn't go as briefed
+
+- **Order of added parts:** the plan's example reads ""added Percussion, Mixing"", but `addedParts` returns `['Mixing','Percussion']` (base stem order, then new stems), as `server/test/stems.test.ts` expects. The page shows ""Your version adds Mixing, Percussion."" so it matches what the server stores.
+- **Forced test edit:** one ProjectPage test followed ""Add your part"" to the contribute page and expected ""Upload your mix"". Its project now has no stems, so I set `stems: true` in that one test and expect ""Build on v3"".
+- **SkillPicker** gained an optional `skills` prop so stem parts and studio-work choices reuse its tiles.
+- **Label edits restart uploads:** `useAttachmentUploads.change()` resets the confirmed uploads. So changing a stem's part or name after a failed send uploads the stem list again. I left the hook unchanged.
+- **Switching an edit back** to Keep or Leave out drops its picked file.
+- **Not built:** a hint when the mixer has nothing to play, and a stems-specific ""page out of date"" handler (the server's message just shows as the error).
+
+**Reusable pieces for the next units**
+- `projects/stems.ts`:
+  - `stemTitle(stem: Pick<StemDto,'labels'|'name'>): string`
+  - `stemCredit(stem: StemDto): string`, giving ""Bass — Kai, mixed by Jo, produced and mastered by Lee""
+  - `stemTrackId(recordingId): string`, giving `stem:<id>`
+  - `stemTracks(node: { stems?: readonly StemDto[] }, recordingUrl: (id) => Promise<string>): MixTrack[]`
+  - `stemBalance(stems: readonly StemDto[]): Record<string, TrackLevel>`
+  - `STEM_PARTS: readonly Skill[]`
+  - `fileLine(picked: PickedAudio): string`
+- `components/StemsPicker.tsx` (default export): `{ id, label, stems: readonly PickedStem[], onChange(stems: PickedStem[]), disabled? }`. It also exports `STEM_NAME_MAX = 60`.
+- `components/StudioFilePicker.tsx` (default export): `{ id, pickLabel, emptyHint?, tagsLegend, file: PickedAudio|null, onFile, tags, onTags, disabled? }`. Use it for a finished mix.
+- `components/StemChoiceRow.tsx` (default export): `{ stem: StemDto, action, onAction, edit, onEdit, tags, onTags, disabled? }`. It also exports `type StemAction = 'keep'|'leaveOut'|'replace'` and `EDIT_NEEDS_FILE`.
+- `components/AudioPicker.tsx` (default export): `{ id, label, hint?, multiple?, disabled?, onPick(picked: PickedAudio[]) }`."
+"c150129f-01dd-4190-a672-9f9cac1fe46f:0","2026-12-13T11:41:58.095Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","<task-notification>
+<task-id>a763492ca9a342daa</task-id>
+<tool-use-id>toolu_01Up1qs9vA5aHX8BJPQ8vRwA</tool-use-id>
+<output-file>C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\816fd2e6-90ee-4ca8-8995-c1e3836948d2\tasks\a763492ca9a342daa.output</output-file>
+<status>completed</status>
+<summary>Agent ""U6 contribute page with stems"" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I've rebuilt the contribute page for stems. The whole client suite passes (41 files, 708 tests) and lint is clean. Typecheck shows only the expected `NewProjectPage.tsx(124,5)` request-type error. Nothing is committed, and I didn't touch `server/`, `shared/` or `client/src/api/client.ts` (it needed no change). HEAD was 8bab69e when I started and is now cb16414; I made no commits myself, so I assume that is your commit.
+
+Worktree: `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems`
+
+## (a) Files
+
+**Modified**
+- `client/src/projects/ContributePage.tsx` (rewritten)
+- `client/src/projects/ContributePage.test.tsx` (rewritten)
+- `client/src/projects/contributePage.css`
+- `client/src/components/SkillPicker.tsx` (new optional `skills` prop)
+- `client/src/components/SkillPicker.test.tsx` (one test added)
+- `client/src/components/skillPicker.css` (removed the tile-button styles only the old ""What did you add?"" used)
+- `client/src/projects/ProjectPage.test.tsx` (forced one-test change, see (c))
+
+**Created**
+- `client/src/projects/stems.ts` and `stems.test.ts`
+- `client/src/components/StemsPicker.tsx` and `StemsPicker.test.tsx`
+- `client/src/components/StemChoiceRow.tsx`
+- `client/src/components/StudioFilePicker.tsx`
+- `client/src/components/AudioPicker.tsx`
+- `client/src/components/stems.css`
+
+## (b) Verification
+
+**What the page does now**
+- **Blocked projects:** on a closed project, or a project made before stems, it shows an explanation instead of the form. The mix-only heading is ""This project takes no new versions"", followed by `MIX_ONLY_PROJECT`.
+- **Base stems:** every stem the base version plays gets a row named by its credit (e.g. ""Bass — Kai, mixed by Lee""), with Keep / Leave out / Replace with an edit as radio buttons.
+- **Edits:** replacing a stem asks for the edited file, then ""What did you do?"" with Production, Mixing and Mastering as choices.
+- **Add stems:** each new stem gets a parts picker that excludes studio work, plus an optional name.
+- **Blocked Send:** a row that isn't finished shows its message on the row, and Send stays disabled with that message. The messages are `STEM_NEEDS_PART`, ""Choose your edited copy of this stem."", `EDIT_NEEDS_TAG`, and `NEEDS_A_FILE` (checked with `uploadsAFile`).
+- **Guidance and preview:** the bounce-from-the-first-beat instruction sits at the top. A length warning built on `lengthWarnings` can be dismissed and never blocks Send. ""Your version adds …"" comes from `addedParts`.
+- **Finished mix:** optional, with studio tags. When the base version has one, a note says it isn't carried over.
+- **Mixer:**
+  - It plays the base stems at their saved balance, with left-out stems removed.
+  - Edits take their original's place at its level, and new stems are read with `file.arrayBuffer()`.
+  - The sender's levels are sent as `balance` for every stem the new version plays.
+- **Send:** uploads go edits, then new stems, then finished mix, then MIDI/text files. Each list resumes on its own, with the daily-limit check, retry and re-sign-in kept. The request includes `baseStems` for every base stem. Needs start from the base's needs minus the added parts.
+
+**Tests**
+- I replaced the old picker, mix and ""Try a part"" tests rather than keeping them.
+- The new page tests cover the four acceptance examples, the failed-second-stem retry, studio parts not offered as stem labels, the mix-only and closed pages, keyboard reach (Tab plus arrow key between choices), and accessible names on stem rows. They also cover the daily limit, retrying only the version, re-sign-in, double clicks, the made-with levels, note and needs, the owner's own project, a MIDI-only version, the finished mix, and the mixer.
+- I also added tests for the new helpers, `StemsPicker`, and the `SkillPicker` `skills` prop.
+
+**Red before implementing:** all the new page tests failed (e.g. `Unable to find role=""heading"" and name ""Build on v3""`). The `stems.ts` and `StemsPicker.tsx` imports didn't resolve. The SkillPicker test failed with `expected ['Vocals','Choir',…] to deeply equal ['Production','Mixing','Mastering']`.
+
+**Final runs:** `npx vitest run` passed (41 files, 708 tests). `npx tsc --noEmit -p .` shows only the NewProjectPage error. `npx oxlint src` shows no warnings. I did not do the local browser run from the plan.
+
+## (c) What didn't go as briefed
+
+- **Order of added parts:** the plan's example reads ""added Percussion, Mixing"", but `addedParts` returns `['Mixing','Percussion']` (base stem order, then new stems), as `server/test/stems.test.ts` expects. The page shows ""Your version adds Mixing, Percussion."" so it matches what the server stores.
+- **Forced test edit:** one ProjectPage test followed ""Add your part"" to the contribute page and expected ""Upload your mix"". Its project now has no stems, so I set `stems: true` in that one test and expect ""Build on v3"".
+- **SkillPicker** gained an optional `skills` prop so stem parts and studio-work choices reuse its tiles.
+- **Label edits restart uploads:** `useAttachmentUploads.change()` resets the confirmed uploads. So changing a stem's part or name after a failed send uploads the stem list again. I left the hook unchanged.
+- **Switching an edit back** to Keep or Leave out drops its picked file.
+- **Not built:** a hint when the mixer has nothing to play, and a stems-specific ""page out of date"" handler (the server's message just shows as the error).
+
+**Reusable pieces for the next units**
+- `projects/stems.ts`:
+  - `stemTitle(stem: Pick&lt;StemDto,'labels'|'name'&gt;): string`
+  - `stemCredit(stem: StemDto): string`, giving ""Bass — Kai, mixed by Jo, produced and mastered by Lee""
+  - `stemTrackId(recordingId): string`, giving `stem:&lt;id&gt;`
+  - `stemTracks(node: { stems?: readonly StemDto[] }, recordingUrl: (id) =&gt; Promise&lt;string&gt;): MixTrack[]`
+  - `stemBalance(stems: readonly StemDto[]): Record&lt;string, TrackLevel&gt;`
+  - `STEM_PARTS: readonly Skill[]`
+  - `fileLine(picked: PickedAudio): string`
+- `components/StemsPicker.tsx` (default export): `{ id, label, stems: readonly PickedStem[], onChange(stems: PickedStem[]), disabled? }`. It also exports `STEM_NAME_MAX = 60`.
+- `components/StudioFilePicker.tsx` (default export): `{ id, pickLabel, emptyHint?, tagsLegend, file: PickedAudio|null, onFile, tags, onTags, disabled? }`. Use it for a finished mix.
+- `components/StemChoiceRow.tsx` (default export): `{ stem: StemDto, action, onAction, edit, onEdit, tags, onTags, disabled? }`. It also exports `type StemAction = 'keep'|'leaveOut'|'replace'` and `EDIT_NEEDS_FILE`.
+- `components/AudioPicker.tsx` (default export): `{ id, label, hint?, multiple?, disabled?, onPick(picked: PickedAudio[]) }`.</result>
+<usage><subagent_tokens>231230</subagent_tokens><tool_uses>54</tool_uses><duration_ms>901152</duration_ms></usage>
+</task-notification>"
+"176347b2-b25a-4b91-be80-9050a4177c05:0","2026-12-13T11:42:19.895Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Write {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems\\server\\test\\convertDm87Stems.test.ts"", ""content"": ""// The Dm87 conversion to stems: a dry run writes nothing, --apply builds every\n// version's stems and keeps the old mixes claimed, --release-premixes lets them\n// go, and a Dm87 that differs from the expected versions is refused untouched.\nimport { mkdtemp, rm, writeFile } from 'node:fs/promises'\nimport http from 'node:http'\nimport type { AddressInfo } from 'node:net'\nimport os from 'node:os'\nimport path from 'node:path'\nimport { CopyObjectCommand, DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3'\nimport { mockClient } from 'aws-sdk-client-mock'\nimport { Types } from 'mongoose'\nimport { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'\nimport { User } from '../src/auth/user.model.js'\nimport { Contribution } from '../src/models/contribution.model.js'\nimport { Project } from '../src/models/project.model.js'\nimport { Recording } from '../src/recordings/recording.model.js'\nimport { convertDm87Stems, missingSettings, STEM_FILES } from '../src/scripts/convertDm87Stems.js'\nimport { s3Storage, type Storage } from '../src/storage/s3.js'\n\nconst BUCKET = 'chorus-audio'\nconst s3Mock = mockClient(S3Client)\nlet s3Server: http.Server\nlet s3Posts = 0\n/** Answer the S3 form POST with this status from the given post on (1-based); 0 never fails. */\nlet failPostFrom = 0\nlet storage: Storage\nlet folder: string\n\n/** A FLAC start: magic, a STREAMINFO block header, then the sample rate and total samples. */\nfunction flacFile(seconds: number): Uint8Array {\n  const sampleRate = 44100\n  const totalSamples = seconds * sampleRate\n  const bytes = new Uint8Array(42)\n  bytes.set([0x66, 0x4c, 0x61, 0x43], 0)\n  bytes.set([0x80, 0x00, 0x00, 0x22], 4)\n  const d = 8\n  bytes[d + 10] = (sampleRate >> 12) & 0xff\n  bytes[d + 11] = (sampleRate >> 4) & 0xff\n  bytes[d + 12] = ((sampleRate & 0x0f) << 4) | 0x02\n  bytes[d + 13] = 0xf0 | Math.floor(totalSamples / 2 ** 32)\n  new DataView(bytes.buffer).setUint32(d + 14, totalSamples % 2 ** 32)\n  return bytes\n}\n\nbeforeAll(async () => {\n  // A tiny stand-in for S3: accepts the presigned form POST and counts it.\n  s3Server = http.createServer((req, res) => {\n    req.resume()\n    req.on('end', () => {\n      s3Posts += 1\n      res.writeHead(failPostFrom && s3Posts >= failPostFrom ? 500 : 204).end()\n    })\n  })\n  await new Promise<void>((resolve) => s3Server.listen(0, '127.0.0.1', resolve))\n  const s3 = new S3Client({\n    region: 'us-east-2',\n    endpoint: `http://127.0.0.1:${(s3Server.address() as AddressInfo).port}`,\n    forcePathStyle: true,\n    credentials: { accessKeyId: 'test', secretAccessKey: 'test' },\n    requestChecksumCalculation: 'WHEN_REQUIRED',\n  })\n  storage = s3Storage(s3, BUCKET)\n  await Promise.all([User.init(), Recording.init(), Project.init(), Contribution.init()])\n})\n\nafterAll(() => {\n  s3Server.close()\n})\n\nbeforeEach(async () => {\n  s3Posts = 0\n  failPostFrom = 0\n  s3Mock.reset()\n  s3Mock.on(CopyObjectCommand).resolves({})\n  s3Mock.on(DeleteObjectCommand).resolves({})\n  folder = await mkdtemp(path.join(os.tmpdir(), 'dm87-stems-'))\n  for (const name of Object.values(STEM_FILES)) await writeFile(path.join(folder, name), flacFile(111))\n})\n\nafterEach(async () => {\n  await rm(folder, { recursive: true, force: true })\n})\n\nasync function user(displayName: string) {\n  return User.create({ email: `${displayName.replace(/\\W/g, '').toLowerCase()}@example.com`, displayName, passwordHash: 'x', skills: [] })\n}\n\nfunction claimed(owner: Types.ObjectId, project: Types.ObjectId, extra: object = {}) {\n  const uuid = new Types.ObjectId().toHexString()\n  return Recording.create({\n    owner,\n    kind: 'audio',\n    status: 'ready',\n    pendingKey: `pending/${String(owner)}/${uuid}`,\n    key: `audio/${String(owner)}/${uuid}`,\n    contentType: 'audio/flac',\n    size: 1000,\n    durationMs: 111379,\n    format: 'flac',\n    project,\n    ...extra,\n  })\n}\n\n/** Dm87 as it is live: four mix versions, v3 deleted, v5 a 12-second bass with a MIDI file. */\nasync function liveDm87(changes: { extraVersion?: boolean; v4Parent?: number; v2Author?: string } = {}) {\n  const [cs, nine, rab, uiuc] = [await user('CS'), await user('409'), await user('RAB'), await user('UIUC Web')]\n  const project = await Project.create({ owner: cs._id, title: 'Dm87', needs: ['Bass', 'Guitar'], currentVersion: changes.extraVersion ? 6 : 5 })\n  const id = project._id\n  const mixOne = await claimed(cs._id, id)\n  const mixTwo = await claimed(nine._id, id)\n  const mixFour = await claimed(rab._id, id)\n  const bassFive = await claimed(uiuc._id, id, { contentType: 'audio/wav', format: 'wav', durationMs: 12000 })\n  const midi = await claimed(uiuc._id, id, { kind: 'midi', contentType: 'audio/midi', format: 'midi', name: 'selekt-bass.mid', durationMs: undefined })\n  const v2Author = changes.v2Author ? await user(changes.v2Author) : nine\n  await Contribution.create([\n    { project: id, contributor: cs._id, version: 1, parentVersion: null, note: 'Original track', recording: mixOne._id, needs: ['Bass'], skillsAdded: [] },\n    { project: id, contributor: v2Author._id, version: 2, parentVersion: 1, approved: true, recording: mixTwo._id, skillsAdded: ['Bass'], needs: ['Guitar'] },\n    { project: id, contributor: rab._id, version: 4, parentVersion: changes.v4Parent ?? 2, note: 'Added a little guitar solo.', recording: mixFour._id, skillsAdded: ['Electric guitar'], needs: [] },\n    { project: id, contributor: uiuc._id, version: 5, parentVersion: 1, recording: bassFive._id, attachments: [midi._id], skillsAdded: ['Bass'], needs: ['Guitar'] },\n    ...(changes.extraVersion\n      ? [{ project: id, contributor: cs._id, version: 6, parentVersion: 5, recording: (await claimed(cs._id, id))._id, skillsAdded: ['Keys'] }]\n      : []),\n  ])\n  return { id, users: { cs, nine, rab, uiuc }, premixes: [mixOne._id, mixTwo._id, mixFour._id], bassFive: bassFive._id, midi: midi._id }\n}\n\nasync function snapshot() {\n  return {\n    projects: await Project.collection.find().toArray(),\n    versions: await Contribution.collection.find().sort({ version: 1 }).toArray(),\n    recordings: await Recording.collection.find().sort({ _id: 1 }).toArray(),\n  }\n}\n\nfunction collect() {\n  const lines: string[] = []\n  return { lines, log: (line: string) => lines.push(line) }\n}\n\nconst run = (mode: 'dry-run' | 'apply' | 'release-premixes', log: (line: string) => void = () => {}) =>\n  convertDm87Stems({ folder, mode, storage, log })\n\nasync function versionsOf(id: Types.ObjectId) {\n  return Contribution.find({ project: id }).sort({ version: 1 }).lean()\n}\n\ndescribe('convertDm87Stems', () => {\n  it('writes nothing on a dry run and says so', async () => {\n    await liveDm87()\n    const before = await snapshot()\n    const { lines, log } = collect()\n    const report = await run('dry-run', log)\n    expect(report).toMatchObject({ versions: [1, 2, 4, 5], toUpload: 4, alreadyUploaded: 0 })\n    expect(lines.join('\\n')).toMatch(/nothing is written/i)\n    expect(await snapshot()).toEqual(before)\n    expect(s3Posts).toBe(0)\n  })\n\n  it('gives every version its stems with --apply, and flags the project', async () => {\n    const { id, users, bassFive, midi } = await liveDm87()\n    const before = await versionsOf(id)\n    await run('apply')\n\n    expect((await Project.findById(id).lean())!.stems).toBe(true)\n    const versions = await versionsOf(id)\n    const stems = await Recording.find({ name: { $in: Object.values(STEM_FILES) } }).lean()\n    expect(stems).toHaveLength(4)\n    const rec = (file: string) => stems.find((r) => r.name === file)!\n    const drums = rec(STEM_FILES.drums)\n    const synth = rec(STEM_FILES.synth)\n    const bass = rec(STEM_FILES.bass)\n    const solo = rec(STEM_FILES.guitarSolo)\n    for (const [r, owner] of [[drums, users.cs], [synth, users.cs], [bass, users.nine], [solo, users.rab]] as const) {\n      expect(r).toMatchObject({ status: 'ready', contentType: 'audio/flac', format: 'flac', size: 42, durationMs: 111000, kind: 'audio' })\n      expect(String(r.owner)).toBe(String(owner._id))\n      expect(String(r.project)).toBe(String(id))\n    }\n\n    const summary = versions.map((v) => ({\n      version: v.version,\n      recording: v.recording,\n      skillsAdded: v.skillsAdded,\n      stems: v.stems!.map((s) => [String(s.recording), s.labels, s.name ?? null, String(s.player), s.addedIn, s.volume, s.muted]),\n    }))\n    const drumsStem = [String(drums._id), ['Drums'], null, String(users.cs._id), 1, 1, false]\n    const synthStem = [String(synth._id), ['Synth'], '303', String(users.cs._id), 1, 1, false]\n    const bassStem = [String(bass._id), ['Bass'], null, String(users.nine._id), 2, 1, false]\n    expect(summary).toEqual([\n      { version: 1, recording: undefined, skillsAdded: ['Drums', 'Synth'], stems: [drumsStem, synthStem] },\n      { version: 2, recording: undefined, skillsAdded: ['Bass'], stems: [drumsStem, synthStem, bassStem] },\n      {\n        version: 4,\n        recording: undefined,\n        skillsAdded: ['Electric guitar'],\n        stems: [drumsStem, synthStem, bassStem, [String(solo._id), ['Electric guitar'], 'Guitar solo', String(users.rab._id), 4, 1, false]],\n      },\n      {\n        version: 5,\n        recording: undefined,\n        skillsAdded: ['Bass'],\n        stems: [drumsStem, synthStem, [String(bassFive), ['Bass'], null, String(users.uiuc._id), 5, 1, false]],\n      },\n    ])\n    expect(versions[3].attachments!.map(String)).toEqual([String(midi)])\n    // v5's own bass is reused in place, still claimed for Dm87.\n    expect(String((await Recording.findById(bassFive).lean())!.project)).toBe(String(id))\n\n    // Each version keeps its number, author, note, approval, parent and needs.\n    const kept = (vs: typeof before) => vs.map((v) => [v.version, String(v.contributor), v.note, v.approved, v.parentVersion, v.needs])\n    expect(kept(versions)).toEqual(kept(before))\n    expect(s3Posts).toBe(4)\n  })\n\n  it('gives every stem it plays a length', async () => {\n    const { id } = await liveDm87()\n    await run('apply')\n    const ids = (await versionsOf(id)).flatMap((v) => v.stems!.map((s) => s.recording))\n    const recordings = await Recording.find({ _id: { $in: ids } }).lean()\n    expect(recordings).toHaveLength(5)\n    for (const r of recordings) expect(r.durationMs).toBeGreaterThan(0)\n  })\n\n  it('keeps the old mixes claimed on --apply and releases them only with --release-premixes', async () => {\n    const { id, premixes, bassFive, midi } = await liveDm87()\n    await run('apply')\n    for (const premix of premixes) {\n      expect(await Recording.findById(premix).lean()).toMatchObject({ status: 'ready', project: id })\n    }\n\n    const { lines, log } = collect()\n    const report = await run('release-premixes', log)\n    expect(report.premixesReleased).toBe(3)\n    for (const premix of premixes) {\n      const released = (await Recording.findById(premix).lean())!\n      expect(released.status).toBe('deleting')\n      expect(released.project).toBeUndefined()\n      expect(released.sweepAt).toBeInstanceOf(Date)\n    }\n    // Every recording a version still plays or attaches stays claimed.\n    for (const used of [bassFive, midi]) expect((await Recording.findById(used).lean())!.status).toBe('ready')\n    expect(await Recording.countDocuments({ project: id, status: 'ready' })).toBe(6)\n    expect(lines.join('\\n')).toContain('3')\n  })\n\n  it('refuses to release the old mixes before --apply', async () => {\n    await liveDm87()\n    const before = await snapshot()\n    await expect(run('release-premixes')).rejects.toThrow(/--apply/)\n    expect(await snapshot()).toEqual(before)\n  })\n\n  it('refuses a Dm87 with an extra version, naming it, and writes nothing', async () => {\n    await liveDm87({ extraVersion: true })\n    const before = await snapshot()\n    await expect(run('apply')).rejects.toThrow(/\\bv6\\b/)\n    expect(await snapshot()).toEqual(before)\n    expect(s3Posts).toBe(0)\n  })\n\n  it('refuses a version with an unexpected parent or author and writes nothing', async () => {\n    await liveDm87({ v4Parent: 1 })\n    const before = await snapshot()\n    await expect(run('apply')).rejects.toThrow(/v4/)\n    expect(await snapshot()).toEqual(before)\n\n    await Promise.all([User.deleteMany({}), Project.deleteMany({}), Contribution.deleteMany({}), Recording.deleteMany({})])\n    await liveDm87({ v2Author: 'Someone Else' })\n    const again = await snapshot()\n    await expect(run('apply')).rejects.toThrow(/v2/)\n    expect(await snapshot()).toEqual(again)\n    expect(s3Posts).toBe(0)\n  })\n\n  it('refuses when Dm87 is missing a stem file, before any upload', async () => {\n    await liveDm87()\n    await rm(path.join(folder, STEM_FILES.guitarSolo))\n    await expect(run('apply')).rejects.toThrow(STEM_FILES.guitarSolo)\n    expect(s3Posts).toBe(0)\n  })\n\n  it('finishes a run that failed partway without duplicating recordings', async () => {\n    const { id } = await liveDm87()\n    failPostFrom = 3\n    await expect(run('apply')).rejects.toThrow()\n    expect(await Recording.countDocuments({ name: { $in: Object.values(STEM_FILES) }, status: 'ready' })).toBe(2)\n\n    failPostFrom = 0\n    s3Posts = 0\n    const report = await run('apply')\n    expect(report).toMatchObject({ toUpload: 2, alreadyUploaded: 2 })\n    expect(s3Posts).toBe(2)\n    for (const name of Object.values(STEM_FILES)) {\n      expect(await Recording.countDocuments({ name, status: 'ready' })).toBe(1)\n    }\n    expect((await Project.findById(id).lean())!.stems).toBe(true)\n\n    // A third run uploads nothing and leaves everything as it was.\n    const before = await snapshot()\n    s3Posts = 0\n    expect(await run('apply')).toMatchObject({ toUpload: 0, alreadyUploaded: 4 })\n    expect(s3Posts).toBe(0)\n    const after = await snapshot()\n    expect(after.recordings).toEqual(before.recordings)\n    expect(after.versions.map((v) => v.stems)).toEqual(before.versions.map((v) => v.stems))\n  })\n\n  it('prints counts and version numbers, never a link, key, bucket or id', async () => {\n    await liveDm87()\n    const { lines, log } = collect()\n    await run('dry-run', log)\n    await run('apply', log)\n    await run('release-premixes', log)\n    const output = lines.join('\\n')\n    expect(output).toContain('1, 2, 4, 5')\n    expect(output).not.toMatch(/:\\/\\/|audio\\/|pending\\/|chorus-audio|amazonaws|mongodb|[0-9a-f]{24}/i)\n  })\n})\n\ndescribe('missingSettings', () => {\n  it('names the missing database and storage settings, never their values', () => {\n    expect(missingSettings({ MONGODB_URI: 'mongodb://secret@host/db', S3_BUCKET: 'b' })).toEqual([\n      'AWS_REGION',\n      'AWS_ACCESS_KEY_ID',\n      'AWS_SECRET_ACCESS_KEY',\n    ])\n    expect(missingSettings({})).toContain('MONGODB_URI')\n  })\n})\n""}"
+"ece88c04-1268-4b46-b4a7-86fe2e4a95bf:0","2026-12-13T11:42:19.935Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","File created successfully at: C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\server\test\convertDm87Stems.test.ts (file state is current in your context — no need to Read it back)"
+"7081d38c-1718-46ec-886a-a38b12b9f7f0:0","2026-12-13T11:42:21.819Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now update demoAudio.test.ts to the stems expectations."
+"19d989c6-1c0c-4568-aca3-3e5f9ae9475f:0","2026-12-13T11:42:30.248Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The contribute page is done. I'm checking it, then committing the client files only."
+"a5548295-6f5a-47b9-8f01-1e69433c1aa6:0","2026-12-13T11:42:32.499Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && git status --short client/ && (cd client && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx tsc --noEmit -p . 2>&1 | grep \""error TS\""; npx oxlint src 2>&1 | tail -1); for f in $(git status --short client/ | awk '{print $2}'); do [ -f \""$f\"" ] && grep -lq $'\\r' \""$f\"" && echo \""CRLF $f\""; done"", ""description"": ""Verify contribute page changes"", ""timeout"": 300000}"
+"6d105b9c-0e1e-4f8c-a33b-870e41b000ef:0","2026-12-13T11:42:35.585Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && python - <<'EOF'\np='test/demoAudio.test.ts'\ns=open(p,encoding='utf-8',newline='').read()\ns=s.replace(\""\""\""  // Skipped: the demo script still sends a single mix; the stems Dm87 demo script replaces it.\n  it.skip(\""\""\"",\""\""\""  it(\""\""\"")\nold1=\""\""\""    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })\n    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])\n    expect(versions[1].skillsAdded).toEqual(['Bass'])\n    expect(versions.map((v) => v.needs)).toEqual([['Bass'], ['Guitar', 'Keys', 'Vocals', 'Lyrics']])\n    const kai = await User.findOne({ email: '[redacted-email]' })\n    expect(String(versions[1].contributor)).toBe(String(kai!._id))\n\n    const recordings = await Recording.find({ status: 'ready' })\n    expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())\n    expect(s3Posts).toBe(5)\n\""\""\""\nnew1=\""\""\""    expect(project.stems).toBe(true)\n\n    const versions = await Contribution.find({ project: project._id }).sort({ version: 1 })\n    expect(versions.map((v) => [v.version, v.parentVersion])).toEqual([[1, null], [2, 1]])\n    expect(versions.map((v) => v.skillsAdded)).toEqual([['Drums', 'Synth'], ['Bass']])\n    expect(versions.map((v) => v.needs)).toEqual([['Bass'], ['Guitar', 'Keys', 'Vocals', 'Lyrics']])\n    const kai = await User.findOne({ email: '[redacted-email]' })\n    expect(String(versions[1].contributor)).toBe(String(kai!._id))\n\n    // Sam's drums and 303 are version 1's stems; Kai's version keeps both and adds the bass.\n    const recordings = await Recording.find({ status: 'ready' })\n    expect(recordings.map((r) => r.name).sort()).toEqual(Object.values(FILES).sort())\n    const named = (id: unknown) => recordings.find((r) => String(r._id) === String(id))!.name\n    const stems = versions.map((v) => v.stems!.map((s) => [named(s.recording), s.labels, s.name ?? null, s.addedIn]))\n    const drums = [FILES.drums, ['Drums'], null, 1]\n    const synth = [FILES.synth, ['Synth'], '303', 1]\n    expect(stems).toEqual([[drums, synth], [drums, synth, [FILES.bass, ['Bass'], null, 2]]])\n    expect(versions.every((v) => v.recording === undefined)).toBe(true)\n    expect(s3Posts).toBe(3)\n\""\""\""\nassert old1 in s; s=s.replace(old1,new1)\ns=s.replace(\""\""\""    expect(await Recording.countDocuments()).toBe(5)\n    expect(s3Posts).toBe(0)\""\""\"",\""\""\""    expect(await Recording.countDocuments()).toBe(3)\n    expect(s3Posts).toBe(0)\""\""\"")\nold3=\""\""\""    // Remove Kai's mix so the first run stops after Sam's part.\n    const aside = path.join(folder, FILES.mixTwo)\n    await rm(aside)\n    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.mixTwo)\n    expect(await Project.countDocuments()).toBe(0)\n\n    // Make the stop happen mid-run: a server-side failure for Kai's upload.\n    await writeFiles(folder, [FILES.mixTwo])\""\""\""\nnew3=\""\""\""    // A missing file stops the run before it starts.\n    const aside = path.join(folder, FILES.bass)\n    await rm(aside)\n    await expect(runDemoAudio(baseUrl, folder, () => {})).rejects.toThrow(FILES.bass)\n    expect(await Project.countDocuments()).toBe(0)\n\n    // Make the stop happen mid-run: a server-side failure for Kai's upload.\n    await writeFiles(folder, [FILES.bass])\""\""\""\nassert old3 in s; s=s.replace(old3,new3)\nold4=\""\""\""    // Only Kai's two files went up on the last run; Sam's were not uploaded again.\n    expect(s3Posts).toBe(2)\""\""\""\nnew4=\""\""\""    // Only Kai's bass went up on the last run; Sam's files were not uploaded again.\n    expect(s3Posts).toBe(1)\""\""\""\nassert old4 in s; s=s.replace(old4,new4)\nold5=\""\""\""    expect(s3Posts).toBe(3)\n\n    s3Posts = 0\""\""\""\nnew5=\""\""\""    expect(s3Posts).toBe(2)\n\n    s3Posts = 0\""\""\""\nassert old5 in s; s=s.replace(old5,new5)\nold6=\""\""\""    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) {\""\""\""\nnew6=\""\""\""    for (const name of [FILES.drums, FILES.synth]) {\""\""\""\nassert old6 in s; s=s.replace(old6,new6)\nold7=\""\""\""    // Only Kai's two files went up on the second run.\n    expect(s3Posts).toBe(2)\""\""\""\nnew7=\""\""\""    // Only Kai's bass went up on the second run.\n    expect(s3Posts).toBe(1)\""\""\""\nassert old7 in s; s=s.replace(old7,new7)\nassert 'it.skip' not in s\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ngrep -c $'\\r' test/demoAudio.test.ts test/convertDm87Stems.test.ts""}"
+"908382b8-26f4-465d-8132-7dded4a2f734:0","2026-12-13T11:42:35.982Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","test/demoAudio.test.ts:0
+test/convertDm87Stems.test.ts:0"
+"231f1e77-84c8-4f82-b500-f4c7b4a891ee:0","2026-12-13T11:42:37.513Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red run:"
+"fcf588c1-18d2-4f69-9e34-683a4724e75e:0","2026-12-13T11:42:38.769Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && npx vitest run test/demoAudio.test.ts test/convertDm87Stems.test.ts 2>&1 | grep -E \""✓|×|FAIL|Error|expected|Tests|Cannot\"" | head -40""}"
+"50c04610-db55-4eaf-89fe-2b0533f38a49:0","2026-12-13T11:42:44.342Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","     × creates Dm87 with version 1 by Sam and version 2 by Kai 247ms
+     × creates nothing on a second run and says version 2 exists 196ms
+     × finishes a run that stopped after version 1 without a second Dm87 222ms
+     × reuses uploads from a run that stopped before creating Dm87 234ms
+ FAIL  test/convertDm87Stems.test.ts [ test/convertDm87Stems.test.ts ]
+Error: Cannot find module '../src/scripts/convertDm87Stems.js' imported from C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server/test/convertDm87Stems.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/demoAudio.test.ts > runDemoAudio > creates Dm87 with version 1 by Sam and version 2 by Kai
+DemoAudioError: Stopped at ""create Dm87"": HTTP 400
+     50|     throw new DemoAudioError(step, 0)
+     52|   if (!res.ok) throw new DemoAudioError(step, res.status)
+ FAIL  test/demoAudio.test.ts > runDemoAudio > creates nothing on a second run and says version 2 exists
+DemoAudioError: Stopped at ""create Dm87"": HTTP 400
+     50|     throw new DemoAudioError(step, 0)
+     52|   if (!res.ok) throw new DemoAudioError(step, res.status)
+ FAIL  test/demoAudio.test.ts > runDemoAudio > finishes a run that stopped after version 1 without a second Dm87
+AssertionError: expected DemoAudioError: Stopped at ""create Dm87"":… { …(2) } to match object { step: 'sign in as Kai', status: 401 }
++ DemoAudioError {
+ FAIL  test/demoAudio.test.ts > runDemoAudio > reuses uploads from a run that stopped before creating Dm87
+AssertionError: expected 3 to be 2 // Object.is equality
+      Tests  4 failed | 4 passed (8)"
+"e31d5586-5ccc-45b3-b92b-f35679f62cad:0","2026-12-13T11:42:45.957Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Red for the right reasons (the stems API refuses the single-mix create with 400; the conversion module doesn't exist). Now demoAudio.ts."
+"2ac5792b-057c-4695-aa4f-247be7ca74d9:0","2026-12-13T11:42:56.263Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && python - <<'EOF'\np='src/scripts/demoAudio.ts'\ns=open(p,encoding='utf-8',newline='').read()\ndef rep(a,b):\n    global s\n    assert a in s, a\n    s=s.replace(a,b)\nrep(\""\""\""// confirm, then create the project or post a contribution. It decides each\n// step from the project's current state, so running it again is safe.\n//\n//   npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>\""\""\"",\""\""\""// confirm, then create the project or post a contribution. Sam's drums and\n// 303 are version 1's stems; Kai's version keeps both and adds the bass. It\n// decides each step from the project's current state, so running it again is\n// safe.\n//\n//   npm run demo:audio -- <base-url> <folder-with-the-three-flac-files>\""\""\"")\nrep(\""\""\""  bass: 'Dm87 5 Bass.flac',\n  mixOne: 'Dm87 v1 Drums + 303.flac',\n  mixTwo: 'Dm87 v2 Drums + 303 + Bass.flac',\n} as const\""\""\"",\""\""\""  bass: 'Dm87 5 Bass.flac',\n} as const\""\""\"")\nrep(\""\""\""    const recordings = []\n    for (const name of [FILES.drums, FILES.synth, FILES.mixOne]) recordings.push(await upload(sam, folder, name, log))\n    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {\n      title: PROJECT_TITLE,\n      description: 'A drum and 303 groove in D minor that needs a bass line.',\n      musicalKey: 'D minor',\n      bpm: 87,\n      needs: ['Bass'],\n      recordingId: recordings[2],\n    })\""\""\"",\""\""\""    const drums = await upload(sam, folder, FILES.drums, log)\n    const synth = await upload(sam, folder, FILES.synth, log)\n    project = await sam.call<ProjectDto>('create Dm87', 'POST', '/projects', {\n      title: PROJECT_TITLE,\n      description: 'A drum and 303 groove in D minor that needs a bass line.',\n      musicalKey: 'D minor',\n      bpm: 87,\n      needs: ['Bass'],\n      stems: [\n        { recordingId: drums, labels: ['Drums'] },\n        { recordingId: synth, labels: ['Synth'], name: '303' },\n      ],\n    })\""\""\"")\nrep(\""\""\""  await upload(kai, folder, FILES.bass, log)\n  const mix = await upload(kai, folder, FILES.mixTwo, log)\n  const added = await kai.call<ContributionDto>('post Dm87 version 2', 'POST', `/projects/${project.id}/contributions`, {\n    baseVersion: 1,\n    recordingId: mix,\n    skillsAdded: ['Bass'],\n    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],\n  })\""\""\"",\""\""\""  const bass = await upload(kai, folder, FILES.bass, log)\n  const versions = await kai.call<ContributionDto[]>('read Dm87 version 1', 'GET', `/projects/${project.id}/contributions`)\n  const original = versions.find((version) => version.version === 1)\n  const added = await kai.call<ContributionDto>('post Dm87 version 2', 'POST', `/projects/${project.id}/contributions`, {\n    baseVersion: 1,\n    // Every stem version 1 plays is named: Kai keeps the drums and the 303.\n    baseStems: (original?.stems ?? []).map((stem) => ({ recordingId: stem.recordingId, action: 'keep' })),\n    newStems: [{ recordingId: bass, labels: ['Bass'] }],\n    needs: ['Guitar', 'Keys', 'Vocals', 'Lyrics'],\n  })\""\""\"")\nrep(\""\""\""console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-five-flac-files>')\""\""\"",\""\""\""console.error('Usage: npm run demo:audio -- <base-url> <folder-with-the-three-flac-files>')\""\""\"")\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\nnpx vitest run test/demoAudio.test.ts 2>&1 | grep -E \""✓|×|FAIL|Error|expected|Tests\"" | head -30""}"
+"0859bd0e-5072-4e3d-aaf2-2e60cbbe680c:0","2026-12-13T11:43:00.804Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  8 passed (8)"
+"3869c4a8-780b-44a1-a01d-ad671aa04f3b:0","2026-12-13T11:43:02.448Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","demoAudio passes. Now the conversion script; first export `releaseForRemoval` from the projects routes so the script uses the same release."
+"033b1807-ecb8-4c37-854f-5b9f714f22b4:0","2026-12-13T11:43:04.551Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/server\"" && sed -i 's/^async function releaseForRemoval(files: Types.ObjectId\\[\\]): Promise<void> {/export async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {/' src/projects/routes.ts && grep -n \""releaseForRemoval(files: \"" src/projects/routes.ts && sed -n 1,20p src/projects/routes.ts | grep -n import | head; grep -n \""^import\\|^export function projectsRouter\"" src/projects/routes.ts""}"
+"3f812483-e0b2-46ba-9ec4-ed6a519a2bae:0","2026-12-13T11:43:04.851Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","508:export async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+4:import type { AttachmentDto, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+5:import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
+6:import {
+18:import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
+19:import { addedParts, applyBalance, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
+20:import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
+4:import type { AttachmentDto, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+5:import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
+6:import {
+18:import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
+19:import { addedParts, applyBalance, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
+20:import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
+21:import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
+22:import { Router } from 'express'
+23:import { Types, type QueryFilter } from 'mongoose'
+24:import { requireAuth } from '../auth/guards.js'
+25:import { User } from '../auth/user.model.js'
+26:import { field, flag, HttpError, isRecord, respond } from '../http.js'
+27:import { releaseDaily, reserveDaily } from '../limits/dailyLimit.js'
+28:import {
+38:import {
+48:import { ATTACHMENT_KIND, AUDIO_KIND, Recording } from '../recordings/recording.model.js'
+49:import { removeRecording } from '../recordings/removal.js'
+50:import { sweepIn, SWEEP_UNUSED_MS } from '../recordings/sweep.js'
+51:import type { Storage } from '../storage/s3.js'
+52:import { checkTagNote, keptNotes, parseSkillNotes, parseTagNote } from '../notes.js'
+53:import { effectiveNeeds, materializeVersionNeeds, refreshNeedsSummary, type VersionNeeds } from '../versionNeeds.js'
+645:export function projectsRouter(storage: Storage | null = null): Router {"
+"fc8f0908-91d2-4c43-9fb0-2e29b205a3d7:0","2026-12-13T11:43:38.857Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Exit code 1
+ M client/src/components/SkillPicker.test.tsx
+ M client/src/components/SkillPicker.tsx
+ M client/src/components/skillPicker.css
+ M client/src/projects/ContributePage.test.tsx
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/contributePage.css
+?? client/src/components/AudioPicker.tsx
+?? client/src/components/StemChoiceRow.tsx
+?? client/src/components/StemsPicker.test.tsx
+?? client/src/components/StemsPicker.tsx
+?? client/src/components/StudioFilePicker.tsx
+?? client/src/components/stems.css
+?? client/src/projects/stems.test.ts
+?? client/src/projects/stems.ts
+      Tests  708 passed (708)
+src/projects/NewProjectPage.tsx(124,5): error TS2353: Object literal may only specify known properties, and 'recordingId' does not exist in type 'CreateProjectRequest'."
+"b6ce971a-65fb-455b-8f08-10be012a6d51:0","2026-12-13T11:43:44.832Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && cat > ../msg.txt <<'EOF'\nfeat: contribute page builds on a version's stems\n\nThe page lists every stem the base version plays, credited to its player\nand editors, with keep, leave out or replace with an edit. An edit asks\nwhat was done (Production, Mixing, Mastering). New stems get the parts they\nplay, never studio work, and an optional name. \""What did you add?\"" is gone:\nthe page shows what the version adds, worked out from the stems by the same\nshared rules the server uses.\n\nThe mixer plays the base stems at their saved balance with left-out stems\nremoved, edits in place and new stems added, and the sender's levels become\nthe new version's balance. A stem much shorter or longer than the rest gets\na warning that never blocks Send; a version that uploads nothing can't be\nsent. An optional finished mix takes studio tags, and the page says when the\nbase version's finished mix won't carry over. Projects made before stems,\nand closed projects, show an explanation instead of the form.\n\nReusable pieces for the next pages: StemsPicker, StemChoiceRow,\nStudioFilePicker, AudioPicker, and stem credit and mixer-track helpers.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nEOF\nF=$(git status --short client/ | awk '{print $2}') && git add $F && git commit -q -F ../msg.txt -- $F && git log --oneline -1"", ""description"": ""Commit contribute page""}"

@@ -109,3 +109,14 @@ it('shows no description boxes when the caller does not collect descriptions', a
   render(<SkillPicker id="t" legend="Your skills" value={['Other Strings']} onChange={() => {}} />)
   expect(screen.queryByRole('textbox')).toBeNull()
 })
+
+it('offers only the given choices, leaving out groups that have none', async () => {
+  const onChange = vi.fn()
+  render(<SkillPicker id="t" legend="What did you do?" value={[]} onChange={onChange} skills={['Production', 'Mixing', 'Mastering']} />)
+  expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual(['Production', 'Mixing', 'Mastering'])
+  expect(screen.getAllByRole('group').filter((g) => g.tagName !== 'FIELDSET').map((g) => g.querySelector('.skill-group-name')!.textContent)).toEqual([
+    'Studio',
+  ])
+  await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Mixing' }))
+  expect(onChange).toHaveBeenCalledWith(['Mixing'])
+})

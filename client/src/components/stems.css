@@ -1,0 +1,73 @@
+/* Stems on a send page: the base version's stems, each a bordered row with
+   its credit and its keep, leave out or replace choice, and the new stems,
+   each a row with its file, an optional name and what it plays. The drop
+   areas and file rows come from attachmentPicker.css. */
+.stem-row {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stem-row:disabled {
+  opacity: 0.75;
+}
+
+.stem-credit {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.stem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.stem-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.stem-action input {
+  margin: 0;
+}
+
+.stem-action:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.studio-file {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-file .hint {
+  margin: 0;
+}
+
+/* A new stem's row stacks its file, name and parts. */
+.attachment-item.stem-item {
+  display: grid;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.stem-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stem-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}

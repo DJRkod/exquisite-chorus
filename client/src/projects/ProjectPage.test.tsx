@@ -211,10 +211,10 @@ describe('ProjectPage', () => {
 
   it('starts a contribution on the open version from Add your part', async () => {
     const user = userEvent.setup()
-    page('/projects/p1?v=3')
+    page('/projects/p1?v=3', { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, stems: true }) })
     await card()
     await user.click(screen.getByRole('button', { name: 'Add your part on top of v3' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Upload your mix' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Build on v3' })).toBeInTheDocument()
     expect(address()).toBe('/projects/p1/contribute?base=3')
   })
 

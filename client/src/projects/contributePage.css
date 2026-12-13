@@ -1,5 +1,5 @@
-/* "Upload your mix" and its sent confirmation, in the prototype's look: a
-   narrow column with the form on one panel. Scoped under .contribute. */
+/* Building on a version, and its sent confirmation, in the prototype's look:
+   a column with the form on one panel. Scoped under .contribute. */
 .contribute {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8,8 +8,9 @@
   margin: 28px auto 0;
 }
 
-/* The form holds two skill pickers, so it uses the feed's wider column. The
-   sent, loading and error states keep the narrow one. */
+/* The form holds a skill picker per new stem and one for the needs, so it
+   uses the feed's wider column. The sent, loading and error states keep the
+   narrow one. */
 .contribute.ct-wide {
   max-width: var(--page);
 }
@@ -47,45 +48,41 @@
   margin-bottom: 6px;
 }
 
-/* The form's gap already spaces the level sliders. */
-.ct-form > .level-sliders {
+.ct-field h2.ct-label {
+  margin: 0;
+  font-family: inherit;
+}
+
+/* Every stem starts at the song's first beat: said before any file is picked. */
+.ct-bounce {
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* The length warning: it never blocks Send, and the sender can dismiss it. */
+.ct-notice {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius);
+  background: var(--approved-bg);
+}
+
+.ct-notice p {
   margin: 0;
 }
 
-.ct-drop {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 28px 16px;
-  border: 2px dashed var(--control-line);
-  border-radius: var(--radius);
-  background: var(--sunken);
-  text-align: center;
-  cursor: pointer;
-}
-
-.ct-drop:hover,
-.ct-drop:focus-within {
-  border-color: var(--ink);
-}
-
-.ct-drop:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.ct-file {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--sunken);
+.ct-added {
   font-weight: 600;
+}
+
+/* The form's gap already spaces the level sliders. */
+.ct-form > .level-sliders {
+  margin: 0;
 }
 
 .ct-form > .btn.primary {
@@ -120,16 +117,4 @@
 .done-mark .icon {
   width: 28px;
   height: 28px;
-}
-
-/* The mixer's own part picker, separate from "Your mix". */
-.ct-try-row {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-
-.ct-try:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }

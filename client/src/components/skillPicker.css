@@ -69,12 +69,10 @@
 
 /* ---- skill tiles ----
    Every skill choice is a tile: the icon large above the name, the checkbox in
-   the top-left corner, in an even grid. Contribute's "What did you add?"
-   buttons use the same tile, with a tick box in place of the checkbox.
+   the top-left corner, in an even grid.
    Selectors stay two classes deep so page label rules never outrank them. */
 
-.skill-choices.tiles,
-.chips.tiles {
+.skill-choices.tiles {
   display: grid;
   /* Three tiles fit across a 390px phone; auto-fill keeps a lone tile narrow. */
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
@@ -127,41 +125,11 @@
   word-break: normal;
 }
 
-.tiles > .skill-tile:has(input:checked),
-.tiles > .skill-tile[aria-pressed='true'] {
+.tiles > .skill-tile:has(input:checked) {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--surface);
   font-weight: 600;
-}
-
-/* Contribute's tick box: empty until the tile is pressed. */
-.tile-mark {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--control-line);
-  border-radius: 3px;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.tile-mark .icon {
-  width: 12px;
-  height: 12px;
-  visibility: hidden;
-}
-
-[aria-pressed='true'] > .tile-mark {
-  border-color: var(--surface);
-}
-
-[aria-pressed='true'] > .tile-mark .icon {
-  visibility: visible;
 }
 
 /* ---- genre and mood chips: larger than the old skill chips ---- */
@@ -180,14 +148,12 @@
 /* ---- locked while a form is busy ---- */
 
 .tiles > .skill-tile:has(input:disabled),
-.tiles > .skill-tile:disabled,
 .tag-chips .skill-choice:has(input:disabled) {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 .tiles > .skill-tile:has(input:disabled):not(:has(input:checked)):hover,
-.tiles > .skill-tile:disabled:not([aria-pressed='true']):hover,
 .tag-chips .skill-choice:has(input:disabled):not(:has(input:checked)):hover {
   border-color: var(--control-line);
 }
@@ -196,7 +162,6 @@
    with an outline instead. */
 @media (forced-colors: active) {
   .tiles > .skill-tile:has(input:checked),
-  .tiles > .skill-tile[aria-pressed='true'],
   .tag-chips .skill-choice:has(input:checked) {
     outline: 3px solid CanvasText;
     outline-offset: -4px;
