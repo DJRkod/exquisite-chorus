@@ -80,7 +80,7 @@ export function ffmpegDecoder(spawn: Spawn = nodeSpawn as unknown as Spawn): Dec
     async decode(file) {
       const accumulator = createOutlineAccumulator()
       let carry = Buffer.alloc(0)
-      const args = ['-v', 'error', '-nostdin', '-i', file, '-map', '0:a:0', '-ac', '2', '-f', 'f32le', '-c:a', 'pcm_f32le', 'pipe:1']
+      const args = ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-i', file, '-map', '0:a:0', '-ac', '2', '-f', 'f32le', '-c:a', 'pcm_f32le', 'pipe:1']
       await runFfmpeg(spawn, args, (chunk) => {
         // Chunks need not end on a frame boundary; keep the remainder for the next one.
         const bytes = carry.length ? Buffer.concat([carry, chunk]) : chunk
