@@ -1,0 +1,351 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
+import { START_DELAY_S, type MixTrack } from '../recordings/mixer.ts'
+import { FakeAudioContext, fakeBuffer, installMedia } from '../test/fakeMedia.ts'
+import { formatClock } from './clock.ts'
+import { createPlayerEngine, type PlayerDetails, type PlayerEngine } from './engine.ts'
+
+/** A media element whose play, pause and time the test controls. */
+class FakeAudio extends EventTarget {
+  src = ''
+  currentTime = 0
+  duration = Number.NaN
+  play = vi.fn(async () => {})
+  pause = vi.fn()
+  load = vi.fn()
+  getAttribute(name: string) {
+    return name === 'src' && this.src ? this.src : null
+  }
+  removeAttribute(name: string) {
+    if (name === 'src') this.src = ''
+  }
+}
+
+const DETAILS: PlayerDetails = { title: 'Dm87', name: 'Dm87 v4', detail: 'v4 · stems · RAB', href: '/projects/p1?v=4' }
+const MIX_DETAILS = DETAILS
+const FILE_DETAILS: PlayerDetails = { title: 'Dm87', name: 'Dm87 v2', detail: 'v2 · finished mix · RAB', href: '/projects/p1?v=2' }
+
+const bytes = async () => new ArrayBuffer(8)
+const BASS: MixTrack = { id: 'bass', label: 'Bass · RAB', load: bytes }
+const KEYS: MixTrack = { id: 'keys', label: 'Keys · RAB', load: bytes }
+
+/** Lets every pending promise settle. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('player engine', () => {
+  let media: ReturnType<typeof installMedia>
+  let audio: FakeAudio
+  let engine: PlayerEngine
+  const ctx = () => FakeAudioContext.instances.at(-1)!
+  const state = () => engine.getSnapshot()
+
+  beforeEach(() => {
+    media = installMedia()
+    audio = new FakeAudio()
+    engine = createPlayerEngine()
+    engine.attachAudio(audio as unknown as HTMLAudioElement)
+  })
+  afterEach(() => {
+    engine.release()
+    media.restore()
+  })
+
+  function playMix(tracks: MixTrack[] = [BASS, KEYS], key = 'version:p1:4:stems', levels = {}) {
+    engine.playMix({ key, details: MIX_DETAILS, tracks, levels })
+    decodeAs()
+  }
+
+  function playFile(url: () => Promise<string> = async () => 'https://s3/v2.flac', key = 'version:p1:2:mix', durationMs?: number) {
+    engine.playFile({ key, details: FILE_DETAILS, url, durationMs })
+  }
+
+  /** Decodes the next tracks with these lengths, in order, then two minutes each. */
+  function decodeAs(...durations: number[]) {
+    ctx().decodeAudioData.mockImplementation(async () => fakeBuffer([[FakeAudioContext.sample]], durations.shift() ?? 120))
+  }
+
+  it('is empty until something plays, and tells subscribers about each change', async () => {
+    expect(state()).toBeNull()
+    const seen = vi.fn()
+    engine.subscribe(seen)
+    playFile()
+    expect(state()).toMatchObject({ key: 'version:p1:2:mix', kind: 'file', phase: 'loading', details: FILE_DETAILS })
+    await settle()
+    expect(state()?.phase).toBe('playing')
+    expect(seen).toHaveBeenCalled()
+  })
+
+  describe('a mix', () => {
+    it('loads, then starts every source at the same time, and takes the longest track as its length', async () => {
+      playMix()
+      decodeAs(60, 111)
+      expect(state()).toMatchObject({ phase: 'loading', kind: 'mix', trackIds: ['bass', 'keys'] })
+      await settle()
+      expect(state()).toMatchObject({ phase: 'playing', length: 111 })
+      const starts = ctx().sources.map((s) => s.start.mock.calls[0])
+      expect(starts).toEqual([
+        [5 + START_DELAY_S, 0],
+        [5 + START_DELAY_S, 0],
+      ])
+    })
+
+    it('pauses at the position reached and resumes from it', async () => {
+      playMix()
+      await settle()
+      ctx().currentTime = 5 + START_DELAY_S + 44
+      engine.pause()
+      expect(state()?.phase).toBe('paused')
+      expect(engine.position()).toBeCloseTo(44)
+      for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+
+      ctx().currentTime = 100
+      engine.resume()
+      expect(state()?.phase).toBe('playing')
+      expect(ctx().sources).toHaveLength(4)
+      expect(ctx().sources.slice(2).map((s) => s.start.mock.calls[0])).toEqual([
+        [100 + START_DELAY_S, 44],
+        [100 + START_DELAY_S, 44],
+      ])
+      expect(engine.position()).toBeCloseTo(44)
+    })
+
+    it('reads position 0 before the shared start', async () => {
+      playMix()
+      await settle()
+      expect(engine.position()).toBe(0)
+    })
+
+    it('seeks a playing mix by restarting every source, and a paused one without starting any', async () => {
+      playMix()
+      await settle()
+      engine.seek(60)
+      expect(ctx().sources.slice(0, 2).every((s) => s.stop.mock.calls.length === 1)).toBe(true)
+      expect(ctx().sources.slice(2).map((s) => s.start.mock.calls[0][1])).toEqual([60, 60])
+
+      engine.pause()
+      engine.seek(20)
+      expect(ctx().sources).toHaveLength(4)
+      expect(engine.position()).toBe(20)
+      expect(state()?.phase).toBe('paused')
+    })
+
+    it('changes a level at once, works out the headroom after it settles, and keeps it after pause and resume', async () => {
+      FakeAudioContext.sample = 0.8
+      playMix()
+      await settle()
+      // Two tracks at 0.8 clip together: turned down to 0.95 / 1.6.
+      expect(ctx().gains.map((g) => g.gain.value)[1]).toBeCloseTo(0.95 / 1.6)
+      expect(state()?.turnedDown).toBeCloseTo(4.5, 1)
+
+      vi.useFakeTimers()
+      engine.setLevel('keys', { volume: 1, muted: true })
+      expect(ctx().gains[1].gain.value).toBe(0)
+      expect(state()?.levels).toEqual({ keys: { volume: 1, muted: true } })
+      vi.advanceTimersByTime(300)
+      expect(ctx().gains[0].gain.value).toBe(1)
+      expect(state()?.turnedDown).toBeNull()
+      vi.useRealTimers()
+
+      engine.pause()
+      engine.resume()
+      expect(ctx().gains.slice(2).map((g) => g.gain.value)).toEqual([1, 0])
+    })
+
+    it('starts at the levels it was given', async () => {
+      playMix([BASS, KEYS], 'version:p1:4:stems', { bass: { volume: 0.4, muted: false } })
+      await settle()
+      expect(ctx().gains.map((g) => g.gain.value)).toEqual([0.4, 1])
+    })
+
+    it('names a track that fails to load, and Retry loads it again and plays', async () => {
+      let fail = true
+      const flaky: MixTrack = {
+        ...KEYS,
+        load: async () => {
+          if (fail) throw new Error('HTTP 403')
+          return new ArrayBuffer(8)
+        },
+      }
+      playMix([BASS, flaky])
+      await settle()
+      expect(state()).toMatchObject({ phase: 'error', error: `Couldn't load ${KEYS.label}.` })
+
+      fail = false
+      engine.retry()
+      expect(state()?.phase).toBe('loading')
+      await settle()
+      expect(state()?.phase).toBe('playing')
+    })
+
+    it('lands paused at the start when the last source ends, and ignores sources it replaced', async () => {
+      playMix()
+      await settle()
+      const first = ctx().sources.slice(0, 2)
+      engine.seek(30)
+      for (const source of first) source.onended?.()
+      expect(state()?.phase).toBe('playing')
+
+      for (const source of ctx().sources.slice(2)) source.onended?.()
+      expect(state()?.phase).toBe('paused')
+      expect(engine.position()).toBe(0)
+    })
+
+    it('shows paused when the browser suspends the context, and Play resumes it from the position', async () => {
+      playMix()
+      await settle()
+      const context = ctx() as FakeAudioContext & { onstatechange: (() => void) | null }
+      context.currentTime = 5 + START_DELAY_S + 12
+      context.state = 'interrupted'
+      context.onstatechange?.()
+      expect(state()?.phase).toBe('paused')
+      expect(engine.position()).toBeCloseTo(12)
+
+      context.resume.mockClear()
+      engine.resume()
+      expect(context.resume).toHaveBeenCalled()
+      expect(ctx().sources.at(-1)!.start.mock.calls[0][1]).toBeCloseTo(12)
+    })
+  })
+
+  describe('a file', () => {
+    it('plays through the shared element and takes its length from the media', async () => {
+      audio.duration = 111
+      playFile()
+      await settle()
+      expect(audio.src).toBe('https://s3/v2.flac')
+      expect(state()).toMatchObject({ phase: 'playing', length: 111 })
+    })
+
+    it('takes the length it was given when the media reports none, and has none without either', async () => {
+      audio.duration = Number.POSITIVE_INFINITY
+      playFile(undefined, 'recording:r1', 95_000)
+      await settle()
+      expect(state()?.length).toBe(95)
+
+      playFile(undefined, 'recording:r2')
+      await settle()
+      expect(state()?.length).toBeNull()
+    })
+
+    it('pauses, resumes and seeks the element', async () => {
+      playFile()
+      await settle()
+      engine.pause()
+      expect(audio.pause).toHaveBeenCalled()
+      expect(state()?.phase).toBe('paused')
+      engine.seek(30)
+      expect(audio.currentTime).toBe(30)
+      expect(engine.position()).toBe(30)
+      audio.play.mockClear()
+      engine.resume()
+      expect(audio.play).toHaveBeenCalledTimes(1)
+      expect(state()?.phase).toBe('playing')
+    })
+
+    it('aborts a request still loading when another starts, so its late success changes nothing', async () => {
+      let release: (url: string) => void = () => {}
+      playFile(() => new Promise((resolve) => (release = resolve)), 'recording:slow')
+      playFile(async () => 'https://s3/fast.flac', 'recording:fast')
+      await settle()
+      release('https://s3/slow.flac')
+      await settle()
+      expect(state()).toMatchObject({ key: 'recording:fast', phase: 'playing' })
+      expect(audio.src).toBe('https://s3/fast.flac')
+    })
+
+    it('reports a refused play as an error', async () => {
+      audio.play.mockRejectedValue(new DOMException('no', 'NotAllowedError'))
+      playFile()
+      await settle()
+      expect(state()).toMatchObject({ phase: 'error', error: 'Couldn’t play Dm87 v2.' })
+    })
+
+    it('says what the server said, such as an expired session', async () => {
+      playFile(async () => {
+        throw new ApiError(401, 'Sign in again to continue.', 'http')
+      })
+      await settle()
+      expect(state()?.error).toBe('Sign in again to continue.')
+    })
+
+    it('ignores the unlock clip ending while it loads, and lands paused at the start when the recording ends', async () => {
+      let release: (url: string) => void = () => {}
+      playFile(() => new Promise((resolve) => (release = resolve)))
+      // The silent unlock clip is on the element and ends.
+      audio.dispatchEvent(new Event('ended'))
+      expect(state()?.phase).toBe('loading')
+
+      release('https://s3/v2.flac')
+      await settle()
+      audio.currentTime = 111
+      audio.dispatchEvent(new Event('ended'))
+      expect(state()?.phase).toBe('paused')
+      expect(engine.position()).toBe(0)
+    })
+
+    it('reports a media error after it started, and Retry fetches a fresh URL and carries on from there', async () => {
+      const urls = ['https://s3/a.flac', 'https://s3/b.flac']
+      playFile(async () => urls.shift()!)
+      await settle()
+      audio.currentTime = 70
+      audio.dispatchEvent(new Event('error'))
+      expect(state()?.phase).toBe('error')
+
+      engine.retry()
+      await settle()
+      expect(audio.src).toBe('https://s3/b.flac')
+      expect(audio.currentTime).toBe(70)
+      expect(state()?.phase).toBe('playing')
+    })
+  })
+
+  it('replaces a playing mix with a file, stopping every source', async () => {
+    playMix()
+    await settle()
+    playFile()
+    for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+    await settle()
+    expect(state()).toMatchObject({ key: 'version:p1:2:mix', kind: 'file', phase: 'playing' })
+  })
+
+  it('pauses the element when a mix replaces a file', async () => {
+    playFile()
+    await settle()
+    audio.pause.mockClear()
+    playMix()
+    expect(audio.pause).toHaveBeenCalled()
+  })
+
+  it('does nothing when asked to pause with nothing playing', () => {
+    expect(() => engine.pause()).not.toThrow()
+    expect(state()).toBeNull()
+  })
+
+  it('pausing while loading holds the item paused at the start once it loads', async () => {
+    playMix()
+    engine.pause()
+    await settle()
+    expect(state()?.phase).toBe('paused')
+    expect(ctx().sources).toHaveLength(0)
+  })
+
+  it('close empties the player and stops the sources; release closes the context, and a later play makes a new one', async () => {
+    playMix()
+    await settle()
+    const first = ctx()
+    engine.close()
+    expect(state()).toBeNull()
+    for (const source of first.sources) expect(source.stop).toHaveBeenCalled()
+
+    engine.release()
+    expect(first.close).toHaveBeenCalled()
+    playMix()
+    expect(FakeAudioContext.instances).toHaveLength(2)
+  })
+
+  it('formats a position by whole seconds', () => {
+    expect(formatClock(0)).toBe('0:00')
+    expect(formatClock(44.9)).toBe('0:44')
+    expect(formatClock(111)).toBe('1:51')
+  })
+})

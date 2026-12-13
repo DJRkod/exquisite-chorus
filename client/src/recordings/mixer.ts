@@ -225,5 +225,12 @@ export function startTracks(
   }
 }
 
+/** A track's volume and mute in a mix. */
+export interface TrackLevel {
+  /** 0 to 1. */
+  volume: number
+  muted: boolean
+}
+
 /** A track's level until it is set: full volume, unmuted. */
 export const DEFAULT_LEVEL = { volume: 1, muted: false } as const

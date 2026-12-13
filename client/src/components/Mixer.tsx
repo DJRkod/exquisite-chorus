@@ -15,6 +15,7 @@ import {
   TrackLoadError,
   type MixTrack,
   type PlayingMix,
+  type TrackLevel,
 } from '../recordings/mixer.ts'
 import { isAbort } from '../recordings/playback.ts'
 import { Icon, SkillIcon } from './Icon.tsx'
@@ -47,12 +48,6 @@ export interface MixerProps {
 }
 
 type Status = { phase: 'idle' } | { phase: 'loading' } | { phase: 'playing' } | { phase: 'error'; message: string }
-
-export interface TrackLevel {
-  /** 0 to 1. */
-  volume: number
-  muted: boolean
-}
 
 /**
  * How long levels must stay unchanged before the headroom is worked out again,
