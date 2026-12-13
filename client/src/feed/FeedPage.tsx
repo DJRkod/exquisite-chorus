@@ -91,6 +91,14 @@ export default function FeedPage() {
   const [attempt, setAttempt] = useState(0)
   const allChip = useRef<HTMLButtonElement>(null)
   const tabRefs = useRef<Record<View, HTMLButtonElement | null>>({ for: null, all: null })
+  // The tab comes from the address, which Back, Forward or the Feed link can
+  // change too, so the list resets to loading whenever the tab differs from
+  // the one last asked for, not only when a tab is clicked.
+  const [requestedView, setRequestedView] = useState(view)
+  if (requestedView !== view) {
+    setRequestedView(view)
+    setLoad({ status: 'loading' })
+  }
 
   useEffect(() => {
     let active = true
@@ -115,7 +123,6 @@ export default function FeedPage() {
 
   function chooseView(next: View) {
     if (next === view) return
-    setLoad({ status: 'loading' })
     setParams(next === 'all' ? { view: 'all' } : {})
   }
 

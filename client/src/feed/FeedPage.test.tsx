@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { envelope, type Routes } from '../test/fakeApi.ts'
+import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Vocals', 'Bass'] }
@@ -347,6 +347,30 @@ describe('Feed tabs', () => {
     expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{ArrowLeft}')
     expect(screen.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows loading, not the other tab\'s list, when Back changes the tab', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const held = () => new Promise<Reply>((resolve) => (release = () => resolve(envelope(200, 'OK', [PORCH]))))
+    let first = true
+    const { router } = feed({
+      [MATCHED]: () => {
+        if (!first) return held()
+        first = false
+        return envelope(200, 'OK', [PORCH])
+      },
+      [ALL]: envelope(200, 'OK', [MINE]),
+    })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    await user.click(screen.getByRole('tab', { name: 'All projects' }))
+    await screen.findByRole('article', { name: 'My Demo' })
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('article', { name: 'My Demo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading projects…')
+    release()
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
   })
 
   it('says when there are no open projects at all', async () => {
