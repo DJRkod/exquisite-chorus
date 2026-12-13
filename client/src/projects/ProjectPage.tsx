@@ -4,21 +4,23 @@ import type { FinishedMixRequest, ProjectDto, RecordingDto, Skill, SkillNotes, S
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
-import Mixer, { type MixerHandle, type MixerState } from '../components/Mixer.tsx'
+import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import { holds, type PlayerDetails } from '../player/engine.ts'
+import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { saveAll, saveFromUrl } from '../recordings/download.ts'
-import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
-import { filledNotes, projectTagList, recordingLabel, versionTrack } from './format.ts'
+import { isAbort } from '../recordings/playback.ts'
+import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
-import VersionCard, { type PlayState } from './VersionCard.tsx'
+import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
 import { downloadFiles, stemBalance, stemTrackId, stemTracks } from './stems.ts'
@@ -77,16 +79,13 @@ export default function ProjectPage({
   const mounted = useRef(true)
   const openNow = useRef<number | null>(null)
   const focusOpenCard = useRef(false)
-  const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<{ index: number; count: number } | null>(null)
-  // The version whose stems the listener switched to, away from its finished mix.
-  const [stemsFor, setStemsFor] = useState<number | null>(null)
-  const [mixerState, setMixerState] = useState<MixerState>('idle')
+  // Whether the listener chose a version's stems or its finished mix, for a version with both.
+  const [listenChoice, setListenChoice] = useState<{ version: number; stems: boolean } | null>(null)
   const [levels, setLevels] = useState<Levels>({ version: null, byTrack: {} })
   const [balanceSave, setBalanceSave] = useState<BalanceSave>(null)
-  const audioRef = useRef<HTMLAudioElement>(null)
-  const playCtl = useRef<AbortController | null>(null)
+  const { state: player, engine } = usePlayer()
   const mixerRef = useRef<MixerHandle>(null)
   const canMixMine = !!source.myRecordings && source.viewerId !== null
   const [mine, setMine] = useState<Mine | null>(() => (canMixMine ? { status: 'loading' } : null))
@@ -125,15 +124,6 @@ export default function ProjectPage({
       live = false
     }
   }, [source, canMixMine])
-
-  const stopPlayback = useCallback(() => {
-    playCtl.current?.abort()
-    playCtl.current = null
-    audioRef.current?.pause()
-    setPlayState('idle')
-  }, [])
-
-  useEffect(() => stopPlayback, [stopPlayback])
 
   useEffect(() => {
     if (editing || !refocusEdit.current) return
@@ -219,10 +209,27 @@ export default function ProjectPage({
     )
   }
 
+  /** What the player calls each way of hearing a version. */
+  const versionKey = (version: number, what: 'mix' | 'stems') => `version:${project.id}:${version}:${what}`
+
+  /** Closes the player if it holds this version (any version when left out), which is going away or changing. */
+  function closeIfPlaying(version?: number) {
+    const key = engine.getSnapshot()?.key ?? ''
+    if (key.startsWith(version === undefined ? `version:${project.id}:` : `version:${project.id}:${version}:`)) engine.close()
+  }
+
+  /** How the player bar shows one way of hearing a version. */
+  function playerDetails(node: VersionNode, what: string): PlayerDetails {
+    return {
+      title: project.title,
+      name: `${project.title} v${node.version}`,
+      detail: `v${node.version} · ${what} · ${who(node)}`,
+      href: `/projects/${encodeURIComponent(project.id)}?v=${node.version}`,
+    }
+  }
+
   function select(version: number) {
     const node = tree.get(version)!
-    // Opening another version stops what was playing.
-    if (version !== open) stopPlayback()
     setMessage(null)
     showInUrl(version)
     setAnnounce(`Opened v${version} by ${node.contributorDisplayName ?? 'someone'}`)
@@ -290,8 +297,7 @@ export default function ProjectPage({
     const version = node.version
     const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''
     if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return
-    stopPlayback()
-    mixerRef.current?.stop()
+    closeIfPlaying(version)
     setDeleting(version)
     setMessage(null)
     try {
@@ -307,6 +313,8 @@ export default function ProjectPage({
     } finally {
       setDeleting(null)
     }
+    // Play may have been pressed while the request was out.
+    closeIfPlaying(version)
     if (!mounted.current) return
     const parent = tree.parentOf(version)
     setLoad((cur) =>
@@ -319,9 +327,6 @@ export default function ProjectPage({
       setAnnounce(`Deleted v${version}.`)
       return
     }
-    // Play may have been pressed while the request was out.
-    stopPlayback()
-    mixerRef.current?.stop()
     if (parent !== null) showInUrl(parent)
     setAnnounce(parent !== null ? `Deleted v${version}. Opened v${parent}.` : `Deleted v${version}.`)
     focusOpenCard.current = true
@@ -333,8 +338,7 @@ export default function ProjectPage({
       ? `the original and the ${added} ${added === 1 ? 'version' : 'versions'} added to it, with all their audio and files`
       : 'its audio and files'
     if (!window.confirm(`Delete “${project.title}”? This deletes the whole project: ${what}. This can’t be undone.`)) return
-    stopPlayback()
-    mixerRef.current?.stop()
+    closeIfPlaying()
     setDeleting(root)
     setMessage(null)
     try {
@@ -349,66 +353,41 @@ export default function ProjectPage({
         return
       }
     }
+    closeIfPlaying()
     if (!mounted.current) return
     // Replace the page: going back would only find the project gone.
     navigate('/my', { replace: true, state: { deletedProject: project.title } satisfies DeletedProjectState })
   }
 
   const openStems = source.noAudio ? [] : (openNode?.stems ?? [])
+  const stemsKey = open !== null ? versionKey(open, 'stems') : ''
   // A version's finished mix plays first; its stems play in the mixer when it
-  // has none, or when the listener switched to them.
-  const playsStems = openStems.length > 0 && (!openNode?.finishedMix || stemsFor === open)
-  const cardPlayState = playsStems ? mixerState : playState
-
-  function togglePlay(node: VersionNode) {
-    if (!playsStems) {
-      playOne(node)
-      return
-    }
-    if (mixerState !== 'idle') mixerRef.current?.stop()
-    else mixerRef.current?.play()
-  }
+  // has none, when the listener switched to them, or when the player still
+  // plays them from an earlier visit.
+  const choice = listenChoice?.version === open ? listenChoice.stems : null
+  const playsStems = openStems.length > 0 && (!openNode?.finishedMix || (choice ?? holds(player, stemsKey)))
 
   /** Plays the finished mix, or the one mix of a version made before stems. */
   function playOne(node: VersionNode) {
-    const audio = audioRef.current
     const recordingId = node.finishedMix?.recordingId ?? node.recordingId
-    if (!audio || !recordingId) return
-    if (playState !== 'idle') {
-      stopPlayback()
-      return
-    }
-    // One player at a time.
-    mixerRef.current?.stop()
-    playCtl.current?.abort()
-    const ctl = new AbortController()
-    playCtl.current = ctl
-    setPlayState('loading')
+    if (!recordingId) return
     setMessage(null)
-    // Called straight from the click so Safari lets the element play.
-    playTrack(audio, () => source.recordingUrl(recordingId), ctl.signal).then(
-      () => !ctl.signal.aborted && setPlayState('playing'),
-      (err: unknown) => {
-        if (ctl.signal.aborted || isAbort(err)) return
-        setPlayState('idle')
-        setMessage({ version: node.version, text: `Couldn't play v${node.version}.` })
-      },
-    )
+    engine.playFile({
+      key: versionKey(node.version, 'mix'),
+      details: playerDetails(node, node.finishedMix ? 'finished mix' : 'mix'),
+      url: () => source.recordingUrl(recordingId),
+      durationMs: node.finishedMix?.durationMs,
+    })
   }
 
   /** Moves between the finished mix and the stems, carrying on playing if something was. */
   function switchListening(node: VersionNode) {
-    const wasPlaying = cardPlayState !== 'idle'
+    const wasPlaying = cardPlayState === 'playing' || cardPlayState === 'loading'
     const toStems = !playsStems
-    setStemsFor(toStems ? node.version : null)
+    setListenChoice({ version: node.version, stems: toStems })
     if (!wasPlaying) return
-    if (toStems) {
-      // The mixer stops the finished mix as it starts.
-      mixerRef.current?.play()
-    } else {
-      mixerRef.current?.stop()
-      playOne(node)
-    }
+    if (toStems) mixerRef.current?.play()
+    else playOne(node)
   }
 
   async function saveBalance(version: number, balance: StemLevel[]) {
@@ -427,20 +406,14 @@ export default function ProjectPage({
   async function saveFinishedMix(version: number, input: FinishedMixRequest) {
     const saved = await source.setFinishedMix!(version, input)
     // What was playing is the old file, or stems now behind the finished mix.
-    if (openNow.current === version) {
-      stopPlayback()
-      mixerRef.current?.stop()
-    }
+    closeIfPlaying(version)
     patchVersion(version, saved)
     setAnnounce(`Saved the finished mix of v${version}.`)
   }
 
   async function removeFinishedMix(version: number) {
     const saved = await source.removeFinishedMix!(version)
-    if (openNow.current === version) {
-      stopPlayback()
-      mixerRef.current?.stop()
-    }
+    closeIfPlaying(version)
     patchVersion(version, saved)
     setAnnounce(`Removed the finished mix of v${version}.`)
   }
@@ -497,11 +470,28 @@ export default function ProjectPage({
     mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
   }
   const openHasAudio = openTrack !== null || openStems.length > 0
+  const mixTrackIds = mixTracks.map((track) => track.id)
+
+  // The open version's Play follows the player: what it plays now (its stems
+  // with the mixer's tracks, or its file) is what the player holds.
+  const cardHeld = playsStems ? holds(player, stemsKey, mixTrackIds) : open !== null && holds(player, versionKey(open, 'mix'))
+  const heldPhase = cardHeld ? player!.phase : null
+  const cardPlayState = heldPhase === 'playing' || heldPhase === 'loading' ? heldPhase : 'idle'
+
+  function togglePlay(node: VersionNode) {
+    if (heldPhase === 'playing') engine.pause()
+    else if (heldPhase === 'paused') engine.resume()
+    else if (heldPhase === 'loading') return
+    else if (playsStems) mixerRef.current?.play()
+    else playOne(node)
+  }
   const showMixer = openNode !== null && (openHasAudio || mine !== null)
 
   // Only the version's author saves its balance; anyone else's changes stay with them.
   const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
-  const changedLevels = levels.version === open ? levels.byTrack : {}
+  // While the player plays these stems, the levels heard are the player's,
+  // even those set on an earlier visit.
+  const changedLevels = playsStems && cardHeld ? player!.levels : levels.version === open ? levels.byTrack : {}
   const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
     changedLevels[stemTrackId(stem.recordingId)] ?? { volume: stem.volume, muted: stem.muted }
   const balanceChanged = openStems.some((stem) => {
@@ -632,6 +622,8 @@ export default function ProjectPage({
             key={openNode.version}
             ref={mixerRef}
             tracks={mixTracks}
+            playKey={stemsKey}
+            details={playerDetails(openNode, openStems.length > 0 ? 'stems' : 'mixer')}
             balance={stemBalance(openStems)}
             onLevelChange={
               canSaveBalance
@@ -639,8 +631,6 @@ export default function ProjectPage({
                     setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
                 : undefined
             }
-            onStateChange={setMixerState}
-            onStart={stopPlayback}
           >
             {!openHasAudio && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
             {canSaveBalance && (
@@ -683,14 +673,6 @@ export default function ProjectPage({
         </div>
       )}
 
-      <audio
-        ref={audioRef}
-        onEnded={(event) => {
-          // The Safari unlock's silent clip ends too; that is not the recording.
-          if (!isUnlockClip(event.currentTarget)) setPlayState('idle')
-        }}
-        hidden
-      />
       <p className="visually-hidden" aria-live="polite">
         {announce}
       </p>

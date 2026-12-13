@@ -562,11 +562,42 @@ describe('Contribute mixer', () => {
     expect(mixerSliders().at(-1)).toBe('Volume for Percussion')
 
     await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
-    await screen.findByRole('button', { name: 'Stop mix' })
+    await screen.findByRole('button', { name: 'Pause mix' })
     expect(FakeAudioContext.instances[0].sources).toHaveLength(5)
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
     const fetched = fetch.mock.calls.map(([url]) => String(url))
     expect(fetched.filter((url) => !url.startsWith('/api/') && !url.startsWith('https://s3/'))).toEqual([])
+  })
+
+  it('plays the preview in the player bar, which plays on after leaving the page', async () => {
+    page(urls)
+    const user = userEvent.setup()
+    await addStem(user, flac('shaker.flac'), ['Percussion'])
+    await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Pause mix' })
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(within(bar).getByText('Your preview over v3')).toBeInTheDocument()
+    expect(within(bar).getByRole('link', { name: PROJECT.title })).toHaveAttribute('href', '/projects/p1?v=3')
+
+    await user.click(screen.getByRole('link', { name: 'Feed' }))
+
+    expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: `Pause ${PROJECT.title} preview over v3` })).toBeInTheDocument()
+    expect(FakeAudioContext.instances[0].sources.every((s) => s.stop.mock.calls.length === 0)).toBe(true)
+  })
+
+  it('stops the preview when another file is picked', async () => {
+    page(urls)
+    const user = userEvent.setup()
+    await addStem(user, flac('shaker.flac'), ['Percussion'])
+    await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Pause mix' })
+
+    await addStem(user, flac('tambourine.flac'), ['Percussion'])
+
+    expect(await screen.findByRole('button', { name: 'Play mix' })).toBeEnabled()
+    expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument()
+    for (const source of FakeAudioContext.instances[0].sources) expect(source.stop).toHaveBeenCalled()
   })
 
   it('sends the levels you set as the new version’s balance', async () => {
