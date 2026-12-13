@@ -1,13 +1,16 @@
+import { CONFIRM_LINK_EXPIRED, CONFIRMATION_RESENT } from '@exquisite-chorus/shared/messages'
 import { describe, expect, it, vi } from 'vitest'
 import { envelope, fakeApi, sentBody } from '../test/fakeApi.ts'
 import {
   ApiError,
   approveVersion,
+  confirmEmail,
   getHealth,
   getMe,
   getProject,
   listVersions,
   request,
+  resendConfirmation,
   signIn,
   signOut,
   signUp,
@@ -122,12 +125,36 @@ describe('request', () => {
     expect((await pending).kind).toBe('timeout')
   })
 
-  it('posts sign-up input to the signup route', async () => {
-    const { fetch } = fakeApi({ 'POST /api/auth/signup': envelope(201, 'Account created', USER) })
+  it('posts sign-up input to the signup route and resolves with the address', async () => {
+    const { fetch } = fakeApi({ 'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }) })
     const input = { email: 'ada@example.com', password: 'hunter22!', displayName: 'Ada' }
 
-    await expect(signUp(input)).resolves.toEqual(USER)
+    await expect(signUp(input)).resolves.toEqual({ email: 'ada@example.com' })
     expect(sentBody(fetch, 'POST /api/auth/signup')).toEqual(input)
+  })
+})
+
+describe('email confirmation', () => {
+  it('posts the token and password to confirm-email and resolves with the user', async () => {
+    const { fetch } = fakeApi({ 'POST /api/auth/confirm-email': envelope(200, 'Email confirmed', USER) })
+
+    await expect(confirmEmail('tok', 'hunter22!')).resolves.toEqual(USER)
+    expect(sentBody(fetch, 'POST /api/auth/confirm-email')).toEqual({ token: 'tok', password: 'hunter22!' })
+  })
+
+  it('rejects an expired link with an ApiError carrying 410 and the server message', async () => {
+    fakeApi({ 'POST /api/auth/confirm-email': envelope(410, CONFIRM_LINK_EXPIRED) })
+
+    const err = await caught(confirmEmail('tok', 'hunter22!'))
+
+    expect(err).toMatchObject({ status: 410, message: CONFIRM_LINK_EXPIRED, kind: 'http' })
+  })
+
+  it.each([[{ email: 'ada@example.com' }], [{ token: 'tok' }]])('posts %o to resend-confirmation', async (body) => {
+    const { fetch } = fakeApi({ 'POST /api/auth/resend-confirmation': envelope(200, CONFIRMATION_RESENT) })
+
+    await resendConfirmation(body)
+    expect(sentBody(fetch, 'POST /api/auth/resend-confirmation')).toEqual(body)
   })
 })
 

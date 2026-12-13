@@ -11,7 +11,10 @@ export interface AuthState {
   signedOutHere: boolean
   /** Each rejects with an ApiError carrying the server's message. */
   signIn: (input: SignInRequest) => Promise<void>
-  signUp: (input: SignUpRequest) => Promise<void>
+  /** Creates the account unconfirmed and resolves with its address; the visitor stays signed out. */
+  signUp: (input: SignUpRequest) => Promise<string>
+  /** Confirms the address with the emailed token and the password, and signs in. */
+  confirmEmail: (token: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   /** Replaces the signed-in user's skills and descriptions and keeps the returned user. */
   updateSkills: (skills: Skill[], skillNotes: SkillNotes) => Promise<void>

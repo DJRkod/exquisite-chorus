@@ -1,6 +1,9 @@
+import { EMAIL_NOT_CONFIRMED } from '@exquisite-chorus/shared/messages'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ApiError } from '../api/client.ts'
 import { errorMessage } from './errorMessage.ts'
+import ResendConfirmation from './ResendConfirmation.tsx'
 import { returnTo, useAuth } from './useAuth.ts'
 
 export default function SignInPage() {
@@ -9,6 +12,8 @@ export default function SignInPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  /** The address a sign-in was refused for because it isn't confirmed yet. */
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   if (status === 'loading') return <p role="status">Loading…</p>
@@ -18,11 +23,13 @@ export default function SignInPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+    setUnconfirmed(null)
     setSubmitting(true)
     try {
       await signIn({ email, password })
     } catch (err) {
       setError(errorMessage(err))
+      if (err instanceof ApiError && err.status === 403 && err.message === EMAIL_NOT_CONFIRMED) setUnconfirmed(email)
       setPassword('')
       setSubmitting(false)
     }
@@ -59,6 +66,11 @@ export default function SignInPage() {
           Sign in
         </button>
       </form>
+      {unconfirmed && (
+        <div className="panel">
+          <ResendConfirmation key={unconfirmed} email={unconfirmed} />
+        </div>
+      )}
       <p className="muted">
         New here?{' '}
         <Link to="/signup" state={location.state}>

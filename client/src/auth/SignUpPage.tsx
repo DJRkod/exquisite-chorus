@@ -4,7 +4,7 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import { filledNotes } from '../projects/format.ts'
@@ -23,6 +23,7 @@ type Step = 'account' | 'skills'
 export default function SignUpPage() {
   const { status, signUp } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const [step, setStep] = useState<Step>('account')
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -70,7 +71,8 @@ export default function SignUpPage() {
     setSubmitting(true)
     try {
       const notes = filledNotes(skillNotes)
-      await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
+      const address = await signUp({ displayName, email, password, skills, ...(Object.keys(notes).length ? { skillNotes: notes } : {}) })
+      navigate('/check-email', { state: { email: address } })
     } catch (err) {
       setSubmitting(false)
       if (err instanceof ApiError && err.status === 409) {

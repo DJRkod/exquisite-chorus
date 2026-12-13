@@ -1,5 +1,7 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider.tsx'
+import CheckEmailPage from './auth/CheckEmailPage.tsx'
+import ConfirmEmailPage from './auth/ConfirmEmailPage.tsx'
 import RequireAuth from './auth/RequireAuth.tsx'
 import SignInPage from './auth/SignInPage.tsx'
 import SignUpPage from './auth/SignUpPage.tsx'
@@ -62,6 +64,8 @@ export default function App() {
                 >
                   <Route path="/signin" element={<SignInPage />} />
                   <Route path="/signup" element={<SignUpPage />} />
+                  <Route path="/check-email" element={<CheckEmailPage />} />
+                  <Route path="/confirm-email" element={<ConfirmEmailPage />} />
                 </Route>
                 <Route element={<SignedInShell />}>
                   <Route index element={<FeedPage />} />

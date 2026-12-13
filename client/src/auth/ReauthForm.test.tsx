@@ -11,6 +11,7 @@ function renderForm(label: string, onSignedIn = () => {}) {
     signedOutHere: false,
     signIn: vi.fn(async () => {}),
     signUp: vi.fn(),
+    confirmEmail: vi.fn(),
     signOut: vi.fn(),
     updateSkills: vi.fn(),
   }
