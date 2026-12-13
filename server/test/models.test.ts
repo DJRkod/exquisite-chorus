@@ -366,6 +366,14 @@ describe('demo seed data', () => {
     expect(v3!.createdAt.getTime()).toBe(fixedNow - 5 * HOUR)
   })
 
+  it('makes every demo project a stems project, so the app can send new versions to it', async () => {
+    await seedDatabase()
+    expect(await Project.countDocuments({ stems: { $ne: true } })).toBe(0)
+    // The demo versions carry no audio: each plays an empty list of stems.
+    const versions = await Contribution.find().lean()
+    expect(versions.map((v) => v.stems)).toEqual(versions.map(() => []))
+  })
+
   it('sorts the open-project feed by most recent activity', async () => {
     await seedDatabase()
     // The feed sort the routes will use; _id breaks ties (the recordings
@@ -447,19 +455,27 @@ describe('demo seed data', () => {
     const guestMix = await readyRecording(real._id, 'mix')
     const samMix = await readyRecording(sam!._id, 'guest-mix')
     const keptRealOriginal = await readyRecording(real._id, 'real-original')
+    const guestStem = await readyRecording(real._id, 'stem')
+    const guestFinishedMix = await readyRecording(real._id, 'finished-mix')
     await Recording.updateOne({ _id: samOriginal._id }, { project: demoProject!._id })
     await Recording.updateOne({ _id: guestMix._id }, { project: demoProject!._id })
+    await Recording.updateMany({ _id: { $in: [guestStem._id, guestFinishedMix._id] } }, { project: demoProject!._id })
     await Recording.updateOne({ _id: samMix._id }, { project: realProject._id })
     await Recording.updateOne({ _id: keptRealOriginal._id }, { project: realProject._id })
     await Contribution.create([
       { project: demoProject!._id, contributor: real._id, version: 90, parentVersion: 1, recording: guestMix._id },
+      {
+        project: demoProject!._id, contributor: real._id, version: 91, parentVersion: 1,
+        stems: [{ recording: guestStem._id, labels: ['Bass'], player: real._id, addedIn: 91, volume: 1, muted: false }],
+        finishedMix: { recording: guestFinishedMix._id, tags: ['Mastering'] },
+      },
       { project: realProject._id, contributor: real._id, version: 1, parentVersion: null, recording: keptRealOriginal._id },
       { project: realProject._id, contributor: sam!._id, version: 2, parentVersion: 1, recording: samMix._id },
     ])
 
     await seedDatabase()
 
-    for (const released of [samOriginal, guestMix]) {
+    for (const released of [samOriginal, guestMix, guestStem, guestFinishedMix]) {
       expect((await Recording.findById(released._id).lean())?.project).toBeUndefined()
     }
     for (const kept of [samMix, keptRealOriginal]) {

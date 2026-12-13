@@ -10,7 +10,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
-import { readyFile, withMix } from './fixtures.js'
+import { keepAll, readyFile, withStems } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
 beforeEach(() => {
@@ -55,7 +55,7 @@ const levels = { postProcessing: 'Raw', effects: 'Light', ai: 'None' } as const
 /** A fully tagged project whose original is a FLAC with Raw / Light / None. */
 async function qualifyingProject(agent: request.Agent, extra: Record<string, unknown> = {}) {
   const rec = await recording(alice.email, 'audio/flac')
-  const res = await agent.post('/api/projects').send({ ...tagged, ...levels, recordingId: rec.id, ...extra }).expect(201)
+  const res = await agent.post('/api/projects').send(await withStems(agent, { ...tagged, ...levels, recordingId: rec.id, ...extra })).expect(201)
   return res.body.data.id as string
 }
 
@@ -73,17 +73,18 @@ describe('lossless flag on the version list', () => {
     expect((await feedCard(agent, id)).exquisiteVersions).toEqual([1])
   })
 
-  it('marks versions without a recording, or with Opus audio, as not lossless', async () => {
+  // A version that sends only a text file still plays the stems it kept.
+  it('marks a version that keeps lossless stems lossless, whatever it uploads, and one with an Opus stem not', async () => {
     const agent = await signedIn()
     const id = await qualifyingProject(agent)
     const lyrics = await readyFile(agent, 'text')
-    await agent.post(`/api/projects/${id}/contributions`).send({ skillsAdded: ['Lyrics'], attachmentIds: [lyrics], ...levels }).expect(201)
+    await agent.post(`/api/projects/${id}/contributions`).send({ baseStems: await keepAll(`/api/projects/${id}/contributions`), attachmentIds: [lyrics], ...levels }).expect(201)
     const opus = await recording(alice.email, 'audio/webm;codecs=opus')
-    await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: opus.id, ...levels }).expect(201)
+    await agent.post(`/api/projects/${id}/contributions`).send(await withStems(agent, { recordingId: opus.id, ...levels }, `/api/projects/${id}/contributions`)).expect(201)
     const history = await agent.get(`/api/projects/${id}/contributions`).expect(200)
     expect(history.body.data.map((v: { version: number; losslessAudio: boolean }) => [v.version, v.losslessAudio]))
-      .toEqual([[3, false], [2, false], [1, true]])
-    expect((await feedCard(agent, id)).exquisiteVersions).toEqual([1])
+      .toEqual([[3, false], [2, true], [1, true]])
+    expect((await feedCard(agent, id)).exquisiteVersions).toEqual([1, 2])
   })
 })
 
@@ -108,7 +109,7 @@ describe('Exquisite versions on project lists', () => {
     const agent = await signedIn()
     const id = await qualifyingProject(agent)
     const second = await recording(alice.email, 'audio/x-m4a; codecs="alac"')
-    await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: second.id, ...levels }).expect(201)
+    await agent.post(`/api/projects/${id}/contributions`).send(await withStems(agent, { recordingId: second.id, ...levels }, `/api/projects/${id}/contributions`)).expect(201)
     // A version numbered past the published one, as a submission caught mid-publish would be.
     const project = await Project.findById(id).orFail()
     const third = await recording(alice.email, 'audio/wav')
@@ -120,9 +121,40 @@ describe('Exquisite versions on project lists', () => {
     const owner = await signedIn()
     const viewer = await signedIn(bob)
     const id = await qualifyingProject(owner)
-    const untagged = await owner.post('/api/projects').send(await withMix(owner, { title: 'Sketch', needs: ['Drums'], ...levels })).expect(201)
+    const untagged = await owner.post('/api/projects').send(await withStems(owner, { title: 'Sketch', needs: ['Drums'], ...levels })).expect(201)
     expect((await feedCard(viewer, id, '?matched=true')).exquisiteVersions).toEqual([1])
     expect((await feedCard(viewer, untagged.body.data.id, '?matched=true')).exquisiteVersions).toEqual([])
     expect((await feedCard(viewer, untagged.body.data.id)).exquisiteVersions).toEqual([])
+  })
+})
+
+describe('stems versions', () => {
+  it('counts every stem and the finished mix: FLAC stems with an MP3 finished mix are not Exquisite, with a FLAC one they are', async () => {
+    const agent = await signedIn()
+    const id = await qualifyingProject(agent)
+    const path = `/api/projects/${id}/contributions`
+    const mp3 = await recording(alice.email, 'audio/mpeg')
+    await agent.put(`${path}/1/finished-mix`).send({ recordingId: mp3.id, tags: ['Mastering'] }).expect(200)
+    expect((await agent.get(path).expect(200)).body.data[0]).toMatchObject({ version: 1, losslessAudio: false })
+    expect((await feedCard(agent, id)).exquisiteVersions).toEqual([])
+
+    const flac = await recording(alice.email, 'audio/flac')
+    await agent.put(`${path}/1/finished-mix`).send({ recordingId: flac.id, tags: ['Mastering'] }).expect(200)
+    expect((await agent.get(path).expect(200)).body.data[0]).toMatchObject({ version: 1, losslessAudio: true })
+    expect((await feedCard(agent, id)).exquisiteVersions).toEqual([1])
+  })
+
+  it('is not Exquisite when one stem it plays is lossy, even one kept from an earlier version', async () => {
+    const agent = await signedIn()
+    const id = await qualifyingProject(agent)
+    const path = `/api/projects/${id}/contributions`
+    const opus = await recording(alice.email, 'audio/webm;codecs=opus')
+    await agent.post(path).send(await withStems(agent, { recordingId: opus.id, ...levels }, path)).expect(201)
+    const flac = await recording(alice.email, 'audio/flac')
+    await agent.post(path).send(await withStems(agent, { recordingId: flac.id, ...levels }, path)).expect(201)
+    const history = await agent.get(path).expect(200)
+    expect(history.body.data.map((v: { version: number; losslessAudio: boolean }) => [v.version, v.losslessAudio]))
+      .toEqual([[3, false], [2, false], [1, true]])
+    expect((await feedCard(agent, id)).exquisiteVersions).toEqual([1])
   })
 })

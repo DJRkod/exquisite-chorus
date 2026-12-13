@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Skill } from '@exquisite-chorus/shared'
-import { BASE_VERSION_DELETED, BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'
-import { MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
+import { BASE_VERSION_DELETED, BUILT_ON_VERSION, NEEDS_A_FILE } from '@exquisite-chorus/shared/messages'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import session from 'express-session'
 import { Types } from 'mongoose'
@@ -13,7 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution, ORIGINAL_TRACK_NOTE } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
-import { withMix } from './fixtures.js'
+import { keepAll, TEST_STEM_LABELS, withStems } from './fixtures.js'
 
 // The signup limiter is intentionally scoped per Express app (10 attempts
 // per 15 minutes). Create a fresh app for each test so independent tests
@@ -71,7 +70,7 @@ describe('POST /api/projects', () => {
 
   it('creates an owned project and its original version', async () => {
     const agent = await signedIn()
-    const res = await agent.post('/api/projects').send(await withMix(agent, validProject))
+    const res = await agent.post('/api/projects').send(await withStems(agent, validProject))
     expect(res.status).toBe(201)
     expect(res.body).toMatchObject({
       message: 'Project created',
@@ -98,7 +97,7 @@ describe('POST /api/projects', () => {
 
   it('accepts projects without optional tags and rejects owner spoofing', async () => {
     const agent = await signedIn()
-    const res = await agent.post('/api/projects').send(await withMix(agent, {
+    const res = await agent.post('/api/projects').send(await withStems(agent, {
       title: 'Minimal Idea',
       needs: ['Keys'],
       owner: '000000000000000000000000',
@@ -134,7 +133,7 @@ describe('POST /api/projects', () => {
     ['invalid description', { ...validProject, description: 123 }],
   ])('rejects %s with 400', async (_label, body) => {
     const agent = await signedIn()
-    const res = await agent.post('/api/projects').send(await withMix(agent, body))
+    const res = await agent.post('/api/projects').send(await withStems(agent, body))
     expect(res.status).toBe(400)
     expect(res.body.data).toBeNull()
     expect(await Project.countDocuments()).toBe(0)
@@ -250,14 +249,14 @@ describe('original audio attachment', () => {
   it('attaches a confirmed recording to version 1 and prevents reuse', async () => {
     const agent = await signedIn()
     const rec = await recordingFor(alice.email)
-    const res = await agent.post('/api/projects').send({ ...validProject, recordingId: rec.id }).expect(201)
+    const res = await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: rec.id })).expect(201)
     const id = res.body.data.id as string
     const history = await agent.get(`/api/projects/${id}/contributions`).expect(200)
     expect(history.body.data).toHaveLength(1)
-    expect(history.body.data[0]).toMatchObject({ version: 1, parentVersion: null, approved: false, skillsAdded: [], recordingId: rec.id, contributorDisplayName: 'Alice' })
+    expect(history.body.data[0]).toMatchObject({ version: 1, parentVersion: null, approved: false, skillsAdded: TEST_STEM_LABELS, recordingId: null, stems: [expect.objectContaining({ recordingId: rec.id })], contributorDisplayName: 'Alice' })
     expect(history.body.data[0]).not.toHaveProperty('key')
     expect(String((await Recording.findById(rec.id))?.project)).toBe(id)
-    await agent.post('/api/projects').send({ ...validProject, recordingId: rec.id }).expect(409)
+    await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: rec.id })).expect(409)
     expect(await Project.countDocuments()).toBe(1)
   })
 
@@ -266,10 +265,10 @@ describe('original audio attachment', () => {
     await signedIn(bob)
     const foreign = await recordingFor(bob.email)
     const pending = await recordingFor(alice.email, 'pending')
-    await agent.post('/api/projects').send({ ...validProject, recordingId: 'bad' }).expect(400)
-    await agent.post('/api/projects').send({ ...validProject, recordingId: '000000000000000000000000' }).expect(404)
-    await agent.post('/api/projects').send({ ...validProject, recordingId: foreign.id }).expect(404)
-    await agent.post('/api/projects').send({ ...validProject, recordingId: pending.id }).expect(409)
+    await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: 'bad' })).expect(400)
+    await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: '000000000000000000000000' })).expect(404)
+    await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: foreign.id })).expect(404)
+    await agent.post('/api/projects').send(await withStems(agent, { ...validProject, recordingId: pending.id })).expect(409)
     expect(await Project.countDocuments()).toBe(0)
     expect(await Contribution.countDocuments()).toBe(0)
   })
@@ -280,43 +279,43 @@ describe('project contributions', () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
     const original = await recordingFor(alice.email)
-    const project = await owner.post('/api/projects').send({ ...validProject, recordingId: original.id }).expect(201)
+    const project = await owner.post('/api/projects').send(await withStems(owner, { ...validProject, recordingId: original.id })).expect(201)
     const id = project.body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const mix = await recordingFor(bob.email)
-    const submitted = await contributor.post(path).send({ recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }).expect(201)
-    expect(submitted.body.data).toMatchObject({ version: 2, recordingId: mix.id, note: 'Added drums', contributorDisplayName: 'Bob', needs: ['Vocals'] })
+    const submitted = await contributor.post(path).send(await withStems(contributor, { recordingId: mix.id, note: ' Added drums ', baseVersion: 1, needs: ['Vocals'] }, path)).expect(201)
+    expect(submitted.body.data).toMatchObject({ version: 2, stems: [expect.objectContaining({ recordingId: original.id }), expect.objectContaining({ recordingId: mix.id })], note: 'Added drums', contributorDisplayName: 'Bob', needs: ['Vocals'] })
     expect((await owner.get(`/api/projects/${id}`).expect(200)).body.data).toMatchObject({ currentVersion: 2, needs: ['Vocals', 'Bass', 'Drums'] })
     const history = await owner.get(path).expect(200)
     expect(history.body.data.map((v: { needs: string[] }) => v.needs)).toEqual([['Vocals'], ['Drums', 'Bass']])
     expect(history.body.data.map((v: {version: number}) => v.version)).toEqual([2, 1])
-    expect(history.body.data.map((v: {recordingId: string}) => v.recordingId)).toEqual([mix.id, original.id])
+    expect(history.body.data.map((v: { stems: { recordingId: string }[] }) => v.stems.at(-1)!.recordingId)).toEqual([mix.id, original.id])
     expect(String((await Recording.findById(mix.id))?.project)).toBe(id)
-    await contributor.post(path).send({ recordingId: mix.id, baseVersion: 2 }).expect(409)
-    await contributor.post(path).send(await withMix(contributor, { note: 'Missing parent', baseVersion: 99 })).expect(404)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: mix.id, baseVersion: 1 }, path)).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { note: 'Missing parent', baseVersion: 99 }, path)).expect(404)
     expect(await Contribution.countDocuments()).toBe(2)
   })
 
   it('makes one version from two simultaneous sends of the same recording, and attaches the recording to it', async () => {
     const agent = await signedIn()
-    const id = (await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)).body.data.id as string
     const mix = await recordingFor(alice.email)
     const path = `/api/projects/${id}/contributions`
 
     const results = await Promise.all([
-      agent.post(path).send({ recordingId: mix.id, baseVersion: 1 }),
-      agent.post(path).send({ recordingId: mix.id, baseVersion: 1 }),
+      agent.post(path).send(await withStems(agent, { recordingId: mix.id, baseVersion: 1 }, path)),
+      agent.post(path).send(await withStems(agent, { recordingId: mix.id, baseVersion: 1 }, path)),
     ])
     expect(results.map((res) => res.status).sort()).toEqual([201, 409])
     const versions = await Contribution.find({ project: id, version: { $gt: 1 } }).lean()
     expect(versions).toHaveLength(1)
-    expect(String(versions[0].recording)).toBe(mix.id)
+    expect(versions[0].stems!.map((stem) => String(stem.recording))).toContain(mix.id)
     expect(String((await Recording.findById(mix.id))?.project)).toBe(id)
   })
 
   it('lets a failed send go of its recording, kept for 48 hours so a retry finds it', async () => {
     const agent = await signedIn()
-    const id = (await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)).body.data.id as string
+    const id = (await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)).body.data.id as string
     const mix = await recordingFor(alice.email)
     // Another version lands between this send's read of the project and its update.
     const original = Project.updateOne.bind(Project)
@@ -325,7 +324,7 @@ describe('project contributions', () => {
         .updateOne({ _id: new Types.ObjectId(id) }, { $inc: { currentVersion: 1 } })
         .then(() => original(...args))) as unknown as typeof Project.updateOne)
 
-    await agent.post(`/api/projects/${id}/contributions`).send({ recordingId: mix.id }).expect(409)
+    await agent.post(`/api/projects/${id}/contributions`).send(await withStems(agent, { recordingId: mix.id }, `/api/projects/${id}/contributions`)).expect(409)
     const released = await Recording.findById(mix.id).lean()
     expect(released?.project).toBeUndefined()
     expect(released!.sweepAt!.getTime() - Date.now()).toBeGreaterThan(48 * 60 * 60 * 1000 - 60_000)
@@ -333,11 +332,12 @@ describe('project contributions', () => {
 
   it('refuses a note-only contribution; a version keeps the base version’s needs when none are sent', async () => {
     const agent = await signedIn()
-    const project = await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)
+    const project = await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)
     const id = project.body.data.id as string
-    const noteOnly = await agent.post(`/api/projects/${id}/contributions`).send({ note: 'New lyric idea', baseVersion: 1 }).expect(400)
-    expect(noteOnly.body.message).toBe(MIX_REQUIRED)
-    const res = await agent.post(`/api/projects/${id}/contributions`).send(await withMix(agent, { note: 'New lyric idea', baseVersion: 1 })).expect(201)
+    const noteOnly = await agent.post(`/api/projects/${id}/contributions`)
+      .send({ note: 'New lyric idea', baseVersion: 1, baseStems: await keepAll(`/api/projects/${id}/contributions`, 1) }).expect(400)
+    expect(noteOnly.body.message).toBe(NEEDS_A_FILE)
+    const res = await agent.post(`/api/projects/${id}/contributions`).send(await withStems(agent, { note: 'New lyric idea', baseVersion: 1 }, `/api/projects/${id}/contributions`)).expect(201)
     expect(res.body.data).toMatchObject({ version: 2, needs: ['Drums', 'Bass'] })
     expect((await agent.get(`/api/projects/${id}`).expect(200)).body.data.needs).toEqual(['Bass', 'Drums'])
   })
@@ -345,7 +345,7 @@ describe('project contributions', () => {
   it('checks auth, input, ownership, upload status and closed projects', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const project = await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)
+    const project = await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)
     const id = project.body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const foreign = await recordingFor(alice.email)
@@ -353,29 +353,29 @@ describe('project contributions', () => {
     await request(app).get(path).expect(401)
     await request(app).post(path).send({ note: 'Hello' }).expect(401)
     await contributor.post(path).send({ note: '  ' }).expect(400)
-    await contributor.post(path).send(await withMix(contributor, { note: 'x'.repeat(501) })).expect(400)
-    await contributor.post(path).send(await withMix(contributor, { note: 'Lyrics', baseVersion: 0 })).expect(400)
-    await contributor.post(path).send({ recordingId: foreign.id }).expect(404)
-    await contributor.post(path).send({ recordingId: pending.id }).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { note: 'x'.repeat(501) }, path)).expect(400)
+    await contributor.post(path).send(await withStems(contributor, { note: 'Lyrics', baseVersion: 0 }, path)).expect(400)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: foreign.id }, path)).expect(404)
+    await contributor.post(path).send(await withStems(contributor, { recordingId: pending.id }, path)).expect(409)
     await contributor.get('/api/projects/bad/contributions').expect(400)
     await contributor.get('/api/projects/000000000000000000000000/contributions').expect(404)
-    await contributor.post('/api/projects/000000000000000000000000/contributions').send(await withMix(contributor, { note: 'Hello' })).expect(404)
+    await contributor.post('/api/projects/000000000000000000000000/contributions').send(await withStems(contributor, { note: 'Hello' }, '/api/projects/000000000000000000000000/contributions')).expect(404)
     await Project.updateOne({ _id: id }, { status: 'closed' })
-    await contributor.post(path).send(await withMix(contributor, { note: 'Lyrics' })).expect(409)
+    await contributor.post(path).send(await withStems(contributor, { note: 'Lyrics' }, path)).expect(409)
     expect(await Contribution.countDocuments()).toBe(1)
   })
 
   it('keeps version numbers unique for simultaneous branches and permits a conflicted submission to retry', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const project = await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)
+    const project = await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)
     const id = project.body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const a = await recordingFor(bob.email)
     const b = await recordingFor(bob.email)
     const results = await Promise.all([
-      contributor.post(path).send({ recordingId: a.id, baseVersion: 1 }),
-      contributor.post(path).send({ recordingId: b.id, baseVersion: 1 }),
+      contributor.post(path).send(await withStems(contributor, { recordingId: a.id, baseVersion: 1 }, path)),
+      contributor.post(path).send(await withStems(contributor, { recordingId: b.id, baseVersion: 1 }, path)),
     ])
     // Either both requests serialize successfully or one sees a version-number
     // conflict. A retry still branches from v1, rather than changing its parent.
@@ -383,7 +383,7 @@ describe('project contributions', () => {
     const recordings = [a, b]
     for (const [index, result] of results.entries()) {
       if (result.status === 409) {
-        await contributor.post(path).send({ recordingId: recordings[index].id, baseVersion: 1 }).expect(201)
+        await contributor.post(path).send(await withStems(contributor, { recordingId: recordings[index].id, baseVersion: 1 }, path)).expect(201)
       } else {
         expect(result.status).toBe(201)
       }
@@ -405,9 +405,9 @@ describe('contribution levels', () => {
   it('stores the levels a contributor states and returns null for the one left out', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    const sent = await contributor.post(path).send(await withMix(contributor, { note: 'Drums', postProcessing: 'Lightly Corrected', effects: 'Light' })).expect(201)
+    const sent = await contributor.post(path).send(await withStems(contributor, { note: 'Drums', postProcessing: 'Lightly Corrected', effects: 'Light' }, path)).expect(201)
     expect(levels(sent.body.data)).toEqual({ postProcessing: 'Lightly Corrected', effects: 'Light', ai: null })
     const history = (await owner.get(path).expect(200)).body.data
     expect(levels(history[0])).toEqual({ postProcessing: 'Lightly Corrected', effects: 'Light', ai: null })
@@ -416,7 +416,7 @@ describe('contribution levels', () => {
 
   it('stores levels sent with a new project on version 1, not on the project', async () => {
     const owner = await signedIn()
-    const created = await owner.post('/api/projects').send(await withMix(owner, { ...validProject, effects: 'Heavy' })).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, { ...validProject, effects: 'Heavy' })).expect(201)
     const id = created.body.data.id as string
     expect(created.body.data).not.toHaveProperty('effects')
     expect((await Project.findById(id).lean())).not.toHaveProperty('effects')
@@ -426,15 +426,15 @@ describe('contribution levels', () => {
 
   it('accepts full AI without blocking it', async () => {
     const owner = await signedIn()
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
-    const sent = await owner.post(`/api/projects/${id}/contributions`).send(await withMix(owner, { note: 'Generated', ai: 'Full' })).expect(201)
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
+    const sent = await owner.post(`/api/projects/${id}/contributions`).send(await withStems(owner, { note: 'Generated', ai: 'Full' }, `/api/projects/${id}/contributions`)).expect(201)
     expect(sent.body.data.ai).toBe('Full')
   })
 
   it('leaves all three unstated, and unstored, when none are sent', async () => {
     const owner = await signedIn()
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
-    await owner.post(`/api/projects/${id}/contributions`).send(await withMix(owner, { note: 'Plain' })).expect(201)
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
+    await owner.post(`/api/projects/${id}/contributions`).send(await withStems(owner, { note: 'Plain' }, `/api/projects/${id}/contributions`)).expect(201)
     for (const version of (await owner.get(`/api/projects/${id}/contributions`).expect(200)).body.data) {
       expect(levels(version)).toEqual({ postProcessing: null, effects: null, ai: null })
     }
@@ -445,12 +445,12 @@ describe('contribution levels', () => {
 
   it('rejects an unknown step, a step from another scale, a number and null on both routes without claiming audio', async () => {
     const owner = await signedIn()
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const recording = await recordingFor(alice.email)
     for (const invalid of [{ effects: 'Medium' }, { ai: 'Raw' }, { postProcessing: 3 }, { ai: null }]) {
-      await owner.post('/api/projects').send({ ...validProject, recordingId: recording.id, ...invalid }).expect(400)
-      await owner.post(path).send({ recordingId: recording.id, ...invalid }).expect(400)
+      await owner.post('/api/projects').send(await withStems(owner, { ...validProject, recordingId: recording.id, ...invalid })).expect(400)
+      await owner.post(path).send(await withStems(owner, { recordingId: recording.id, ...invalid }, path)).expect(400)
     }
     expect((await Recording.findById(recording.id))?.project).toBeUndefined()
     expect(await Project.countDocuments()).toBe(1)
@@ -459,7 +459,7 @@ describe('contribution levels', () => {
 
   it('cannot be changed after sending, by project edits or by approval', async () => {
     const owner = await signedIn()
-    const id = (await owner.post('/api/projects').send(await withMix(owner, { ...validProject, ai: 'None' })).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, { ...validProject, ai: 'None' })).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
     for (const edit of [{ postProcessing: 'Raw' }, { effects: 'Full' }, { ai: 'Full' }]) {
       await owner.patch(`/api/projects/${id}`).send(edit).expect(400)
@@ -543,22 +543,22 @@ describe('genre and mood lists', () => {
 
   it('creates a project with several genres and moods', async () => {
     const agent = await signedIn()
-    const res = await agent.post('/api/projects').send(await withMix(agent, { title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] })).expect(201)
+    const res = await agent.post('/api/projects').send(await withStems(agent, { title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] })).expect(201)
     expect(res.body.data).toMatchObject({ genres: ['Folk', 'Ambient'], moods: ['Hopeful', 'Melancholy'] })
   })
 
   it('stores any number of genres, each once', async () => {
     const agent = await signedIn()
     const many = GENRES.slice(0, 7)
-    const res = await agent.post('/api/projects').send(await withMix(agent, { title: 'Everything', needs: ['Bass'], genres: [...many, 'Rock', 'Rock'] })).expect(201)
+    const res = await agent.post('/api/projects').send(await withStems(agent, { title: 'Everything', needs: ['Bass'], genres: [...many, 'Rock', 'Rock'] })).expect(201)
     expect(res.body.data.genres).toEqual([...new Set([...many, 'Rock'])])
-    const once = await agent.post('/api/projects').send(await withMix(agent, { title: 'Twice', needs: ['Bass'], genres: ['Rock', 'Rock'] })).expect(201)
+    const once = await agent.post('/api/projects').send(await withStems(agent, { title: 'Twice', needs: ['Bass'], genres: ['Rock', 'Rock'] })).expect(201)
     expect(once.body.data.genres).toEqual(['Rock'])
   })
 
   it('finds a project under each of its genres', async () => {
     const agent = await signedIn()
-    await agent.post('/api/projects').send(await withMix(agent, { title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'] })).expect(201)
+    await agent.post('/api/projects').send(await withStems(agent, { title: 'Field Song', needs: ['Bass'], genres: ['Folk', 'Ambient'] })).expect(201)
     expect(titles(await agent.get('/api/projects?genre=Folk').expect(200))).toEqual(['Field Song'])
     expect(titles(await agent.get('/api/projects?genre=Ambient').expect(200))).toEqual(['Field Song'])
     expect(titles(await agent.get('/api/projects?genre=Rock').expect(200))).toEqual([])
@@ -568,7 +568,7 @@ describe('genre and mood lists', () => {
     const agent = await signedIn()
     const owner = await User.findOne({ email: alice.email }).orFail()
     const id = await insertLegacy(owner._id, 'Old Song', { genre: 'Rock', mood: 'Epic' })
-    await agent.post('/api/projects').send(await withMix(agent, { title: 'New Song', needs: ['Bass'], genres: ['Rock'], moods: ['Driving'] })).expect(201)
+    await agent.post('/api/projects').send(await withStems(agent, { title: 'New Song', needs: ['Bass'], genres: ['Rock'], moods: ['Driving'] })).expect(201)
     expect(titles(await agent.get('/api/projects?genre=Rock').expect(200))).toEqual(['New Song', 'Old Song'])
     expect(titles(await agent.get('/api/projects?mood=Epic').expect(200))).toEqual(['Old Song'])
     expect(titles(await agent.get('/api/projects?mood=Driving').expect(200))).toEqual(['New Song'])
@@ -590,7 +590,7 @@ describe('genre and mood lists', () => {
 
   it('replaces the genres on PATCH', async () => {
     const agent = await signedIn()
-    const id = (await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)).body.data.id
+    const id = (await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)).body.data.id
     const res = await agent.patch(`/api/projects/${id}`).send({ genres: ['Rock', 'Jazz'] }).expect(200)
     expect(res.body.data.genres).toEqual(['Rock', 'Jazz'])
   })
@@ -622,7 +622,7 @@ describe('genre and mood lists', () => {
 describe('PATCH /api/projects/:id', () => {
   it('edits owned metadata, clears optional tags and preserves versions', async () => {
     const agent = await signedIn()
-    const created = await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)
+    const created = await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)
     const id = created.body.data.id as string
     const res = await agent.patch(`/api/projects/${id}`).send({ title: ' New title ', genres: null, bpm: null }).expect(200)
     expect(res.body.data).toMatchObject({ title: 'New title', genres: [], moods: ['Upbeat'], bpm: null, needs: ['Drums', 'Bass'], currentVersion: 1, ownerId: created.body.data.ownerId, description: validProject.description })
@@ -633,7 +633,7 @@ describe('PATCH /api/projects/:id', () => {
   it('requires authentication and ownership', async () => {
     const owner = await signedIn()
     const other = await signedIn(bob)
-    const created = await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)
     const path = `/api/projects/${created.body.data.id}`
     await request(app).patch(path).send({ title: 'Changed' }).expect(401)
     await other.patch(path).send({ title: 'Changed' }).expect(403)
@@ -644,7 +644,7 @@ describe('PATCH /api/projects/:id', () => {
 
   it('rejects invalid and noneditable fields', async () => {
     const agent = await signedIn()
-    const created = await agent.post('/api/projects').send(await withMix(agent, validProject)).expect(201)
+    const created = await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)
     const path = `/api/projects/${created.body.data.id}`
     for (const invalid of [{}, { title: ' ' }, { needs: [] }, { needs: ['Triangle'] }, { needs: ['Keys'] }, { needNotes: {} }, { title: 'Ok', needs: ['Keys'] }, { status: 'archived' }, { genre: 'Rock' }, { genres: ['Polka'] }, { genres: 'Rock' }, { bpm: 0 }, { description: 123 }, { owner: '000000000000000000000000' }, { currentVersion: 99 }]) {
       await agent.patch(path).send(invalid).expect(400)
@@ -655,14 +655,14 @@ describe('PATCH /api/projects/:id', () => {
   it('closes and reopens projects, controlling browse and contribution access', async () => {
     const owner = await signedIn()
     const other = await signedIn(bob)
-    const created = await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)
+    const created = await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)
     const path = `/api/projects/${created.body.data.id}`
     await owner.patch(path).send({ status: 'closed' }).expect(200)
     expect((await other.get('/api/projects').expect(200)).body.data).toEqual([])
     expect((await owner.get('/api/projects?mine=true').expect(200)).body.data[0].status).toBe('closed')
-    await other.post(`${path}/contributions`).send(await withMix(other, { note: 'New mix' })).expect(409)
+    await other.post(`${path}/contributions`).send(await withStems(other, { note: 'New mix' }, `${path}/contributions`)).expect(409)
     await owner.patch(path).send({ status: 'open' }).expect(200)
-    await other.post(`${path}/contributions`).send(await withMix(other, { note: 'New mix' })).expect(201)
+    await other.post(`${path}/contributions`).send(await withStems(other, { note: 'New mix' }, `${path}/contributions`)).expect(201)
     expect((await other.get('/api/projects').expect(200)).body.data[0].currentVersion).toBe(2)
   })
 })
@@ -672,15 +672,15 @@ describe('branching history and version approvals', () => {
   it('branches from older versions, records added skills and uses the latest version if no parent is specified', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    const first = await contributor.post(path).send(await withMix(contributor, { note: 'Drums', baseVersion: 1, skillsAdded: ['Drums', 'Drums'], needs: ['Bass'] })).expect(201)
+    const first = await contributor.post(path).send(await withStems(contributor, { note: 'Drums', baseVersion: 1, skillsAdded: ['Drums', 'Drums'], needs: ['Bass'] }, path)).expect(201)
     expect(first.body.data).toMatchObject({ version: 2, parentVersion: 1, skillsAdded: ['Drums'], approved: false })
-    const second = await owner.post(path).send(await withMix(owner, { note: 'Alternative guitar', baseVersion: 1, skillsAdded: ['Guitar'], approved: true, parentVersion: 99 })).expect(201)
+    const second = await owner.post(path).send(await withStems(owner, { note: 'Alternative guitar', baseVersion: 1, skillsAdded: ['Guitar'], approved: true, parentVersion: 99 }, path)).expect(201)
     expect(second.body.data).toMatchObject({ version: 3, parentVersion: 1, skillsAdded: ['Guitar'], approved: false })
-    const third = await contributor.post(path).send(await withMix(contributor, { note: 'Alternate drums', baseVersion: 2 })).expect(201)
-    expect(third.body.data).toMatchObject({ version: 4, parentVersion: 2, skillsAdded: [], approved: false })
-    await contributor.post(path).send(await withMix(contributor, { note: 'Latest mix', skillsAdded: [] })).expect(201)
+    const third = await contributor.post(path).send(await withStems(contributor, { note: 'Alternate drums', baseVersion: 2 }, path)).expect(201)
+    expect(third.body.data).toMatchObject({ version: 4, parentVersion: 2, skillsAdded: TEST_STEM_LABELS, approved: false })
+    await contributor.post(path).send(await withStems(contributor, { note: 'Latest mix', skillsAdded: [] }, path)).expect(201)
     expect((await owner.get(path).expect(200)).body.data).toMatchObject([
       { version: 5, parentVersion: 4 }, { version: 4, parentVersion: 2 },
       { version: 3, parentVersion: 1 }, { version: 2, parentVersion: 1 }, { version: 1, parentVersion: null },
@@ -690,13 +690,13 @@ describe('branching history and version approvals', () => {
 
   it('rejects malformed or nonexistent parents and invalid skills without claiming audio', async () => {
     const owner = await signedIn()
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const recording = await recordingFor(alice.email)
-    await owner.post(path).send({ recordingId: recording.id, baseVersion: 1.5 }).expect(400)
-    await owner.post(path).send({ recordingId: recording.id, baseVersion: 2 }).expect(404)
-    await owner.post(path).send({ recordingId: recording.id, skillsAdded: 'Drums' }).expect(400)
-    await owner.post(path).send({ recordingId: recording.id, skillsAdded: ['Triangle'] }).expect(400)
+    await owner.post(path).send(await withStems(owner, { recordingId: recording.id, baseVersion: 1.5 }, path)).expect(400)
+    await owner.post(path).send(await withStems(owner, { recordingId: recording.id, baseVersion: 2 }, path)).expect(404)
+    await owner.post(path).send(await withStems(owner, { recordingId: recording.id, skillsAdded: 'Drums' }, path)).expect(400)
+    await owner.post(path).send(await withStems(owner, { recordingId: recording.id, skillsAdded: ['Triangle'] }, path)).expect(400)
     expect((await Recording.findById(recording.id))?.project).toBeUndefined()
     expect(await Contribution.countDocuments({ project: id })).toBe(1)
   })
@@ -704,10 +704,10 @@ describe('branching history and version approvals', () => {
   it('persists multiple independent approvals, and repeated approve/unapprove calls are idempotent', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    await contributor.post(path).send(await withMix(contributor, { note: 'Version 2', baseVersion: 1 })).expect(201)
-    await contributor.post(path).send(await withMix(contributor, { note: 'Version 3', baseVersion: 1 })).expect(201)
+    await contributor.post(path).send(await withStems(contributor, { note: 'Version 2', baseVersion: 1 }, path)).expect(201)
+    await contributor.post(path).send(await withStems(contributor, { note: 'Version 3', baseVersion: 1 }, path)).expect(201)
     const approval = (version: number) => `${path}/${version}/approval`
     expect((await owner.put(approval(2)).expect(204)).text).toBe('')
     await owner.put(approval(2)).expect(204)
@@ -726,7 +726,7 @@ describe('branching history and version approvals', () => {
   it('enforces owner authorization and rejects invalid or unpublished versions', async () => {
     const owner = await signedIn()
     const contributor = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
     const approval = `${path}/1/approval`
     await request(app).put(approval).expect(401)
@@ -752,11 +752,11 @@ describe('GET /api/contributions?mine=true', () => {
     const owner = await signedIn()
     const me = await signedIn(bob)
     const other = await signedIn({ ...bob, email: 'carol@example.com', displayName: 'Carol' })
-    const first = (await owner.post('/api/projects').send(await withMix(owner, { ...validProject, title: 'First song' })).expect(201)).body.data.id as string
-    const second = (await owner.post('/api/projects').send(await withMix(owner, { ...validProject, title: 'Second song' })).expect(201)).body.data.id as string
-    await me.post(`/api/projects/${first}/contributions`).send(await withMix(me, { note: 'Drums' })).expect(201)
-    await other.post(`/api/projects/${first}/contributions`).send(await withMix(other, { note: 'Not mine' })).expect(201)
-    await me.post(`/api/projects/${second}/contributions`).send(await withMix(me, { note: 'Bass' })).expect(201)
+    const first = (await owner.post('/api/projects').send(await withStems(owner, { ...validProject, title: 'First song' })).expect(201)).body.data.id as string
+    const second = (await owner.post('/api/projects').send(await withStems(owner, { ...validProject, title: 'Second song' })).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${first}/contributions`).send(await withStems(me, { note: 'Drums' }, `/api/projects/${first}/contributions`)).expect(201)
+    await other.post(`/api/projects/${first}/contributions`).send(await withStems(other, { note: 'Not mine' }, `/api/projects/${first}/contributions`)).expect(201)
+    await me.post(`/api/projects/${second}/contributions`).send(await withStems(me, { note: 'Bass' }, `/api/projects/${second}/contributions`)).expect(201)
     await Contribution.collection.updateOne(
       { project: new Types.ObjectId(first), contributor: (await User.findOne({ email: bob.email }))!._id },
       { $set: { createdAt: new Date(Date.now() - 60_000) } },
@@ -774,10 +774,10 @@ describe('GET /api/contributions?mine=true', () => {
   it('leaves out my own projects, version 1, and versions not yet published', async () => {
     const owner = await signedIn()
     const me = await signedIn(bob)
-    const own = (await me.post('/api/projects').send(await withMix(me, validProject)).expect(201)).body.data.id as string
-    await me.post(`/api/projects/${own}/contributions`).send(await withMix(me, { note: 'My own follow-up' })).expect(201)
-    const theirs = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
-    await me.post(`/api/projects/${theirs}/contributions`).send(await withMix(me, { note: 'Hidden for now' })).expect(201)
+    const own = (await me.post('/api/projects').send(await withStems(me, validProject)).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${own}/contributions`).send(await withStems(me, { note: 'My own follow-up' }, `/api/projects/${own}/contributions`)).expect(201)
+    const theirs = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
+    await me.post(`/api/projects/${theirs}/contributions`).send(await withStems(me, { note: 'Hidden for now' }, `/api/projects/${theirs}/contributions`)).expect(201)
     await Project.updateOne({ _id: theirs }, { $set: { currentVersion: 1 } })
 
     const res = await me.get('/api/contributions?mine=true').expect(200)
@@ -800,9 +800,9 @@ describe('deleting your own version', () => {
   async function withVersion(extra: object = {}) {
     const owner = await signedIn()
     const author = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    await author.post(path).send(await withMix(author, { note: 'Drums', baseVersion: 1, ...extra })).expect(201)
+    await author.post(path).send(await withStems(author, { note: 'Drums', baseVersion: 1, ...extra }, path)).expect(201)
     return { owner, author, id, path }
   }
 
@@ -814,7 +814,7 @@ describe('deleting your own version', () => {
     expect((await author.delete(`${path}/2`).expect(204)).text).toBe('')
     expect(await versionsOf(id)).toEqual([1])
     expect((await author.get(`/api/projects/${id}`).expect(200)).body.data.currentVersion).toBe(2)
-    const next = await author.post(path).send(await withMix(author, { note: 'Again', baseVersion: 1 })).expect(201)
+    const next = await author.post(path).send(await withStems(author, { note: 'Again', baseVersion: 1 }, path)).expect(201)
     expect(next.body.data.version).toBe(3)
   })
 
@@ -837,7 +837,7 @@ describe('deleting your own version', () => {
   it('refuses while another version is built on it, including an older one that names no parent', async () => {
     const { author, id, path } = await withVersion()
     const other = await signedIn(carol)
-    await other.post(path).send(await withMix(other, { note: 'Keys', baseVersion: 2 })).expect(201)
+    await other.post(path).send(await withStems(other, { note: 'Keys', baseVersion: 2 }, path)).expect(201)
     expect((await author.delete(`${path}/2`).expect(409)).body.message).toBe(BUILT_ON_VERSION)
     expect((await Contribution.findOne({ project: id, version: 2 }).lean())?.removing).toBeUndefined()
 
@@ -893,7 +893,7 @@ describe('deleting your own version', () => {
     expect(markedFirst).toBe(true)
     const kept = await Contribution.findOne({ project: id, version: 2 }).lean()
     expect(kept?.removing).toBeUndefined()
-    expect(String((await Recording.findById(kept!.recording).lean())?.project)).toBe(id)
+    expect(String((await Recording.findById(kept!.stems!.at(-1)!.recording).lean())?.project)).toBe(id)
   })
 
   it('clears its mark when the check for later versions fails, so sends on it still work', async () => {
@@ -902,18 +902,18 @@ describe('deleting your own version', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await author.delete(`${path}/2`).expect(500)
     expect((await Contribution.findOne({ project: id, version: 2 }).lean())?.removing).toBeUndefined()
-    await author.post(path).send(await withMix(author, { note: 'On top', baseVersion: 2 })).expect(201)
+    await author.post(path).send(await withStems(author, { note: 'On top', baseVersion: 2 }, path)).expect(201)
   })
 
   it('refuses a send built on a deleted version, and lets go of its recording', async () => {
     const { author, id, path } = await withVersion()
     await author.delete(`${path}/2`).expect(204)
     const other = await signedIn(carol)
-    const mix = await withMix(other, { note: 'Late', baseVersion: 2 })
+    const mix = await withStems(other, { note: 'Late', baseVersion: 2 }, path)
     expect((await other.post(path).send(mix).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
     expect((await Recording.findById(mix.recordingId).lean())?.project).toBeUndefined()
     // A version that never existed is still just not found.
-    await other.post(path).send(await withMix(other, { baseVersion: 3 })).expect(404)
+    await other.post(path).send(await withStems(other, { baseVersion: 3 }, path)).expect(404)
     expect(await versionsOf(id)).toEqual([1])
   })
 
@@ -921,13 +921,13 @@ describe('deleting your own version', () => {
     const { id, path } = await withVersion()
     await Contribution.updateOne({ project: id, version: 2 }, { $set: { removing: true } })
     const other = await signedIn(carol)
-    expect((await other.post(path).send(await withMix(other, { baseVersion: 2 })).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
+    expect((await other.post(path).send(await withStems(other, { baseVersion: 2 }, path)).expect(409)).body.message).toBe(BASE_VERSION_DELETED)
   })
 
   it('rolls back a send whose base starts being deleted after the send is saved', async () => {
     const { id, path } = await withVersion()
     const other = await signedIn(carol)
-    const mix = await withMix(other, { note: 'Racing', baseVersion: 2 })
+    const mix = await withStems(other, { note: 'Racing', baseVersion: 2 }, path)
     const save = Contribution.prototype.save
     vi.spyOn(Contribution.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof Contribution>, ...args: unknown[]) {
       const saved = await (save as (...a: unknown[]) => Promise<unknown>).apply(this, args)
@@ -947,10 +947,10 @@ describe('deleting a project', () => {
   async function projectWithVersion() {
     const owner = await signedIn()
     const author = await signedIn(bob)
-    const id = (await owner.post('/api/projects').send(await withMix(owner, validProject)).expect(201)).body.data.id as string
+    const id = (await owner.post('/api/projects').send(await withStems(owner, validProject)).expect(201)).body.data.id as string
     const path = `/api/projects/${id}/contributions`
-    await author.post(path).send(await withMix(author, { note: 'Drums', baseVersion: 1 })).expect(201)
-    const recordings = (await Contribution.find({ project: id }).lean()).map((v) => v.recording!)
+    await author.post(path).send(await withStems(author, { note: 'Drums', baseVersion: 1 }, path)).expect(201)
+    const recordings = (await Contribution.find({ project: id }).lean()).map((v) => v.stems!.at(-1)!.recording)
     return { owner, author, id, path, recordings }
   }
 
@@ -990,7 +990,7 @@ describe('deleting a project', () => {
   it('rolls back a send the delete overtakes, so nothing is left behind', async () => {
     const { owner, id, path } = await projectWithVersion()
     const other = await signedIn({ ...alice, email: 'carol@example.com', displayName: 'Carol' })
-    const mix = await withMix(other, { note: 'Racing', baseVersion: 2 })
+    const mix = await withStems(other, { note: 'Racing', baseVersion: 2 }, path)
     const save = Contribution.prototype.save
     vi.spyOn(Contribution.prototype, 'save').mockImplementationOnce(async function (this: InstanceType<typeof Contribution>, ...args: unknown[]) {
       const saved = await (save as (...a: unknown[]) => Promise<unknown>).apply(this, args)
@@ -1011,7 +1011,7 @@ describe('deleting a project', () => {
   it('refuses a send that arrives after the delete has listed the versions, so its file is never stranded', async () => {
     const { owner, id, path } = await projectWithVersion()
     const other = await signedIn({ ...alice, email: 'carol@example.com', displayName: 'Carol' })
-    const mix = await withMix(other, { note: 'Late', baseVersion: 2 })
+    const mix = await withStems(other, { note: 'Late', baseVersion: 2 }, path)
     const original = Recording.updateMany.bind(Recording)
     let late: number | undefined
     vi.spyOn(Recording, 'updateMany').mockImplementationOnce(((...args: Parameters<typeof original>) => {
@@ -1038,7 +1038,7 @@ describe('deleting a project', () => {
     await owner.delete(`/api/projects/${id}`).expect(500)
     expect((await Project.findById(id).lean())?.status).toBe('closed')
     // Closed, so nothing new lands on it in the meantime.
-    expect((await author.post(path).send(await withMix(author, { baseVersion: 1 })).expect(409)).body.message).toMatch(/closed/)
+    expect((await author.post(path).send(await withStems(author, { baseVersion: 1 }, path)).expect(409)).body.message).toMatch(/closed/)
 
     await owner.delete(`/api/projects/${id}`).expect(204)
     expect(await Project.exists({ _id: id })).toBeNull()

@@ -3,17 +3,50 @@
 // someone submitted ("pass an amended track on to new contributors"). The
 // version history the project page shows is these documents, newest first.
 //
-// `recording` stays optional: the recording endpoints (upload/confirm) already
-// exist, and a contribution links to one once that wiring is built; a lyrics
-// contribution may carry only a note.
-import type { ContributionDto, ContributionLevels, Skill, SkillNotes } from '@exquisite-chorus/shared'
+// A version made with stems lists every stem it plays (kept from the version
+// it built on, edited, or new), so reading what it plays is one document read.
+// A version made before stems has a single `recording` mix instead; a version
+// that carries only MIDI or text files has neither.
+import type { ContributionDto, ContributionLevels, FinishedMixDto, Skill, SkillNotes, StemDto, StemEntry } from '@exquisite-chorus/shared'
 import { LEVEL_SCALES, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
-import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
+import { model, Schema, Types, type HydratedDocument } from 'mongoose'
 import type { StoredNotes } from '../notes.js'
 import { textLimit } from '../text.js'
 
 export const NOTE_MAX = 500
+/** Characters in a stem's optional name, e.g. '303'. */
+export const STEM_NAME_MAX = 60
 export const ORIGINAL_TRACK_NOTE = 'Original track'
+
+/** One person's change to a stem, as stored. */
+export interface StoredStemEdit {
+  editor: Types.ObjectId
+  tags: Skill[]
+}
+
+/** One stem a version plays, as stored (see StemEntry in shared/src/stems.ts). */
+export interface StoredStem {
+  recording: Types.ObjectId
+  labels: Skill[]
+  /** Absent when the sender gave the stem no name. */
+  name?: string
+  /** Who played it; an edit keeps the original player. */
+  player: Types.ObjectId
+  /** The version that uploaded this recording. */
+  addedIn: number
+  /** Edits from the first to the latest; empty for an original take. */
+  edits: StoredStemEdit[]
+  /** The recording this edit replaced; absent for an original take. */
+  replaces?: Types.ObjectId
+  volume: number
+  muted: boolean
+}
+
+/** A version's finished mix: one rendered file and the work it shows. */
+export interface StoredFinishedMix {
+  recording: Types.ObjectId
+  tags: Skill[]
+}
 
 export interface ContributionFields extends ContributionLevels {
   project: Types.ObjectId
@@ -34,8 +67,15 @@ export interface ContributionFields extends ContributionLevels {
   needNotes?: StoredNotes
   /** What changed in this version, e.g. 'Added brushed drums'. */
   note?: string
-  /** The audio mix behind this version; absent on versions that carry only MIDI or text files. */
+  /**
+   * The full mix of a version made before stems; absent on stems versions and
+   * on versions that carry only MIDI or text files.
+   */
   recording?: Types.ObjectId
+  /** Every stem this version plays, in order; absent on versions made before stems. */
+  stems?: StoredStem[]
+  /** The optional finished mix, played first; absent when the version has none. */
+  finishedMix?: StoredFinishedMix
   /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */
   attachments?: Types.ObjectId[]
   /**
@@ -46,6 +86,37 @@ export interface ContributionFields extends ContributionLevels {
   createdAt: Date
   updatedAt: Date
 }
+
+const stemEditSchema = new Schema<StoredStemEdit>(
+  {
+    editor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    tags: { type: [String], enum: [...SKILLS], required: true },
+  },
+  { _id: false },
+)
+
+const stemSchema = new Schema<StoredStem>(
+  {
+    recording: { type: Schema.Types.ObjectId, ref: 'Recording', required: true },
+    labels: { type: [String], enum: [...SKILLS], required: true },
+    name: { type: String, trim: true, validate: textLimit(STEM_NAME_MAX) },
+    player: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    addedIn: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+    edits: { type: [stemEditSchema], default: [] },
+    replaces: { type: Schema.Types.ObjectId, ref: 'Recording' },
+    volume: { type: Number, required: true, min: 0, max: 1 },
+    muted: { type: Boolean, required: true },
+  },
+  { _id: false },
+)
+
+const finishedMixSchema = new Schema<StoredFinishedMix>(
+  {
+    recording: { type: Schema.Types.ObjectId, ref: 'Recording', required: true },
+    tags: { type: [String], enum: [...SKILLS], required: true },
+  },
+  { _id: false },
+)
 
 const contributionSchema = new Schema<ContributionFields>(
   {
@@ -75,6 +146,9 @@ const contributionSchema = new Schema<ContributionFields>(
     note: { type: String, trim: true, validate: textLimit(NOTE_MAX) },
     recording: { type: Schema.Types.ObjectId, ref: 'Recording' },
     attachments: { type: [{ type: Schema.Types.ObjectId, ref: 'Recording' }], default: undefined },
+    // No default: an absent list marks a version saved before stems.
+    stems: { type: [stemSchema], default: undefined },
+    finishedMix: { type: finishedMixSchema },
     removing: { type: Boolean },
   },
   {
@@ -97,9 +171,47 @@ contributionSchema.index({ contributor: 1, createdAt: -1 })
 // Finds the version that links an attachment, to decide who may open it.
 contributionSchema.index({ attachments: 1 }, { sparse: true })
 
+// Finds the versions that play a stem or a finished mix, for the same reason.
+contributionSchema.index({ 'stems.recording': 1 }, { sparse: true })
+contributionSchema.index({ 'finishedMix.recording': 1 }, { sparse: true })
+
 export const Contribution = model<ContributionFields>('Contribution', contributionSchema)
 
 export type ContributionDocument = HydratedDocument<ContributionFields>
+
+/** A stored stem in the shared shape the stems rules work on. */
+export function toStemEntry(stem: StoredStem): StemEntry {
+  return {
+    recordingId: String(stem.recording),
+    labels: [...stem.labels],
+    name: stem.name ?? null,
+    playerId: String(stem.player),
+    addedIn: stem.addedIn,
+    edits: stem.edits.map((edit) => ({ editorId: String(edit.editor), tags: [...edit.tags] })),
+    replaces: stem.replaces ? String(stem.replaces) : null,
+    volume: stem.volume,
+    muted: stem.muted,
+  }
+}
+
+/** A stem from the shared shape, ready to store. */
+export function toStoredStem(stem: StemEntry): StoredStem {
+  return {
+    recording: new Types.ObjectId(stem.recordingId),
+    labels: [...stem.labels],
+    ...(stem.name ? { name: stem.name } : {}),
+    player: new Types.ObjectId(stem.playerId),
+    addedIn: stem.addedIn,
+    edits: stem.edits.map((edit) => ({ editor: new Types.ObjectId(edit.editorId), tags: [...edit.tags] })),
+    ...(stem.replaces ? { replaces: new Types.ObjectId(stem.replaces) } : {}),
+    volume: stem.volume,
+    muted: stem.muted,
+  }
+}
+
+function finishedMixDto(mix: StoredFinishedMix | undefined): FinishedMixDto | null {
+  return mix ? { recordingId: String(mix.recording), tags: [...mix.tags] } : null
+}
 
 /**
  * The client-facing shape, from a document or a lean object. A version's needs
@@ -107,7 +219,7 @@ export type ContributionDocument = HydratedDocument<ContributionFields>
  * not every response shows them.
  */
 export function toContributionDto(
-  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded' | keyof ContributionLevels> & {
+  contribution: Pick<ContributionFields, 'project' | 'contributor' | 'version' | 'note' | 'recording' | 'stems' | 'finishedMix' | 'createdAt' | 'parentVersion' | 'approved' | 'skillsAdded' | keyof ContributionLevels> & {
     _id: unknown
   },
   contributorDisplayName?: string,
@@ -130,6 +242,10 @@ export function toContributionDto(
     ai: contribution.ai ?? null,
     note: contribution.note ?? null,
     recordingId: contribution.recording ? String(contribution.recording) : null,
+    // Versions made before stems carry neither field.
+    ...(contribution.stems
+      ? { stems: contribution.stems.map((stem): StemDto => toStemEntry(stem)), finishedMix: finishedMixDto(contribution.finishedMix) }
+      : {}),
     createdAt: new Date(contribution.createdAt).toISOString(),
   }
 }

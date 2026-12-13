@@ -1,10 +1,22 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { AttachmentDto, ContributionDto, ContributionLevels, MyContributionDto, CreateContributionRequest, CreateProjectRequest, ProjectDto, Skill, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { AttachmentDto, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
-import { BASE_VERSION_DELETED, BUILT_ON_VERSION, INVALID_PROJECT_ID, SENT_AT_SAME_MOMENT } from '@exquisite-chorus/shared/messages'
-import { mayOmitMix, MIX_REQUIRED } from '@exquisite-chorus/shared/recordings'
+import {
+  BASE_VERSION_DELETED,
+  BUILT_ON_VERSION,
+  EDIT_NEEDS_TAG,
+  INVALID_PROJECT_ID,
+  MIX_ONLY_PROJECT,
+  NEEDS_A_FILE,
+  SENT_AT_SAME_MOMENT,
+  STEM_NEEDS_PART,
+  STEM_STUDIO_LABEL,
+  STEMS_OUT_OF_DATE,
+} from '@exquisite-chorus/shared/messages'
+import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
+import { addedParts, applyBalance, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
@@ -13,7 +25,16 @@ import { requireAuth } from '../auth/guards.js'
 import { User } from '../auth/user.model.js'
 import { field, flag, HttpError, isRecord, respond } from '../http.js'
 import { releaseDaily, reserveDaily } from '../limits/dailyLimit.js'
-import { Contribution, NOTE_MAX, ORIGINAL_TRACK_NOTE, toContributionDto, type ContributionFields } from '../models/contribution.model.js'
+import {
+  Contribution,
+  NOTE_MAX,
+  ORIGINAL_TRACK_NOTE,
+  STEM_NAME_MAX,
+  toContributionDto,
+  toStemEntry,
+  toStoredStem,
+  type ContributionFields,
+} from '../models/contribution.model.js'
 import {
   BPM_MAX,
   BPM_MIN,
@@ -80,13 +101,16 @@ function optionalTagList(body: unknown, name: string, allowed: readonly string[]
   return [...new Set(value as string[])]
 }
 
-function parseCreateProject(body: unknown): CreateProjectRequest & { attachmentIds: string[] } {
+type ProjectInput = Omit<CreateProjectRequest, 'stems' | 'balance' | 'finishedMix' | 'attachmentIds'>
+
+function parseCreateProject(body: unknown): { project: ProjectInput; audio: VersionAudioInput } {
   const title = parseTitle(field(body, 'title'))
 
   const needs = parseNeeds(field(body, 'needs'))
-  const recordingId = optionalRecordingId(body)
-  if (recordingId === undefined) throw new HttpError(400, 'A new project needs its original track: upload it first')
-  const attachmentIds = parseAttachmentIds(body)
+  // A page from before stems sends one recordingId instead.
+  if (field(body, 'stems') === undefined) throw new HttpError(400, STEMS_OUT_OF_DATE)
+  const audio = parseVersionAudio(body, 'stems')
+  if (audio.newStems.length === 0) throw new HttpError(400, 'A new project needs its original track: upload it first')
   const description = optionalText(body, 'description', DESCRIPTION_MAX)
   const musicalKey = optionalTag(body, 'musicalKey', MUSICAL_KEYS)
   const genres = optionalTagList(body, 'genres', GENRES) ?? []
@@ -101,11 +125,9 @@ function parseCreateProject(body: unknown): CreateProjectRequest & { attachmentI
   if (bpm !== undefined && (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < BPM_MIN || bpm > BPM_MAX)) {
     throw new HttpError(400, `BPM must be a whole number between ${BPM_MIN} and ${BPM_MAX}`)
   }
-  return {
+  const project: ProjectInput = {
     title,
     needs,
-    recordingId,
-    attachmentIds,
     ...(description ? { description } : {}),
     ...(bpm === undefined ? {} : { bpm: bpm as number }),
     ...(musicalKey === undefined ? {} : { musicalKey }),
@@ -115,6 +137,7 @@ function parseCreateProject(body: unknown): CreateProjectRequest & { attachmentI
     ...(genreNote ? { genreNote } : {}),
     ...(moodNote ? { moodNote } : {}),
   }
+  return { project, audio }
 }
 
 function parseNeeds(value: unknown): Skill[] {
@@ -133,11 +156,134 @@ function parseNeedList(value: unknown): Skill[] {
 
 const isRecordingId = (value: unknown): value is string => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value)
 
-function optionalRecordingId(body: unknown): string | undefined {
-  const value = field(body, 'recordingId')
+/** Parts from the skill picker, each once in the order sent. */
+function parseParts(value: unknown, what: string): Skill[] {
+  if (!Array.isArray(value) || value.some((part) => typeof part !== 'string' || !(SKILLS as readonly string[]).includes(part))) {
+    throw new HttpError(400, `${what} must be skills from the skill picker`)
+  }
+  return [...new Set(value)] as Skill[]
+}
+
+/** New stems, each a recording id with what it plays and an optional name. */
+function parseNewStems(value: unknown, name: string): NewStem[] {
+  if (value === undefined) return []
+  const malformed = () => new HttpError(400, `${name} must be a list of recordings, each with what it plays`)
+  if (!Array.isArray(value)) throw malformed()
+  return value.map((stem: unknown): NewStem => {
+    if (!isRecord(stem) || !isRecordingId(stem.recordingId)) throw malformed()
+    const labels = parseParts(stem.labels, 'Stem parts')
+    const stemName = optionalText(stem, 'name', STEM_NAME_MAX)
+    return { recordingId: stem.recordingId.toLowerCase(), labels, ...(stemName ? { name: stemName } : {}) }
+  })
+}
+
+/** What the sender does with each stem the base version plays; undefined when not sent. */
+function parseBaseStems(value: unknown): BaseStemChoice[] | undefined {
   if (value === undefined) return undefined
-  if (!isRecordingId(value)) throw new HttpError(400, 'Invalid recording id')
-  return value
+  const malformed = () => new HttpError(400, 'baseStems must say, for each stem, whether to keep it, leave it out or replace it')
+  if (!Array.isArray(value)) throw malformed()
+  return value.map((choice: unknown): BaseStemChoice => {
+    if (!isRecord(choice) || !isRecordingId(choice.recordingId)) throw malformed()
+    const recordingId = choice.recordingId.toLowerCase()
+    if (choice.action === 'keep' || choice.action === 'leaveOut') return { recordingId, action: choice.action }
+    if (choice.action !== 'replace' || !isRecordingId(choice.with)) throw malformed()
+    return { recordingId, action: 'replace', with: choice.with.toLowerCase(), tags: parseParts(choice.tags, 'Edit tags') }
+  })
+}
+
+/** Stem levels: a volume from 0 to 1 and whether it is muted, for stems named by recording id. */
+function parseBalance(value: unknown): StemLevel[] {
+  if (value === undefined) return []
+  const malformed = () => new HttpError(400, 'balance must give each stem a volume from 0 to 1 and whether it is muted')
+  if (!Array.isArray(value)) throw malformed()
+  return value.map((level: unknown): StemLevel => {
+    const valid = isRecord(level) && isRecordingId(level.recordingId) &&
+      typeof level.volume === 'number' && Number.isFinite(level.volume) && level.volume >= 0 && level.volume <= 1 &&
+      typeof level.muted === 'boolean'
+    if (!valid) throw malformed()
+    return { recordingId: (level.recordingId as string).toLowerCase(), volume: level.volume as number, muted: level.muted as boolean }
+  })
+}
+
+function parseFinishedMix(value: unknown): FinishedMixRequest | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value) || !isRecordingId(value.recordingId)) throw new HttpError(400, 'finishedMix must name a recording and what it shows')
+  const tags = parseParts(value.tags, 'Finished mix tags')
+  if (tags.length === 0) throw new HttpError(400, EDIT_NEEDS_TAG)
+  return { recordingId: value.recordingId.toLowerCase(), tags }
+}
+
+/** The files a version sends, as both POST /projects and POST /projects/:id/contributions take them. */
+interface VersionAudioInput {
+  newStems: NewStem[]
+  balance: StemLevel[]
+  finishedMix?: FinishedMixRequest
+  attachmentIds: string[]
+}
+
+/** The new stems (under `stemsField`), balance, finished mix and attachments of a send. */
+function parseVersionAudio(body: unknown, stemsField: string): VersionAudioInput {
+  const finishedMix = parseFinishedMix(field(body, 'finishedMix'))
+  return {
+    newStems: parseNewStems(field(body, stemsField), stemsField),
+    balance: parseBalance(field(body, 'balance')),
+    ...(finishedMix ? { finishedMix } : {}),
+    attachmentIds: parseAttachmentIds(body),
+  }
+}
+
+const STEM_PLAN_MESSAGES: Record<StemPlanError, string> = {
+  'base-stem-missing': STEMS_OUT_OF_DATE,
+  'unknown-base-stem': STEMS_OUT_OF_DATE,
+  'duplicate-stem': STEMS_OUT_OF_DATE,
+  'stem-needs-part': STEM_NEEDS_PART,
+  'studio-label': STEM_STUDIO_LABEL,
+  'edit-needs-tag': EDIT_NEEDS_TAG,
+}
+
+/** What a version will store and claim, worked out from its send before anything is claimed. */
+interface VersionAudio {
+  stems: StemEntry[]
+  finishedMix?: FinishedMixRequest
+  skillsAdded: Skill[]
+  /** The audio this version uploads (its new stems, edits and finished mix), to claim in this order. */
+  newAudio: string[]
+}
+
+/**
+ * Builds a version's stems from its base and its send, refusing a send that
+ * doesn't match the base or uploads nothing, and works out what it adds.
+ */
+async function planVersionAudio(
+  input: VersionAudioInput & { base: StemEntry[]; choices: BaseStemChoice[] },
+  sender: Types.ObjectId,
+  version: number,
+): Promise<VersionAudio> {
+  const plan = planStems({ base: input.base, choices: input.choices, newStems: input.newStems, sender: String(sender), version })
+  if (!plan.ok) throw new HttpError(400, STEM_PLAN_MESSAGES[plan.error])
+  const balanced = applyBalance(plan.stems, input.balance)
+  if (!balanced.ok) throw new HttpError(400, STEMS_OUT_OF_DATE)
+  const stems = balanced.stems
+  if (!uploadsAFile({ stems, version, finishedMix: input.finishedMix !== undefined, attachments: input.attachmentIds.length })) {
+    throw new HttpError(400, NEEDS_A_FILE)
+  }
+  const kinds = await attachmentKinds(input.attachmentIds, sender)
+  const skillsAdded = addedParts({ stems, version, finishedMixTags: input.finishedMix?.tags ?? null, attachmentParts: partsOfKinds(kinds) })
+  const newAudio = [
+    ...stems.filter((stem) => isOwnStem(stem, version)).map((stem) => stem.recordingId),
+    ...(input.finishedMix ? [input.finishedMix.recordingId] : []),
+  ]
+  return { stems, ...(input.finishedMix ? { finishedMix: input.finishedMix } : {}), skillsAdded, newAudio }
+}
+
+/** The stems and finished mix to store on a version. */
+function audioFields(audio: VersionAudio): Pick<ContributionFields, 'stems' | 'finishedMix'> {
+  return {
+    stems: audio.stems.map(toStoredStem),
+    ...(audio.finishedMix
+      ? { finishedMix: { recording: new Types.ObjectId(audio.finishedMix.recordingId), tags: audio.finishedMix.tags } }
+      : {}),
+  }
 }
 
 /**
@@ -154,46 +300,43 @@ function parseAttachmentIds(body: unknown): string[] {
   return [...new Set(value.map((id) => id.toLowerCase()))]
 }
 
-function parseContribution(body: unknown): CreateContributionRequest & { attachmentIds: string[] } {
+type ContributionInput = Pick<CreateContributionRequest, 'note' | 'baseVersion' | 'needs'> & {
+  /** Absent when an old page sent a single mix instead. */
+  baseStems?: BaseStemChoice[]
+  audio: VersionAudioInput
+}
+
+function parseContribution(body: unknown): ContributionInput {
   const note = optionalText(body, 'note', NOTE_MAX)
-  const recordingId = optionalRecordingId(body)
-  const attachmentIds = parseAttachmentIds(body)
-  if (!recordingId && attachmentIds.length === 0) throw new HttpError(400, MIX_REQUIRED)
+  const baseStems = parseBaseStems(field(body, 'baseStems'))
+  const audio = parseVersionAudio(body, 'newStems')
   const baseVersion = field(body, 'baseVersion')
   if (baseVersion !== undefined && (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 1)) {
     throw new HttpError(400, 'baseVersion must be a positive whole number')
   }
   const rawNeeds = field(body, 'needs')
-  const rawSkillsAdded = field(body, 'skillsAdded')
-  let skillsAdded: Skill[] | undefined
-  if (rawSkillsAdded !== undefined) {
-    if (!Array.isArray(rawSkillsAdded) || rawSkillsAdded.some((skill) => typeof skill !== 'string' || !(SKILLS as readonly string[]).includes(skill))) {
-      throw new HttpError(400, 'skillsAdded must be an array of skills from the skill picker')
-    }
-    skillsAdded = [...new Set(rawSkillsAdded)] as Skill[]
-  }
   return {
     ...(note ? { note } : {}),
-    ...(recordingId === undefined ? {} : { recordingId }),
-    attachmentIds,
+    ...(baseStems === undefined ? {} : { baseStems }),
+    audio,
     ...(baseVersion === undefined ? {} : { baseVersion: baseVersion as number }),
     ...(rawNeeds === undefined ? {} : { needs: parseNeedList(rawNeeds) }),
-    ...(skillsAdded === undefined ? {} : { skillsAdded }),
   }
 }
 
 // Atomically claim a ready recording. A user can only attach their own
 // confirmed files, and a recording can belong to only one submitted version.
-// `as` says which slot it fills: the audio mix, or a MIDI or text attachment.
-async function claimRecording(id: string, owner: Types.ObjectId, project: Types.ObjectId, as: 'mix' | 'attachment'): Promise<Types.ObjectId> {
+// `as` says which slot it fills: a stem or finished mix (audio), or a MIDI or
+// text attachment.
+async function claimRecording(id: string, owner: Types.ObjectId, project: Types.ObjectId, as: 'audio' | 'attachment'): Promise<Types.ObjectId> {
   const owned = await Recording.findOne({ _id: id, owner }).lean()
   if (!owned) throw new HttpError(404, 'Recording not found')
   const isAudio = (owned.kind ?? 'audio') === 'audio'
-  if (as === 'mix' && !isAudio) throw new HttpError(409, 'The mix must be an audio recording; send MIDI and text files as attachments')
-  if (as === 'attachment' && isAudio) throw new HttpError(409, 'Only MIDI and text files can be attached; send audio as the mix')
+  if (as === 'audio' && !isAudio) throw new HttpError(409, 'Stems and finished mixes must be audio recordings; send MIDI and text files as attachments')
+  if (as === 'attachment' && isAudio) throw new HttpError(409, 'Only MIDI and text files can be attached; send audio as a stem')
   if (owned.status !== 'ready' || !owned.key) throw new HttpError(409, 'Confirm the upload before submitting it')
   const claimed = await Recording.findOneAndUpdate(
-    { _id: id, owner, status: 'ready', project: { $exists: false }, kind: as === 'mix' ? AUDIO_KIND : ATTACHMENT_KIND },
+    { _id: id, owner, status: 'ready', project: { $exists: false }, kind: as === 'audio' ? AUDIO_KIND : ATTACHMENT_KIND },
     { $set: { project } },
     { returnDocument: 'after' },
   )
@@ -202,34 +345,36 @@ async function claimRecording(id: string, owner: Types.ObjectId, project: Types.
 }
 
 /**
- * Claims the mix, then each attachment in order, into `claimed` as it goes, so
- * a failure part way leaves exactly what this request holds for the caller to
- * release. Never a blanket release by project: another version of the same
- * project holds its own files under the same project.
+ * Claims each new audio file (stems, edits, finished mix), then each
+ * attachment, in order, into `claimed` as it goes, so a failure part way
+ * leaves exactly what this request holds for the caller to release. Never a
+ * blanket release by project: another version of the same project holds its
+ * own files, and the stems it keeps, under the same project.
  */
 async function claimFiles(
-  input: { recordingId?: string; attachmentIds: string[] },
+  input: { audioIds: string[]; attachmentIds: string[] },
   owner: Types.ObjectId,
   project: Types.ObjectId,
   claimed: Types.ObjectId[],
-): Promise<{ recording?: Types.ObjectId; attachments: Types.ObjectId[] }> {
-  let recording: Types.ObjectId | undefined
-  if (input.recordingId) {
-    recording = await claimRecording(input.recordingId, owner, project, 'mix')
-    claimed.push(recording)
-  }
+): Promise<{ attachments: Types.ObjectId[] }> {
+  for (const id of input.audioIds) claimed.push(await claimRecording(id, owner, project, 'audio'))
   const attachments: Types.ObjectId[] = []
   for (const id of input.attachmentIds) {
     const attachment = await claimRecording(id, owner, project, 'attachment')
     claimed.push(attachment)
     attachments.push(attachment)
   }
-  return { recording, attachments }
+  return { attachments }
+}
+
+/** The part each MIDI or text file stands for (MIDI, Lyrics). */
+function partsOfKinds(kinds: string[]): Skill[] {
+  return kinds.filter((kind) => Object.hasOwn(PART_FOR_KIND, kind)).map((kind) => PART_FOR_KIND[kind] as Skill)
 }
 
 /**
- * The kinds of the caller's own attachments, for the mix rule; 404 when one
- * is not theirs. Claiming checks the rest (ready, unused, right kind).
+ * The kinds of the caller's own attachments, for the parts they add; 404 when
+ * one is not theirs. Claiming checks the rest (ready, unused, right kind).
  */
 async function attachmentKinds(ids: string[], owner: Types.ObjectId): Promise<string[]> {
   if (ids.length === 0) return []
@@ -251,9 +396,68 @@ async function attachmentsByVersion(versions: Pick<ContributionFields, 'attachme
     })
 }
 
-async function losslessRecordings(ids: (Types.ObjectId | undefined)[]): Promise<Set<string>> {
-  const recordings = await Recording.find({ _id: { $in: ids.filter((id) => id !== undefined) } }, { contentType: 1 }).lean()
-  return new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
+type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix'>
+
+/**
+ * Each version's stems and finished mix with names and file details filled
+ * in, from one query for the files and one for the people. Empty for a
+ * version made before stems.
+ */
+async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix'>> {
+  const stems = versions.flatMap((version) => version.stems ?? [])
+  const fileIds = [...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))]
+  const personIds = stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)])
+  const [recs, people] = await Promise.all([
+    fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1 }).lean() : [],
+    personIds.length ? User.find({ _id: { $in: personIds } }, { displayName: 1 }).lean() : [],
+  ])
+  const files = new Map(recs.map((rec) => [String(rec._id), { contentType: rec.contentType ?? null, durationMs: rec.durationMs ?? null }]))
+  const names = new Map(people.map((user) => [String(user._id), user.displayName]))
+  const file = (id: Types.ObjectId) => files.get(String(id)) ?? { contentType: null, durationMs: null }
+  return (version) => {
+    if (!version.stems) return {}
+    return {
+      stems: version.stems.map((stored): StemDto => {
+        const entry = toStemEntry(stored)
+        return {
+          ...entry,
+          edits: entry.edits.map((edit) => ({ ...edit, editorDisplayName: names.get(edit.editorId) })),
+          playerDisplayName: names.get(entry.playerId),
+          ...file(stored.recording),
+        }
+      }),
+      finishedMix: version.finishedMix
+        ? { recordingId: String(version.finishedMix.recording), tags: [...version.finishedMix.tags], ...file(version.finishedMix.recording) }
+        : null,
+    }
+  }
+}
+
+/** The fields that say which audio a version plays. */
+interface AudioSource {
+  recording?: Types.ObjectId
+  stems?: { recording: Types.ObjectId }[]
+  finishedMix?: { recording: Types.ObjectId }
+}
+
+/** Every audio file a version plays: its full mix, or its stems and finished mix. */
+function audioOf(version: AudioSource): Types.ObjectId[] {
+  return [version.recording, ...(version.stems ?? []).map((stem) => stem.recording), version.finishedMix?.recording]
+    .filter((id) => id !== undefined)
+}
+
+/**
+ * Whether each version's audio is lossless, from one query: a stems version's
+ * every stem and its finished mix, if any; an older version's full mix.
+ */
+async function losslessVersions(versions: AudioSource[]): Promise<(version: AudioSource) => boolean> {
+  const recordings = await Recording.find({ _id: { $in: versions.flatMap(audioOf) } }, { contentType: 1 }).lean()
+  const lossless = new Set(recordings.filter((rec) => isLosslessType(rec.contentType)).map((rec) => String(rec._id)))
+  const isLossless = (id: Types.ObjectId | undefined) => id !== undefined && lossless.has(String(id))
+  return (version) =>
+    version.stems
+      ? stemsLossless(version.stems.map((stem) => isLossless(stem.recording)), version.finishedMix ? isLossless(version.finishedMix.recording) : null)
+      : isLossless(version.recording)
 }
 
 async function releaseRecording(id: Types.ObjectId, project: Types.ObjectId): Promise<void> {
@@ -273,9 +477,28 @@ async function releaseClaimed(claimed: Types.ObjectId[], project: Types.ObjectId
   }
 }
 
-/** A version's audio mix and its MIDI and text attachments. */
-function versionFiles(version: Pick<ContributionFields, 'recording' | 'attachments'>): Types.ObjectId[] {
-  return [version.recording, ...(version.attachments ?? [])].filter((file) => file !== undefined)
+type FileSource = Pick<ContributionFields, 'version' | 'recording' | 'stems' | 'finishedMix' | 'attachments'>
+
+/** What to read to know a version's files. */
+const FILE_FIELDS = { version: 1, recording: 1, stems: 1, finishedMix: 1, attachments: 1 } as const
+
+/**
+ * The files a version uploaded: its full mix or the stems and edits it added,
+ * its finished mix, and its MIDI and text attachments. Never a stem it kept:
+ * that belongs to the version that added it.
+ */
+function versionFiles(version: FileSource): Types.ObjectId[] {
+  return [
+    version.recording,
+    ...(version.stems ?? []).filter((stem) => stem.addedIn === version.version).map((stem) => stem.recording),
+    version.finishedMix?.recording,
+    ...(version.attachments ?? []),
+  ].filter((file) => file !== undefined)
+}
+
+/** Each id once. */
+function distinctIds(ids: Types.ObjectId[]): Types.ObjectId[] {
+  return [...new Map(ids.map((id) => [String(id), id])).values()]
 }
 
 /**
@@ -357,12 +580,13 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
 /**
  * Refuses a base version that is gone or being deleted. A number at or below
  * the project's current version was published once, so a missing one was
- * deleted; a higher number never existed.
+ * deleted; a higher number never existed. Returns the stems the base plays.
  */
-async function checkBase(id: Types.ObjectId, version: number, currentVersion: number): Promise<void> {
+async function checkBase(id: Types.ObjectId, version: number, currentVersion: number): Promise<StemEntry[]> {
   if (version > currentVersion) throw new HttpError(404, 'Base version not found')
-  const base = await Contribution.findOne({ project: id, version }, { removing: 1 }).lean()
+  const base = await Contribution.findOne({ project: id, version }, { removing: 1, stems: 1 }).lean()
   if (!base || base.removing) throw new HttpError(409, BASE_VERSION_DELETED)
+  return (base.stems ?? []).map(toStemEntry)
 }
 
 /**
@@ -376,6 +600,41 @@ async function isBuiltOn(id: Types.ObjectId, version: number): Promise<boolean> 
     $or: [{ parentVersion: version }, { version: version + 1, parentVersion: { $exists: false } }],
   })
   return child !== null
+}
+
+/** 409 for a balance or finished mix on a version made before stems. */
+const MIX_ONLY_VERSION = 'This version was made before stems, so it has no stems to balance or finish.'
+
+/**
+ * A published stems version for its author to change: 404 when there is no
+ * such version, 403 for anyone but its author, 409 for a version made before
+ * stems. `what` finishes "Only the author of this version can change its …".
+ */
+async function ownStemsVersion(id: Types.ObjectId, version: number, author: Types.ObjectId, what: string) {
+  const project = await Project.findById(id, { currentVersion: 1 }).lean()
+  if (!project) throw new HttpError(404, 'Project not found')
+  const existing = version <= project.currentVersion
+    ? await Contribution.findOne({ project: id, version }, { contributor: 1, version: 1, stems: 1, attachments: 1 }).lean()
+    : null
+  if (!existing) throw new HttpError(404, 'Version not found')
+  if (!existing.contributor.equals(author)) throw new HttpError(403, `Only the author of this version can change its ${what}`)
+  if (!existing.stems) throw new HttpError(409, MIX_ONLY_VERSION)
+  return { ...existing, stems: existing.stems }
+}
+
+/** A version's added parts with `finishedMix` as its finished mix (or none). */
+async function partsWithFinishedMix(
+  version: Pick<ContributionFields, 'version' | 'attachments'> & { stems: NonNullable<ContributionFields['stems']> },
+  finishedMix: FinishedMixRequest | null,
+): Promise<Skill[]> {
+  const attachments = version.attachments ?? []
+  const kinds = attachments.length ? (await Recording.find({ _id: { $in: attachments } }, { kind: 1 }).lean()).map((rec) => rec.kind ?? 'audio') : []
+  return addedParts({
+    stems: version.stems.map(toStemEntry),
+    version: version.version,
+    finishedMixTags: finishedMix?.tags ?? null,
+    attachmentParts: partsOfKinds(kinds),
+  })
 }
 
 /** Stored descriptions only when there are some, so a version without any holds no empty map. */
@@ -396,26 +655,28 @@ export function projectsRouter(storage: Storage | null = null): Router {
   })
 
   router.post('/projects', async (req, res) => {
-    const { recordingId, attachmentIds, ...input } = parseCreateProject(req.body)
+    const { project: input, audio: sent } = parseCreateProject(req.body)
     const levels = parseLevels(req.body)
     const owner = req.user!._id
-    const project = new Project({ ...input, owner })
+    const audio = await planVersionAudio({ ...sent, base: [], choices: [] }, owner, 1)
+    const project = new Project({ ...input, owner, stems: true })
     const usage = await reserveDaily(owner, 'publish')
     const claimed: Types.ObjectId[] = []
     try {
-      const { recording, attachments } = await claimFiles({ recordingId, attachmentIds }, owner, project._id, claimed)
+      const { attachments } = await claimFiles({ audioIds: audio.newAudio, attachmentIds: sent.attachmentIds }, owner, project._id, claimed)
       await Contribution.create({
         project: project._id,
         contributor: owner,
         version: 1,
         parentVersion: null,
         approved: false,
-        skillsAdded: [],
+        // Version 1 lists its parts like any other version: from its stems.
+        skillsAdded: audio.skillsAdded,
         needs: input.needs,
         ...(input.needNotes ? { needNotes: input.needNotes } : {}),
         note: ORIGINAL_TRACK_NOTE,
         ...levels,
-        recording,
+        ...audioFields(audio),
         ...(attachments.length ? { attachments } : {}),
       })
       await project.save()
@@ -498,10 +759,10 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const candidates = tagged.length
       ? await Contribution.find(
         { project: { $in: tagged.map((dto) => dto.id) } },
-        { project: 1, version: 1, recording: 1, postProcessing: 1, effects: 1, ai: 1 },
+        { project: 1, version: 1, recording: 1, 'stems.recording': 1, 'finishedMix.recording': 1, postProcessing: 1, effects: 1, ai: 1 },
       ).sort({ version: 1 }).lean()
       : []
-    const lossless = await losslessRecordings(candidates.map((v) => v.recording))
+    const lossless = await losslessVersions(candidates)
     const versionsOf = new Map<string, typeof candidates>()
     for (const v of candidates) {
       const key = String(v.project)
@@ -510,7 +771,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
     }
     for (const dto of dtos) {
       dto.exquisiteVersions = (versionsOf.get(dto.id) ?? [])
-        .filter((v) => v.version <= dto.currentVersion && isExquisite({ ...v, losslessAudio: lossless.has(String(v.recording)) }, dto))
+        .filter((v) => v.version <= dto.currentVersion && isExquisite({ ...v, losslessAudio: lossless(v) }, dto))
         .map((v) => v.version)
     }
     respond<ProjectDto[]>(res, 200, 'OK', dtos)
@@ -579,9 +840,9 @@ export function projectsRouter(storage: Storage | null = null): Router {
     // send still in flight: its own rollback gives the files back to the sender.
     const versions = await Contribution.find(
       { project: id, version: { $lte: closed.currentVersion } },
-      { recording: 1, attachments: 1 },
+      FILE_FIELDS,
     ).lean()
-    const files = versions.flatMap(versionFiles)
+    const files = distinctIds(versions.flatMap(versionFiles))
     await releaseForRemoval(files)
     await Contribution.deleteMany({ project: id })
     await Project.deleteOne({ _id: id })
@@ -629,13 +890,15 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const users = await User.find({ _id: { $in: contributorIds } }, { displayName: 1 }).lean()
     const names = new Map(users.map((user) => [String(user._id), user.displayName]))
     const needs = effectiveNeeds(project, versions)
-    const [lossless, attachmentsOf] = await Promise.all([
-      losslessRecordings(versions.map((version) => version.recording)),
+    const [lossless, attachmentsOf, stemsOf] = await Promise.all([
+      losslessVersions(versions),
       attachmentsByVersion(versions),
+      stemsByVersion(versions),
     ])
     respond<ContributionDto[]>(res, 200, 'OK', versions.map((version) => ({
       ...toContributionDto(version, names.get(String(version.contributor)), needs.get(version.version)),
-      losslessAudio: lossless.has(String(version.recording)),
+      ...stemsOf(version),
+      losslessAudio: lossless(version),
       attachments: attachmentsOf(version),
     })))
   })
@@ -648,19 +911,21 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const project = await Project.findById(id).lean()
     if (!project) throw new HttpError(404, 'Project not found')
     if (project.status !== 'open') throw new HttpError(409, 'This project is closed')
+    if (!project.stems) throw new HttpError(409, MIX_ONLY_PROJECT)
+    // A page from before stems sends one recordingId instead.
+    if (!input.baseStems) throw new HttpError(400, STEMS_OUT_OF_DATE)
     // A contribution can branch from any published version of this project.
     // Omitted baseVersion preserves the existing default (latest numbered mix).
     const parentVersion = input.baseVersion ?? project.currentVersion
-    await checkBase(id, parentVersion, project.currentVersion)
+    const base = await checkBase(id, parentVersion, project.currentVersion)
+    const version = project.currentVersion + 1
+    const audio = await planVersionAudio({ ...input.audio, base, choices: input.baseStems }, contributor, version)
+    const { skillsAdded } = audio
 
     // The new version starts from its parent's needs minus what its added
     // parts fill, unless the contributor said what it needs. No other
     // version changes, beyond storing the needs older versions derive.
     const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!
-    const skillsAdded = input.skillsAdded ?? []
-    if (!input.recordingId && !mayOmitMix(skillsAdded, await attachmentKinds(input.attachmentIds, contributor))) {
-      throw new HttpError(400, MIX_REQUIRED)
-    }
     const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)
     const needs: VersionNeeds = {
       needs: needList,
@@ -673,10 +938,11 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const contribution = new Contribution({
       project: id,
       contributor,
-      version: project.currentVersion + 1,
+      version,
       parentVersion,
       approved: false,
       skillsAdded,
+      ...audioFields(audio),
       needs: needs.needs,
       ...notesField(needs),
       ...levels,
@@ -686,8 +952,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const claimed: Types.ObjectId[] = []
     let saved = false
     try {
-      const { recording, attachments } = await claimFiles(input, contributor, id, claimed)
-      contribution.recording = recording
+      // Only this version's own files: the stems it keeps stay with the versions that added them.
+      const { attachments } = await claimFiles({ audioIds: audio.newAudio, attachmentIds: input.audio.attachmentIds }, contributor, id, claimed)
       if (attachments.length) contribution.attachments = attachments
       try {
         await contribution.save()
@@ -715,9 +981,10 @@ export function projectsRouter(storage: Storage | null = null): Router {
       throw err
     }
     await refreshNeedsSummary(id)
-    const attachmentsOf = await attachmentsByVersion([contribution])
+    const [attachmentsOf, stemsOf] = await Promise.all([attachmentsByVersion([contribution]), stemsByVersion([contribution])])
     respond<ContributionDto>(res, 201, 'Contribution created', {
       ...toContributionDto(contribution, req.user!.displayName, needs),
+      ...stemsOf(contribution),
       attachments: attachmentsOf(contribution),
     })
   })
@@ -750,6 +1017,78 @@ export function projectsRouter(storage: Storage | null = null): Router {
     respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))
   })
 
+  // A version's balance belongs to its author, like its needs: the levels its
+  // stems play at for every listener. Works on closed projects too.
+  router.put('/projects/:id/contributions/:version/balance', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const levels = parseBalance(field(req.body, 'balance'))
+    const existing = await ownStemsVersion(id, version, req.user!._id, 'balance')
+    const balanced = applyBalance(existing.stems.map(toStemEntry), levels)
+    if (!balanced.ok) throw new HttpError(400, STEMS_OUT_OF_DATE)
+    const updated = await Contribution.findOneAndUpdate(
+      { _id: existing._id },
+      { $set: { stems: balanced.stems.map(toStoredStem) } },
+      { returnDocument: 'after', runValidators: true },
+    )
+    if (!updated) throw new HttpError(404, 'Version not found')
+    const stemsOf = await stemsByVersion([updated])
+    respond<ContributionDto>(res, 200, 'Balance saved', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+  })
+
+  // Only a version's author attaches, replaces or removes its finished mix.
+  // The new file is claimed first, then set on the version only if the
+  // version is still there and no delete of it has begun; otherwise the
+  // claim is let go. A replaced or removed mix is deleted like a deleted
+  // version's files.
+  router.put('/projects/:id/contributions/:version/finished-mix', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const finishedMix = parseFinishedMix(req.body ?? null)!
+    const author = req.user!._id
+    const existing = await ownStemsVersion(id, version, author, 'finished mix')
+    const skillsAdded = await partsWithFinishedMix(existing, finishedMix)
+    const claimed: Types.ObjectId[] = []
+    let before
+    try {
+      claimed.push(await claimRecording(finishedMix.recordingId, author, id, 'audio'))
+      before = await Contribution.findOneAndUpdate(
+        { _id: existing._id, removing: { $ne: true } },
+        { $set: { finishedMix: { recording: claimed[0], tags: finishedMix.tags }, skillsAdded } },
+        { returnDocument: 'before', runValidators: true },
+      )
+      if (!before) throw new HttpError(404, 'Version not found')
+    } catch (err) {
+      await releaseClaimed(claimed, id)
+      throw err
+    }
+    const old = before.finishedMix ? [before.finishedMix.recording] : []
+    await releaseForRemoval(old)
+    await removeReleased(storage, old)
+    const updated = { ...before.toObject(), skillsAdded, finishedMix: { recording: claimed[0], tags: finishedMix.tags } }
+    const stemsOf = await stemsByVersion([updated])
+    respond<ContributionDto>(res, 200, 'Finished mix saved', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+  })
+
+  router.delete('/projects/:id/contributions/:version/finished-mix', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const existing = await ownStemsVersion(id, version, req.user!._id, 'finished mix')
+    const skillsAdded = await partsWithFinishedMix(existing, null)
+    const before = await Contribution.findOneAndUpdate(
+      { _id: existing._id },
+      { $set: { skillsAdded }, $unset: { finishedMix: 1 } },
+      { returnDocument: 'before', runValidators: true },
+    )
+    if (!before) throw new HttpError(404, 'Version not found')
+    const old = before.finishedMix ? [before.finishedMix.recording] : []
+    await releaseForRemoval(old)
+    await removeReleased(storage, old)
+    const updated = { ...before.toObject(), skillsAdded, finishedMix: undefined }
+    const stemsOf = await stemsByVersion([updated])
+    respond<ContributionDto>(res, 200, 'Finished mix removed', { ...toContributionDto(updated, req.user!.displayName), ...stemsOf(updated) })
+  })
+
   // A version's author can take it back, with its files, while nothing is
   // built on it. The version is marked before the check for later versions,
   // and a send re-checks its base after saving, so whichever runs second
@@ -760,7 +1099,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const project = await Project.findById(id, { currentVersion: 1 }).lean()
     if (!project) throw new HttpError(404, 'Project not found')
     const target = version <= project.currentVersion
-      ? await Contribution.findOne({ project: id, version }, { contributor: 1, recording: 1, attachments: 1 }).lean()
+      ? await Contribution.findOne({ project: id, version }, { contributor: 1 }).lean()
       : null
     if (!target) throw new HttpError(404, 'Version not found')
     if (version === 1) throw new HttpError(409, 'The original version can’t be deleted')
@@ -769,7 +1108,14 @@ export function projectsRouter(storage: Storage | null = null): Router {
     // Store the needs older versions derive before the summary changes.
     await materializeVersionNeeds(id)
     const unmark = () => Contribution.updateOne({ _id: target._id }, { $unset: { removing: 1 } })
-    await Contribution.updateOne({ _id: target._id }, { $set: { removing: true } })
+    // Its files are read with the mark, so a finished mix attached before the
+    // mark is released here, and one attached after it is refused.
+    const marked = await Contribution.findOneAndUpdate(
+      { _id: target._id },
+      { $set: { removing: true } },
+      { returnDocument: 'after', projection: FILE_FIELDS },
+    )
+    if (!marked) throw new HttpError(404, 'Version not found')
     let builtOn: boolean
     try {
       builtOn = await isBuiltOn(id, version)
@@ -784,7 +1130,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
     }
 
     // Files first; from here a failure leaves the mark, and deleting again finishes the job.
-    const files = versionFiles(target)
+    const files = versionFiles(marked)
     await releaseForRemoval(files)
     await Contribution.deleteOne({ _id: target._id })
     await refreshNeedsSummary(id)

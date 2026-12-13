@@ -45,6 +45,11 @@ export interface ProjectFields {
   /** Bumped by every summary write, so a stale summary write matches nothing. Absent on older projects. */
   needsRevision?: number
   status: ProjectStatus
+  /**
+   * True on projects made with stems. Absent on projects made before stems,
+   * which keep their full-mix versions but take no new versions.
+   */
+  stems?: boolean
   /** Version of the current mix; 1 until the first contribution lands. */
   currentVersion: number
   createdAt: Date
@@ -80,6 +85,7 @@ const projectSchema = new Schema<ProjectFields>(
     needs: { type: [String], enum: [...SKILLS], required: true },
     needsRevision: { type: Number, default: 0 },
     status: { type: String, enum: PROJECT_STATUSES, required: true, default: 'open' },
+    stems: { type: Boolean },
     currentVersion: { type: Number, required: true, default: 1 },
   },
   {
@@ -118,6 +124,7 @@ export function toProjectDto(
     | 'needs'
     | 'needNotes'
     | 'status'
+    | 'stems'
     | 'currentVersion'
     | 'createdAt'
     | 'updatedAt'
@@ -139,6 +146,7 @@ export function toProjectDto(
     needs: project.needs,
     needNotes: plainNotes(project.needNotes),
     status: project.status,
+    ...(project.stems ? { stems: true } : {}),
     currentVersion: project.currentVersion,
     createdAt: new Date(project.createdAt).toISOString(),
     updatedAt: new Date(project.updatedAt).toISOString(),
