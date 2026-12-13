@@ -520735,3 +520735,151 @@ Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Pr
 tsc-ok
 Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
 "00fe2746-589d-4fd0-b32a-1614005a04bd:0","2026-12-13T12:03:36.532Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && (cd client && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx oxlint src 2>&1 | tail -1) && for f in $(git status --short client/ | awk '{print $2}'); do grep -lq $'\\r' $f && echo CRLF $f; done; cat > ../msg.txt <<'EOF'\nfeat: project page plays, rebalances and downloads stems\n\nA stems version lists its stems, each credited to its player and editors\n(\""Bass — Kai, mixed by Jo\""), and \""In this mix\"" now comes from the stems it\nactually plays, so version 1 lists its parts and left-out stems drop away.\nPlay starts the finished mix when there is one, with a switch to the stems;\notherwise the stems play in the mixer at the version's saved balance. The\nversion's author can save a new balance and add, replace or remove the\nfinished mix; anyone else's level changes stay with them. Download all\nsaves one zip of every stem, the finished mix and the MIDI and text files,\nshowing progress and naming a file that failed. Projects made before stems\nshow no Add button and say why.\n\nThe demo project lists made-up stems with no audio behind them, so it\noffers no Play, mixer or download.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nEOF\nF=$(git status --short client/ | awk '{print $2}') && git add $F && git commit -q -F ../msg.txt -- $F && git log --oneline -1 && git status --short"", ""description"": ""Verify all client checks and commit project page"", ""timeout"": 300000}"
+"b6848cb7-0945-44c2-9fe4-9b89d6a5729f:0","2026-12-13T12:05:29.895Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","      Tests  738 passed (738)
+llm_logs_raburt3.csv: 29690 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+516ff83 feat: project page plays, rebalances and downloads stems
+MM llm_logs_raburt3.csv
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"7b497478-49b1-4311-a3f9-6afa7e1967f2:0","2026-12-13T12:05:32.129Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","All ten pieces are committed. I'm clearing out leftovers that nothing uses any more: the old single-mix rule and its message, and some old file-picker styles."
+"c5131b74-9e33-4cc0-8265-1cb618d44bb0:0","2026-12-13T12:05:34.130Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && grep -rn \""MIX_REQUIRED\\|mayOmitMix\\|NEED_MIX\\b\"" --include=*.ts --include=*.tsx server/src server/test client/src shared/src | grep -v node_modules; grep -rn \""file-pick\"" client/src --include=*.css --include=*.tsx | head"", ""description"": ""Find unused single-mix leftovers""}"
+"a2e4f43c-b361-49a6-a5fa-3883af34055e:0","2026-12-13T12:05:34.309Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","server/test/fileKinds.test.ts:4:  MIX_REQUIRED,
+server/test/fileKinds.test.ts:6:  mayOmitMix,
+server/test/fileKinds.test.ts:19:describe('mayOmitMix', () => {
+server/test/fileKinds.test.ts:31:    expect(mayOmitMix(skills, kinds)).toBe(expected)
+server/test/fileKinds.test.ts:35:    expect(MIX_REQUIRED).toMatch(/mix/i)
+server/test/fileKinds.test.ts:36:    expect(MIX_REQUIRED).toMatch(/MIDI/)
+server/test/fileKinds.test.ts:37:    expect(MIX_REQUIRED).toMatch(/Lyrics/)
+shared/src/recordings.ts:50:export const MIX_REQUIRED =
+shared/src/recordings.ts:59:export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
+client/src/index.css:625:.new-project label:not(.skill-choice, .file-pick),
+client/src/index.css:640:.file-pick {
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"4c491b6f-e454-41d6-a8db-6068ac36615b:0","2026-12-13T12:05:36.680Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && sed -n 1,45p server/test/fileKinds.test.ts; sed -n 44,66p shared/src/recordings.ts; sed -n 620,660p client/src/index.css"", ""description"": ""View leftover code to remove""}"
+"09dfd9ed-1627-4c32-a0d7-f3bd38a99fe0:0","2026-12-13T12:05:36.796Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","// Per-kind upload limits and the rule for when a version may go without an
+// audio mix. Both live in `shared`, which has no test runner.
+import {
+  MIX_REQUIRED,
+  UPLOAD_LIMITS,
+  mayOmitMix,
+} from '@exquisite-chorus/shared/recordings'
+import { describe, expect, it } from 'vitest'
+
+describe('upload limits', () => {
+  it('allows audio up to 100 MiB, MIDI up to 1 MiB and text up to 100 KiB', () => {
+    expect(UPLOAD_LIMITS.audio.bytes).toBe(100 * 1024 * 1024)
+    expect(UPLOAD_LIMITS.midi.bytes).toBe(1024 * 1024)
+    expect(UPLOAD_LIMITS.text.bytes).toBe(100 * 1024)
+    expect([UPLOAD_LIMITS.audio.label, UPLOAD_LIMITS.midi.label, UPLOAD_LIMITS.text.label]).toEqual(['100 MB', '1 MB', '100 KB'])
+  })
+})
+
+describe('mayOmitMix', () => {
+  it.each([
+    ['no attachments', ['Bass'], [], false],
+    ['no attachments, even when the part is MIDI', ['MIDI'], [], false],
+    ['only MIDI files when the added parts include MIDI', ['MIDI'], ['midi'], true],
+    ['only text files when the added parts include Lyrics', ['Lyrics', 'Vocals'], ['text', 'text'], true],
+    ['MIDI and text files when the added parts include both', ['Lyrics', 'MIDI'], ['midi', 'text'], true],
+    ['MIDI files when the added part is Bass', ['Bass'], ['midi'], false],
+    ['text files when the added part is MIDI', ['MIDI'], ['text'], false],
+    ['MIDI and text files when only MIDI was added', ['MIDI'], ['midi', 'text'], false],
+    ['an audio attachment', ['MIDI'], ['audio'], false],
+  ])('%s: %s', (_name, skills, kinds, expected) => {
+    expect(mayOmitMix(skills, kinds)).toBe(expected)
+  })
+
+  it('names the rule in its refusal', () => {
+    expect(MIX_REQUIRED).toMatch(/mix/i)
+    expect(MIX_REQUIRED).toMatch(/MIDI/)
+    expect(MIX_REQUIRED).toMatch(/Lyrics/)
+  })
+})
+}
+
+/** The part a MIDI or text file stands for: what a version adds when it carries only such files. */
+export const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+
+/** 400 when a version has no mix and the rule below doesn't excuse it. */
+export const MIX_REQUIRED =
+  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'
+
+/**
+ * Whether a version may go without an audio mix: only when it carries at
+ * least one attachment and every attachment's kind matches a part it adds
+ * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers
+ * can pass unvalidated input.
+ */
+export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
+  return (
+    attachmentKinds.length > 0 &&
+    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))
+  )
+}
+
+/** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
+  gap: 10px;
+}
+
+.auth-page label,
+.reauth label,
+.new-project label:not(.skill-choice, .file-pick),
+.friend-search label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reauth {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.wake-banner p {
+  margin: 1rem 0;
+}
+
+.file-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A described need can be long (""Other percussion · steel drums""), so a
+   chip wraps inside its card rather than overflowing it. */
+.chip.need {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.chip.need .icon {
+  flex: none;
+}
+
+/* A chip's words as one wrapping run beside its icon. */
+.chip .chip-text {
+  min-width: 0;
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"0abc3d15-c750-4490-9620-81a0064502aa:0","2026-12-13T12:05:45.432Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && python -I - <<'EOF'\ndef edit(p,a,b):\n    s=open(p,encoding='utf-8').read(); assert s.count(a)==1,(p,a[:40]); open(p,'w',encoding='utf-8',newline='\\n').write(s.replace(a,b))\ns=open('shared/src/recordings.ts',encoding='utf-8').read()\ni=s.index(\""/** 400 when a version has no mix and the rule below doesn't excuse it. */\""); j=s.index(\""/** `deleting`:\"")\nopen('shared/src/recordings.ts','w',encoding='utf-8',newline='\\n').write(s[:i]+s[j:])\ns=open('server/test/fileKinds.test.ts',encoding='utf-8').read()\ni=s.index(\""describe('mayOmitMix'\""); s=s[:i].rstrip()+\""\\n\""\ns=s.replace(\""// Per-kind upload limits and the rule for when a version may go without an\\n// audio mix. Both live in `shared`, which has no test runner.\\nimport {\\n  MIX_REQUIRED,\\n  UPLOAD_LIMITS,\\n  mayOmitMix,\\n} from '@exquisite-chorus/shared/recordings'\"",\n\""// Per-kind upload limits, which live in `shared`, which has no test runner.\\nimport { UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'\"")\nopen('server/test/fileKinds.test.ts','w',encoding='utf-8',newline='\\n').write(s)\nedit('client/src/index.css',\"".new-project label:not(.skill-choice, .file-pick),\"",\"".new-project label:not(.skill-choice),\"")\nedit('client/src/index.css',\"".file-pick {\\n  display: inline-flex;\\n  flex-wrap: wrap;\\n  align-items: center;\\n  gap: 0.5rem;\\n}\\n\\n\"",\""\"")\nEOF\nhead -5 server/test/fileKinds.test.ts; grep -rn \""file-pick\"" client/src | head -2; npm run typecheck 2>&1 | grep -c \""error TS\""; npm test 2>&1 | grep -E \""Tests |FAIL\""; npm run lint 2>&1 | tail -2; npm run build 2>&1 | tail -2"", ""description"": ""Remove leftovers and run all checks"", ""timeout"": 600000}"
+"b980d7e8-45d4-4e81-a365-c0de3f527655:0","2026-12-13T12:07:17.276Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","// Per-kind upload limits, which live in `shared`, which has no test runner.
+import { UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
+import { describe, expect, it } from 'vitest'
+
+describe('upload limits', () => {
+0
+      Tests  602 passed (602)
+      Tests  738 passed (738)
+> oxlint
+
+> tsc -p tsconfig.build.json
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"748be8bd-e17e-420f-bdac-89bcb5097c51:0","2026-12-13T12:07:20.952Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && npm run build >/tmp/build.log 2>&1; echo build=$?; grep -i \""error\\|warn\"" /tmp/build.log | head -5; npm run lint >/tmp/lint.log 2>&1; echo lint=$?; tail -3 /tmp/lint.log"", ""description"": ""Confirm build and lint exit codes"", ""timeout"": 300000}"
+"2425bc66-1f39-41da-9deb-34c594bb37ef:0","2026-12-13T12:07:26.072Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","build=0
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+lint=0
+> [redacted-email] lint
+> oxlint
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"102f36e0-0a0e-4e49-8716-48b1c638d7b3:0","2026-12-13T12:07:28.699Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""grep -E \""\\.js .*kB\"" /tmp/build.log | tail -3; cd \""/c/Users/User/Dropbox/UIUC/2026 Fall/CS 409 Art of Web Programming/Project\"" && git log origin/main -1 --format=%h; "", ""description"": ""Check bundle size from the build""}"
+"0332ee0c-5e35-42b7-93a2-cf5c745fa143:0","2026-12-13T12:07:28.902Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","dist/assets/index-DmyYGVJH.js                                          686.34 kB │ gzip: 306.94 kB
+1afac56"
+"9fa937ab-48b6-43b3-a6a8-760719568491:0","2026-12-13T12:07:33.036Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && printf 'refactor: remove the single-mix rule and unused file-picker styles\\n\\nNo new version carries a single mix any more, so mayOmitMix, MIX_REQUIRED\\nand their tests go, along with the .file-pick styles nothing uses.\\n\\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\\n' > ../msg.txt && F=\""shared/src/recordings.ts server/test/fileKinds.test.ts client/src/index.css\"" && git add $F && git commit -q -F ../msg.txt -- $F && git log --oneline origin/main..HEAD"", ""description"": ""Commit leftover cleanup""}"

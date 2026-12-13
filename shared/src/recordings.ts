@@ -46,23 +46,6 @@ export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> 
 /** The part a MIDI or text file stands for: what a version adds when it carries only such files. */
 export const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
 
-/** 400 when a version has no mix and the rule below doesn't excuse it. */
-export const MIX_REQUIRED =
-  'A version needs an audio mix, unless the part you added is MIDI or Lyrics and you attach only those files'
-
-/**
- * Whether a version may go without an audio mix: only when it carries at
- * least one attachment and every attachment's kind matches a part it adds
- * (MIDI files need MIDI, text files need Lyrics). Plain strings, so callers
- * can pass unvalidated input.
- */
-export function mayOmitMix(skillsAdded: readonly string[], attachmentKinds: readonly string[]): boolean {
-  return (
-    attachmentKinds.length > 0 &&
-    attachmentKinds.every((kind) => Object.hasOwn(PART_FOR_KIND, kind) && skillsAdded.includes(PART_FOR_KIND[kind]))
-  )
-}
-
 /** `deleting`: its owner asked to delete it; hidden everywhere until the delete finishes. */
 export type RecordingStatus = 'pending' | 'ready' | 'rejected' | 'deleting'
 
