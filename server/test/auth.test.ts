@@ -331,6 +331,9 @@ describe('session cookie in production', () => {
       APP_ORIGIN,
       S3_BUCKET: 'chorus-audio',
       AWS_REGION: 'us-east-2',
+      RESEND_API_KEY: 're_test_key',
+      MAIL_FROM: 'Exquisite Chorus <no-reply@mail.chorus.example>',
+      APP_URL: APP_ORIGIN,
     })
     const app = createApp(prodConfig, { clientDist: null, bcryptRounds: 4 })
     const res = await request(app)

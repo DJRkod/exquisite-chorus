@@ -19,6 +19,9 @@ const productionEnv = {
   APP_ORIGIN: 'https://chorus.example, https://www.chorus.example',
   S3_BUCKET: 'chorus-audio',
   AWS_REGION: 'us-east-2',
+  RESEND_API_KEY: 're_test_key',
+  MAIL_FROM: 'Exquisite Chorus <no-reply@mail.chorus.example>',
+  APP_URL: 'https://chorus.example',
 }
 
 // Routes that exist only to exercise the error middleware.
@@ -46,7 +49,7 @@ describe('loadConfig', () => {
     )
   })
 
-  it.each(['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION'])(
+  it.each(['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION', 'RESEND_API_KEY', 'MAIL_FROM', 'APP_URL'])(
     'throws in production when %s is missing',
     (name) => {
       const env: Record<string, string | undefined> = { ...productionEnv }
