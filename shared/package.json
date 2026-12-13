@@ -39,6 +39,10 @@
     "./stems": {
       "types": "./src/stems.ts",
       "default": "./src/stems.ts"
+    },
+    "./outline": {
+      "types": "./src/outline.ts",
+      "default": "./src/outline.ts"
     }
   },
   "scripts": {
