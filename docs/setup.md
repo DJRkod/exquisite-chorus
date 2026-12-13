@@ -319,6 +319,7 @@ Run on the Render URL after each deploy that changes infrastructure; record resu
 - [ ] `https://<service>.onrender.com/api/health` returns 200 with the database connected.
 - [ ] Sign up, reload (still signed in), sign out, sign in again.
 - [ ] Start a project by uploading a recording (a file); open the project page and play it.
+- [ ] While it plays, open another page: it keeps playing in the bar at the bottom.
 - [ ] S3 console: the object is under `audio/<userId>/`; nothing lingers under `pending/` after
       confirm.
 - [ ] AWS Budgets shows the $5 budget with its alerts.

@@ -3,6 +3,7 @@ import { FakeAudioContext, fakeBuffer } from '../test/fakeMedia.ts'
 import {
   headroomGain,
   loadTracks,
+  mixLength,
   mixPeak,
   openAudioContext,
   START_DELAY_S,
@@ -174,6 +175,50 @@ describe('mixer', () => {
 
       expect(ctx.sources[1].stop).not.toHaveBeenCalled()
       expect(onEnded).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('starting part-way through', () => {
+    it('starts every source from the offset, at the same shared time', () => {
+      const ctx = new FakeAudioContext()
+      startTracks(asCtx(ctx), [fakeBuffer([[0]], 90), fakeBuffer([[0]], 60)], undefined, { offset: 30 })
+      expect(ctx.sources.map((s) => s.start.mock.calls[0])).toEqual([
+        [5 + START_DELAY_S, 30],
+        [5 + START_DELAY_S, 30],
+      ])
+    })
+
+    it('starts from the beginning without an offset', () => {
+      const ctx = new FakeAudioContext()
+      startTracks(asCtx(ctx), [fakeBuffer([[0]], 90)])
+      expect(ctx.sources[0].start.mock.calls[0]).toEqual([5 + START_DELAY_S, 0])
+    })
+
+    it('leaves out a track that ends before the offset, and ends after the longest one', () => {
+      const ctx = new FakeAudioContext()
+      const onEnded = vi.fn()
+      const mix = startTracks(asCtx(ctx), [fakeBuffer([[0]], 20), fakeBuffer([[0]], 60)], onEnded, { offset: 30 })
+      expect(ctx.sources).toHaveLength(1)
+      expect(ctx.sources[0].buffer).toMatchObject({ duration: 60 })
+      // The short track keeps its own volume slot.
+      mix.setVolume(1, 0.5)
+      expect(ctx.gains.map((g) => g.gain.value)).toEqual([1, 0.5])
+      ctx.sources[0].onended?.()
+      expect(onEnded).toHaveBeenCalledTimes(1)
+    })
+
+    it('ends at once when the offset is past every track', async () => {
+      const ctx = new FakeAudioContext()
+      const onEnded = vi.fn()
+      startTracks(asCtx(ctx), [fakeBuffer([[0]], 20)], onEnded, { offset: 30 })
+      expect(ctx.sources).toHaveLength(0)
+      await Promise.resolve()
+      expect(onEnded).toHaveBeenCalledTimes(1)
+    })
+
+    it('measures a mix by its longest track', () => {
+      expect(mixLength([fakeBuffer([[0]], 20), fakeBuffer([[0]], 111)])).toBe(111)
+      expect(mixLength([])).toBe(0)
     })
   })
 

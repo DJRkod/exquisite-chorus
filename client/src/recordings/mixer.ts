@@ -141,20 +141,26 @@ export interface PlayingMix {
   stop(): void
 }
 
+/** How long a mix plays: its longest track, in seconds (0 for none). */
+export function mixLength(buffers: readonly Pick<AudioBuffer, 'duration'>[]): number {
+  return Math.max(0, ...buffers.map((buffer) => buffer.duration))
+}
+
 /**
- * Starts every buffer at the same `ctx.currentTime + START_DELAY_S`. Each track
- * ends on its own; `onEnded` fires once, after the last one has ended.
+ * Starts every buffer at the same `ctx.currentTime + START_DELAY_S`, `offset`
+ * seconds in (0 by default). Each track ends on its own; `onEnded` fires once,
+ * after the last one has ended. A track shorter than the offset stays silent,
+ * and if every track is, `onEnded` fires straight away (after this returns).
  * `masterGain` scales every track on top of its own volume (see headroomGain).
  */
 export function startTracks(
   ctx: AudioContext,
   buffers: AudioBuffer[],
   onEnded?: () => void,
-  { masterGain: initialMasterGain = 1 }: { masterGain?: number } = {},
+  { masterGain: initialMasterGain = 1, offset = 0 }: { masterGain?: number; offset?: number } = {},
 ): PlayingMix {
   let masterGain = initialMasterGain
   const when = ctx.currentTime + START_DELAY_S
-  let remaining = buffers.length
   let stopped = false
   const volumes = buffers.map(() => 1)
   const muted = buffers.map(() => false)
@@ -164,18 +170,27 @@ export function startTracks(
     if (gain) gain.gain.value = muted[index] ? 0 : volumes[index] * masterGain
   }
   buffers.forEach((_buffer, index) => apply(index))
-  const sources = buffers.map((buffer, index) => {
+  const sources: AudioBufferSourceNode[] = []
+  buffers.forEach((buffer, index) => {
+    gains[index].connect(ctx.destination)
+    if (offset > 0 && buffer.duration <= offset) return
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(gains[index])
-    gains[index].connect(ctx.destination)
+    sources.push(source)
+  })
+  let remaining = sources.length
+  const end = () => {
+    if (!stopped) onEnded?.()
+  }
+  for (const source of sources) {
     source.onended = () => {
       remaining -= 1
-      if (remaining === 0 && !stopped) onEnded?.()
+      if (remaining === 0) end()
     }
-    return source
-  })
-  for (const source of sources) source.start(when)
+    source.start(when, offset)
+  }
+  if (sources.length === 0) queueMicrotask(end)
   return {
     when,
     setVolume(index, volume) {
@@ -208,6 +223,13 @@ export function startTracks(
       }
     },
   }
+}
+
+/** A track's volume and mute in a mix. */
+export interface TrackLevel {
+  /** 0 to 1. */
+  volume: number
+  muted: boolean
 }
 
 /** A track's level until it is set: full volume, unmuted. */

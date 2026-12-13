@@ -503,17 +503,20 @@ describe('ProjectPage recordings', () => {
     })
   }
 
-  it('plays the open version and stops when another version opens', async () => {
+  it('plays the open version in the player bar, and keeps playing it when another version opens', async () => {
     const user = userEvent.setup()
     recPage()
     await card()
     await user.click(screen.getByRole('button', { name: 'Play v9' }))
     expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(within(bar).getByText('v9 · mix · Player 9')).toBeInTheDocument()
 
     media.pause.mockClear()
     await user.click(screen.getByRole('button', { name: /^v5 by Player 5/ }))
     expect(await screen.findByRole('button', { name: 'Play v5' })).toBeEnabled()
-    expect(media.pause).toHaveBeenCalled()
+    expect(media.pause).not.toHaveBeenCalled()
+    expect(within(bar).getByRole('button', { name: 'Pause Porch Song v9' })).toBeInTheDocument()
   })
 
   it('pauses on a second click', async () => {
@@ -541,12 +544,15 @@ describe('ProjectPage recordings', () => {
     expect(await screen.findByRole('button', { name: 'Pause v9' })).toBeInTheDocument()
   })
 
-  it('says when a version cannot play', async () => {
+  it('says in the player bar when a version cannot play, and only there', async () => {
     const user = userEvent.setup()
     recPage({ 'GET /api/recordings/r9/playback-url': envelope(500, 'Server error') })
     await card()
     await user.click(screen.getByRole('button', { name: 'Play v9' }))
-    expect(await within(await card()).findByText("Couldn't play v9.")).toBeInTheDocument()
+    const bar = screen.getByRole('region', { name: 'Player' })
+    expect(await within(bar).findByRole('alert')).toHaveTextContent('Server error')
+    expect(within(bar).getByRole('button', { name: 'Retry Porch Song v9' })).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Play v9' })).toBeEnabled()
   })
 
@@ -642,7 +648,7 @@ describe('ProjectPage mixer', () => {
     expect(sliders().map((s) => s.getAttribute('aria-label'))).toEqual(['Volume for v9 · Player 9'])
 
     await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(ctx().sources).toHaveLength(1)
   })
 
@@ -660,7 +666,7 @@ describe('ProjectPage mixer', () => {
       'Volume for Dm87 5 Bass',
     ])
     await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(ctx().sources).toHaveLength(2)
     const fetched = fetch.mock.calls.map(([url]) => String(url))
     expect(fetched).toContain('https://s3/r9')
@@ -682,7 +688,7 @@ describe('ProjectPage mixer', () => {
 
     media.pause.mockClear()
     await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(media.pause).toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Play v9' })).toBeInTheDocument()
 
@@ -698,7 +704,7 @@ describe('ProjectPage mixer', () => {
     const panel = await mixer()
     await user.click(await within(panel).findByRole('checkbox', { name: 'Dm87 5 Bass' }))
     await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
-    await within(panel).findByRole('button', { name: 'Stop mix' })
+    await within(panel).findByRole('button', { name: 'Pause mix' })
     fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Dm87 5 Bass' }), { target: { value: '30' } })
 
     await user.click(within(panel).getByRole('checkbox', { name: 'Keys take' }))
@@ -1361,7 +1367,7 @@ describe('ProjectPage stems', () => {
     media.pause.mockClear()
     await user.click(within(open).getByRole('button', { name: 'Switch to stems' }))
     const panel = await mixer()
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(media.pause).toHaveBeenCalled()
     expect(ctx().sources).toHaveLength(2)
     expect(within(open).getByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
@@ -1381,7 +1387,7 @@ describe('ProjectPage stems', () => {
     await user.keyboard('{Enter}')
     expect(within(open).getByRole('button', { name: 'Switch to finished mix' })).toHaveFocus()
     await user.click(within(open).getByRole('button', { name: 'Play v3' }))
-    expect(await within(await mixer()).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(await mixer()).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(ctx().sources).toHaveLength(2)
   })
 
@@ -1393,12 +1399,165 @@ describe('ProjectPage stems', () => {
     const panel = await mixer()
     expect(within(panel).getByRole('slider', { name: 'Volume for Vocals — Maya' })).toHaveValue('50')
     await user.click(within(open).getByRole('button', { name: 'Play v2' }))
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
     expect(within(open).getByRole('button', { name: 'Pause v2' })).toBeInTheDocument()
     expect(ctx().sources).toHaveLength(3)
     await user.click(within(open).getByRole('button', { name: 'Pause v2' }))
     expect(await within(open).findByRole('button', { name: 'Play v2' })).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeEnabled()
+  })
+
+  describe('in the player bar', () => {
+    const bar = () => screen.getByRole('region', { name: 'Player' })
+    const gains = () => ctx().gains.map((g) => g.gain.value)
+    const KEYS_TAKE = {
+      id: 'rx',
+      ownerId: 'u-riley',
+      name: 'Keys take',
+      status: 'ready',
+      contentType: 'audio/flac',
+      size: 9,
+      durationMs: 3000,
+      inProject: false,
+      createdAt: '2026-12-01T12:00:00.000Z',
+    }
+    const WITH_KEYS: Routes = {
+      'GET /api/recordings?mine=true': envelope(200, 'OK', [KEYS_TAKE]),
+      'GET /api/recordings/rx/playback-url': envelope(200, 'OK', { url: 'https://s3/rx', expiresAt: 'x' }),
+      'GET https://s3/rx': { status: 200, body: 'rx' },
+    }
+
+    /** Leaves for the feed and then My projects, and comes back through the bar's link. */
+    async function browseAndReturn(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('link', { name: 'Feed' }))
+      await waitFor(() => expect(address()).toBe('/'))
+      await user.click(screen.getByRole('link', { name: 'My projects' }))
+      await waitFor(() => expect(address()).toBe('/my'))
+      await user.click(within(bar()).getByRole('link', { name: 'Porch Song' }))
+      return card()
+    }
+
+    it('shows the finished mix it plays, who made it, and a link back to the version', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=3')
+      const open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+      expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+      expect(within(bar()).getByRole('link', { name: 'Porch Song' })).toHaveAttribute('href', '/projects/p1?v=3')
+      expect(within(bar()).getByText('v3 · finished mix · Jo')).toBeInTheDocument()
+
+      await user.click(within(bar()).getByRole('button', { name: 'Pause Porch Song v3' }))
+      expect(within(open).getByRole('button', { name: 'Play v3' })).toBeInTheDocument()
+    })
+
+    it('keeps playing the stems at the levels set while the listener browses, and the page shows them playing on return', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=2')
+      let open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Play v2' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+      expect(within(bar()).getByText('v2 · stems · Kai')).toBeInTheDocument()
+      fireEvent.change(within(await mixer()).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '30' } })
+
+      open = await browseAndReturn(user)
+
+      expect(ctx().sources.every((s) => s.stop.mock.calls.length === 0)).toBe(true)
+      expect(gains()).toEqual([1, 0.5, 0.3])
+      expect(address()).toBe('/projects/p1?v=2')
+      expect(within(open).getByRole('button', { name: 'Pause v2' })).toBeInTheDocument()
+      expect(within(await mixer()).getByRole('slider', { name: 'Volume for Bass — Kai' })).toHaveValue('30')
+      await user.click(within(open).getByRole('button', { name: 'Pause v2' }))
+      expect(within(bar()).getByRole('button', { name: 'Play Porch Song v2' })).toBeInTheDocument()
+    })
+
+    it('shows the stems of a version with a finished mix as playing on return, and pauses them there', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=3')
+      let open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Switch to stems' }))
+      await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+
+      open = await browseAndReturn(user)
+
+      expect(within(open).getByRole('button', { name: 'Switch to finished mix' })).toBeInTheDocument()
+      await user.click(within(open).getByRole('button', { name: 'Pause v3' }))
+      expect(within(bar()).getByRole('button', { name: 'Play Porch Song v3' })).toBeInTheDocument()
+    })
+
+    it('shows Play on return when the stems played with a ticked recording, and the bar plays on', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=2', RILEY, WITH_KEYS)
+      const panel = await mixer()
+      await user.click(await within(panel).findByRole('checkbox', { name: 'Keys take' }))
+      await user.click(within(panel).getByRole('button', { name: 'Play mix' }))
+      await within(panel).findByRole('button', { name: 'Pause mix' })
+
+      const open = await browseAndReturn(user)
+
+      expect(within(open).getByRole('button', { name: 'Play v2' })).toBeInTheDocument()
+      expect(within(await mixer()).getByRole('button', { name: 'Play mix' })).toBeEnabled()
+      expect(within(bar()).getByRole('button', { name: 'Pause Porch Song v2' })).toBeInTheDocument()
+    })
+
+    it('lets the author save the levels heard after leaving and coming back while the stems play', async () => {
+      const user = userEvent.setup()
+      const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+        'PUT /api/projects/p1/contributions/2/balance': envelope(200, 'Balance saved', V2),
+      })
+      await user.click(within(await card()).getByRole('button', { name: 'Play v2' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+      fireEvent.change(within(await mixer()).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+
+      await browseAndReturn(user)
+
+      const save = within(await mixer()).getByRole('button', { name: 'Save balance' })
+      expect(save).toBeEnabled()
+      await user.click(save)
+      expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/balance')).toEqual({
+        balance: [
+          { recordingId: 'sg', volume: 1, muted: false },
+          { recordingId: 'sv', volume: 0.5, muted: false },
+          { recordingId: 'sb', volume: 0.4, muted: false },
+        ],
+      })
+    })
+
+    it('closes the bar when the version it plays is deleted, and plays on when another one is', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      stemsPage('/projects/p1?v=1', JO, { 'DELETE /api/projects/p1/contributions/3': { status: 204 } })
+      await user.click(within(await card()).getByRole('button', { name: 'Play v1' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+      await user.click(screen.getByRole('button', { name: /^v3 by Jo/ }))
+      await user.click(within(await card()).getByRole('button', { name: 'Delete v3' }))
+      expect(await screen.findByText('Deleted v3. Opened v2.')).toBeInTheDocument()
+      expect(within(bar()).getByRole('button', { name: 'Pause Porch Song v1' })).toBeInTheDocument()
+    })
+
+    it('closes the bar when the version it plays is deleted', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      stemsPage('/projects/p1?v=3', JO, { 'DELETE /api/projects/p1/contributions/3': { status: 204 } })
+      const open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+      await within(open).findByRole('button', { name: 'Pause v3' })
+      await user.click(within(open).getByRole('button', { name: 'Delete v3' }))
+      expect(await screen.findByText('Deleted v3. Opened v2.')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument()
+    })
+
+    it('closes the bar before going to My projects when the project is deleted', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      stemsPage('/projects/p1?v=1', MAYA, { 'DELETE /api/projects/p1': { status: 204 } })
+      await user.click(within(await card()).getByRole('button', { name: 'Play v1' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+      await user.click(screen.getByRole('button', { name: 'Delete project' }))
+      await waitFor(() => expect(address()).toBe('/my'))
+      expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument()
+      for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+    })
   })
 
   it('lists each stem with its player and edits, and the finished mix', async () => {
@@ -1501,7 +1660,7 @@ describe('ProjectPage stems', () => {
     const open = await card()
     const panel = await mixer()
     await user.click(within(open).getByRole('button', { name: 'Play v2' }))
-    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Pause mix' })).toBeInTheDocument()
 
     await user.click(within(open).getByRole('button', { name: 'Add a finished mix' }))
     const editor = within(open).getByRole('group', { name: 'Finished mix for v2' })

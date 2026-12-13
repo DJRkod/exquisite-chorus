@@ -30,12 +30,12 @@ import AttachmentPicker from '../components/AttachmentPicker.tsx'
 import { Icon } from '../components/Icon.tsx'
 import LengthWarning from '../components/LengthWarning.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
-import Mixer, { type TrackLevel } from '../components/Mixer.tsx'
+import Mixer from '../components/Mixer.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
 import StemChoiceRow, { EDIT_NEEDS_FILE, type StemAction } from '../components/StemChoiceRow.tsx'
 import StemsPicker from '../components/StemsPicker.tsx'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
-import { DEFAULT_LEVEL, type MixTrack } from '../recordings/mixer.ts'
+import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { isDailyLimit, SESSION_EXPIRED, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
 import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { filledNotes } from './format.ts'
@@ -90,6 +90,9 @@ function canRetry(err: unknown): boolean {
   return true
 }
 
+/** Counts the page's visits, so each one's preview is its own item in the player. */
+let visits = 0
+
 export default function ContributePage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
@@ -124,6 +127,8 @@ export default function ContributePage() {
 
   // Counts the picked files, to give each its own mixer track id.
   const picks = useRef(0)
+  // Picked files are gone after leaving, so a later visit's preview is a new one.
+  const [visit] = useState(() => ++visits)
   // Set before the first await of a send, so a second click in the same
   // frame (before `busy` re-renders) can't start a second upload and version.
   const sending = useRef(false)
@@ -504,7 +509,18 @@ export default function ContributePage() {
 
         <LengthWarning notes={mismatched} action="send it" className="ct-notice" />
 
-        <Mixer tracks={mixTracks} balance={mixBalance} onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}>
+        <Mixer
+          tracks={mixTracks}
+          playKey={`preview:${project.id}:${base}:${visit}`}
+          details={{
+            title: project.title,
+            name: `${project.title} preview over v${base}`,
+            detail: `Your preview over v${base}`,
+            href: projectUrl(base),
+          }}
+          balance={mixBalance}
+          onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}
+        >
           <p className="hint">The levels you set here are saved with your version.</p>
         </Mixer>
 

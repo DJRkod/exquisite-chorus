@@ -21,7 +21,8 @@ import { SkillIcon } from '../components/Icon.tsx'
 import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
 import type { DeletedProjectState } from '../projects/types.ts'
-import { isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { holds } from '../player/engine.ts'
+import { usePlayer } from '../player/usePlayer.ts'
 import './myProjectsPage.css'
 
 type ListState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; items: T[] }
@@ -86,8 +87,11 @@ function without(set: ReadonlySet<string>, id: string): Set<string> {
 const PLAY_BUTTON = {
   idle: { text: 'Play', aria: 'Play' },
   loading: { text: 'Loading…', aria: 'Loading' },
-  playing: { text: 'Stop', aria: 'Stop' },
+  playing: { text: 'Pause', aria: 'Pause' },
 } as const
+
+/** What the player calls a recording. */
+const recordingKey = (rec: RecordingDto) => `recording:${rec.id}`
 
 const fetchPlaybackUrl = (id: string) => getPlaybackUrl(id).then((playback) => playback.url)
 
@@ -242,34 +246,22 @@ function RecordingsSection({
 }) {
   // When the page opened: what "already past" is measured against.
   const [openedAt] = useState(() => Date.now())
-  const [single, setSingle] = useState<{ id: string; phase: 'loading' | 'playing' } | null>(null)
-  const [playError, setPlayError] = useState<string | null>(null)
+  const { state: player, engine } = usePlayer()
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const audioRef = useRef<HTMLAudioElement>(null)
-  // The latest playback request: Stop, a newer Play, or unmounting aborts it,
-  // so a superseded request changes nothing.
-  const pendingPlay = useRef<AbortController | null>(null)
   const mounted = useRef(true)
   // Where focus goes once the list re-renders after a delete: a row's Play
   // button, or the section heading when no rows are left.
   const heading = useRef<HTMLHeadingElement>(null)
   const playButtons = useRef(new Map<string, HTMLButtonElement>())
   const focusAfterDelete = useRef<{ id: string } | 'heading' | null>(null)
-  // Playback as of the latest render, for a delete that finishes after the
-  // user started or stopped something while it was in flight.
-  const playingNow = useRef(single)
-  useEffect(() => {
-    playingNow.current = single
-  })
 
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
-      pendingPlay.current?.abort()
     }
   }, [])
 
@@ -283,44 +275,23 @@ function RecordingsSection({
 
   // ---- playback ----
 
-  function cancelPendingPlay() {
-    pendingPlay.current?.abort()
-    pendingPlay.current = null
-  }
-
-  function stopSingle() {
-    cancelPendingPlay()
-    audioRef.current?.pause()
-    setSingle(null)
-  }
-
-  async function handlePlay(rec: RecordingDto) {
-    const audio = audioRef.current
-    if (!audio) return
-    if (single?.id === rec.id) {
-      stopSingle()
-      return
-    }
-    audio.pause()
-    cancelPendingPlay()
-    const controller = new AbortController()
-    pendingPlay.current = controller
-    // False once a newer request, Stop, or unmounting has superseded this one.
-    const settle = () => {
-      if (controller.signal.aborted) return false
-      pendingPlay.current = null
-      return true
-    }
-    setPlayError(null)
-    setSingle({ id: rec.id, phase: 'loading' })
-    try {
-      await playTrack(audio, () => fetchPlaybackUrl(rec.id), controller.signal)
-      if (!settle()) return
-      setSingle({ id: rec.id, phase: 'playing' })
-    } catch {
-      if (!settle()) return
-      setSingle(null)
-      setPlayError(`Couldn't play ${aboutRecording(rec)}. Try again.`)
+  /** Play, or Pause and Play again while the player holds this recording. */
+  function handlePlay(rec: RecordingDto) {
+    const key = recordingKey(rec)
+    if (holds(player, key) && player.phase === 'playing') engine.pause()
+    else if (holds(player, key) && player.phase === 'paused') engine.resume()
+    else {
+      engine.playFile({
+        key,
+        details: {
+          title: rec.name || 'Your recording',
+          name: aboutRecording(rec),
+          detail: `Your recording · ${formatDate(rec.createdAt)}`,
+          href: '/my',
+        },
+        url: () => fetchPlaybackUrl(rec.id),
+        durationMs: rec.durationMs,
+      })
     }
   }
 
@@ -356,9 +327,10 @@ function RecordingsSection({
         return
       }
     }
+    // Gone, so it can't play on; also when Play was pressed on it while the delete was in flight.
+    if (holds(engine.getSnapshot(), recordingKey(rec))) engine.close()
     if (!mounted.current) return
 
-    if (playingNow.current?.id === rec.id) stopSingle()
     setList((current) => {
       if (current.status !== 'ready') return current
       const index = current.items.findIndex((item) => item.id === rec.id)
@@ -380,11 +352,6 @@ function RecordingsSection({
       <p className="hint">
         A recording you don't use in a project is deleted {UNUSED_RECORDING_HOURS} hours after you upload it.
       </p>
-      {playError && (
-        <p className="form-error" role="alert">
-          {playError}
-        </p>
-      )}
       {deleteError && (
         <p className="form-error" role="alert">
           {deleteError}
@@ -393,22 +360,14 @@ function RecordingsSection({
       <p role="status" className="hint">
         {deleteNotice}
       </p>
-      {/* One shared element for playback. */}
-      <audio
-        ref={audioRef}
-        hidden
-        onEnded={(event) => {
-          // The Safari unlock's silent clip ends too; that is not the recording.
-          if (!isUnlockClip(event.currentTarget)) setSingle(null)
-        }}
-      />
       <SectionBody list={list} reload={reload} loading="Loading your recordings…" empty="You have no recordings yet.">
         {(items) => (
           <ul className="my-list" aria-label="Your recordings">
             {items.map((rec) => {
               const when = formatDate(rec.createdAt)
               const label = aboutRecording(rec)
-              const state = single?.id === rec.id ? single.phase : 'idle'
+              const phase = holds(player, recordingKey(rec)) ? player.phase : null
+              const state = phase === 'playing' || phase === 'loading' ? phase : 'idle'
               const button = PLAY_BUTTON[state]
               const removing = deleting.has(rec.id)
               return (
