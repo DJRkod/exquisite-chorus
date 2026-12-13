@@ -231,6 +231,8 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 
 `npm run convert:dm87` is the same kind of one-off for the Dm87 demo project, made before stems: it converts it in place to stems (every version keeps its number, author, note, approval, parent and needs). It is a dry run by default and writes only with `--apply`; `--release-premixes` afterwards lets the old full mixes go. Run it against production only with raburt3's go-ahead (see `docs/setup.md`, section 7b).
 
+`npm run backfill:outlines` adds a loudness outline to every ready audio recording uploaded before outlines existed, decoding each stored file with ffmpeg. It is a dry run by default that prints counts, writes only with `--apply`, and skips recordings that already have one, so it can be run again. raburt3 runs it against production (see `docs/setup.md`, section 7c).
+
 ### Edit, close or reopen
 
 `PATCH /api/projects/:id` accepts one or more of `title`, `description`, `bpm`, `musicalKey`, `genres`, `moods`, `genreNote`, `moodNote`, `status`. Needs belong to each version, so `needs` and `needNotes` are refused with 400 like any other field it does not accept. Omit fields you are not changing. Set optional metadata fields to `null` to clear them. `genres` and `moods` replace the whole list; send `[]` or `null` to clear one. A list that no longer includes `Other` drops its description. Only the owner may edit. Set `status` to `closed` or `open`; closed projects are hidden from the general/matched feed and cannot accept contributions, but remain accessible by ID and in the owner's list. To delete a project, see Delete a project.

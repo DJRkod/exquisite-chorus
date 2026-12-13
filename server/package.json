@@ -13,7 +13,8 @@
     "seed": "tsx src/models/seed.ts --",
     "demo:audio": "tsx src/scripts/demoAudio.ts --",
     "convert:needs": "tsx src/scripts/convertVersionNeeds.ts --",
-    "convert:dm87": "tsx src/scripts/convertDm87Stems.ts --"
+    "convert:dm87": "tsx src/scripts/convertDm87Stems.ts --",
+    "backfill:outlines": "tsx src/scripts/backfillOutlines.ts --"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",

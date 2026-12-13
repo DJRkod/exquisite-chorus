@@ -21,7 +21,8 @@
     "seed": "npm run seed -w server --",
     "demo:audio": "npm run demo:audio -w server --",
     "convert:needs": "npm run convert:needs -w server --",
-    "convert:dm87": "npm run convert:dm87 -w server --"
+    "convert:dm87": "npm run convert:dm87 -w server --",
+    "backfill:outlines": "npm run backfill:outlines -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
