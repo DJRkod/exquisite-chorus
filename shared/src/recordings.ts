@@ -65,6 +65,11 @@ export interface RecordingDto {
   /** Bytes; known once the upload is confirmed. */
   size: number | null
   durationMs: number | null
+  /**
+   * The loudness outline a waveform draws: 344 base64 characters holding 256
+   * levels (see outline.ts). Null when none was measured, and always for MIDI and text.
+   */
+  outline: string | null
   /** True while a project version uses it; such a recording can't be deleted. */
   inProject: boolean
   /**
@@ -100,6 +105,8 @@ export interface CreateUploadResponse {
 /** POST /api/recordings/:id/confirm body. */
 export interface ConfirmUploadRequest {
   durationMs?: number
+  /** The loudness outline measured in the browser; kept for audio only. */
+  outline?: string
 }
 
 /** GET /api/recordings/:id/playback-url response. */
