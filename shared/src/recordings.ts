@@ -43,8 +43,8 @@ export const ATTACHMENT_CONTENT_TYPES: Readonly<Record<AttachmentKind, string>> 
   text: 'text/plain; charset=utf-8',
 }
 
-/** The added part that lets a version carry files of this kind instead of a mix. */
-const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
+/** The part a MIDI or text file stands for: what a version adds when it carries only such files. */
+export const PART_FOR_KIND: Readonly<Record<string, string>> = { midi: 'MIDI', text: 'Lyrics' }
 
 /** 400 when a version has no mix and the rule below doesn't excuse it. */
 export const MIX_REQUIRED =

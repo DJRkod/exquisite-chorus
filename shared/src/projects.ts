@@ -2,6 +2,7 @@
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
 import type { AttachmentKind } from './recordings.js'
+import type { BaseStemChoice, NewStem, StemEdit, StemEntry, StemLevel } from './stems.js'
 import type { AiLevel, EffectsLevel, PostProcessingLevel, Skill, SkillNotes } from './vocabulary.js'
 
 export type ProjectStatus = 'open' | 'closed'
@@ -44,6 +45,11 @@ export interface ProjectDto {
    */
   exquisiteVersions?: number[]
   status: ProjectStatus
+  /**
+   * True for projects made with stems. Projects made before stems (absent or
+   * false) keep their full-mix versions but take no new versions.
+   */
+  stems?: boolean
   /** Highest published version number, not a canonical mix; 1 is the original. */
   currentVersion: number
   /** ISO 8601. */
@@ -90,8 +96,18 @@ export interface ContributionDto {
   ai?: AiLevel | null
   /** What changed, e.g. 'Added brushed drums'. */
   note: string | null
-  /** The version's audio mix; null on versions that carry only MIDI or text files, and on older note-only versions. */
+  /**
+   * The full mix of a version made before stems; null on stems versions, on
+   * versions that carry only MIDI or text files, and on older note-only versions.
+   */
   recordingId: string | null
+  /**
+   * Every stem this version plays, in order: kept from the version it built
+   * on, edited, or new. Absent on versions made before stems.
+   */
+  stems?: StemDto[]
+  /** The optional finished mix, played first when present; null or absent when there is none. */
+  finishedMix?: FinishedMixDto | null
   /**
    * MIDI and text files sent with this version, in the order sent. Present on
    * a project's version list and on create responses; empty when there are none.
@@ -104,6 +120,33 @@ export interface ContributionDto {
   losslessAudio?: boolean
   /** ISO 8601. */
   createdAt: string
+}
+
+/** An edit to a stem, with the editor's name in list responses. */
+export interface StemEditDto extends StemEdit {
+  editorDisplayName?: string
+}
+
+/** One stem a version plays, with names and file details filled in on list responses. */
+export interface StemDto extends Omit<StemEntry, 'edits'> {
+  edits: StemEditDto[]
+  playerDisplayName?: string
+  contentType?: string | null
+  durationMs?: number | null
+}
+
+/** A version's finished mix: one rendered file, tagged with the work it shows (e.g. Mastering). */
+export interface FinishedMixDto {
+  recordingId: string
+  tags: Skill[]
+  contentType?: string | null
+  durationMs?: number | null
+}
+
+/** A finished mix to attach: a confirmed audio recording of the sender's and what it shows. */
+export interface FinishedMixRequest {
+  recordingId: string
+  tags: Skill[]
 }
 
 /** A MIDI or text file on a version. Its name is shown to everyone, unlike an audio mix's. */
@@ -128,8 +171,11 @@ export interface MyContributionDto extends ContributionDto {
  */
 export interface CreateProjectRequest extends ContributionLevels {
   title: string
-  /** The original track: an audio recording from the upload and confirmation flow. */
-  recordingId: string
+  /** Version 1's stems: confirmed audio recordings, each labelled with what it plays. */
+  stems: NewStem[]
+  /** Starting levels for those stems; omitted stems play at full volume. */
+  balance?: StemLevel[]
+  finishedMix?: FinishedMixRequest
   /** MIDI and text recordings to attach to version 1. */
   attachmentIds?: string[]
   description?: string
@@ -150,13 +196,17 @@ export interface CreateProjectRequest extends ContributionLevels {
 /** POST /api/projects/:id/contributions body. Omit a level to leave it not stated. */
 export interface CreateContributionRequest extends ContributionLevels {
   note?: string
-  /** The audio mix. Required unless every attachment's kind matches an added part (see mayOmitMix). */
-  recordingId?: string
+  /** Exactly one choice for every stem the base version plays: keep, leave out, or replace with an edit. */
+  baseStems: BaseStemChoice[]
+  /** New stems, each labelled with what it plays. */
+  newStems?: NewStem[]
+  /** Levels for the new version's stems; kept stems and edits otherwise keep the base's level. */
+  balance?: StemLevel[]
+  finishedMix?: FinishedMixRequest
   /** MIDI and text recordings to attach, in display order. */
   attachmentIds?: string[]
   /** Existing version to branch from; omit to use the highest published version. */
   baseVersion?: number
-  skillsAdded?: Skill[]
   /**
    * What the new version will need; [] for nothing. Omit to start from the
    * base version's needs minus the ones the added skills fill. Never changes
@@ -173,6 +223,11 @@ export interface UpdateVersionNeedsRequest {
   needs: Skill[]
   /** When sent, replaces every description; when omitted, descriptions of kept needs stay. */
   needNotes?: SkillNotes
+}
+
+/** PUT /api/projects/:id/contributions/:version/balance: only the version's author may send it. */
+export interface UpdateBalanceRequest {
+  balance: StemLevel[]
 }
 
 /** PATCH /api/projects/:id: omit unchanged fields; null clears optional tags. */
