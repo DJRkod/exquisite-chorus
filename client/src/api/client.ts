@@ -11,6 +11,7 @@ import type {
   CreateProjectRequest,
   CreateUploadResponse,
   DailyAllowanceDto,
+  FinishedMixRequest,
   MusicianDto,
   MyContributionDto,
   PlaybackUrlResponse,
@@ -19,6 +20,8 @@ import type {
   RecordingDto,
   SignInRequest,
   SignUpRequest,
+  StemLevel,
+  UpdateBalanceRequest,
   UpdateProjectRequest,
   UpdateSkillsRequest,
   UpdateVersionNeedsRequest,
@@ -152,6 +155,15 @@ export const deleteProject = (id: string) => request<void>('DELETE', projectPath
 /** Replaces one version's needs; only that version's author may. */
 export const setVersionNeeds = (id: string, version: number, input: UpdateVersionNeedsRequest) =>
   request<ContributionDto>('PUT', `${projectPath(id)}/contributions/${version}/needs`, input)
+/** Saves the level of every stem a version plays; only that version's author may. */
+export const saveBalance = (id: string, version: number, balance: StemLevel[]) =>
+  request<VersionNode>('PUT', `${projectPath(id)}/contributions/${version}/balance`, { balance } satisfies UpdateBalanceRequest)
+/** Attaches or replaces a version's finished mix, a confirmed recording of the author's; only that version's author may. */
+export const setFinishedMix = (id: string, version: number, input: FinishedMixRequest) =>
+  request<VersionNode>('PUT', `${projectPath(id)}/contributions/${version}/finished-mix`, input)
+/** Removes a version's finished mix, so it plays its stems; only that version's author may. */
+export const removeFinishedMix = (id: string, version: number) =>
+  request<VersionNode>('DELETE', `${projectPath(id)}/contributions/${version}/finished-mix`)
 
 // Projects (contract: docs/api.md, added with the projects API). The server attaches the
 // confirmed recording `recordingId` as version 1.

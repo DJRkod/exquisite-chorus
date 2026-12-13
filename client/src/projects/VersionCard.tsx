@@ -1,10 +1,12 @@
-import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import FinishedMixEditor from './FinishedMixEditor.tsx'
 import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
+import { stemCredit } from './stems.ts'
 import type { VersionNode } from './types.ts'
 import VersionAttachments from './VersionAttachments.tsx'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
@@ -23,12 +25,24 @@ export interface VersionCardProps {
   approvePending: boolean
   playState: PlayState
   downloading: boolean
+  /** How far "Download all" got: the file it is fetching, counted from 0. */
+  downloadProgress?: { index: number; count: number } | null
+  /** What Play plays on a version with both a finished mix and stems. */
+  listening?: 'finishedMix' | 'stems'
+  /** Present when the version has both a finished mix and stems: switches between them. */
+  onSwitchListening?: () => void
+  /** Present only for the author of a stems version: attaches or replaces its finished mix. */
+  onSaveFinishedMix?: (input: FinishedMixRequest) => Promise<void>
+  /** Present only for the author of a stems version with a finished mix. */
+  onRemoveFinishedMix?: () => Promise<void>
   /** A result or error to show on the card, e.g. "Couldn't approve v3." */
   message: string | null
   onTogglePlay: () => void
   onDownload: () => void
   /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
   recordingUrl: (recordingId: string) => Promise<string>
+  /** True when no audio stands behind the version (the demo), so nothing offers to play or download it. */
+  noAudio?: boolean
   /** Absent when this project cannot take a new part (the demo). */
   onAddPart?: () => void
   onToggleApprove: () => void
@@ -51,15 +65,24 @@ export interface VersionCardProps {
 }
 
 /**
- * The open version in full: details, its MIDI and text files, Play and
- * Download for its mix, and the owner's Approve. A version without a mix has
- * no Play or Download, and says what it carries instead.
+ * The open version in full: details, its stems and finished mix, its MIDI and
+ * text files, Play and Download, and the owner's Approve. A version made
+ * before stems plays and downloads its one mix; a stems version plays its
+ * finished mix or its stems and downloads everything as one zip. A version
+ * without audio has no Play or Download, and says what it carries instead.
  */
 const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
   const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
   const v = `v${node.version}`
-  const noRecording = node.recordingId === null
+  const stems = node.stems ?? []
+  const finishedMix = node.finishedMix ?? null
+  // A version made before stems has no stem list; its audio is its one mix.
+  const isStems = node.stems !== undefined
+  const noRecording = props.noAudio || (isStems ? stems.length === 0 && !finishedMix : node.recordingId === null)
   const attachments = node.attachments ?? []
+  const progress = props.downloadProgress
+  let downloadText = isStems ? 'Download all' : 'Download'
+  if (props.downloading) downloadText = progress ? `Downloading ${progress.index + 1} of ${progress.count}…` : 'Downloading…'
   const meta = [
     timeAgo(node.createdAt),
     parentVersion !== null ? `built on v${parentVersion}` : null,
@@ -116,6 +139,27 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </ul>
         </div>
       ) : null}
+      {stems.length > 0 && (
+        <div className="vc-stems">
+          <p className="label" id={`vc-stems-${node.version}`}>
+            Stems
+          </p>
+          <ul aria-labelledby={`vc-stems-${node.version}`}>
+            {stems.map((stem) => (
+              <li key={stem.recordingId}>{stemCredit(stem)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(finishedMix || props.onSaveFinishedMix) && (
+        <FinishedMixEditor
+          key={`finished-${node.version}`}
+          version={node.version}
+          finishedMix={finishedMix}
+          onSave={props.onSaveFinishedMix}
+          onRemove={props.onRemoveFinishedMix}
+        />
+      )}
       <VersionNeedsEditor
         key={node.version}
         version={node.version}
@@ -144,6 +188,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
                 {playState !== 'loading' && <Icon name={playState === 'playing' ? 'pause' : 'play'} />}
                 {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
               </button>
+              {props.onSwitchListening && (
+                <button type="button" className="btn" onClick={props.onSwitchListening}>
+                  {props.listening === 'stems' ? 'Switch to finished mix' : 'Switch to stems'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
@@ -151,7 +200,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
                 disabled={props.downloading}
                 aria-busy={props.downloading || undefined}
               >
-                {props.downloading ? 'Downloading…' : 'Download'}
+                {downloadText}
               </button>
             </>
           )}

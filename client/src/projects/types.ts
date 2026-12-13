@@ -2,7 +2,16 @@
 // parent or approval yet; these optional fields are the contract the client
 // proposes for /api/projects/:id/contributions. Until they arrive, a version
 // with no parent is treated as built on the one numbered below it.
-import type { ContributionDto, ProjectDto, RecordingDto, Skill, SkillNotes, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type {
+  ContributionDto,
+  FinishedMixRequest,
+  ProjectDto,
+  RecordingDto,
+  Skill,
+  SkillNotes,
+  StemLevel,
+  UpdateProjectRequest,
+} from '@exquisite-chorus/shared'
 
 export interface VersionNode extends ContributionDto {
   /** The version this one was built on; null or absent for "the one before". */
@@ -24,6 +33,8 @@ export interface ProjectSource {
   viewerId: string | null
   /** Label shown above the page when the data is not real. */
   demoLabel?: string
+  /** True when the source has no audio behind its versions (the demo): nothing offers Play, the mixer or Download all. */
+  noAudio?: boolean
   load: (signal: AbortSignal) => Promise<ProjectData>
   setApproved: (version: number, approved: boolean) => Promise<void>
   /**
@@ -31,6 +42,12 @@ export interface ProjectSource {
    * cannot save them (the demo), so no editor shows.
    */
   setVersionNeeds?: (version: number, needs: Skill[], needNotes: SkillNotes) => Promise<ContributionDto>
+  /** Saves the author's levels for a version's stems and returns the version; absent when the source cannot (the demo). */
+  saveBalance?: (version: number, balance: StemLevel[]) => Promise<VersionNode>
+  /** Attaches or replaces the author's finished mix and returns the version; absent when the source cannot (the demo). */
+  setFinishedMix?: (version: number, input: FinishedMixRequest) => Promise<VersionNode>
+  /** Removes the author's finished mix and returns the version; absent when the source cannot (the demo). */
+  removeFinishedMix?: (version: number) => Promise<VersionNode>
   /** A playable/downloadable URL for a recording. */
   recordingUrl: (recordingId: string) => Promise<string>
   /** The viewer's own recordings, offered in the mixer; absent when there are none to offer (the demo). */

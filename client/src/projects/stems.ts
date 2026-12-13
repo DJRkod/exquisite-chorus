@@ -1,15 +1,16 @@
 // How a version's stems are named and played: the credit each stem shows
 // ("Bass — Kai, mixed by Jo"), the mixer tracks and saved levels for the
-// stems a version plays, and what a new stem may be labelled. The contribute
-// page, the project page and the new project page share these so a stem
-// reads the same everywhere.
-import type { Skill, StemDto, StemEditDto } from '@exquisite-chorus/shared'
+// stems a version plays, the file names "Download all" saves, and what a new
+// stem may be labelled. The contribute page, the project page and the new
+// project page share these so a stem reads the same everywhere.
+import type { AttachmentDto, FinishedMixDto, Skill, StemDto, StemEditDto } from '@exquisite-chorus/shared'
 import { isStudioWork } from '@exquisite-chorus/shared/stems'
 import { SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { TrackLevel } from '../components/Mixer.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
+import type { SaveAllFile } from '../recordings/download.ts'
 import type { PickedAudio } from '../recordings/upload.ts'
-import { formatDuration, listText } from './format.ts'
+import { audioExtension, formatDuration, listText } from './format.ts'
 
 /** What a stem may play: every part except studio work, which describes work on other stems. */
 export const STEM_PARTS: readonly Skill[] = SKILLS.filter((skill) => !isStudioWork(skill))
@@ -57,4 +58,28 @@ export function stemBalance(stems: readonly StemDto[]): Record<string, TrackLeve
 /** A picked file and its length, e.g. "bass.wav · 1:51". */
 export function fileLine(picked: PickedAudio): string {
   return [picked.file.name, formatDuration(picked.durationMs)].filter(Boolean).join(' · ')
+}
+
+/**
+ * Everything "Download all" saves for a version, named for a DAW: each stem
+ * it plays by order, part and player ("02 Bass - Kai.flac"), then the
+ * finished mix, then the MIDI and text files under their own names.
+ */
+export function downloadFiles(
+  node: { stems?: readonly StemDto[]; finishedMix?: FinishedMixDto | null; attachments?: readonly AttachmentDto[] },
+  recordingUrl: (recordingId: string) => Promise<string>,
+): SaveAllFile[] {
+  const stems = (node.stems ?? []).map((stem, i) => ({
+    name: `${String(i + 1).padStart(2, '0')} ${stemTitle(stem)} - ${stem.playerDisplayName ?? 'Someone'}${audioExtension(stem.contentType)}`,
+    getUrl: () => recordingUrl(stem.recordingId),
+  }))
+  const { finishedMix } = node
+  const mix = finishedMix
+    ? [{ name: `Finished mix${audioExtension(finishedMix.contentType)}`, getUrl: () => recordingUrl(finishedMix.recordingId) }]
+    : []
+  const files = (node.attachments ?? []).map((file) => ({
+    name: file.name ?? (file.kind === 'midi' ? 'MIDI.mid' : 'Lyrics.txt'),
+    getUrl: () => recordingUrl(file.id),
+  }))
+  return [...stems, ...mix, ...files]
 }

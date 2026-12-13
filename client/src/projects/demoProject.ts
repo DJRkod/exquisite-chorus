@@ -1,7 +1,8 @@
 // Fake data for /demo/project, so the version tree can be seen before the
 // projects API exists. Same ten versions as the design prototype.
-import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
+import type { ProjectDto, Skill, StemDto } from '@exquisite-chorus/shared'
 import { remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
+import { STEM_PARTS } from './stems.ts'
 import type { ProjectData, VersionNode } from './types.ts'
 
 export const DEMO_OWNER_ID = 'demo-maya'
@@ -39,6 +40,7 @@ function version(
     version: n,
     note,
     recordingId: null,
+    finishedMix: null,
     createdAt: daysAgo(ago),
     parentVersion,
     approved,
@@ -61,6 +63,7 @@ const project: ProjectDto = {
   needs: ['Bass', 'Drums', 'Strings'],
   needNotes: {},
   status: 'open',
+  stems: true,
   currentVersion: 10,
   createdAt: daysAgo(12),
   updatedAt: daysAgo(0.25),
@@ -80,11 +83,28 @@ const versions = [
 ]
 
 // The original needs what the project asks for; each later version needs
-// what its parent did, minus the parts it added.
+// what its parent did, minus the parts it added. Each version plays its
+// parent's stems plus one of its own labelled with what it added; v7's full
+// kit takes the place of v3's brushed drums.
 for (const node of versions) {
   const parent = versions.find((v) => v.version === node.parentVersion)
   node.needs = parent ? remainingNeeds(parent.needs!, node.skillsAdded ?? []) : [...project.needs]
   node.needNotes = {}
+  const labels = (node.skillsAdded ?? []).filter((skill) => STEM_PARTS.includes(skill) && skill !== 'Lyrics')
+  const own: StemDto = {
+    recordingId: `demo-stem-${node.version}`,
+    labels,
+    name: null,
+    playerId: node.contributorId,
+    playerDisplayName: node.contributorDisplayName,
+    addedIn: node.version,
+    edits: [],
+    replaces: null,
+    volume: 1,
+    muted: false,
+  }
+  const kept = (parent?.stems ?? []).filter((stem) => !(node.version === 7 && stem.labels.includes('Drums')))
+  node.stems = [...kept, own]
 }
 
 export const DEMO_PROJECT: ProjectData = { project, versions }

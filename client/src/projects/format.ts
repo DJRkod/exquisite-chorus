@@ -102,6 +102,30 @@ export function versionTrack(node: VersionNode, recordingUrl: (recordingId: stri
   }
 }
 
+const EXTENSIONS: Readonly<Record<string, string>> = {
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/wave': '.wav',
+  'audio/vnd.wave': '.wav',
+  'audio/flac': '.flac',
+  'audio/x-flac': '.flac',
+  'audio/aiff': '.aif',
+  'audio/x-aiff': '.aif',
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/aac': '.aac',
+  'audio/ogg': '.ogg',
+  'audio/webm': '.webm',
+}
+
+/** The file extension for an audio type, e.g. ".flac" for "audio/flac", or "" when unknown. */
+export function audioExtension(contentType: string | null | undefined): string {
+  const type = contentType?.split(';')[0].trim().toLowerCase() ?? ''
+  return EXTENSIONS[type] ?? ''
+}
+
 /** "Approved by Maya Chen", or just "Approved" when the owner's name is unknown. */
 export const approvedLabel = (ownerName: string | null) => (ownerName ? `Approved by ${ownerName}` : 'Approved')
 

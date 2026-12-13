@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
-import { BUILT_ON_VERSION } from '@exquisite-chorus/shared/messages'
+import { BUILT_ON_VERSION, EDIT_NEEDS_TAG, MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
+import { FakeXHR } from '../test/fakeMedia.ts'
+import { readZip } from '../test/readZip.ts'
 
 const MAYA = { id: 'u-maya', email: 'maya@example.com', displayName: 'Maya Okafor', skills: [] }
 const RILEY = { id: 'u-riley', email: 'riley@example.com', displayName: 'Riley Chen', skills: [] }
@@ -21,6 +23,7 @@ const PROJECT = {
   moods: ['Mellow'],
   needs: ['Bass', 'Drums'],
   status: 'open',
+  stems: true,
   currentVersion: 9,
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-20T00:00:00.000Z',
@@ -231,6 +234,29 @@ describe('ProjectPage', () => {
     expect(screen.queryByText('Closed to new parts.')).not.toBeInTheDocument()
   })
 
+})
+
+describe('ProjectPage on a project made before stems', () => {
+  const OLD = { ...PROJECT, stems: undefined }
+  const WITH_MIX = VERSIONS.map((v) => (v.version === 9 ? { ...v, recordingId: 'r9' } : v))
+
+  it('offers no Add your part, says why, and still plays and downloads its versions', async () => {
+    page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', OLD),
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', WITH_MIX),
+    })
+    const open = await card()
+    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+    expect(screen.getByText(MIX_ONLY_PROJECT)).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Play v9' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download' })).toBeInTheDocument()
+  })
+
+  it('says nothing about stems on a stems project', async () => {
+    page('/projects/p1?v=3')
+    await card()
+    expect(screen.queryByText(MIX_ONLY_PROJECT)).not.toBeInTheDocument()
+  })
 })
 
 describe('ProjectPage version needs', () => {
@@ -812,8 +838,12 @@ describe('demo project', () => {
     // The demo cannot take a new part.
     expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Share link' })).not.toBeInTheDocument()
-    // The demo has no recordings, so it has no mixer.
-    expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()
+    // The demo's versions list their made-up stems.
+    expect(within(await card()).getByRole('list', { name: 'Stems' })).toBeInTheDocument()
+    // Its stems have no audio behind them, so nothing offers to play or download them.
+    expect(screen.queryByRole('button', { name: /^Play/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Download all/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /mixer/i })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
     expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
   })
@@ -823,7 +853,9 @@ describe('demo project', () => {
     const open = await card()
     expect(within(within(open).getByRole('list', { name: 'Needs' })).getAllByRole('listitem').map((c) => c.textContent)).toEqual(['Strings'])
     expect(within(within(open).getByRole('list', { name: 'In this mix' })).getAllByRole('listitem').map((c) => c.textContent))
-      .toEqual(['Bass', '+ Drums (added in v3)'])
+      .toEqual(['Guitar', 'Vocals', 'Bass', '+ Drums (added in v3)'])
+    expect(within(within(open).getByRole('list', { name: 'Stems' })).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['Guitar, Vocals — Maya Okafor', 'Bass — Riley Chen', 'Drums — Jordan Hale'])
     expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
   })
 })
@@ -1224,5 +1256,343 @@ describe('deleting the project from its original version', () => {
     expect(await within(await card()).findByText("Couldn't delete the project. Try again.")).toBeInTheDocument()
     expect(address()).toBe('/projects/p1?v=1')
     expect(screen.getByRole('button', { name: 'Delete project' })).toBeInTheDocument()
+  })
+})
+
+describe('ProjectPage stems', () => {
+  // Maya's v1 plays her Guitar and Vocals; Kai's v2 adds his Bass with the
+  // vocals at half volume; Jo's v3 keeps the guitar, leaves the vocals out,
+  // replaces the bass with a mixed copy, and adds a finished mix and a MIDI file.
+  const KAI = { id: 'u-kai', email: 'kai@example.com', displayName: 'Kai', skills: [] }
+  const JO = { id: 'u-jo', email: 'jo@example.com', displayName: 'Jo', skills: [] }
+  const stem = (recordingId: string, label: string, player: string, addedIn: number, extra: Record<string, unknown> = {}) => ({
+    recordingId,
+    labels: [label],
+    name: null,
+    playerId: `u-${player.toLowerCase()}`,
+    playerDisplayName: player,
+    addedIn,
+    edits: [],
+    replaces: null,
+    volume: 1,
+    muted: false,
+    contentType: 'audio/wav',
+    durationMs: 3000,
+    ...extra,
+  })
+  const GUITAR = stem('sg', 'Guitar', 'Maya', 1)
+  const VOCALS = stem('sv', 'Vocals', 'Maya', 1)
+  const BASS = stem('sb', 'Bass', 'Kai', 2)
+  const MIXED_BASS = stem('sbm', 'Bass', 'Kai', 3, {
+    replaces: 'sb',
+    edits: [{ editorId: 'u-jo', editorDisplayName: 'Jo', tags: ['Mixing'] }],
+  })
+  const FINISHED = { recordingId: 'fm3', tags: ['Mastering'], contentType: 'audio/flac', durationMs: 3000 }
+  const by = (id: string, name: string) => ({ contributorId: id, contributorDisplayName: name })
+  const V1 = ver(1, null, { ...by('u-maya', 'Maya'), stems: [GUITAR, VOCALS], finishedMix: null, skillsAdded: ['Guitar', 'Vocals'] })
+  const V2_STEMS = [GUITAR, { ...VOCALS, volume: 0.5 }, BASS]
+  const V2 = ver(2, 1, {
+    ...by('u-kai', 'Kai'),
+    stems: V2_STEMS,
+    finishedMix: null,
+    skillsAdded: ['Bass'],
+  })
+  const V3 = ver(3, 2, {
+    ...by('u-jo', 'Jo'),
+    stems: [GUITAR, MIXED_BASS],
+    finishedMix: FINISHED,
+    attachments: [{ id: 'mid3', kind: 'midi', name: 'bass.mid', size: 10 }],
+    skillsAdded: ['Mixing', 'Mastering'],
+  })
+  const STEM_VERSIONS = [V1, V2, V3]
+  const S3 = 'https://bucket.s3.example.com/'
+  let media: ReturnType<typeof installMedia>
+
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => {
+    media.restore()
+    vi.restoreAllMocks()
+  })
+
+  function stemsPage(route: string, user: unknown = RILEY, routes: Routes = {}) {
+    const urls: Routes = {}
+    for (const id of ['sg', 'sv', 'sb', 'sbm', 'fm3', 'mid3']) {
+      urls[`GET /api/recordings/${id}/playback-url`] = envelope(200, 'OK', { url: `https://s3/${id}`, expiresAt: 'x' })
+      urls[`GET https://s3/${id}`] = { status: 200, body: id }
+    }
+    return page(
+      route,
+      {
+        'GET /api/projects/p1/contributions': envelope(200, 'OK', STEM_VERSIONS),
+        ...urls,
+        'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'rec1', url: S3, fields: { key: 'pending/1' } }),
+        'POST /api/recordings/rec1/confirm': envelope(200, 'OK', {
+          id: 'rec1',
+          ownerId: 'u',
+          status: 'ready',
+          contentType: 'audio/flac',
+          size: 10,
+          createdAt: '2026-12-01T12:00:00.000Z',
+        }),
+        ...routes,
+      },
+      user,
+    )
+  }
+
+  const mixer = () => screen.findByRole('region', { name: 'Mixer' })
+  const ctx = () => FakeAudioContext.instances[0]
+  const calls = (fetch: ReturnType<typeof page>['fetch'], key: string) =>
+    fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
+  const flac = (name: string) => new File(['fLaC-bytes'], name, { type: 'audio/flac' })
+
+  it('plays a version’s finished mix first, and the switch plays its stems in the mixer and back', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=3')
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+    expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+    expect(calls(fetch, 'GET /api/recordings/fm3/playback-url')).toHaveLength(1)
+    expect(FakeAudioContext.instances).toHaveLength(0)
+
+    media.pause.mockClear()
+    await user.click(within(open).getByRole('button', { name: 'Switch to stems' }))
+    const panel = await mixer()
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(media.pause).toHaveBeenCalled()
+    expect(ctx().sources).toHaveLength(2)
+    expect(within(open).getByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+
+    await user.click(within(open).getByRole('button', { name: 'Switch to finished mix' }))
+    expect(await within(panel).findByRole('button', { name: 'Play mix' })).toBeEnabled()
+    for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+    expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+    expect(calls(fetch, 'GET /api/recordings/fm3/playback-url')).toHaveLength(2)
+  })
+
+  it('switches by keyboard, and Play then plays the stems', async () => {
+    const user = userEvent.setup()
+    stemsPage('/projects/p1?v=3')
+    const open = await card()
+    within(open).getByRole('button', { name: 'Switch to stems' }).focus()
+    await user.keyboard('{Enter}')
+    expect(within(open).getByRole('button', { name: 'Switch to finished mix' })).toHaveFocus()
+    await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+    expect(await within(await mixer()).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(2)
+  })
+
+  it('plays a version without a finished mix as its stems at the saved balance', async () => {
+    const user = userEvent.setup()
+    stemsPage('/projects/p1?v=2')
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: /^Switch to/ })).not.toBeInTheDocument()
+    const panel = await mixer()
+    expect(within(panel).getByRole('slider', { name: 'Volume for Vocals — Maya' })).toHaveValue('50')
+    await user.click(within(open).getByRole('button', { name: 'Play v2' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Pause v2' })).toBeInTheDocument()
+    expect(ctx().sources).toHaveLength(3)
+    await user.click(within(open).getByRole('button', { name: 'Pause v2' }))
+    expect(await within(open).findByRole('button', { name: 'Play v2' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeEnabled()
+  })
+
+  it('lists each stem with its player and edits, and the finished mix', async () => {
+    stemsPage('/projects/p1?v=3')
+    const open = await card()
+    const stems = within(open).getByRole('list', { name: 'Stems' })
+    expect(within(stems).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Guitar — Maya', 'Bass — Kai, mixed by Jo'])
+    expect(within(open).getByText('Finished mix: Mastering')).toBeInTheDocument()
+  })
+
+  it('lists in its mix only the parts of the stems a version plays, and the original lists its own', async () => {
+    const user = userEvent.setup()
+    stemsPage('/projects/p1?v=3')
+    const mix = () => within(screen.getByRole('article', { name: /^Open version/ })).getByRole('list', { name: 'In this mix' })
+    await card()
+    expect(within(mix()).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Guitar',
+      'Bass',
+      '+ Mixing (added in v3)',
+      '+ Mastering (added in v3)',
+    ])
+    await user.click(screen.getByRole('button', { name: /^v1 by Maya/ }))
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Open version: v1' })).toBeInTheDocument())
+    expect(within(mix()).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '+ Guitar (added in v1)',
+      '+ Vocals (added in v1)',
+    ])
+  })
+
+  it('lets the author save a changed balance', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+      'PUT /api/projects/p1/contributions/2/balance': (init) => {
+        const { balance } = JSON.parse(String(init.body)) as { balance: { recordingId: string; volume: number; muted: boolean }[] }
+        return envelope(200, 'Balance saved', {
+          ...V2,
+          stems: V2_STEMS.map((s) => ({ ...s, ...balance.find((b) => b.recordingId === s.recordingId) })),
+        })
+      },
+    })
+    const panel = await mixer()
+    const save = within(panel).getByRole('button', { name: 'Save balance' })
+    expect(save).toBeDisabled()
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+    await user.click(within(panel).getByRole('button', { name: 'Mute Guitar — Maya' }))
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    expect(await screen.findByText('Saved the balance of v2.')).toBeInTheDocument()
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/balance')).toEqual({
+      balance: [
+        { recordingId: 'sg', volume: 1, muted: true },
+        { recordingId: 'sv', volume: 0.5, muted: false },
+        { recordingId: 'sb', volume: 0.4, muted: false },
+      ],
+    })
+    expect(within(panel).getByRole('button', { name: 'Save balance' })).toBeDisabled()
+  })
+
+  it('says when the balance cannot be saved and keeps the levels', async () => {
+    const user = userEvent.setup()
+    stemsPage('/projects/p1?v=2', KAI, { 'PUT /api/projects/p1/contributions/2/balance': envelope(500, 'Server error') })
+    const panel = await mixer()
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+    await user.click(within(panel).getByRole('button', { name: 'Save balance' }))
+    expect(await within(panel).findByText(/^Couldn’t save the balance of v2\./)).toBeInTheDocument()
+    expect(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' })).toHaveValue('40')
+    expect(within(panel).getByRole('button', { name: 'Save balance' })).toBeEnabled()
+  })
+
+  it('lets anyone else move the levels for themselves only, sending nothing', async () => {
+    const { fetch } = stemsPage('/projects/p1?v=2', RILEY)
+    const panel = await mixer()
+    expect(within(panel).queryByRole('button', { name: 'Save balance' })).not.toBeInTheDocument()
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+    expect(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' })).toHaveValue('40')
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
+  })
+
+  it('lets the author attach a finished mix tagged with what it shows', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+      'PUT /api/projects/p1/contributions/2/finished-mix': envelope(200, 'Finished mix saved', {
+        ...V2,
+        finishedMix: { recordingId: 'rec1', tags: ['Mastering'], contentType: 'audio/flac' },
+        skillsAdded: ['Bass', 'Mastering'],
+      }),
+    })
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: 'Remove finished mix' })).not.toBeInTheDocument()
+    await user.click(within(open).getByRole('button', { name: 'Add a finished mix' }))
+    const editor = within(open).getByRole('group', { name: 'Finished mix for v2' })
+    await user.upload(within(editor).getByLabelText('Choose a finished mix'), flac('master.flac'))
+    await within(editor).findByText(/^master\.flac/)
+    expect(within(editor).getByRole('alert')).toHaveTextContent(EDIT_NEEDS_TAG)
+    expect(within(editor).getByRole('button', { name: 'Save finished mix' })).toBeDisabled()
+    await user.click(within(editor).getByRole('checkbox', { name: 'Mastering' }))
+    await user.click(within(editor).getByRole('button', { name: 'Save finished mix' }))
+
+    expect(await within(open).findByText('Finished mix: Mastering')).toBeInTheDocument()
+    expect(FakeXHR.instances).toHaveLength(1)
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/finished-mix')).toEqual({ recordingId: 'rec1', tags: ['Mastering'] })
+    expect(within(open).getByRole('button', { name: 'Replace finished mix' })).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Switch to stems' })).toBeInTheDocument()
+  })
+
+  it('lets the author replace the finished mix', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=3', JO, {
+      'PUT /api/projects/p1/contributions/3/finished-mix': envelope(200, 'Finished mix saved', {
+        ...V3,
+        finishedMix: { recordingId: 'rec1', tags: ['Mixing', 'Mastering'], contentType: 'audio/flac' },
+      }),
+    })
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Replace finished mix' }))
+    const editor = within(open).getByRole('group', { name: 'Finished mix for v3' })
+    await user.upload(within(editor).getByLabelText('Choose a finished mix'), flac('master2.flac'))
+    await within(editor).findByText(/^master2\.flac/)
+    await user.click(within(editor).getByRole('checkbox', { name: 'Mixing' }))
+    await user.click(within(editor).getByRole('checkbox', { name: 'Mastering' }))
+    await user.click(within(editor).getByRole('button', { name: 'Save finished mix' }))
+
+    expect(await within(open).findByText('Finished mix: Mixing, Mastering')).toBeInTheDocument()
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/3/finished-mix')).toEqual({
+      recordingId: 'rec1',
+      tags: ['Mixing', 'Mastering'],
+    })
+  })
+
+  it('removes the finished mix only after the author confirms', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const { fetch } = stemsPage('/projects/p1?v=3', JO, {
+      'DELETE /api/projects/p1/contributions/3/finished-mix': envelope(200, 'Finished mix removed', { ...V3, finishedMix: null }),
+    })
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Remove finished mix' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(calls(fetch, 'DELETE /api/projects/p1/contributions/3/finished-mix')).toHaveLength(0)
+
+    await user.click(within(open).getByRole('button', { name: 'Remove finished mix' }))
+    expect(await within(open).findByRole('button', { name: 'Add a finished mix' })).toBeInTheDocument()
+    expect(calls(fetch, 'DELETE /api/projects/p1/contributions/3/finished-mix')).toHaveLength(1)
+    expect(within(open).queryByText(/^Finished mix:/)).not.toBeInTheDocument()
+    expect(within(open).queryByRole('button', { name: /^Switch to/ })).not.toBeInTheDocument()
+  })
+
+  it('offers finished-mix controls to no one but the version’s author', async () => {
+    stemsPage('/projects/p1?v=3', MAYA)
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: /finished mix$/ })).not.toBeInTheDocument()
+  })
+
+  it('downloads every stem it plays, the finished mix and the MIDI file as one zip', async () => {
+    const user = userEvent.setup()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { fetch } = stemsPage('/projects/p1?v=3')
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
+    await user.click(within(open).getByRole('button', { name: 'Download all' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('Porch Song v3.zip')
+    // The card fetched the MIDI file once already, to draw it.
+    const fetched = fetch.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('https://s3/'))
+    expect(fetched.slice(1)).toEqual(['https://s3/sg', 'https://s3/sbm', 'https://s3/fm3', 'https://s3/mid3'])
+    const saved = (media.createObjectURL.mock.calls.at(-1) as unknown[])[0] as Blob
+    const entries = await readZip(saved)
+    expect(entries.map((e) => e.name)).toEqual(['01 Guitar - Maya.wav', '02 Bass - Kai.wav', 'Finished mix.flac', 'bass.mid'])
+    expect(await within(open).findByRole('button', { name: 'Download all' })).toBeEnabled()
+  })
+
+  it('shows its progress, and names the file that failed', async () => {
+    const user = userEvent.setup()
+    let answer: (reply: Reply) => void = () => {}
+    stemsPage('/projects/p1?v=3', RILEY, {
+      'GET https://s3/sbm': () => new Promise<Reply>((resolve) => (answer = resolve)),
+    })
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Download all' }))
+    expect(await within(open).findByRole('button', { name: 'Downloading 2 of 4…' })).toBeDisabled()
+    answer({ status: 403, body: 'denied' })
+    expect(await within(open).findByText('Couldn’t download 02 Bass - Kai.wav, so nothing was saved. Try again.')).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Download all' })).toBeEnabled()
+  })
+
+  it('shows a stems version with no stems as having no audio', async () => {
+    stemsPage('/projects/p1?v=2', RILEY, {
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [V1, { ...V2, stems: [] }]),
+    })
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: /^Play v2/ })).not.toBeInTheDocument()
+    expect(within(open).queryByRole('button', { name: /^Download/ })).not.toBeInTheDocument()
+    expect(within(open).queryByRole('list', { name: 'Stems' })).not.toBeInTheDocument()
+    expect(within(open).getByText('No recording yet')).toBeInTheDocument()
   })
 })

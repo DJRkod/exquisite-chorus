@@ -22,7 +22,12 @@ import './mixer.css'
 export interface MixerHandle {
   /** Stops playback or loading, e.g. because another player on the page started. */
   stop(): void
+  /** Starts the tracks as Play mix does; call it inside a click so Safari allows the audio. */
+  play(): void
 }
+
+/** What the mixer is doing, for a page that shows it on its own Play button. */
+export type MixerState = 'idle' | 'loading' | 'playing'
 
 export interface MixerProps {
   /** Every track that plays when Play is pressed, in order. */
@@ -33,6 +38,8 @@ export interface MixerProps {
   balance?: Readonly<Record<string, TrackLevel>>
   /** Called with a track's id and its new level whenever the listener changes it. */
   onLevelChange?: (id: string, level: TrackLevel) => void
+  /** Called whenever the mixer starts loading, starts playing, or stops. */
+  onStateChange?: (state: MixerState) => void
   /** Shown under the tracks: where the tracks come from (checkboxes, a file picker). */
   children?: ReactNode
   ref?: Ref<MixerHandle>
@@ -60,7 +67,7 @@ function applySetting(mix: PlayingMix, index: number, s: TrackLevel) {
   else mix.unmute(index)
 }
 
-export default function Mixer({ tracks, balance, onLevelChange, onStart, children, ref }: MixerProps) {
+export default function Mixer({ tracks, balance, onLevelChange, onStateChange, onStart, children, ref }: MixerProps) {
   const headingId = useId()
   const [status, setStatus] = useState<Status>({ phase: 'idle' })
   // Volume and mute by track id as the listener changed them, kept for the visit.
@@ -90,7 +97,14 @@ export default function Mixer({ tracks, balance, onLevelChange, onStart, childre
     setStatus({ phase: 'idle' })
   }, [halt])
 
-  useImperativeHandle(ref, () => ({ stop }), [stop])
+  const reportState = useRef(onStateChange)
+  useEffect(() => {
+    reportState.current = onStateChange
+  })
+  const phase = status.phase
+  useEffect(() => {
+    reportState.current?.(phase === 'error' ? 'idle' : phase)
+  }, [phase])
 
   // Any change to the track list stops playback and forgets the last turn-down.
   const trackKey = tracks.map((t) => t.id).join('\n')
@@ -193,6 +207,8 @@ export default function Mixer({ tracks, balance, onLevelChange, onStart, childre
       },
     )
   }
+
+  useImperativeHandle(ref, () => ({ stop, play }))
 
   const playing = status.phase === 'playing'
   const loading = status.phase === 'loading'

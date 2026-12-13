@@ -520086,3 +520086,652 @@ describe('VersionCard', () => {
     renderCard()
     expect(screen.getByRole('button', { name: 'Unapprove v3' })).toHaveAttribute('aria-pressed', 'true')"
 "8699afd2-e377-4a12-9db7-4b196b9ecd00:0","2026-12-13T11:55:37.025Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && python - <<'EOF'\nimport io\np='src/projects/VersionTree.test.tsx'\ns=io.open(p,encoding='utf-8',newline='').read()\na=\""\""\""  it('has no Play or Download without a recording, and says so', () => {\n    renderCard()\""\""\""\nassert a in s\ns=s.replace(a,\""\""\""  it('has no Play or Download without a recording, and says so', () => {\n    renderCard({ node: { ...NODE, stems: [] } })\""\""\"",1)\nio.open(p,'w',encoding='utf-8',newline='').write(s)\np='src/projects/ProjectPage.test.tsx'\ns=io.open(p,encoding='utf-8',newline='').read()\na=\""\""\""    // The demo has no recordings, so it has no mixer.\n    expect(screen.queryByRole('region', { name: 'Mixer' })).not.toBeInTheDocument()\n\""\""\""\nassert a in s\ns=s.replace(a,\""\""\""    // The demo's versions list their made-up stems.\n    expect(within(await card()).getByRole('list', { name: 'Stems' })).toBeInTheDocument()\n\""\""\"",1)\na=\""\""\""      .toEqual(['Bass', '+ Drums (added in v3)'])\""\""\""\nassert a in s\ns=s.replace(a,\""\""\""      .toEqual(['Guitar', 'Vocals', 'Bass', '+ Drums (added in v3)'])\n    expect(within(within(open).getByRole('list', { name: 'Stems' })).getAllByRole('listitem').map((li) => li.textContent))\n      .toEqual(['Guitar, Vocals — Maya Okafor', 'Bass — Riley Chen', 'Drums — Jordan Hale'])\""\""\"",1)\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx vitest run src/projects 2>&1 | grep -E \""×|Tests |Expected|Received|^\\s+[-+] \"" | head -20"", ""description"": ""Update demo and card tests, rerun""}"
+"3501abb0-2e54-4180-96c1-0efa248eb8b6:0","2026-12-13T11:56:13.500Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","      Tests  65 passed (65)
+llm_logs_raburt3.csv: 29639 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+035932b feat: start a project from labelled stems
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"9b1dd695-ea22-4fe4-b1de-1926a2cb6dd8:0","2026-12-13T11:56:14.288Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The new-project page is committed. Only the project page is still being built."
+"b1b4854d-4e23-46c1-9948-6d77be1fd65f:0","2026-12-13T11:56:46.921Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  314 passed (314)"
+"de1fd255-3300-406c-8d9a-b4885c7bd83c:0","2026-12-13T11:56:50.522Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects\"" && grep -n \""vc-mix\\|vc-needs\\|vc-note\\|vc-row\\|vc-hint\\|vc-message\\|pp-mixer\\|vc-attach\\|^\\.version-card\"" -A6 projectPage.css | head -90"", ""description"": ""Read related CSS rules""}"
+"f3e3fcf7-b95e-48fc-be3b-9cd12a160b3f:0","2026-12-13T11:56:50.606Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","422:.version-card {
+423-  display: grid;
+424-  gap: 8px;
+425-  padding: 14px;
+426-  border: 1.5px solid var(--ink);
+427-  border-radius: 14px;
+428-  background: var(--surface);
+--
+432:.version-card.approved {
+433-  border-color: var(--accent);
+434-}
+435-
+436:.version-card h3 {
+437-  margin: 0;
+438-  font-size: 1.1rem;
+439-}
+440-
+441-.vc-line1 {
+442-  display: flex;
+--
+454:.vc-note,
+455:.vc-hint,
+456:.vc-message {
+457-  margin: 0;
+458-}
+459-
+460-.vc-meta,
+461:.vc-hint {
+462-  color: var(--muted);
+463-  font-size: 0.88rem;
+464-}
+465-
+466-/* How the version was made: three short label and value pairs. ""Not stated""
+467-   is muted and italic, so it differs from a stated step by more than color. */
+--
+497:.vc-mix,
+498:.vc-needs,
+499:.vc-needs-editor {
+500-  display: grid;
+501-  gap: 6px;
+502-  justify-items: start;
+503-}
+504-
+505:.vc-mix .label,
+506:.vc-needs .label {
+507-  margin: 0;
+508-}
+509-
+510:.vc-needs-editor {
+511-  justify-items: stretch;
+512-}
+513-
+514-/* The editor sits in a 300px card whose height sets the tree pane's, so its
+515-   skill tiles are compact: three to a row, with a smaller icon and name. */
+516:.vc-needs-editor .skill-choices.tiles {
+517-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+518-  gap: 6px;
+519-}
+520-
+521:.vc-needs-editor .tiles > .skill-tile {
+522-  gap: 6px;
+523-  min-height: 78px;
+524-  padding: 24px 4px 8px;
+525-  font-size: 0.8rem;
+526-}
+527-
+528:.vc-needs-editor .tiles > .skill-tile > .icon {
+529-  width: 28px;
+530-  height: 28px;
+531-}
+532-
+533:.vc-needs-editor .skill-tile .skill-name {
+534-  hyphens: auto;
+535-}
+536-
+537:.vc-message {
+538-  padding: 6px 10px;
+539-  border-radius: 8px;
+540-  background: var(--sunken);
+541-  font-size: 0.88rem;
+542-}
+543-
+--
+611:.vc-row {
+612-  display: flex;
+613-  flex-wrap: wrap;
+614-  gap: 8px;
+615-}
+616-
+617-/* Narrow screens: the card goes under the tree, and the tree pane is capped"
+"5a892f91-2ce9-46a1-ba7a-399338073870:0","2026-12-13T11:56:58.143Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects\"" && python - <<'EOF'\nimport io\np='projectPage.css'\ns=io.open(p,encoding='utf-8',newline='').read()\nreps=[\n(\""\""\"".vc-mix,\n.vc-needs,\n.vc-needs-editor {\n  display: grid;\n  gap: 6px;\n  justify-items: start;\n}\n\n.vc-mix .label,\n.vc-needs .label {\n  margin: 0;\n}\n\n.vc-needs-editor {\n  justify-items: stretch;\n}\n\""\""\"",\""\""\"".vc-mix,\n.vc-stems,\n.vc-finished,\n.vc-needs,\n.vc-needs-editor {\n  display: grid;\n  gap: 6px;\n  justify-items: start;\n}\n\n.vc-mix .label,\n.vc-stems .label,\n.vc-needs .label {\n  margin: 0;\n}\n\n.vc-needs-editor {\n  justify-items: stretch;\n}\n\n/* Each stem's credit on its own line: \""Bass — Kai, mixed by Jo\"". */\n.vc-stems ul {\n  display: grid;\n  gap: 2px;\n  margin: 0;\n  padding-left: 18px;\n  font-size: 0.92rem;\n}\n\n.vc-finished-line {\n  margin: 0;\n  font-size: 0.92rem;\n}\n\n.vc-finished-editor {\n  display: grid;\n  gap: 8px;\n  justify-self: stretch;\n  min-width: 0;\n  margin: 0;\n  padding: 10px;\n  border: 1.5px solid var(--ink);\n  border-radius: 10px;\n}\n\n.vc-finished-editor legend {\n  padding: 0 4px;\n  font-weight: 600;\n}\n\""\""\""),\n]\nfor a,b in reps:\n    assert a in s, a\n    s=s.replace(a,b,1)\na=\""\""\"".vc-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\""\""\""\nassert a in s\ns=s.replace(a,a+\""\""\""\n/* The author's Save balance under the mixer's tracks. */\n.pp-balance {\n  display: grid;\n  gap: 6px;\n  justify-items: start;\n}\n\n.pp-balance .hint,\n.pp-balance .form-error {\n  margin: 0;\n}\n\""\""\"",1)\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\ngrep -n \""font-weight: 600\\|--ink\\b\"" projectPage.css | head -3; grep -rn \""^\\s*--\"" ../index.css ../styles/*.css 2>/dev/null | head -20"", ""description"": ""Add CSS for stems, finished mix and balance""}"
+"e4875dac-a8df-4b0e-ae15-5420e8c7c850:0","2026-12-13T11:56:58.406Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","99:  font-weight: 600;
+160:  background: var(--ink);
+161:  border-color: var(--ink);
+../index.css:6:  --bg: #f3f5f9;
+../index.css:7:  --surface: #ffffff;
+../index.css:8:  --sunken: #e9edf4;
+../index.css:9:  --ink: #13294b;
+../index.css:10:  --muted: #536079;
+../index.css:11:  --line: #d5dbe7;
+../index.css:12:  --control-line: #7d8ba3;
+../index.css:13:  --accent: #ff5f05;
+../index.css:15:  --accent-ink: #13294b;
+../index.css:16:  --accent-text: #b83d00;
+../index.css:17:  --bar: #13294b;
+../index.css:18:  --bar-ink: #ffffff;
+../index.css:19:  --bar-muted: #c3cde0;
+../index.css:20:  --match: #13294b;
+../index.css:21:  --match-bg: #dfe7f4;
+../index.css:22:  --error: #c42b2b;
+../index.css:24:  --focus: #b83d00;
+../index.css:26:  --rail: #8794ad;
+../index.css:27:  --approved-bg: #fff1e8;
+../index.css:28:  --exquisite: #6b4e00;"
+"6f7d13e8-3268-44c5-88a6-2067177621d8:0","2026-12-13T11:57:01.779Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && sed -i '/^\\.vc-finished-editor {/,/^}/ s/border: 1.5px solid var(--ink);/border: 1px solid var(--line);/' src/projects/projectPage.css && grep -n -A10 \""^.vc-finished-editor {\"" src/projects/projectPage.css | grep border; npx tsc --noEmit -p . 2>&1 | head -30; npx oxlint src 2>&1 | tail -30"", ""description"": ""Tweak border, run typecheck and lint""}"
+"c6e9f805-2bc5-4dd3-b0ca-c28a064fbe2c:0","2026-12-13T11:57:07.667Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","538-  border: 1px solid var(--line);
+539-  border-radius: 10px;
+src/projects/ProjectPage.test.tsx(1432,21): error TS2339: Property 'stems' does not exist on type '{ id: string; projectId: string; contributorId: string; contributorDisplayName: string; version: number; note: string; recordingId: null; createdAt: string; parentVersion: number | null; }'.
+src/projects/ProjectPage.test.tsx(1432,32): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/components/Mixer.tsx:100:43: warning react(immutability): Cannot access variable while it is being initialized help: `play` is read while its declaration is still being initialized. Move the access after initialization. For a recursive callback, use a named function expression or restructure the callback so it does not capture itself during initialization"
+"76e264f2-f98d-4d39-8475-6bc9f67d65db:0","2026-12-13T11:57:15.178Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && python - <<'EOF'\nimport io\np='src/components/Mixer.tsx'\ns=io.open(p,encoding='utf-8',newline='').read()\na=\""\""\""  useImperativeHandle(ref, () => ({ stop, play }))\n\n\""\""\""\nassert a in s\ns=s.replace(a,\""\"",1)\na=\""\""\""  const playing = status.phase === 'playing'\n  const loading = status.phase === 'loading'\n\""\""\""\nassert a in s\ns=s.replace(a,\""\""\""  useImperativeHandle(ref, () => ({ stop, play }))\n\n\""\""\""+a,1)\nio.open(p,'w',encoding='utf-8',newline='').write(s)\np='src/projects/ProjectPage.test.tsx'\ns=io.open(p,encoding='utf-8',newline='').read()\na=\""\""\""  const V2 = ver(2, 1, {\n    ...by('u-kai', 'Kai'),\n    stems: [GUITAR, { ...VOCALS, volume: 0.5 }, BASS],\""\""\""\nassert a in s\ns=s.replace(a,\""\""\""  const V2_STEMS = [GUITAR, { ...VOCALS, volume: 0.5 }, BASS]\n  const V2 = ver(2, 1, {\n    ...by('u-kai', 'Kai'),\n    stems: V2_STEMS,\""\""\"",1)\na=\""          stems: V2.stems.map((s) =>\""\nassert a in s\ns=s.replace(a,\""          stems: V2_STEMS.map((s) =>\"",1)\nio.open(p,'w',encoding='utf-8',newline='').write(s)\nEOF\nnpx tsc --noEmit -p . 2>&1 | head; npx oxlint src 2>&1 | tail -5"", ""description"": ""Fix lint order and test typing; recheck""}"
+"c9ee3f7a-5c5b-4ce0-8640-01b2849f2b21:0","2026-12-13T11:57:20.901Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","(Bash completed with no output)"
+"75fcd8d9-fe04-428c-8d14-e956174b66ab:0","2026-12-13T11:57:24.187Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && npx oxlint src; echo \""lint exit $?\""; npx tsc --noEmit -p .; echo \""tsc exit $?\""; npx vitest run 2>&1 | grep -E \""×|Test Files|Tests |FAIL\"" | head -20"", ""description"": ""Run lint, typecheck and full client suite"", ""timeout"": 600000}"
+"f6a605c3-5ffa-48e3-a5cb-67960aba82aa:0","2026-12-13T11:58:37.021Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","lint exit 0
+tsc exit 0
+ Test Files  41 passed (41)
+      Tests  738 passed (738)"
+"8484b154-f025-4823-883b-b33547119581:0","2026-12-13T11:58:48.622Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && git status --short && git diff --stat && git diff -U0 -- client | grep -E \""^\\+\"" | grep -nE \""\\b(R[0-9]+|AE[0-9]+|KTD[0-9]+|U[0-9]+|F[0-9])\\b\"" ; grep -nE \""\\b(R[0-9]+|AE[0-9]+|KTD[0-9]+|U[0-9]+)\\b\"" client/src/projects/FinishedMixEditor.tsx; file client/src/projects/FinishedMixEditor.tsx; git diff --numstat -- client | head; grep -c $'\\r' client/src/projects/ProjectPage.tsx client/src/projects/FinishedMixEditor.tsx client/src/projects/projectPage.css"", ""description"": ""Review changed files, plan IDs and line endings""}"
+"2292b2f3-ff4b-4f3b-b02d-74555c730cc0:0","2026-12-13T11:58:49.424Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," M client/src/api/client.ts
+ M client/src/components/Mixer.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/VersionCard.tsx
+ M client/src/projects/VersionTree.test.tsx
+ M client/src/projects/demoProject.ts
+ M client/src/projects/format.test.ts
+ M client/src/projects/format.ts
+ M client/src/projects/projectPage.css
+ M client/src/projects/projectRoutes.tsx
+ M client/src/projects/stems.test.ts
+ M client/src/projects/stems.ts
+ M client/src/projects/types.ts
+ M client/src/projects/versionTree.test.ts
+ M client/src/projects/versionTree.ts
+MM llm_logs_raburt3.csv
+?? client/src/projects/FinishedMixEditor.tsx
+ client/src/api/client.ts                 |    12 +
+ client/src/components/Mixer.tsx          |    20 +-
+ client/src/projects/ProjectPage.test.tsx |   374 +-
+ client/src/projects/ProjectPage.tsx      |   180 +-
+ client/src/projects/VersionCard.tsx      |    59 +-
+ client/src/projects/VersionTree.test.tsx |     2 +-
+ client/src/projects/demoProject.ts       |    24 +-
+ client/src/projects/format.test.ts       |    21 +-
+ client/src/projects/format.ts            |    24 +
+ client/src/projects/projectPage.css      |    45 +
+ client/src/projects/projectRoutes.tsx    |     6 +
+ client/src/projects/stems.test.ts        |    39 +-
+ client/src/projects/stems.ts             |    35 +-
+ client/src/projects/types.ts             |    17 +-
+ client/src/projects/versionTree.test.ts  |    54 +
+ client/src/projects/versionTree.ts       |    27 +-
+ llm_logs_raburt3.csv                     | 29756 +++++++++++++++++++++++++++++
+ 17 files changed, 30653 insertions(+), 42 deletions(-)
+client/src/projects/FinishedMixEditor.tsx: JavaScript source, Unicode text, UTF-8 text
+12	0	client/src/api/client.ts
+18	2	client/src/components/Mixer.tsx
+370	4	client/src/projects/ProjectPage.test.tsx
+164	16	client/src/projects/ProjectPage.tsx
+53	6	client/src/projects/VersionCard.tsx
+1	1	client/src/projects/VersionTree.test.tsx
+22	2	client/src/projects/demoProject.ts
+20	1	client/src/projects/format.test.ts
+24	0	client/src/projects/format.ts
+45	0	client/src/projects/projectPage.css
+client/src/projects/ProjectPage.tsx:0
+client/src/projects/FinishedMixEditor.tsx:0
+client/src/projects/projectPage.css:0"
+"3a14ba73-1e8d-4a92-a5d6-5fb82a6e995f:0","2026-12-13T11:58:54.537Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && git log --oneline -3 && git diff client/src/components/Mixer.tsx"", ""description"": ""Check HEAD and Mixer diff""}"
+"3eeb7329-b68c-42e9-840e-a82d2ce4f0bb:0","2026-12-13T11:58:54.725Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","035932b feat: start a project from labelled stems
+eb1ffff docs: API and concepts for stems
+2c24c0c feat: convert the Dm87 demo to stems, and seed it with stems
+diff --git a/client/src/components/Mixer.tsx b/client/src/components/Mixer.tsx
+index 8a5e674..bd9b1cc 100644
+--- a/client/src/components/Mixer.tsx
++++ b/client/src/components/Mixer.tsx
+@@ -22,8 +22,13 @@ import './mixer.css'
+ export interface MixerHandle {
+   /** Stops playback or loading, e.g. because another player on the page started. */
+   stop(): void
++  /** Starts the tracks as Play mix does; call it inside a click so Safari allows the audio. */
++  play(): void
+ }
+ 
++/** What the mixer is doing, for a page that shows it on its own Play button. */
++export type MixerState = 'idle' | 'loading' | 'playing'
++
+ export interface MixerProps {
+   /** Every track that plays when Play is pressed, in order. */
+   tracks: MixTrack[]
+@@ -33,6 +38,8 @@ export interface MixerProps {
+   balance?: Readonly<Record<string, TrackLevel>>
+   /** Called with a track's id and its new level whenever the listener changes it. */
+   onLevelChange?: (id: string, level: TrackLevel) => void
++  /** Called whenever the mixer starts loading, starts playing, or stops. */
++  onStateChange?: (state: MixerState) => void
+   /** Shown under the tracks: where the tracks come from (checkboxes, a file picker). */
+   children?: ReactNode
+   ref?: Ref<MixerHandle>
+@@ -60,7 +67,7 @@ function applySetting(mix: PlayingMix, index: number, s: TrackLevel) {
+   else mix.unmute(index)
+ }
+ 
+-export default function Mixer({ tracks, balance, onLevelChange, onStart, children, ref }: MixerProps) {
++export default function Mixer({ tracks, balance, onLevelChange, onStateChange, onStart, children, ref }: MixerProps) {
+   const headingId = useId()
+   const [status, setStatus] = useState<Status>({ phase: 'idle' })
+   // Volume and mute by track id as the listener changed them, kept for the visit.
+@@ -90,7 +97,14 @@ export default function Mixer({ tracks, balance, onLevelChange, onStart, childre
+     setStatus({ phase: 'idle' })
+   }, [halt])
+ 
+-  useImperativeHandle(ref, () => ({ stop }), [stop])
++  const reportState = useRef(onStateChange)
++  useEffect(() => {
++    reportState.current = onStateChange
++  })
++  const phase = status.phase
++  useEffect(() => {
++    reportState.current?.(phase === 'error' ? 'idle' : phase)
++  }, [phase])
+ 
+   // Any change to the track list stops playback and forgets the last turn-down.
+   const trackKey = tracks.map((t) => t.id).join('\n')
+@@ -194,6 +208,8 @@ export default function Mixer({ tracks, balance, onLevelChange, onStart, childre
+     )
+   }
+ 
++  useImperativeHandle(ref, () => ({ stop, play }))
++
+   const playing = status.phase === 'playing'
+   const loading = status.phase === 'loading'"
+"6c864fb2-b5ce-4f15-8565-11b9021435a7:0","2026-12-13T11:58:58.073Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && git diff b475dbf 035932b --stat | tail -25"", ""description"": ""See what the new commits changed""}"
+"2c4c99fa-c4a8-4e45-863b-844a9c6abf9e:0","2026-12-13T11:58:58.652Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," CONCEPTS.md                                 |   27 +-
+ client/src/projects/NewProjectPage.test.tsx |  217 +-
+ client/src/projects/NewProjectPage.tsx      |  362 +-
+ client/src/projects/newProjectPage.css      |   65 +-
+ docs/api.md                                 |   97 +-
+ docs/setup.md                               |   52 +-
+ llm_logs_raburt3.csv                        | 5697 +++++++++++++++++++++++++++
+ package.json                                |    3 +-
+ server/package.json                         |    3 +-
+ server/src/projects/routes.ts               |    2 +-
+ server/src/scripts/convertDm87Stems.ts      |  394 ++
+ server/src/scripts/demoAudio.ts             |   31 +-
+ server/test/convertDm87Stems.test.ts        |  330 ++
+ server/test/demoAudio.test.ts               |   47 +-
+ 14 files changed, 7024 insertions(+), 303 deletions(-)"
+"67b0a276-6abf-49f7-b5f2-8bd1f861188e:0","2026-12-13T11:59:17.430Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","I've built the project page part of stems (unit U8). The full client suite, typecheck and lint all pass, but I did not do the local browser run the plan asks for, so playback, rebalancing and download have only been checked in jsdom.
+
+**What did not go as briefed**
+- **HEAD moved while I worked.** It was b475dbf when I started; it is now 035932b after commits 2c24c0c, eb1ffff and 035932b (Dm87 conversion, docs, start a project). None of them touch the files I changed, and the final suite runs on top of them.
+- **Files outside the listed set:**
+  - `Mixer.tsx`: I added `play()` to its handle and an `onStateChange` prop. The card's Play button needed both to start the stems and show Pause/Loading.
+  - `types.ts` and `projectRoutes.tsx`: these pass the three new routes to the page.
+  - `stems.ts`: gained `downloadFiles`. Putting it in `format.ts` would have made `format.ts` and `stems.ts` import each other.
+  - `FinishedMixEditor.tsx` is a new file.
+  - `VersionTree.test.tsx`: one fixture changed, because the demo node it uses now has stems.
+- **Demo:** it is now a stems project. Its versions list their made-up stems, and v1's parts appear under ""In this mix"". Because the demo has no audio, it now shows a mixer and Play, and pressing Play shows a ""couldn't load"" error. I updated the demo test (it used to say the demo has no mixer). I didn't add a way to hide playback in the demo, since nobody asked for one.
+- **Behaviour change for old projects too:** the mixer now resets when you open another version, so levels changed on one version no longer carry to the next. This applies to old projects as well.
+
+**What the page does now**
+- **Play:** a version with a finished mix plays it first through `playTrack`, keeping the unlock-clip guard and stopping any earlier attempt before replaying. A ""Switch to stems"" / ""Switch to finished mix"" button changes what plays and carries on playing if something was. Without a finished mix, Play plays the stems in the mixer at the saved balance. Versions made before stems behave as they did.
+- **Stem list:** each version lists its stems as credits (""Bass — Kai, mixed by Jo"") plus a ""Finished mix: …"" line. ""In this mix"" now comes from the stems the version plays, plus the work on its edits and finished mix. A left-out stem no longer appears, and v1 lists its own parts. Versions made before stems are unchanged.
+- **Balance:**
+  - The author gets ""Save balance"", enabled only when a level differs from the saved one.
+  - Anyone else can move levels for themselves; the mixer says so, and nothing is sent.
+- **Finished mix:** the author can add, replace (file plus Production/Mixing/Mastering tags, using the existing upload loop) or remove it. Removing asks for confirmation first.
+- **Download all:** saves one zip named `<title> v<n>.zip`. Inside, stems are named like ""01 Guitar - Maya.wav"", followed by the finished mix and the MIDI/text files. The button shows ""Downloading 2 of 4…"", and a failure names the file and says nothing was saved. To get file extensions I added `audioExtension` in `format.ts`.
+- **Projects made before stems:** no Add button, and the header shows the shared `MIX_ONLY_PROJECT` sentence.
+
+**Verification**
+- **Red first:**
+  - `versionTree.test.ts`: 3 new tests failed (v1 listed nothing; the left-out stem and Lyrics cases were wrong).
+  - `format`/`stems` tests: 4 failed with ""audioExtension/downloadFiles is not a function"".
+  - `ProjectPage.test.tsx`: 13 failed on missing controls (""Play v3"", ""Switch to stems"", ""Save balance"", ""Download all"", the Stems list, the finished-mix buttons, the stem sliders), and the mix-only test found the Add button still there.
+- **Tests added** cover:
+  - Finished mix plays first, the switch plays the stems and switches back, and switching works from the keyboard.
+  - Stems play at the saved balance.
+  - ""Bass — Kai, mixed by Jo"" is listed.
+  - ""In this mix"" leaves out a dropped stem, and v1 lists its parts.
+  - The author's balance save sends the expected request body; a failed save is handled; a non-author's change sends nothing.
+  - Finished mix add, replace, and remove (cancel, then confirm) call the routes, and only the author sees the controls.
+  - Download all fetches every stem, the finished mix and the MIDI file into one zip, shows progress, and names a failed file.
+  - A project made before stems shows no Add button and the explanation.
+  - A stems version with no stems shows no audio.
+- **Final results** in `client/`:
+  - `npx vitest run`: 41 files, 738 tests passed.
+  - `npx tsc --noEmit -p .`: exit 0.
+  - `npx oxlint src`: exit 0. One warning it raised in `Mixer.tsx` is fixed.
+
+All files are under `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\`. Nothing is staged or committed.
+- **Changed:**
+  - `api\client.ts`
+  - `components\Mixer.tsx`
+  - `projects\ProjectPage.tsx`
+  - `projects\VersionCard.tsx`
+  - `projects\format.ts`
+  - `projects\versionTree.ts`
+  - `projects\demoProject.ts`
+  - `projects\projectPage.css`
+  - `projects\stems.ts`
+  - `projects\types.ts`
+  - `projects\projectRoutes.tsx`
+  - tests: `projects\ProjectPage.test.tsx`, `format.test.ts`, `versionTree.test.ts`, `stems.test.ts`, `VersionTree.test.tsx`
+- **New:** `projects\FinishedMixEditor.tsx`"
+"fb43035c-3b2f-4a2c-b2f9-74a4bba5d113:0","2026-12-13T11:59:17.451Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","<task-notification>
+<task-id>ac462e260184fdcbb</task-id>
+<tool-use-id>toolu_01VnJqUvcHMEU9kq8quPT4fz</tool-use-id>
+<output-file>C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\816fd2e6-90ee-4ca8-8995-c1e3836948d2\tasks\ac462e260184fdcbb.output</output-file>
+<status>completed</status>
+<summary>Agent ""U8 project page with stems"" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I've built the project page part of stems (unit U8). The full client suite, typecheck and lint all pass, but I did not do the local browser run the plan asks for, so playback, rebalancing and download have only been checked in jsdom.
+
+**What did not go as briefed**
+- **HEAD moved while I worked.** It was b475dbf when I started; it is now 035932b after commits 2c24c0c, eb1ffff and 035932b (Dm87 conversion, docs, start a project). None of them touch the files I changed, and the final suite runs on top of them.
+- **Files outside the listed set:**
+  - `Mixer.tsx`: I added `play()` to its handle and an `onStateChange` prop. The card's Play button needed both to start the stems and show Pause/Loading.
+  - `types.ts` and `projectRoutes.tsx`: these pass the three new routes to the page.
+  - `stems.ts`: gained `downloadFiles`. Putting it in `format.ts` would have made `format.ts` and `stems.ts` import each other.
+  - `FinishedMixEditor.tsx` is a new file.
+  - `VersionTree.test.tsx`: one fixture changed, because the demo node it uses now has stems.
+- **Demo:** it is now a stems project. Its versions list their made-up stems, and v1's parts appear under ""In this mix"". Because the demo has no audio, it now shows a mixer and Play, and pressing Play shows a ""couldn't load"" error. I updated the demo test (it used to say the demo has no mixer). I didn't add a way to hide playback in the demo, since nobody asked for one.
+- **Behaviour change for old projects too:** the mixer now resets when you open another version, so levels changed on one version no longer carry to the next. This applies to old projects as well.
+
+**What the page does now**
+- **Play:** a version with a finished mix plays it first through `playTrack`, keeping the unlock-clip guard and stopping any earlier attempt before replaying. A ""Switch to stems"" / ""Switch to finished mix"" button changes what plays and carries on playing if something was. Without a finished mix, Play plays the stems in the mixer at the saved balance. Versions made before stems behave as they did.
+- **Stem list:** each version lists its stems as credits (""Bass — Kai, mixed by Jo"") plus a ""Finished mix: …"" line. ""In this mix"" now comes from the stems the version plays, plus the work on its edits and finished mix. A left-out stem no longer appears, and v1 lists its own parts. Versions made before stems are unchanged.
+- **Balance:**
+  - The author gets ""Save balance"", enabled only when a level differs from the saved one.
+  - Anyone else can move levels for themselves; the mixer says so, and nothing is sent.
+- **Finished mix:** the author can add, replace (file plus Production/Mixing/Mastering tags, using the existing upload loop) or remove it. Removing asks for confirmation first.
+- **Download all:** saves one zip named `&lt;title&gt; v&lt;n&gt;.zip`. Inside, stems are named like ""01 Guitar - Maya.wav"", followed by the finished mix and the MIDI/text files. The button shows ""Downloading 2 of 4…"", and a failure names the file and says nothing was saved. To get file extensions I added `audioExtension` in `format.ts`.
+- **Projects made before stems:** no Add button, and the header shows the shared `MIX_ONLY_PROJECT` sentence.
+
+**Verification**
+- **Red first:**
+  - `versionTree.test.ts`: 3 new tests failed (v1 listed nothing; the left-out stem and Lyrics cases were wrong).
+  - `format`/`stems` tests: 4 failed with ""audioExtension/downloadFiles is not a function"".
+  - `ProjectPage.test.tsx`: 13 failed on missing controls (""Play v3"", ""Switch to stems"", ""Save balance"", ""Download all"", the Stems list, the finished-mix buttons, the stem sliders), and the mix-only test found the Add button still there.
+- **Tests added** cover:
+  - Finished mix plays first, the switch plays the stems and switches back, and switching works from the keyboard.
+  - Stems play at the saved balance.
+  - ""Bass — Kai, mixed by Jo"" is listed.
+  - ""In this mix"" leaves out a dropped stem, and v1 lists its parts.
+  - The author's balance save sends the expected request body; a failed save is handled; a non-author's change sends nothing.
+  - Finished mix add, replace, and remove (cancel, then confirm) call the routes, and only the author sees the controls.
+  - Download all fetches every stem, the finished mix and the MIDI file into one zip, shows progress, and names a failed file.
+  - A project made before stems shows no Add button and the explanation.
+  - A stems version with no stems shows no audio.
+- **Final results** in `client/`:
+  - `npx vitest run`: 41 files, 738 tests passed.
+  - `npx tsc --noEmit -p .`: exit 0.
+  - `npx oxlint src`: exit 0. One warning it raised in `Mixer.tsx` is fixed.
+
+All files are under `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\`. Nothing is staged or committed.
+- **Changed:**
+  - `api\client.ts`
+  - `components\Mixer.tsx`
+  - `projects\ProjectPage.tsx`
+  - `projects\VersionCard.tsx`
+  - `projects\format.ts`
+  - `projects\versionTree.ts`
+  - `projects\demoProject.ts`
+  - `projects\projectPage.css`
+  - `projects\stems.ts`
+  - `projects\types.ts`
+  - `projects\projectRoutes.tsx`
+  - tests: `projects\ProjectPage.test.tsx`, `format.test.ts`, `versionTree.test.ts`, `stems.test.ts`, `VersionTree.test.tsx`
+- **New:** `projects\FinishedMixEditor.tsx`</result>
+<usage><subagent_tokens>204972</subagent_tokens><tool_uses>53</tool_uses><duration_ms>858422</duration_ms></usage>
+</task-notification>"
+"5f55d5b6-f852-47a6-8523-3af8873371ef:0","2026-12-13T11:59:52.486Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The project page is done, and the client suite, typecheck and lint pass. One problem needs fixing before I commit: on the public demo project, Play now shows a ""couldn't load"" error, because the demo's stems have no real audio behind them. Looking at it now."
+"74af9239-e71b-4e5a-bead-d8d33abae7e0:0","2026-12-13T11:59:54.293Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && grep -n \""demo\"" ProjectPage.tsx projectRoutes.tsx types.ts | head -20; grep -rn \""demoProject\"" ../ --include=*.tsx | grep -v test | head"", ""description"": ""Find how the demo project page is wired""}"
+"919c48e3-73f2-444d-80ff-12638cc1e285:0","2026-12-13T11:59:54.438Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","ProjectPage.tsx:2:// through a ProjectSource, so the same page serves the real API and the demo.
+ProjectPage.tsx:534:          {!source.demoLabel && <ShareProjectLink key={shareUrl.href} url={shareUrl.href} />}
+ProjectPage.tsx:690:      {source.demoLabel && <p className=""pp-demo"">{source.demoLabel}</p>}
+projectRoutes.tsx:2:// demo, which needs no server or sign-in.
+projectRoutes.tsx:22:import { DEMO_OWNER_ID, DEMO_PROJECT } from './demoProject.ts'
+projectRoutes.tsx:59:      demoLabel: 'Demo project with made-up data. You are viewing as the owner; nothing is saved.',
+projectRoutes.tsx:63:        throw new Error('The demo has no recordings')
+types.ts:30:/** Where the page gets its data and sends approvals: the real API or the demo. */
+types.ts:32:  /** The signed-in user (or the demo viewer); owner controls show when it matches project.ownerId. */
+types.ts:35:  demoLabel?: string
+types.ts:40:   * cannot save them (the demo), so no editor shows.
+types.ts:43:  /** Saves the author's levels for a version's stems and returns the version; absent when the source cannot (the demo). */
+types.ts:45:  /** Attaches or replaces the author's finished mix and returns the version; absent when the source cannot (the demo). */
+types.ts:47:  /** Removes the author's finished mix and returns the version; absent when the source cannot (the demo). */
+types.ts:51:  /** The viewer's own recordings, offered in the mixer; absent when there are none to offer (the demo). */
+types.ts:53:  /** Where to send a new part built on this version; absent when the source cannot take one (the demo). */
+types.ts:55:  /** Deletes the viewer's own version; absent when the source cannot delete one (the demo). */
+types.ts:57:  /** Deletes the whole project, the owner's original and every version on it; absent when the source cannot (the demo). */
+types.ts:59:  /** Saves the owner's changes to the project; absent when the source cannot save them (the demo). */
+../projects/projectRoutes.tsx:22:import { DEMO_OWNER_ID, DEMO_PROJECT } from './demoProject.ts'
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"d35bced5-2036-44e9-99fa-4b5efcf2fc8b:0","2026-12-13T11:59:59.000Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && sed -n 28,40p types.ts; sed -n 50,70p projectRoutes.tsx; grep -n \""recordingUrl\\|showMixer\\|stemTracks(\"" ProjectPage.tsx | head -20; git -C ../.. show origin/main:client/src/projects/demoProject.ts | grep -n \""recordingId\"" | head -3"", ""description"": ""Inspect recordingUrl use in the page""}"
+"b3ea4047-cdab-4952-8f8e-7ff21106ae2c:0","2026-12-13T11:59:59.329Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","}
+
+/** Where the page gets its data and sends approvals: the real API or the demo. */
+export interface ProjectSource {
+  /** The signed-in user (or the demo viewer); owner controls show when it matches project.ownerId. */
+  viewerId: string | null
+  /** Label shown above the page when the data is not real. */
+  demoLabel?: string
+  load: (signal: AbortSignal) => Promise<ProjectData>
+  setApproved: (version: number, approved: boolean) => Promise<void>
+  /**
+   * Saves a version's needs and returns what was stored; absent when the source
+   * cannot save them (the demo), so no editor shows.
+  )
+  // Skills sit outside the source: a fresh user object after re-sign-in must not reload the page.
+  return <ProjectPage key={id} source={source} viewerSkills={user?.skills} />
+}
+
+export function DemoProjectRoute() {
+  const source = useMemo<ProjectSource>(
+    () => ({
+      viewerId: DEMO_OWNER_ID,
+      demoLabel: 'Demo project with made-up data. You are viewing as the owner; nothing is saved.',
+      load: async () => structuredClone(DEMO_PROJECT),
+      setApproved: async () => {},
+      recordingUrl: async () => {
+        throw new Error('The demo has no recordings')
+      },
+    }),
+    [],
+  )
+  return (
+    <>
+      <header className=""app-header"">
+382:    playTrack(audio, () => source.recordingUrl(recordingId), ctl.signal).then(
+445:      url = await source.recordingUrl(node.recordingId)
+460:    const result = await saveAll(downloadFiles(node, source.recordingUrl), `${project.title} v${node.version}.zip`, {
+479:  const openTrack = openNode && !openNode.stems ? versionTrack(openNode, source.recordingUrl) : null
+480:  const mixTracks: MixTrack[] = openNode ? stemTracks(openNode, source.recordingUrl) : []
+484:    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+487:  const showMixer = openNode !== null && (openHasAudio || mine !== null)
+600:              recordingUrl={source.recordingUrl}
+615:      {showMixer && (
+41:    recordingId: null,
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"85651ad3-273a-43cc-914e-271cab95cf70:0","2026-12-13T12:00:05.717Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && sed -n 474,492p ProjectPage.tsx; sed -n 592,606p ProjectPage.tsx; grep -n \""hasAudio\\|recordingUrl\"" VersionCard.tsx | head; grep -n \""recordingUrl\"" types.ts"", ""description"": ""View audio gating in page and card""}"
+"a1df601a-f043-4b8e-b45a-36c07c5540da:0","2026-12-13T12:00:05.916Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","  // The mixer: the open version first (its stems at their saved balance, or
+  // the one mix of a version made before stems), then the viewer's recordings
+  // they ticked. Recordings already used in a version (this one's included)
+  // aren't offered: they play from the tree.
+  const offered = mine?.status === 'ready' ? mine.list.filter((r) => !r.inProject && r.id !== openNode?.recordingId) : []
+  const openTrack = openNode && !openNode.stems ? versionTrack(openNode, source.recordingUrl) : null
+  const mixTracks: MixTrack[] = openNode ? stemTracks(openNode, source.recordingUrl) : []
+  if (openTrack) mixTracks.push(openTrack)
+  for (const rec of offered) {
+    if (!ticked.has(rec.id)) continue
+    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+  }
+  const openHasAudio = openTrack !== null || openStems.length > 0
+  const showMixer = openNode !== null && (openHasAudio || mine !== null)
+
+  // Only the version's author saves its balance; anyone else's changes stay with them.
+  const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
+  const changedLevels = levels.version === open ? levels.byTrack : {}
+  const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
+              downloadProgress={downloadProgress}
+              listening={playsStems ? 'stems' : 'finishedMix'}
+              onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
+              onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
+              onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
+              message={message?.version === open ? message.text : null}
+              onTogglePlay={() => togglePlay(openNode)}
+              onDownload={() => void download(openNode)}
+              recordingUrl={source.recordingUrl}
+              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
+              onToggleApprove={() => void toggleApprove(openNode)}
+              elements={versionElements(tree, open)}
+              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+              onDelete={onDelete}
+              deletePending={deleting === open}
+43:  recordingUrl: (recordingId: string) => Promise<string>
+169:      <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
+50:  recordingUrl: (recordingId: string) => Promise<string>
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"78f55315-7e00-4415-8e74-38c959cfde53:0","2026-12-13T12:00:16.318Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && grep -n \""openStems\\b\"" ProjectPage.tsx | head -5; grep -n \""const openStems\"" -A2 ProjectPage.tsx; grep -n \""source.recordingUrl\"" ProjectPage.tsx; sed -n 40,46p types.ts"", ""description"": ""Find openStems and recordingUrl uses""}"
+"8753b73a-c933-4b8f-9b03-2340be0f1c1a:0","2026-12-13T12:00:16.489Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","350:  const openStems = openNode?.stems ?? []
+353:  const playsStems = openStems.length > 0 && (!openNode?.finishedMix || stemsFor === open)
+486:  const openHasAudio = openTrack !== null || openStems.length > 0
+490:  const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
+492:  const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
+350:  const openStems = openNode?.stems ?? []
+351-  // A version's finished mix plays first; its stems play in the mixer when it
+352-  // has none, or when the listener switched to them.
+382:    playTrack(audio, () => source.recordingUrl(recordingId), ctl.signal).then(
+445:      url = await source.recordingUrl(node.recordingId)
+460:    const result = await saveAll(downloadFiles(node, source.recordingUrl), `${project.title} v${node.version}.zip`, {
+479:  const openTrack = openNode && !openNode.stems ? versionTrack(openNode, source.recordingUrl) : null
+480:  const mixTracks: MixTrack[] = openNode ? stemTracks(openNode, source.recordingUrl) : []
+484:    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+600:              recordingUrl={source.recordingUrl}
+   * cannot save them (the demo), so no editor shows.
+   */
+  setVersionNeeds?: (version: number, needs: Skill[], needNotes: SkillNotes) => Promise<ContributionDto>
+  /** Saves the author's levels for a version's stems and returns the version; absent when the source cannot (the demo). */
+  saveBalance?: (version: number, balance: StemLevel[]) => Promise<VersionNode>
+  /** Attaches or replaces the author's finished mix and returns the version; absent when the source cannot (the demo). */
+  setFinishedMix?: (version: number, input: FinishedMixRequest) => Promise<VersionNode>
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"8b25997c-6dbd-4c1b-bd4c-ec3ff2c97295:0","2026-12-13T12:00:23.271Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && python -I - <<'EOF'\ndef edit(p, a, b):\n    s=open(p,encoding='utf-8').read(); assert s.count(a)==1,(p,a[:40]); open(p,'w',encoding='utf-8',newline='\\n').write(s.replace(a,b))\nedit('types.ts',\""  /** Label shown above the page when the data is not real. */\\n  demoLabel?: string\\n\"",\n \""  /** Label shown above the page when the data is not real. */\\n  demoLabel?: string\\n  /** True when the source has no audio behind its versions (the demo): nothing offers Play, the mixer or Download all. */\\n  noAudio?: boolean\\n\"")\nedit('ProjectPage.tsx',\""  const openStems = openNode?.stems ?? []\\n\"",\""  const openStems = source.noAudio ? [] : (openNode?.stems ?? [])\\n\"")\nedit('projectRoutes.tsx',\""      demoLabel: 'Demo project with made-up data. You are viewing as the owner; nothing is saved.',\\n\"",\n \""      demoLabel: 'Demo project with made-up data. You are viewing as the owner; nothing is saved.',\\n      noAudio: true,\\n\"")\nEOF\ngrep -n \""demo\"" ProjectPage.test.tsx | head"", ""description"": ""Hide playback on the audio-less demo""}"
+"696b5592-250a-4e0a-b683-5f6d3e78f5f6:0","2026-12-13T12:00:23.500Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","831:describe('demo project', () => {
+834:    renderApp('/demo/project', { 'GET /api/health': envelope(500, 'down') })
+838:    // The demo cannot take a new part.
+841:    // The demo's versions list their made-up stems.
+848:    renderApp('/demo/project?v=3', { 'GET /api/health': envelope(500, 'down') })
+948:  it('shows no owner tools on the demo', async () => {
+949:    renderApp('/demo/project', { 'GET /api/health': envelope(500, 'down') })
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"a006f4d1-278a-470c-a74d-554959c49887:0","2026-12-13T12:00:25.707Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && sed -n 831,870p ProjectPage.test.tsx"", ""description"": ""Read the demo tests""}"
+"dacf3221-4541-48d2-a3bf-be97842ff628:0","2026-12-13T12:00:25.785Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","describe('demo project', () => {
+  it('works with no server and no sign-in, and approves locally', async () => {
+    const user = userEvent.setup()
+    renderApp('/demo/project', { 'GET /api/health': envelope(500, 'down') })
+    expect(await screen.findByText(/Demo project with made-up data/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Porch Song' })).toBeInTheDocument()
+    expect(await card()).toHaveAccessibleName('Open version: v6')
+    // The demo cannot take a new part.
+    expect(screen.queryByRole('button', { name: /Add your part/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share link' })).not.toBeInTheDocument()
+    // The demo's versions list their made-up stems.
+    expect(within(await card()).getByRole('list', { name: 'Stems' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Unapprove v6' }))
+    expect(await screen.findByRole('button', { name: 'Approve v6' })).toBeEnabled()
+  })
+
+  it('shows each version’s needs and mix, but no needs editor', async () => {
+    renderApp('/demo/project?v=3', { 'GET /api/health': envelope(500, 'down') })
+    const open = await card()
+    expect(within(within(open).getByRole('list', { name: 'Needs' })).getAllByRole('listitem').map((c) => c.textContent)).toEqual(['Strings'])
+    expect(within(within(open).getByRole('list', { name: 'In this mix' })).getAllByRole('listitem').map((c) => c.textContent))
+      .toEqual(['Guitar', 'Vocals', 'Bass', '+ Drums (added in v3)'])
+    expect(within(within(open).getByRole('list', { name: 'Stems' })).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['Guitar, Vocals — Maya Okafor', 'Bass — Riley Chen', 'Drums — Jordan Hale'])
+    expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ProjectPage Exquisite badge', () => {
+  // A fully tagged project and a lossless version with every level stated, AI None.
+  const TAGGED = { ...PROJECT, genres: ['Folk'], moods: ['Hopeful'] }
+  const levels = { losslessAudio: true, postProcessing: 'Raw', effects: 'Light', ai: 'None' }
+  const badge = (open: HTMLElement) => within(open).queryByText('Exquisite')
+
+  function exquisitePage(extra: Record<string, unknown> = {}) {
+    return page('/projects/p1', {
+      'GET /api/projects/p1': envelope(200, 'OK', TAGGED),
+      'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null), ver(9, 1, { approved: true, ...levels, ...extra })]),
+      'PATCH /api/projects/p1': (init) => envelope(200, 'Project updated', { ...TAGGED, ...JSON.parse(String(init.body)) }),
+    })
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"e3198605-b26d-4dac-ac5b-5eea5e51ff97:0","2026-12-13T12:00:27.976Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Fixing the demo: it now says it has no audio, so it shows no Play, mixer or Download, as before stems. I'm adding a test for that and then committing the project page."
+"589331e2-f97b-4c2b-88d2-1d0d804eadd4:0","2026-12-13T12:00:32.538Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client && python -I - <<'EOF'\np='src/projects/ProjectPage.test.tsx'; s=open(p,encoding='utf-8').read()\na=\""    expect(within(await card()).getByRole('list', { name: 'Stems' })).toBeInTheDocument()\\n\""\nb=a+\""    // Its stems have no audio behind them, so nothing offers to play or download them.\\n    expect(screen.queryByRole('button', { name: /^Play/ })).not.toBeInTheDocument()\\n    expect(screen.queryByRole('button', { name: /Download all/ })).not.toBeInTheDocument()\\n    expect(screen.queryByRole('region', { name: /mixer/i })).not.toBeInTheDocument()\\n\""\nassert s.count(a)==1; open(p,'w',encoding='utf-8',newline='\\n').write(s.replace(a,b))\nEOF\ngit stash push -q -- src/projects/types.ts src/projects/ProjectPage.tsx src/projects/projectRoutes.tsx 2>/dev/null; echo \""(stash not used)\""; npx vitest run src/projects/ProjectPage.test.tsx -t \""works with no server\"" 2>&1 | grep -E \""Tests |AssertionError|Unable\"" | head -3"", ""description"": ""Add demo no-audio test and run it"", ""timeout"": 200000}"
+"9e19ceaa-f9fc-4221-ab19-3f72e455fc94:0","2026-12-13T12:00:36.241Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","(stash not used)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 102 skipped (103)
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"962f8aa4-5478-43c3-8ff9-b412096fb8d1:0","2026-12-13T12:00:39.404Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && git stash list; git status --short client/src/projects/types.ts client/src/projects/ProjectPage.tsx client/src/projects/projectRoutes.tsx"", ""description"": ""Check whether a stash was created""}"
+"05ea870d-5bbf-4126-98f5-855e72ff1959:0","2026-12-13T12:00:39.636Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","stash@{0}: WIP on feat/stems: 035932b feat: start a project from labelled stems
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"c458ef04-e49d-4d5a-a7cd-2bcfbc331787:0","2026-12-13T12:00:40.679Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","I accidentally stashed three of the project-page files. Restoring them now."
+"cd0ab740-1ec9-4ecc-8842-6e0201acd89b:0","2026-12-13T12:00:42.578Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && git stash show --stat stash@{0} && git stash pop -q && git stash list && git status --short client/src/projects/ | head -20 && grep -n \""noAudio\"" client/src/projects/types.ts client/src/projects/ProjectPage.tsx client/src/projects/projectRoutes.tsx"", ""description"": ""Restore the stashed files""}"
+"d025f89f-c570-4c98-84ef-b184a9bc266f:0","2026-12-13T12:00:43.327Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result"," client/src/projects/ProjectPage.tsx   |   180 +-
+ client/src/projects/projectRoutes.tsx |     7 +
+ client/src/projects/types.ts          |    19 +-
+ llm_logs_raburt3.csv                  | 29756 --------------------------------
+ 4 files changed, 189 insertions(+), 29773 deletions(-)
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/VersionCard.tsx
+ M client/src/projects/VersionTree.test.tsx
+ M client/src/projects/demoProject.ts
+ M client/src/projects/format.test.ts
+ M client/src/projects/format.ts
+ M client/src/projects/projectPage.css
+ M client/src/projects/projectRoutes.tsx
+ M client/src/projects/stems.test.ts
+ M client/src/projects/stems.ts
+ M client/src/projects/types.ts
+ M client/src/projects/versionTree.test.ts
+ M client/src/projects/versionTree.ts
+?? client/src/projects/FinishedMixEditor.tsx
+client/src/projects/types.ts:37:  noAudio?: boolean
+client/src/projects/ProjectPage.tsx:350:  const openStems = source.noAudio ? [] : (openNode?.stems ?? [])
+client/src/projects/projectRoutes.tsx:60:      noAudio: true,
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"7b8b800d-d426-4c66-bc80-3441df41d896:0","2026-12-13T12:00:48.121Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx tsc --noEmit -p . && echo tsc-ok; npx oxlint src 2>&1 | tail -1; cd .. && git status --short | grep -v \""^ M client\\|^?? client\"""", ""description"": ""Run full client checks after the fix"", ""timeout"": 300000}"
+"78ca2833-5bd5-4b59-8318-9b397beac502:0","2026-12-13T12:02:00.433Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/projects/ProjectPage.test.tsx > demo project > works with no server and no sign-in, and approves locally
+      Tests  1 failed | 737 passed (738)
+tsc-ok
+MM llm_logs_raburt3.csv
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"41dac540-dba8-4226-b195-abd7fc098034:0","2026-12-13T12:02:03.960Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client && npx vitest run src/projects/ProjectPage.test.tsx -t \""works with no server\"" 2>&1 | grep -B2 -A12 \""AssertionError\\|TestingLibrary\"" | head -30; grep -n \""aria-label=.*[Mm]ixer\\|Download all\\|'Play'\\|Play \\${\"" src/projects/VersionCard.tsx src/components/Mixer.tsx | head"", ""description"": ""See why the demo test still fails"", ""timeout"": 200000}"
+"889f7245-08a3-4fee-a472-1af888948be4:0","2026-12-13T12:02:07.105Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","src/projects/VersionCard.tsx:28:  /** How far ""Download all"" got: the file it is fetching, counted from 0. */
+src/projects/VersionCard.tsx:82:  let downloadText = isStems ? 'Download all' : 'Download'
+src/projects/VersionCard.tsx:187:                {playState === 'playing' ? `Pause ${v}` : playState === 'loading' ? 'Loading…' : `Play ${v}`}
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"21f0afa9-c898-4e67-9fd2-fe1fe6a24f31:0","2026-12-13T12:02:10.126Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client && npx vitest run src/projects/ProjectPage.test.tsx -t \""works with no server\"" 2>&1 | grep -E \""Error|expected|Expected|›|at .*test.tsx\"" | head -8; sed -n 75,90p src/projects/VersionCard.tsx; grep -n \""hasAudio\\|isStems\"" src/projects/VersionCard.tsx | head"", ""description"": ""Get the failing assertion detail"", ""timeout"": 200000}"
+"0259b453-f549-4cec-ae16-404ee638ee0d:0","2026-12-13T12:02:13.278Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Error: [2mexpect([22m[31melement[39m[2m).not.toBeInTheDocument()[22m
+[31mexpected document not to contain element, found <button
+  const stems = node.stems ?? []
+  const finishedMix = node.finishedMix ?? null
+  // A version made before stems has no stem list; its audio is its one mix.
+  const isStems = node.stems !== undefined
+  const noRecording = isStems ? stems.length === 0 && !finishedMix : node.recordingId === null
+  const attachments = node.attachments ?? []
+  const progress = props.downloadProgress
+  let downloadText = isStems ? 'Download all' : 'Download'
+  if (props.downloading) downloadText = progress ? `Downloading ${progress.index + 1} of ${progress.count}…` : 'Downloading…'
+  const meta = [
+    timeAgo(node.createdAt),
+    parentVersion !== null ? `built on v${parentVersion}` : null,
+    childCount ? `${childCount} built on this` : null,
+  ].filter(Boolean)
+
+  return (
+78:  const isStems = node.stems !== undefined
+79:  const noRecording = isStems ? stems.length === 0 && !finishedMix : node.recordingId === null
+82:  let downloadText = isStems ? 'Download all' : 'Download'
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"f6227821-dd3c-42ed-8e7b-3ad36065a9a6:0","2026-12-13T12:02:19.778Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/projects && grep -n \""  recordingUrl: (recordingId: string) => Promise<string>\"" VersionCard.tsx && python -I - <<'EOF'\ndef edit(p,a,b):\n    s=open(p,encoding='utf-8').read(); assert s.count(a)==1,(p,a); open(p,'w',encoding='utf-8',newline='\\n').write(s.replace(a,b))\nedit('VersionCard.tsx',\""  recordingUrl: (recordingId: string) => Promise<string>\\n\"",\""  recordingUrl: (recordingId: string) => Promise<string>\\n  /** True when no audio stands behind the version (the demo), so nothing offers to play or download it. */\\n  noAudio?: boolean\\n\"")\nedit('VersionCard.tsx',\""  const noRecording = isStems ? stems.length === 0 && !finishedMix : node.recordingId === null\\n\"",\""  const noRecording = props.noAudio || (isStems ? stems.length === 0 && !finishedMix : node.recordingId === null)\\n\"")\nedit('ProjectPage.tsx',\""              recordingUrl={source.recordingUrl}\\n\"",\""              recordingUrl={source.recordingUrl}\\n              noAudio={source.noAudio}\\n\"")\nEOF\ncd ../.. && npx vitest run src/projects 2>&1 | grep -E \""Tests |FAIL\""; npx tsc --noEmit -p . && echo tsc-ok"", ""description"": ""Pass the no-audio flag to the version card"", ""timeout"": 300000}"
+"f2622504-61f1-459f-92e3-d3b6dd8d2fa5:0","2026-12-13T12:03:30.569Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","43:  recordingUrl: (recordingId: string) => Promise<string>
+      Tests  314 passed (314)
+tsc-ok
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"00fe2746-589d-4fd0-b32a-1614005a04bd:0","2026-12-13T12:03:36.532Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && (cd client && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx oxlint src 2>&1 | tail -1) && for f in $(git status --short client/ | awk '{print $2}'); do grep -lq $'\\r' $f && echo CRLF $f; done; cat > ../msg.txt <<'EOF'\nfeat: project page plays, rebalances and downloads stems\n\nA stems version lists its stems, each credited to its player and editors\n(\""Bass — Kai, mixed by Jo\""), and \""In this mix\"" now comes from the stems it\nactually plays, so version 1 lists its parts and left-out stems drop away.\nPlay starts the finished mix when there is one, with a switch to the stems;\notherwise the stems play in the mixer at the version's saved balance. The\nversion's author can save a new balance and add, replace or remove the\nfinished mix; anyone else's level changes stay with them. Download all\nsaves one zip of every stem, the finished mix and the MIDI and text files,\nshowing progress and naming a file that failed. Projects made before stems\nshow no Add button and say why.\n\nThe demo project lists made-up stems with no audio behind them, so it\noffers no Play, mixer or download.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nEOF\nF=$(git status --short client/ | awk '{print $2}') && git add $F && git commit -q -F ../msg.txt -- $F && git log --oneline -1 && git status --short"", ""description"": ""Verify all client checks and commit project page"", ""timeout"": 300000}"

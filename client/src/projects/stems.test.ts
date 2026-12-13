@@ -1,6 +1,6 @@
 import type { StemDto } from '@exquisite-chorus/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { fileLine, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
+import { downloadFiles, fileLine, STEM_PARTS, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
 
 function stem(over: Partial<StemDto> = {}): StemDto {
   return {
@@ -90,5 +90,42 @@ describe('fileLine', () => {
     const file = new File(['x'], 'bass.flac', { type: 'audio/flac' })
     expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac', durationMs: 111_000 })).toBe('bass.flac · 1:51')
     expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac' })).toBe('bass.flac')
+  })
+})
+
+describe('downloadFiles', () => {
+  const url = vi.fn(async (id: string) => `https://s3/${id}`)
+
+  it('names every stem by its order, part and player, then the finished mix, then the MIDI and text files', async () => {
+    const files = downloadFiles(
+      {
+        stems: [
+          stem({ recordingId: 'sd', labels: ['Drums'], playerDisplayName: 'Sam', contentType: 'audio/wav' }),
+          stem({ recordingId: 'ss', labels: ['Percussion'], name: 'Shaker', playerDisplayName: 'Jo', contentType: 'audio/flac' }),
+          stem({ edits: [{ editorId: 'u-jo', editorDisplayName: 'Jo', tags: ['Mixing'] }], contentType: null }),
+        ],
+        finishedMix: { recordingId: 'fm', tags: ['Mastering'], contentType: 'audio/mpeg' },
+        attachments: [
+          { id: 'mid', kind: 'midi', name: 'bass-line.mid', size: 10 },
+          { id: 'txt', kind: 'text', name: null, size: 10 },
+        ],
+      },
+      url,
+    )
+    expect(files.map((f) => f.name)).toEqual([
+      '01 Drums - Sam.wav',
+      '02 Shaker (Percussion) - Jo.flac',
+      '03 Bass - Kai',
+      'Finished mix.mp3',
+      'bass-line.mid',
+      'Lyrics.txt',
+    ])
+    expect(await files[1].getUrl()).toBe('https://s3/ss')
+    expect(await files[3].getUrl()).toBe('https://s3/fm')
+    expect(await files[4].getUrl()).toBe('https://s3/mid')
+  })
+
+  it('is empty for a version with nothing to download', () => {
+    expect(downloadFiles({}, url)).toEqual([])
   })
 })

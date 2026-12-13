@@ -1,16 +1,17 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
-import type { ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { FinishedMixRequest, ProjectDto, RecordingDto, Skill, SkillNotes, StemLevel } from '@exquisite-chorus/shared'
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
+import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
-import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import Mixer, { type MixerHandle, type MixerState, type TrackLevel } from '../components/Mixer.tsx'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
-import { saveFromUrl } from '../recordings/download.ts'
+import { saveAll, saveFromUrl } from '../recordings/download.ts'
 import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack } from './format.ts'
 import NeedChips from './NeedChips.tsx'
@@ -20,6 +21,7 @@ import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } fro
 import VersionCard, { type PlayState } from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
+import { downloadFiles, stemBalance, stemTrackId, stemTracks } from './stems.ts'
 import { allNeeds, buildTree, defaultVersion, lineage, versionElements } from './versionTree.ts'
 import './projectPage.css'
 
@@ -48,6 +50,11 @@ function useWide(): boolean {
 /** The viewer's own ready recordings, for the mixer. */
 type Mine = { status: 'loading' } | { status: 'ready'; list: RecordingDto[] } | { status: 'error' }
 
+/** Levels the author changed in the mixer, by track id, for the version they were changed on. */
+type Levels = { version: number | null; byTrack: Record<string, TrackLevel> }
+
+type BalanceSave = { version: number; phase: 'saving' } | { version: number; phase: 'error'; message: string } | null
+
 export default function ProjectPage({
   source,
   viewerSkills = [],
@@ -72,6 +79,12 @@ export default function ProjectPage({
   const focusOpenCard = useRef(false)
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [downloading, setDownloading] = useState(false)
+  const [downloadProgress, setDownloadProgress] = useState<{ index: number; count: number } | null>(null)
+  // The version whose stems the listener switched to, away from its finished mix.
+  const [stemsFor, setStemsFor] = useState<number | null>(null)
+  const [mixerState, setMixerState] = useState<MixerState>('idle')
+  const [levels, setLevels] = useState<Levels>({ version: null, byTrack: {} })
+  const [balanceSave, setBalanceSave] = useState<BalanceSave>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const playCtl = useRef<AbortController | null>(null)
   const mixerRef = useRef<MixerHandle>(null)
@@ -334,16 +347,32 @@ export default function ProjectPage({
     navigate('/my', { replace: true, state: { deletedProject: project.title } satisfies DeletedProjectState })
   }
 
+  const openStems = source.noAudio ? [] : (openNode?.stems ?? [])
+  // A version's finished mix plays first; its stems play in the mixer when it
+  // has none, or when the listener switched to them.
+  const playsStems = openStems.length > 0 && (!openNode?.finishedMix || stemsFor === open)
+  const cardPlayState = playsStems ? mixerState : playState
+
   function togglePlay(node: VersionNode) {
+    if (!playsStems) {
+      playOne(node)
+      return
+    }
+    if (mixerState !== 'idle') mixerRef.current?.stop()
+    else mixerRef.current?.play()
+  }
+
+  /** Plays the finished mix, or the one mix of a version made before stems. */
+  function playOne(node: VersionNode) {
     const audio = audioRef.current
-    if (!audio || !node.recordingId) return
+    const recordingId = node.finishedMix?.recordingId ?? node.recordingId
+    if (!audio || !recordingId) return
     if (playState !== 'idle') {
       stopPlayback()
       return
     }
     // One player at a time.
     mixerRef.current?.stop()
-    const recordingId = node.recordingId
     playCtl.current?.abort()
     const ctl = new AbortController()
     playCtl.current = ctl
@@ -360,7 +389,54 @@ export default function ProjectPage({
     )
   }
 
+  /** Moves between the finished mix and the stems, carrying on playing if something was. */
+  function switchListening(node: VersionNode) {
+    const wasPlaying = cardPlayState !== 'idle'
+    const toStems = !playsStems
+    setStemsFor(toStems ? node.version : null)
+    if (!wasPlaying) return
+    if (toStems) {
+      // The mixer stops the finished mix as it starts.
+      mixerRef.current?.play()
+    } else {
+      mixerRef.current?.stop()
+      playOne(node)
+    }
+  }
+
+  async function saveBalance(version: number, balance: StemLevel[]) {
+    setBalanceSave({ version, phase: 'saving' })
+    try {
+      const saved = await source.saveBalance!(version, balance)
+      patchVersion(version, saved)
+      setBalanceSave(null)
+      setAnnounce(`Saved the balance of v${version}.`)
+    } catch (err) {
+      setBalanceSave({ version, phase: 'error', message: `Couldn’t save the balance of v${version}. ${errorMessage(err)}` })
+    }
+  }
+
+  // Both throw on failure so the editor keeps the picked file and shows why.
+  async function saveFinishedMix(version: number, input: FinishedMixRequest) {
+    const saved = await source.setFinishedMix!(version, input)
+    // What was playing is the old file.
+    if (openNow.current === version) stopPlayback()
+    patchVersion(version, saved)
+    setAnnounce(`Saved the finished mix of v${version}.`)
+  }
+
+  async function removeFinishedMix(version: number) {
+    const saved = await source.removeFinishedMix!(version)
+    if (openNow.current === version) stopPlayback()
+    patchVersion(version, saved)
+    setAnnounce(`Removed the finished mix of v${version}.`)
+  }
+
   async function download(node: VersionNode) {
+    if (node.stems) {
+      await downloadAll(node)
+      return
+    }
     if (!node.recordingId) return
     setDownloading(true)
     setMessage(null)
@@ -376,19 +452,52 @@ export default function ProjectPage({
     setDownloading(false)
   }
 
+  /** Saves every stem the version plays, its finished mix and its MIDI and text files as one zip. */
+  async function downloadAll(node: VersionNode) {
+    setDownloading(true)
+    setDownloadProgress(null)
+    setMessage(null)
+    const result = await saveAll(downloadFiles(node, source.recordingUrl), `${project.title} v${node.version}.zip`, {
+      onProgress: (progress) => mounted.current && setDownloadProgress(progress),
+    })
+    if (!mounted.current) return
+    setDownloading(false)
+    setDownloadProgress(null)
+    if (!result.ok) {
+      const text = `Couldn’t download ${result.failed}, so nothing was saved. Try again.`
+      setMessage({ version: node.version, text })
+      setAnnounce(text)
+    }
+  }
 
-  // The mixer: the open version first (when it has a recording), then the
-  // viewer's recordings they ticked. Recordings already used in a version
-  // (this one's included) aren't offered: they play from the tree.
+
+  // The mixer: the open version first (its stems at their saved balance, or
+  // the one mix of a version made before stems), then the viewer's recordings
+  // they ticked. Recordings already used in a version (this one's included)
+  // aren't offered: they play from the tree.
   const offered = mine?.status === 'ready' ? mine.list.filter((r) => !r.inProject && r.id !== openNode?.recordingId) : []
-  const mixTracks: MixTrack[] = []
-  const openTrack = openNode ? versionTrack(openNode, source.recordingUrl) : null
+  const openTrack = openNode && !openNode.stems ? versionTrack(openNode, source.recordingUrl) : null
+  const mixTracks: MixTrack[] = openNode ? stemTracks(openNode, source.recordingUrl) : []
   if (openTrack) mixTracks.push(openTrack)
   for (const rec of offered) {
     if (!ticked.has(rec.id)) continue
     mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
   }
-  const showMixer = openNode !== null && (openNode.recordingId !== null || mine !== null)
+  const openHasAudio = openTrack !== null || openStems.length > 0
+  const showMixer = openNode !== null && (openHasAudio || mine !== null)
+
+  // Only the version's author saves its balance; anyone else's changes stay with them.
+  const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
+  const changedLevels = levels.version === open ? levels.byTrack : {}
+  const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
+    changedLevels[stemTrackId(stem.recordingId)] ?? { volume: stem.volume, muted: stem.muted }
+  const balanceChanged = openStems.some((stem) => {
+    const level = levelOf(stem)
+    return level.volume !== stem.volume || level.muted !== stem.muted
+  })
+  const savingBalance = balanceSave?.version === open && balanceSave.phase === 'saving'
+  const balanceError = balanceSave?.version === open && balanceSave.phase === 'error' ? balanceSave.message : null
+  const canEditFinishedMix = !!openNode?.stems && !!source.setFinishedMix && source.viewerId === openNode.contributorId
 
   function tick(id: string) {
     setTicked((cur) => {
@@ -399,8 +508,8 @@ export default function ProjectPage({
     })
   }
 
-  // A closed project takes no more contributions.
-  const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
+  // A closed project takes no more contributions, and nor does one made before stems.
+  const contributeUrl = project.status === 'open' && project.stems ? source.contributeUrl : undefined
   const tags = projectTagList(project)
   // Everything any version needs, from the loaded versions so a saved edit
   // shows at once; the project's own list when the versions carry none.
@@ -426,6 +535,7 @@ export default function ProjectPage({
         </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
+        {!project.stems && <p className="pp-owner">{MIX_ONLY_PROJECT}</p>}
         {updateProject && editing ? (
           <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />
         ) : (
@@ -477,12 +587,18 @@ export default function ProjectPage({
               ownerName={ownerName}
               isOwner={isOwner}
               approvePending={pending.has(open)}
-              playState={playState}
+              playState={cardPlayState}
               downloading={downloading}
+              downloadProgress={downloadProgress}
+              listening={playsStems ? 'stems' : 'finishedMix'}
+              onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
+              onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
+              onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
               recordingUrl={source.recordingUrl}
+              noAudio={source.noAudio}
               onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
               onToggleApprove={() => void toggleApprove(openNode)}
               elements={versionElements(tree, open)}
@@ -499,8 +615,41 @@ export default function ProjectPage({
 
       {showMixer && (
         <div className="pp-mixer">
-          <Mixer ref={mixerRef} tracks={mixTracks} onStart={stopPlayback}>
-            {!openTrack && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
+          <Mixer
+            key={openNode.version}
+            ref={mixerRef}
+            tracks={mixTracks}
+            balance={stemBalance(openStems)}
+            onLevelChange={
+              canSaveBalance
+                ? (id, level) =>
+                    setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
+                : undefined
+            }
+            onStateChange={setMixerState}
+            onStart={stopPlayback}
+          >
+            {!openHasAudio && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
+            {canSaveBalance && (
+              <div className="pp-balance">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!balanceChanged || savingBalance}
+                  aria-busy={savingBalance || undefined}
+                  onClick={() => void saveBalance(openNode.version, openStems.map((stem) => ({ recordingId: stem.recordingId, ...levelOf(stem) })))}
+                >
+                  {savingBalance ? 'Saving…' : 'Save balance'}
+                </button>
+                <p className="hint">Saved levels are what everyone hears when they play v{openNode.version}’s stems.</p>
+                {balanceError && (
+                  <p className="form-error" role="alert">
+                    {balanceError}
+                  </p>
+                )}
+              </div>
+            )}
+            {openStems.length > 0 && !canSaveBalance && <p className="hint">Levels you change here are just for you.</p>}
             {mine && (
               <fieldset className="mx-sources">
                 <legend>Add your recordings</legend>
