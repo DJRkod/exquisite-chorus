@@ -1,7 +1,7 @@
 // Adds a loudness outline (what a waveform draws) to every ready audio
 // recording uploaded before the browser measured one. Each file is fetched
-// through a short-lived playback link into a temporary file, decoded to mono
-// samples with the ffmpeg command-line tool, and reduced with the same shared
+// through a short-lived playback link into a temporary file, decoded with the
+// ffmpeg command-line tool, mixed to mono and reduced with the same shared
 // code the browser uses, so both kinds of outline match.
 //
 // A dry run by default: it checks that ffmpeg runs and prints how many
@@ -63,10 +63,16 @@ function runFfmpeg(spawn: Spawn, args: readonly string[], onData: (chunk: Buffer
   })
 }
 
+/** Bytes per stereo frame of 32-bit floats. */
+const FRAME_BYTES = 8
+
 /**
- * The ffmpeg decoder: the file's first audio stream, mixed to mono (ffmpeg
- * averages the channels, as the browser does), as 32-bit floats at the
- * file's own rate, streamed into the outline so a whole file is never held.
+ * The ffmpeg decoder: the file's first audio stream as two channels of
+ * 32-bit floats at the file's own rate (a mono file comes out on both),
+ * averaged to mono here and streamed into the outline, so a whole file is
+ * never held. ffmpeg's own mono mix sums the channels at 1/sqrt(2) rather
+ * than averaging them as the browser does, which would draw backfilled
+ * stereo files about 3 dB louder.
  */
 export function ffmpegDecoder(spawn: Spawn = nodeSpawn as unknown as Spawn): Decoder {
   return {
@@ -74,14 +80,20 @@ export function ffmpegDecoder(spawn: Spawn = nodeSpawn as unknown as Spawn): Dec
     async decode(file) {
       const accumulator = createOutlineAccumulator()
       let carry = Buffer.alloc(0)
-      const args = ['-v', 'error', '-nostdin', '-i', file, '-map', '0:a:0', '-ac', '1', '-f', 'f32le', '-c:a', 'pcm_f32le', 'pipe:1']
+      const args = ['-v', 'error', '-nostdin', '-i', file, '-map', '0:a:0', '-ac', '2', '-f', 'f32le', '-c:a', 'pcm_f32le', 'pipe:1']
       await runFfmpeg(spawn, args, (chunk) => {
-        // Chunks need not end on a sample boundary; keep the remainder for the next one.
+        // Chunks need not end on a frame boundary; keep the remainder for the next one.
         const bytes = carry.length ? Buffer.concat([carry, chunk]) : chunk
-        const whole = bytes.length - (bytes.length % 4)
-        const samples = new Float32Array(whole / 4)
-        new Uint8Array(samples.buffer).set(bytes.subarray(0, whole))
-        accumulator.push(samples)
+        const whole = bytes.length - (bytes.length % FRAME_BYTES)
+        const stereo = new Float32Array(whole / 4)
+        new Uint8Array(stereo.buffer).set(bytes.subarray(0, whole))
+        const mono = new Float32Array(stereo.length / 2)
+        for (let i = 0; i < mono.length; i++) {
+          // The same steps as outlineFromChannels, so the rounding matches too.
+          mono[i] = stereo[2 * i] / 2
+          mono[i] += stereo[2 * i + 1] / 2
+        }
+        accumulator.push(mono)
         carry = Buffer.from(bytes.subarray(whole))
       })
       return accumulator.finish()

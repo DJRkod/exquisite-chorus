@@ -211,16 +211,22 @@ describe('ffmpegDecoder', () => {
     return { spawn, calls }
   }
 
-  it('streams mono float samples from ffmpeg into the outline, however the bytes are split', async () => {
-    const samples = Float32Array.from({ length: 4000 }, (_, i) => (i < 2000 ? 0 : Math.sin(i / 3) * 0.5))
-    const bytes = Buffer.from(samples.buffer)
-    // Split mid-sample so chunks don't line up with the 4-byte floats.
-    const chunks = [bytes.subarray(0, 3), bytes.subarray(3, 5001), bytes.subarray(5001)]
+  it('averages the two channels ffmpeg streams, as the browser does, however the bytes are split', async () => {
+    // ffmpeg's own mono mix sums channels at 1/sqrt(2), not the browser's average, so the
+    // decoder asks for two channels (a mono file comes out twice) and averages them itself.
+    const left = Float32Array.from({ length: 4000 }, (_, i) => (i < 2000 ? 0 : Math.sin(i / 3) * 0.5))
+    const right = Float32Array.from({ length: 4000 }, (_, i) => (i < 3000 ? 0 : Math.sin(i / 5) * 0.9))
+    const interleaved = new Float32Array(8000)
+    left.forEach((v, i) => (interleaved[2 * i] = v))
+    right.forEach((v, i) => (interleaved[2 * i + 1] = v))
+    const bytes = Buffer.from(interleaved.buffer)
+    // Split mid-sample and mid-frame so chunks don't line up with the 8-byte frames.
+    const chunks = [bytes.subarray(0, 3), bytes.subarray(3, 5001), bytes.subarray(5001, 5004), bytes.subarray(5004)]
     const { spawn, calls } = fakeSpawn(chunks, 0)
     const levels = await ffmpegDecoder(spawn as never).decode('in.flac')
-    expect(levels).toEqual(outlineFromChannels([samples]))
+    expect(levels).toEqual(outlineFromChannels([left, right]))
     expect(calls[0].command).toBe('ffmpeg')
-    expect(calls[0].args).toEqual(expect.arrayContaining(['-i', 'in.flac', '-ac', '1', '-f', 'f32le', 'pipe:1']))
+    expect(calls[0].args).toEqual(expect.arrayContaining(['-i', 'in.flac', '-ac', '2', '-f', 'f32le', 'pipe:1']))
   })
 
   it('rejects when ffmpeg exits with an error', async () => {
