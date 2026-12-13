@@ -110,7 +110,6 @@ describe('Other descriptions', () => {
   it('take 40 emoji and refuse 41, on skills, needs, genres and moods', async () => {
     const forty = FAMILY.repeat(40)
     const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': forty } })
-    // Signed in after sign-up and confirmation, so the account was created.
     expect(res.status).toBe(200)
     expect(res.body.data.skillNotes).toEqual({ 'Other Strings': forty })
     const { agent } = await signedIn()

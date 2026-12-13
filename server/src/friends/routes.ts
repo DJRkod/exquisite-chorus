@@ -5,7 +5,7 @@ import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { Router } from 'express'
 import { Types } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
-import { DISPLAY_NAME_MAX, User } from '../auth/user.model.js'
+import { CONFIRMED, DISPLAY_NAME_MAX, User } from '../auth/user.model.js'
 import { HttpError, respond } from '../http.js'
 import { plainNotes, type StoredNotes } from '../notes.js'
 
@@ -76,7 +76,7 @@ export function friendsRouter(): Router {
     const users = await User.find({
       _id: { $ne: req.user!._id },
       // Unconfirmed accounts can't be found or saved: they may hold someone else's address.
-      emailConfirmed: { $ne: false },
+      ...CONFIRMED,
       displayName: { $regex: searchPattern(search), $options: 'i' },
     }).select('displayName skills skillNotes').sort({ displayName: 1, _id: 1 }).limit(MUSICIAN_SEARCH_LIMIT).lean()
     respond<MusicianDto[]>(res, 200, 'OK', users.map(musician))
@@ -91,7 +91,7 @@ export function friendsRouter(): Router {
   router.post('/friends/:userId', requireAuth, async (req, res) => {
     const id = userId(req.params.userId)
     if (id.equals(req.user!._id)) throw new HttpError(400, 'You cannot add yourself')
-    const friend = await User.findOne({ _id: id, emailConfirmed: { $ne: false } }).select('displayName skills skillNotes').lean()
+    const friend = await User.findOne({ _id: id, ...CONFIRMED }).select('displayName skills skillNotes').lean()
     if (!friend) throw new HttpError(404, 'Musician not found')
     // Atomic and idempotent, including repeated/concurrent add requests.
     await User.updateOne({ _id: req.user!._id }, { $addToSet: { friendIds: id } })

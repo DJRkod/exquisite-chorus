@@ -2,7 +2,7 @@
 // checks for state-changing API requests (KTD4).
 import type { RequestHandler } from 'express'
 import { HttpError, respond } from '../http.js'
-import { User, type UserDocument } from './user.model.js'
+import { CONFIRMED, User, type UserDocument } from './user.model.js'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -23,7 +23,7 @@ export const NOT_SIGNED_IN = 'Not signed in'
 export async function sessionUser(req: Parameters<RequestHandler>[0]): Promise<UserDocument | null> {
   const userId = req.session?.userId
   return userId
-    ? await User.findOne({ _id: userId, emailConfirmed: { $ne: false } }).select('-passwordHash -emailConfirmation')
+    ? await User.findOne({ _id: userId, ...CONFIRMED }).select('-passwordHash -emailConfirmation')
     : null
 }
 

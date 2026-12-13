@@ -6,7 +6,7 @@
 // `emailConfirmed` defaults to true, so accounts stored before email
 // confirmation existed (which lack the field) read as confirmed with no
 // migration. Only sign-up writes false. Queries for confirmed accounts must
-// therefore use `{ $ne: false }`, never `true`.
+// therefore spread CONFIRMED (`{ $ne: false }`), never match `true`.
 import type { PublicUser, Skill } from '@exquisite-chorus/shared'
 import { SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
@@ -74,6 +74,9 @@ const userSchema = new Schema<UserFields>(
 )
 
 userSchema.index({ 'emailConfirmation.tokenHash': 1 }, { sparse: true })
+
+/** Query filter for confirmed accounts, including those stored before the field existed. */
+export const CONFIRMED = { emailConfirmed: { $ne: false } } as const
 
 export const User = model<UserFields>('User', userSchema)
 

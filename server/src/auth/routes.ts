@@ -40,7 +40,6 @@ const CONFIRM_IP_LIMIT = 30
 const RESEND_LIMIT = 5
 const RESEND_IP_LIMIT = 20
 
-/** A confirmation link works for 24 hours. */
 const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000
 /** At most one confirmation email per account per minute, however it was asked for. */
 const RESEND_COOLDOWN_MS = 60 * 1000

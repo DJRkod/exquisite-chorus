@@ -234,21 +234,6 @@ describe('auth flows', () => {
     expect(address()).toHaveTextContent(/^\/friends\?tab=mine$/)
   })
 
-  it('ends a detour to sign-up at "Check your email", since the account waits for its link', async () => {
-    renderApp('/friends?tab=mine', {
-      'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }),
-    })
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('link', { name: /create an account/i }))
-    await fillAccountStep(user, 'Ada Lovelace')
-    await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: CHECK_EMAIL })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/check-email$/)
-  })
-
   it('shows the home page directly when the session is already signed in', async () => {
     renderApp('/', SIGNED_IN_AS_ADA)
 

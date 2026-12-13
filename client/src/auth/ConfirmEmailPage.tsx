@@ -2,7 +2,7 @@
 // that follow links can't use it up; the account is confirmed only when its
 // password is entered here, and then the person is signed in.
 import { CONFIRM_LINK_EXPIRED, CONFIRM_LINK_USED } from '@exquisite-chorus/shared/messages'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from './errorMessage.ts'
@@ -24,6 +24,15 @@ function problemFor(err: unknown): Problem {
   if (err instanceof ApiError && err.status === 400) return { kind: 'retry', message: err.message, offerResend: true }
   if (err instanceof ApiError && err.status === 429) return { kind: 'retry', message: err.message, offerResend: false }
   return { kind: 'retry', message: `${errorMessage(err)} Your link wasn’t used, so you can try again.`, offerResend: false }
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <main className="auth-page">
+      <h1>Confirm your email</h1>
+      {children}
+    </main>
+  )
 }
 
 export default function ConfirmEmailPage() {
@@ -51,45 +60,41 @@ export default function ConfirmEmailPage() {
 
   if (!token) {
     return (
-      <main className="auth-page">
-        <h1>Confirm your email</h1>
+      <Shell>
         <div className="panel">
           <p className="form-error">{INCOMPLETE_LINK}</p>
           <ResendConfirmation />
         </div>
-      </main>
+      </Shell>
     )
   }
 
   if (problem?.kind === 'used') {
     return (
-      <main className="auth-page">
-        <h1>Confirm your email</h1>
+      <Shell>
         <div className="panel">
           <p role="alert">{CONFIRM_LINK_USED}</p>
           <Link className="btn primary" to="/signin">
             Sign in
           </Link>
         </div>
-      </main>
+      </Shell>
     )
   }
 
   if (problem?.kind === 'expired') {
     return (
-      <main className="auth-page">
-        <h1>Confirm your email</h1>
+      <Shell>
         <div className="panel">
           <p role="alert">{CONFIRM_LINK_EXPIRED}</p>
           <ResendConfirmation token={token} />
         </div>
-      </main>
+      </Shell>
     )
   }
 
   return (
-    <main className="auth-page">
-      <h1>Confirm your email</h1>
+    <Shell>
       <form className="panel" onSubmit={handleSubmit}>
         <p>Enter the password you chose when you signed up.</p>
         <label htmlFor="confirm-password">Password</label>
@@ -116,6 +121,6 @@ export default function ConfirmEmailPage() {
           <ResendConfirmation />
         </div>
       )}
-    </main>
+    </Shell>
   )
 }

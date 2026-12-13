@@ -7,8 +7,8 @@ import { User } from '../src/auth/user.model.js'
 
 /**
  * Signs `agent` up and in. Returns the sign-in response, whose `data` is the
- * account as sign-up used to return it, or the sign-up response when sign-up
- * was refused, so suites can still check sign-up validation.
+ * account's `PublicUser`, or the sign-up response when sign-up was refused, so
+ * suites can still check sign-up validation.
  */
 export async function signUpConfirmed(agent: request.Agent, body: Record<string, unknown>): Promise<request.Response> {
   const signup = await agent.post('/api/auth/signup').send(body)

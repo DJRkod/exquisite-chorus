@@ -40,7 +40,6 @@ const cello = { skills: ['Other Strings'], skillNotes: { 'Other Strings': ' cell
 describe('skill descriptions', () => {
   it('saves a trimmed description at sign-up and returns it from /me', async () => {
     const { agent, res } = await signedIn(cello)
-    // Signed in after sign-up and confirmation, so the account was created.
     expect(res.status).toBe(200)
     expect(res.body.data.skillNotes).toEqual({ 'Other Strings': 'cello' })
     expect((await agent.get('/api/auth/me')).body.data.skillNotes).toEqual({ 'Other Strings': 'cello' })

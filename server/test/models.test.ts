@@ -292,7 +292,7 @@ describe('sign-up with skills', () => {
     return createApp(config, { clientDist: null, bcryptRounds: 4 })
   }
 
-  it('stores and returns chosen skills', async () => {
+  it('stores chosen skills', async () => {
     const res = await request(makeApp())
       .post('/api/auth/signup')
       .send({

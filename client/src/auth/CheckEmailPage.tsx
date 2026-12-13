@@ -17,17 +17,10 @@ export default function CheckEmailPage() {
     <main className="auth-page">
       <h1>Check your email</h1>
       <div className="panel">
-        {email ? (
-          <p>
-            We sent a link to <strong>{email}</strong>. Open it and enter your password to finish creating your
-            account. The link works for 24 hours.
-          </p>
-        ) : (
-          <p>
-            We sent a link to the address you signed up with. Open it and enter your password to finish creating
-            your account. The link works for 24 hours.
-          </p>
-        )}
+        <p>
+          We sent a link to {email ? <strong>{email}</strong> : 'the address you signed up with'}. Open it and enter
+          your password to finish creating your account. The link works for 24 hours.
+        </p>
         <p className="hint">No email? Check your spam folder, or get a new link.</p>
         <ResendConfirmation email={email} />
       </div>

@@ -25,7 +25,7 @@ async function resendError(res: Response): Promise<string> {
       return body.message
     }
   } catch {
-    // Not JSON; the status alone has to do.
+    // Fall through to the status text.
   }
   return res.statusText
 }
