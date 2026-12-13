@@ -1,13 +1,16 @@
 // Upload flow (KTD7, KTD8): check the file, presign, POST the multipart form
 // straight to S3 with progress, then confirm with the measured duration.
-// Each step can be resumed: a failed confirm retries confirm alone.
-import type { AttachmentKind, CreateUploadResponse, RecordingDto } from '@exquisite-chorus/shared'
+// Each step can be resumed: a failed confirm retries confirm alone. Stems,
+// a finished mix and MIDI or text files all go through one loop that uploads
+// a version's files in order and resumes at the first one not yet confirmed.
+import type { AttachmentKind, CreateUploadResponse, RecordingDto, Skill } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { ATTACHMENT_CONTENT_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, UPLOAD_LIMITS } from '@exquisite-chorus/shared/recordings'
 import { ApiError, confirmUpload, createUpload, getPublishAllowance } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { audioContextClass } from './playback.ts'
 import { toDurationMs, type Take } from './recorder.ts'
+import { uploadType } from './uploadType.ts'
 
 export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead.'
 export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
@@ -65,6 +68,39 @@ export async function checkAudioFile(file: Blob): Promise<string | null> {
 export interface PickedAttachment {
   file: File
   kind: AttachmentKind
+}
+
+/**
+ * An audio file picked as a stem or a finished mix, with the type to upload
+ * it as and its length, measured when picked so stems of differing lengths
+ * can be pointed out before anything is sent.
+ */
+export interface PickedAudio {
+  file: File
+  kind: 'audio'
+  contentType: string
+  durationMs?: number
+}
+
+/** A picked stem: an audio file and what it plays, with an optional name. */
+export interface PickedStem extends PickedAudio {
+  labels: Skill[]
+  name?: string
+}
+
+/** Any file a version uploads through uploadAttachments. */
+export type PickedFile = PickedAttachment | PickedAudio
+
+/**
+ * A picked audio file ready to upload, or the message to show when it can't
+ * be. Checks it like checkAudioFile, then measures its length and works out
+ * its upload type.
+ */
+export async function pickAudio(file: File): Promise<PickedAudio | { error: string }> {
+  const problem = await checkAudioFile(file)
+  if (problem) return { error: problem }
+  const [durationMs, contentType] = await Promise.all([measureDuration(file), uploadType(file)])
+  return { file, kind: 'audio', contentType, ...(durationMs === undefined ? {} : { durationMs }) }
 }
 
 /**
@@ -337,23 +373,28 @@ export interface AttachmentDeps {
 
 /**
  * Uploads and confirms the files one at a time, in order, and returns their
- * recording ids in the same order. Rejects with an AttachmentUploadError
+ * recording ids in the same order. Audio goes up with its own type and is
+ * confirmed with its measured length; MIDI and text go up as their kind. Rejects with an AttachmentUploadError
  * whose `resume` skips the files already confirmed, and the failed file's
  * upload too once its bytes are in S3.
  */
 export async function uploadAttachments(
-  files: readonly PickedAttachment[],
+  files: readonly PickedFile[],
   from: AttachmentsFrom = NO_FILES_CONFIRMED,
   { onProgress, XHR }: AttachmentDeps = {},
 ): Promise<string[]> {
   const confirmed = [...from.confirmed]
   let next = from.next
   for (let index = confirmed.length; index < files.length; index++) {
-    const { file, kind } = files[index]
+    const item = files[index]
     // A file resumed at confirm sends no bytes; say which file it is all the same.
     if (next.step === 'confirm') onProgress?.({ index, count: files.length, percent: 100 })
     try {
-      const saved = await uploadRecording({ blob: file, kind, contentType: ATTACHMENT_CONTENT_TYPES[kind], name: file.name }, next, {
+      const take =
+        item.kind === 'audio'
+          ? { blob: item.file, contentType: item.contentType, durationMs: item.durationMs, name: item.file.name }
+          : { blob: item.file, kind: item.kind, contentType: ATTACHMENT_CONTENT_TYPES[item.kind], name: item.file.name }
+      const saved = await uploadRecording(take, next, {
         XHR,
         onProgress: (percent) => onProgress?.({ index, count: files.length, percent }),
       })

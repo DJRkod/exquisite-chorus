@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -172,6 +172,72 @@ describe('Mixer', () => {
 
     fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '50' } })
     expect(gains()[1]).toBeCloseTo((0.95 / 1.6) * 0.5)
+  })
+
+  describe('with a saved balance', () => {
+    const DRUMS: MixTrack = { id: 'stem:r1', label: 'Drums · Sam Adeyemi', load: bytes }
+    const STEM_BASS: MixTrack = { id: 'stem:r2', label: 'Bass · Kai', load: bytes }
+
+    it('starts every track at its saved level, and plays at it', async () => {
+      const user = userEvent.setup()
+      render(
+        <Mixer
+          tracks={[DRUMS, STEM_BASS]}
+          balance={{ 'stem:r1': { volume: 0.7, muted: true }, 'stem:r2': { volume: 0.4, muted: false } }}
+        />,
+      )
+      expect(screen.getByRole('slider', { name: `Volume for ${DRUMS.label}` })).toHaveValue('70')
+      expect(screen.getByRole('button', { name: `Mute ${DRUMS.label}` })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('slider', { name: `Volume for ${STEM_BASS.label}` })).toHaveValue('40')
+
+      await startPlaying(user)
+
+      expect(gains()).toEqual([0, 0.4])
+    })
+
+    it('reports each change with the track’s id and its new level', async () => {
+      const user = userEvent.setup()
+      const onLevelChange = vi.fn()
+      render(
+        <Mixer tracks={[DRUMS, STEM_BASS]} balance={{ 'stem:r2': { volume: 0.4, muted: false } }} onLevelChange={onLevelChange} />,
+      )
+
+      fireEvent.change(screen.getByRole('slider', { name: `Volume for ${STEM_BASS.label}` }), { target: { value: '30' } })
+      await user.click(screen.getByRole('button', { name: `Mute ${DRUMS.label}` }))
+
+      expect(onLevelChange.mock.calls).toEqual([
+        ['stem:r2', { volume: 0.3, muted: false }],
+        ['stem:r1', { volume: 1, muted: true }],
+      ])
+    })
+
+    it('works out the headroom from the saved levels, not from every track at full volume', async () => {
+      const user = userEvent.setup()
+      // Two tracks peaking at 0.8 clip together at full volume, but not at half volume each.
+      FakeAudioContext.sample = 0.8
+      render(
+        <Mixer
+          tracks={[DRUMS, STEM_BASS]}
+          balance={{ 'stem:r1': { volume: 0.5, muted: false }, 'stem:r2': { volume: 0.5, muted: false } }}
+        />,
+      )
+      await startPlaying(user)
+      expect(gains()).toEqual([0.5, 0.5])
+      expect(screen.queryByText(/Turned down/)).not.toBeInTheDocument()
+    })
+  })
+
+  it('works out the headroom again once a change settles', async () => {
+    const user = userEvent.setup()
+    FakeAudioContext.sample = 0.8
+    render(<Mixer tracks={[V1, BASS]} />)
+    await startPlaying(user)
+    expect(screen.getByText('Turned down 4.5 dB so the parts don’t clip.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: `Mute ${BASS.label}` }))
+
+    await waitFor(() => expect(screen.queryByText(/Turned down/)).not.toBeInTheDocument())
+    expect(gains()).toEqual([1, 0])
   })
 
   it('leaves the volume alone and says nothing when the parts do not clip', async () => {

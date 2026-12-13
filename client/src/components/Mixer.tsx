@@ -1,5 +1,7 @@
 // The mixer: plays a version together with other tracks, in sync, with a
-// volume slider and a mute button per track. Preview only; it saves nothing.
+// volume slider and a mute button per track. It saves nothing itself: a page
+// can start it from a saved balance and hear about each change, so a version's
+// author can save their levels while everyone else adjusts only for themselves.
 // Both the project page and the contribute page use this one component and
 // feed it their own tracks.
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
@@ -27,6 +29,10 @@ export interface MixerProps {
   tracks: MixTrack[]
   /** Runs inside the Play click, before anything plays, so the page can stop its own player. */
   onStart?: () => void
+  /** Starting volume and mute by track id; a track left out starts at full volume. */
+  balance?: Readonly<Record<string, TrackLevel>>
+  /** Called with a track's id and its new level whenever the listener changes it. */
+  onLevelChange?: (id: string, level: TrackLevel) => void
   /** Shown under the tracks: where the tracks come from (checkboxes, a file picker). */
   children?: ReactNode
   ref?: Ref<MixerHandle>
@@ -34,30 +40,39 @@ export interface MixerProps {
 
 type Status = { phase: 'idle' } | { phase: 'loading' } | { phase: 'playing' } | { phase: 'error'; message: string }
 
-interface Setting {
+export interface TrackLevel {
   /** 0 to 1. */
   volume: number
   muted: boolean
 }
 
-const DEFAULT: Setting = { volume: 1, muted: false }
+const DEFAULT: TrackLevel = { volume: 1, muted: false }
 
-function applySetting(mix: PlayingMix, index: number, s: Setting) {
+/**
+ * How long levels must stay unchanged before the headroom is worked out again,
+ * so dragging a slider doesn't re-scan every track on each step.
+ */
+const SETTLE_MS = 300
+
+function applySetting(mix: PlayingMix, index: number, s: TrackLevel) {
   mix.setVolume(index, s.volume)
   if (s.muted) mix.mute(index)
   else mix.unmute(index)
 }
 
-export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
+export default function Mixer({ tracks, balance, onLevelChange, onStart, children, ref }: MixerProps) {
   const headingId = useId()
   const [status, setStatus] = useState<Status>({ phase: 'idle' })
-  // Volume and mute by track id, kept for the visit.
-  const [settings, setSettings] = useState<Record<string, Setting>>({})
+  // Volume and mute by track id as the listener changed them, kept for the visit.
+  const [settings, setSettings] = useState<Record<string, TrackLevel>>({})
   const settingsRef = useRef(settings)
   // How far the last loaded set of tracks was turned down, in dB, or null.
   const [turnedDown, setTurnedDown] = useState<number | null>(null)
   const ctxRef = useRef<AudioContext | null>(null)
   const mixRef = useRef<PlayingMix | null>(null)
+  // The tracks and decoded audio now playing, to work the headroom out again.
+  const playingRef = useRef<{ list: MixTrack[]; buffers: AudioBuffer[] } | null>(null)
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadCtl = useRef<AbortController | null>(null)
 
   const halt = useCallback(() => {
@@ -65,6 +80,9 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
     loadCtl.current = null
     mixRef.current?.stop()
     mixRef.current = null
+    playingRef.current = null
+    if (settleTimer.current) clearTimeout(settleTimer.current)
+    settleTimer.current = null
   }, [])
 
   const stop = useCallback(() => {
@@ -92,13 +110,39 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
     [halt],
   )
 
-  const setting = (id: string) => settings[id] ?? DEFAULT
+  /** A track's level: as the listener left it, else from the saved balance, else full volume. */
+  const levelIn = (all: Record<string, TrackLevel>, id: string) => all[id] ?? balance?.[id] ?? DEFAULT
 
-  function update(index: number, id: string, next: Setting) {
+  /** One gain for every track that keeps the mix at its current levels from clipping. */
+  function headroomFor(list: MixTrack[], buffers: AudioBuffer[]): number {
+    const levels = list.map((track) => {
+      const s = levelIn(settingsRef.current, track.id)
+      return s.muted ? 0 : s.volume
+    })
+    return headroomGain(mixPeak(buffers, levels))
+  }
+
+  function showTurnDown(gain: number) {
+    setTurnedDown(gain < 1 ? -20 * Math.log10(gain) : null)
+  }
+
+  function update(index: number, id: string, next: TrackLevel) {
     const all = { ...settingsRef.current, [id]: next }
     settingsRef.current = all
     setSettings(all)
-    if (mixRef.current) applySetting(mixRef.current, index, next)
+    onLevelChange?.(id, next)
+    if (!mixRef.current) return
+    applySetting(mixRef.current, index, next)
+    if (settleTimer.current) clearTimeout(settleTimer.current)
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null
+      const mix = mixRef.current
+      const playing = playingRef.current
+      if (!mix || !playing) return
+      const gain = headroomFor(playing.list, playing.buffers)
+      mix.setMasterGain(gain)
+      showTurnDown(gain)
+    }, SETTLE_MS)
   }
 
   function play() {
@@ -122,8 +166,8 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
       (buffers) => {
         if (ctl.signal.aborted) return
         loadCtl.current = null
-        const gain = headroomGain(mixPeak(buffers))
-        setTurnedDown(gain < 1 ? -20 * Math.log10(gain) : null)
+        const gain = headroomFor(list, buffers)
+        showTurnDown(gain)
         const mix = startTracks(
           ctx,
           buffers,
@@ -134,8 +178,9 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
           },
           { masterGain: gain },
         )
-        list.forEach((track, index) => applySetting(mix, index, settingsRef.current[track.id] ?? DEFAULT))
+        list.forEach((track, index) => applySetting(mix, index, levelIn(settingsRef.current, track.id)))
         mixRef.current = mix
+        playingRef.current = { list, buffers }
         setStatus({ phase: 'playing' })
       },
       (err: unknown) => {
@@ -173,7 +218,7 @@ export default function Mixer({ tracks, onStart, children, ref }: MixerProps) {
       {tracks.length > 0 && (
         <ul className="mx-tracks">
           {tracks.map((track, index) => {
-            const s = setting(track.id)
+            const s = levelIn(settings, track.id)
             const percent = Math.round(s.volume * 100)
             return (
               <li key={track.id} className="mx-track">

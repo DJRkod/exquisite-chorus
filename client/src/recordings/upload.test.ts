@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, fakeApi, type Reply, type Routes } from '../test/fakeApi.ts'
-import { FakeXHR } from '../test/fakeMedia.ts'
+import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
 import {
   AttachmentUploadError,
   checkAttachmentFile,
@@ -8,6 +8,7 @@ import {
   EMPTY_FILE,
   measureDuration,
   NOT_AUDIO,
+  pickAudio,
   postToS3,
   saveTake,
   SaveError,
@@ -385,6 +386,92 @@ describe('uploadAttachments', () => {
     fetch.mockClear()
     expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a3', 'a4'])
     expect(created(fetch).map((body) => body.name)).toEqual(['lyrics.txt', 'keys.mid'])
+  })
+})
+
+describe('uploading stems', () => {
+  const stem = (name: string, durationMs: number) => ({
+    file: picked(WAV_HEAD, name, 'audio/wav'),
+    kind: 'audio' as const,
+    contentType: 'audio/wav',
+    durationMs,
+    labels: ['Bass' as const],
+  })
+  const stems = [stem('drums.wav', 180_000), stem('bass.wav', 179_500), stem('keys.wav', 120_000)]
+
+  function stemApi() {
+    let created = 0
+    const routes: Routes = {
+      'POST /api/recordings': () => envelope(201, 'Upload URL created', { recordingId: `s${++created}`, ...TARGET }),
+    }
+    for (const id of ['s1', 's2', 's3', 's4']) routes[`POST /api/recordings/${id}/confirm`] = envelope(200, 'OK', { ...READY, id })
+    return fakeApi(routes)
+  }
+  const bodiesOf = (fetch: ReturnType<typeof fakeApi>['fetch'], match: (url: string) => boolean) =>
+    fetch.mock.calls.filter(([input]) => match(String(input))).map(([, init]) => JSON.parse(String(init?.body)))
+
+  it('presigns each stem as audio with its own type and name, and confirms it with its measured length', async () => {
+    const { fetch } = stemApi()
+
+    expect(await uploadAttachments(stems, undefined, { XHR })).toEqual(['s1', 's2', 's3'])
+
+    expect(bodiesOf(fetch, (url) => url === '/api/recordings')).toEqual([
+      { contentType: 'audio/wav', size: WAV_HEAD.length, name: 'drums.wav' },
+      { contentType: 'audio/wav', size: WAV_HEAD.length, name: 'bass.wav' },
+      { contentType: 'audio/wav', size: WAV_HEAD.length, name: 'keys.wav' },
+    ])
+    expect(bodiesOf(fetch, (url) => url.endsWith('/confirm'))).toEqual([
+      { durationMs: 180_000 },
+      { durationMs: 179_500 },
+      { durationMs: 120_000 },
+    ])
+  })
+
+  it('resumes a failed second stem from the second, keeping the first stem’s recording', async () => {
+    const { fetch } = stemApi()
+    FakeXHR.statuses = [204, 500]
+
+    const err = await uploadAttachments(stems, undefined, { XHR }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(AttachmentUploadError)
+    expect((err as AttachmentUploadError).resume).toEqual({ confirmed: ['s1'], next: { step: 'upload' } })
+
+    fetch.mockClear()
+    expect(await uploadAttachments(stems, (err as AttachmentUploadError).resume, { XHR })).toEqual(['s1', 's3', 's4'])
+    expect(bodiesOf(fetch, (url) => url === '/api/recordings').map((body) => body.name)).toEqual(['bass.wav', 'keys.wav'])
+  })
+
+  it('flags the daily limit on a later stem and keeps the stems already sent', async () => {
+    const { routes } = stemApi()
+    let presigns = 0
+    routes['POST /api/recordings'] = () =>
+      ++presigns === 1
+        ? envelope(201, 'Upload URL created', { recordingId: 's1', ...TARGET })
+        : envelope(429, 'You can upload more tomorrow')
+
+    const err = await uploadAttachments(stems, undefined, { XHR }).catch((e: unknown) => e)
+
+    expect((err as AttachmentUploadError).dailyLimit).toBe(true)
+    expect((err as AttachmentUploadError).message).toBe('You can upload more tomorrow')
+    expect((err as AttachmentUploadError).resume.confirmed).toEqual(['s1'])
+  })
+})
+
+describe('pickAudio', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia({ durationSeconds: 61.5 })
+  })
+  afterEach(() => media.restore())
+
+  it('checks a picked audio file and measures its length and upload type', async () => {
+    const file = picked(WAV_HEAD, 'drums.wav', 'audio/wav')
+    expect(await pickAudio(file)).toEqual({ file, kind: 'audio', contentType: 'audio/wav', durationMs: 61_500 })
+  })
+
+  it('answers the same message as the audio check for a file it refuses', async () => {
+    expect(await pickAudio(picked(MIDI, 'bass.mid', 'audio/midi'))).toEqual({
+      error: 'That’s a MIDI file. Add it under MIDI and text files instead.',
+    })
   })
 })
 
