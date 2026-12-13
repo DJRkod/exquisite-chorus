@@ -1,0 +1,105 @@
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import Waveform from './Waveform.tsx'
+
+/** An encoded outline: silence for the first `silentPoints`, then `level`. */
+function outline(silentPoints = 0, level = 200): string {
+  return encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => (i < silentPoints ? 0 : level)))
+}
+
+const LENGTH = 111_000
+
+function renderWave(props: Partial<Parameters<typeof Waveform>[0]> = {}) {
+  const onSeek = vi.fn()
+  const view = render(
+    <Waveform outline={outline()} durationMs={LENGTH} positionMs={44_000} name="Guitar solo" onSeek={onSeek} {...props} />,
+  )
+  return { ...view, onSeek }
+}
+
+const played = (root: ParentNode) => root.querySelectorAll('.waveform-played rect')
+const unplayed = (root: ParentNode) => root.querySelectorAll('.waveform-unplayed rect')
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('Waveform drawing', () => {
+  it('draws bars before the playhead as played and the rest as unplayed, at the fallback width', () => {
+    const { container } = renderWave()
+    // 640 px gives 160 bars 4 px apart; the playhead is at 44/111 of the width, about 253.7 px.
+    expect(played(container)).toHaveLength(63)
+    expect(unplayed(container)).toHaveLength(97)
+    const playhead = container.querySelector('.waveform-playhead')!
+    expect(Number(playhead.getAttribute('x1')) / 640).toBeCloseTo(0.4, 2)
+  })
+
+  it('draws no bar for silence, always draws the dotted centre line, and gives sound a visible height', () => {
+    // Silent for the first half, then the quietest level above silence.
+    const { container } = renderWave({ outline: outline(128, 1) })
+    expect(container.querySelector('.waveform-silence')).toHaveAttribute('stroke-dasharray', '2 3')
+    const bars = [...played(container), ...unplayed(container)]
+    expect(bars).toHaveLength(80)
+    for (const bar of bars) expect(Number(bar.getAttribute('height'))).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says when a late-starting recording first makes a sound', () => {
+    renderWave({ outline: outline(104) })
+    expect(screen.getByText('quiet until 0:45')).toBeInTheDocument()
+  })
+
+  it('leaves the label off for a recording that starts within a few seconds, or when asked to', () => {
+    const { rerender, onSeek } = renderWave({ outline: outline(5) })
+    expect(screen.queryByText(/quiet until/)).not.toBeInTheDocument()
+    rerender(
+      <Waveform outline={outline(104)} durationMs={LENGTH} positionMs={0} name="Guitar solo" onSeek={onSeek} showQuietLabel={false} />,
+    )
+    expect(screen.queryByText(/quiet until/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['no outline', null],
+    ['a truncated outline', outline().slice(0, 100)],
+  ])('draws a plain lane for %s, still a slider', (_label, value) => {
+    const { container } = renderWave({ outline: value })
+    expect(screen.getByRole('slider', { name: 'Guitar solo' })).toBeInTheDocument()
+    expect(container.querySelectorAll('rect')).toHaveLength(0)
+    expect(container.querySelector('.waveform-silence')).toBeInTheDocument()
+    expect(container.querySelector('.waveform-played-line')).toBeInTheDocument()
+    expect(container.querySelector('.waveform-playhead')).toBeInTheDocument()
+  })
+
+  it('gives each waveform on a page its own gradient and glow ids', () => {
+    const { container } = render(
+      <>
+        <Waveform outline={outline()} durationMs={LENGTH} positionMs={0} name="Drums" onSeek={() => {}} />
+        <Waveform outline={outline()} durationMs={LENGTH} positionMs={0} name="Bass" onSeek={() => {}} />
+      </>,
+    )
+    const ids = [...container.querySelectorAll('linearGradient, filter')].map((el) => el.id)
+    expect(ids).toHaveLength(4)
+    expect(new Set(ids).size).toBe(4)
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9]+$/)
+  })
+
+  it('switches the glow between the dark and light settings when the system theme changes', () => {
+    let dark = true
+    const listeners: (() => void)[] = []
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return query === '(prefers-color-scheme: dark)' && dark
+      },
+      addEventListener: (_type: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    }))
+    const { container } = renderWave()
+    const blur = () => container.querySelector('feGaussianBlur')!.getAttribute('stdDeviation')
+    const alpha = () => container.querySelector('feFuncA')!.getAttribute('slope')
+    expect([blur(), alpha()]).toEqual(['3', '0.75'])
+
+    dark = false
+    act(() => listeners.forEach((fn) => fn()))
+    expect([blur(), alpha()]).toEqual(['2.5', '0.5'])
+  })
+})
