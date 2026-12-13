@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { EMAIL_NOT_CONFIRMED } from '@exquisite-chorus/shared/messages'
 import { describe, expect, it } from 'vitest'
 import { envelope, sentBody } from '../test/fakeApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
@@ -7,6 +8,7 @@ import { renderApp } from '../test/renderApp.tsx'
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace' }
 const SIGNED_IN_AS_ADA = { 'GET /api/auth/me': envelope(200, 'OK', ADA) }
 const FEED = 'Projects that need you'
+const CHECK_EMAIL = 'Check your email'
 const WELCOME = 'Finish your unfinished tracks with musicians who play what they need.'
 
 const address = () => screen.getByTestId('address')
@@ -29,9 +31,9 @@ describe('auth flows', () => {
     expect(screen.getByRole('heading', { name: 'What do you play?' }).closest('main')).toHaveClass('wide')
   })
 
-  it('signs up with valid input and lands on the app home with the name shown', async () => {
+  it('signs up with valid input and is asked to check the email, still signed out', async () => {
     const { fetch } = renderApp('/signup', {
-      'POST /api/auth/signup': envelope(201, 'Account created', ADA),
+      'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }),
     })
     const user = userEvent.setup()
 
@@ -39,9 +41,10 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/$/)
+    expect(await screen.findByRole('heading', { name: CHECK_EMAIL })).toBeInTheDocument()
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/check-email$/)
     expect(sentBody(fetch, 'POST /api/auth/signup')).toEqual({
       displayName: 'Ada Lovelace',
       email: 'ada@example.com',
@@ -52,7 +55,7 @@ describe('auth flows', () => {
 
   it('sends a typed description for an Other skill, and none when left blank', async () => {
     const { fetch } = renderApp('/signup', {
-      'POST /api/auth/signup': envelope(201, 'Account created', { ...ADA, skills: ['Other Strings', 'Other Brass'] }),
+      'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }),
     })
     const user = userEvent.setup()
 
@@ -62,7 +65,7 @@ describe('auth flows', () => {
     await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), 'cello')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: CHECK_EMAIL })).toBeInTheDocument()
     expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({
       skills: ['Other Strings', 'Other Brass'],
       skillNotes: { 'Other Strings': 'cello' },
@@ -70,7 +73,7 @@ describe('auth flows', () => {
   })
 
   it('asks for a display name that shows something, and counts an emoji as one character', async () => {
-    const { fetch } = renderApp('/signup', { 'POST /api/auth/signup': envelope(201, 'Account created', ADA) })
+    const { fetch } = renderApp('/signup', { 'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }) })
     const user = userEvent.setup()
     const name = await screen.findByLabelText('Display name')
     fireEvent.change(name, { target: { value: ' \u200B ' } })
@@ -86,7 +89,7 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(await screen.findByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    await screen.findByRole('heading', { name: FEED })
+    await screen.findByRole('heading', { name: CHECK_EMAIL })
     expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({ displayName: '🎸'.repeat(50) })
   })
 
@@ -135,7 +138,7 @@ describe('auth flows', () => {
 
   it('asks what you play before creating the account, and needs at least one skill', async () => {
     const { fetch } = renderApp('/signup', {
-      'POST /api/auth/signup': envelope(201, 'Account created', { ...ADA, skills: ['Guitar', 'Mixing'] }),
+      'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }),
     })
     const user = userEvent.setup()
 
@@ -153,7 +156,7 @@ describe('auth flows', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: FEED })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: CHECK_EMAIL })).toBeInTheDocument()
     expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({ skills: ['Guitar', 'Mixing'] })
   })
 
@@ -186,6 +189,26 @@ describe('auth flows', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password')
     expect(screen.getByLabelText('Email')).toHaveValue('ada@example.com')
     expect(address()).toHaveTextContent('/signin')
+    expect(screen.queryByRole('button', { name: 'Send a new link' })).not.toBeInTheDocument()
+  })
+
+  it('asks an unconfirmed account to confirm first and offers a new link for the typed address', async () => {
+    const { fetch } = renderApp('/signin', {
+      'POST /api/auth/login': envelope(403, EMAIL_NOT_CONFIRMED),
+      'POST /api/auth/resend-confirmation': envelope(200, 'sent'),
+    })
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Email'), 'ada@example.com')
+    await user.type(screen.getByLabelText('Password'), 'hunter22!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(EMAIL_NOT_CONFIRMED)
+    expect(address()).toHaveTextContent(/^\/signin$/)
+    await user.click(screen.getByRole('button', { name: 'Send a new link' }))
+    await waitFor(() =>
+      expect(sentBody(fetch, 'POST /api/auth/resend-confirmation')).toEqual({ email: 'ada@example.com' }),
+    )
   })
 
   it('sends unknown routes to home', async () => {
@@ -206,22 +229,6 @@ describe('auth flows', () => {
     expect(address()).toHaveTextContent(/^\/signin$/)
     await user.type(screen.getByLabelText('Password'), 'hunter22!')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/friends\?tab=mine$/)
-  })
-
-  it('keeps the original route across a detour to sign-up', async () => {
-    renderApp('/friends?tab=mine', {
-      'POST /api/auth/signup': envelope(201, 'Account created', ADA),
-      'GET /api/friends': envelope(200, 'OK', []),
-    })
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('link', { name: /create an account/i }))
-    await fillAccountStep(user, 'Ada Lovelace')
-    await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeInTheDocument()
     expect(address()).toHaveTextContent(/^\/friends\?tab=mine$/)

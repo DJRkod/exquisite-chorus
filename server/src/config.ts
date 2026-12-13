@@ -21,6 +21,14 @@ export interface Config {
   }
   /** `https://<bucket>.s3.<region>.amazonaws.com`, or undefined without a bucket. */
   s3Origin?: string
+  mail: {
+    /** Resend sending key. Without one, mail is logged (development) or dropped (test). */
+    resendApiKey?: string
+    /** Sender, e.g. `Exquisite Chorus <no-reply@mail.exquisitechorus.com>`. */
+    from?: string
+    /** Site address that emailed links open, without a trailing slash. */
+    appUrl: string
+  }
 }
 
 type Env = Record<string, string | undefined>
@@ -59,12 +67,43 @@ function parseTrustProxy(raw: string | undefined, nodeEnv: NodeEnv): number | fa
   return hops === 0 ? false : hops
 }
 
-export function loadConfig(env: Env): Config {
+function parseAppUrl(raw: string): string {
+  let url: URL | undefined
+  try {
+    url = new URL(raw)
+  } catch {
+    url = undefined
+  }
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+    throw new Error(`APP_URL must be an http or https address (got "${raw}")`)
+  }
+  return raw.replace(/\/+$/, '')
+}
+
+export interface LoadConfigOptions {
+  /**
+   * Also require the mail settings in production. Only the web server sends
+   * mail, so only it passes this; scripts that load .env.production (seeding,
+   * conversions, backfills) run without them.
+   */
+  requireMail?: boolean
+}
+
+const MAIL_SETTINGS = ['RESEND_API_KEY', 'MAIL_FROM', 'APP_URL']
+
+export function loadConfig(env: Env, { requireMail = false }: LoadConfigOptions = {}): Config {
   const nodeEnv = parseNodeEnv(value(env, 'NODE_ENV'))
   const production = nodeEnv === 'production'
 
   if (production) {
-    const required = ['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION']
+    const required = [
+      'MONGODB_URI',
+      'SESSION_SECRET',
+      'APP_ORIGIN',
+      'S3_BUCKET',
+      'AWS_REGION',
+      ...(requireMail ? MAIL_SETTINGS : []),
+    ]
     const missing = required.filter((name) => value(env, name) === undefined)
     if (missing.length > 0) {
       throw new Error(`Missing required environment variables: ${missing.join(', ')}`)
@@ -80,6 +119,11 @@ export function loadConfig(env: Env): Config {
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0)
+
+  const resendApiKey = value(env, 'RESEND_API_KEY')
+  const from = value(env, 'MAIL_FROM')
+  if (resendApiKey && !from) throw new Error('MAIL_FROM is required when RESEND_API_KEY is set')
+  const appUrl = parseAppUrl(value(env, 'APP_URL') ?? appOrigins[0] ?? 'http://localhost:5173')
 
   const region = value(env, 'AWS_REGION') ?? 'us-east-2'
   const bucket = value(env, 'S3_BUCKET') ?? ''
@@ -98,5 +142,6 @@ export function loadConfig(env: Env): Config {
       secretAccessKey: value(env, 'AWS_SECRET_ACCESS_KEY'),
     },
     s3Origin: bucket ? `https://${bucket}.s3.${region}.amazonaws.com` : undefined,
+    mail: { resendApiKey, from, appUrl },
   }
 }

@@ -186,9 +186,16 @@ The app is one Web Service: Express serves the built client and the API from the
    | `AWS_ACCESS_KEY_ID` | production IAM user's key |
    | `AWS_SECRET_ACCESS_KEY` | production IAM user's secret |
    | `S3_BUCKET` | `<bucket>` |
+   | `RESEND_API_KEY` | Resend sending-only API key (confirmation emails) |
+   | `MAIL_FROM` | `Exquisite Chorus <no-reply@mail.exquisitechorus.com>` |
+   | `APP_URL` | site address the emailed links open, e.g. `https://<service>.onrender.com` |
 
    The server refuses to start in production if `MONGODB_URI`, `SESSION_SECRET`, `APP_ORIGIN`,
-   `S3_BUCKET` or `AWS_REGION` is missing, or the secret is under 32 characters.
+   `S3_BUCKET`, `AWS_REGION`, `RESEND_API_KEY`, `MAIL_FROM` or `APP_URL` is missing, if `APP_URL`
+   is not an http(s) address, or if the secret is under 32 characters. Only the web server needs
+   the three mail settings: scripts that load `.env.production` (seeding, conversions) run without
+   them. The sending domain (`mail.exquisitechorus.com`) must show as Verified in Resend,
+   or confirmation emails won't arrive.
 4. **Advanced → Health Check Path**: `/api/health`. Auto-Deploy: on. **Create Web Service**.
 5. Scripted alternative (same settings): put the table's values in `.env.production` (KEY=VALUE,
    gitignored) and a Render API key in `.render_api_key`, then
@@ -225,6 +232,9 @@ The app is one Web Service: Express serves the built client and the API from the
    MongoDB (`mongodb://localhost:27017/exquisite-chorus`) or the Atlas dev database.
 4. `npm run dev`, open http://localhost:5173. Without a database the API still starts and
    `/api/health` reports the database state.
+5. Leave `RESEND_API_KEY` empty: sign-up then writes the confirmation email, link included, to
+   the server log instead of sending it. Open that link to confirm the account. `APP_URL` defaults
+   to the first `APP_ORIGIN`.
 
 ## 7a. Seeding production and the Dm87 demo
 
@@ -317,7 +327,9 @@ Run on the Render URL after each deploy that changes infrastructure; record resu
 - [ ] `https://<service>.onrender.com` loads over HTTPS (padlock, no mixed-content warnings).
 - [ ] After 15+ minutes idle, the first load shows the wake-up banner, then the app.
 - [ ] `https://<service>.onrender.com/api/health` returns 200 with the database connected.
-- [ ] Sign up, reload (still signed in), sign out, sign in again.
+- [ ] Sign up with an inbox you control: "Check your email" appears, an email from `MAIL_FROM`
+      arrives, its link asks for the password and signs you in. Reload (still signed in), sign
+      out, sign in again. The Dm87 demo account still signs in without confirming.
 - [ ] Start a project by uploading a recording (a file); open the project page and play it.
 - [ ] While it plays, open another page: it keeps playing in the bar at the bottom.
 - [ ] S3 console: the object is under `audio/<userId>/`; nothing lingers under `pending/` after
@@ -354,5 +366,6 @@ and the contribute-page mixer plays v2 with a part).
 | Signed in, but reload signs you out / cookie not kept | `APP_ORIGIN` not exactly `https://<service>.onrender.com`; `TRUST_PROXY` unset or `false`, so the secure cookie is never set. (It should be `3` on Render: with fewer, login rate limits count by a rotating proxy address instead of by visitor.) |
 | Build fails with `tsc`/`vite: not found` | Build command lacks `--include=dev`. |
 | Deploy fails at start: "Missing required environment variables" or short `SESSION_SECRET` | Add the named variables in Render → Environment; regenerate the secret. |
+| Sign-up says "Check your email" but no email arrives | Check the spam folder; Resend must show the sending domain as Verified; the Render logs show "Could not send a confirmation email" with Resend's reason (a wrong key, a `MAIL_FROM` outside the verified domain, or the daily sending quota). |
 | Start fails with MongoDB timeout | Atlas Network Access lacks `0.0.0.0/0`, wrong password (URL-encode it), or user lacks `readWrite` on the database named in the URI. |
 | Health check keeps failing | Health Check Path must be `/api/health`; see the Render logs. |

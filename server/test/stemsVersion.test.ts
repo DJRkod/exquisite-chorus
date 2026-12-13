@@ -14,6 +14,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { signUpConfirmed } from './accounts.js'
 import { readyFile } from './fixtures.js'
 
 const s3 = new S3Client({
@@ -45,10 +46,8 @@ beforeAll(async () => {
 
 async function signedIn(displayName: string) {
   const agent = request.agent(app)
-  const res = await agent
-    .post('/api/auth/signup')
-    .send({ email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName })
-    .expect(201)
+  const res = await signUpConfirmed(agent, { email: `${displayName.toLowerCase()}@example.com`, password: 'correct horse', displayName })
+  expect(res.status).toBe(200)
   return { agent, id: res.body.data.id as string }
 }
 

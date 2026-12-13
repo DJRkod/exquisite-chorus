@@ -4,6 +4,7 @@
 import type { VersionNode } from '../projects/types.ts'
 import type {
   ApiEnvelope,
+  ConfirmEmailRequest,
   ConfirmUploadRequest,
   ContributionDto,
   CreateContributionRequest,
@@ -18,8 +19,10 @@ import type {
   ProjectDto,
   PublicUser,
   RecordingDto,
+  ResendConfirmationRequest,
   SignInRequest,
   SignUpRequest,
+  SignUpResponse,
   StemLevel,
   UpdateBalanceRequest,
   UpdateProjectRequest,
@@ -105,7 +108,14 @@ export interface Health {
 export const getHealth = () => request<Health>('GET', '/api/health', undefined, { timeoutMs: HEALTH_TIMEOUT_MS })
 /** The signed-in user, or null when nobody is signed in. */
 export const getMe = () => request<PublicUser | null>('GET', '/api/auth/me')
-export const signUp = (input: SignUpRequest) => request<PublicUser>('POST', '/api/auth/signup', input)
+/** Creates the account unconfirmed; it can be used once its emailed link is opened. */
+export const signUp = (input: SignUpRequest) => request<SignUpResponse>('POST', '/api/auth/signup', input)
+/** Confirms the address with the emailed token and the account's password, and signs in. */
+export const confirmEmail = (token: string, password: string) =>
+  request<PublicUser>('POST', '/api/auth/confirm-email', { token, password } satisfies ConfirmEmailRequest)
+/** Asks for a new confirmation link; the answer is the same whether or not one is sent. */
+export const resendConfirmation = (input: ResendConfirmationRequest) =>
+  request<null>('POST', '/api/auth/resend-confirmation', input)
 /** Replaces the skills and, always, the whole set of descriptions. */
 export const updateSkills = (skills: UpdateSkillsRequest['skills'], skillNotes: NonNullable<UpdateSkillsRequest['skillNotes']>) =>
   request<PublicUser>('PATCH', '/api/auth/me', { skills, skillNotes })

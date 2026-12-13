@@ -12,6 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { signUpConfirmed } from './accounts.js'
 import { withStems } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
@@ -34,10 +35,8 @@ let signups = 0
 async function signedIn(skills: Skill[] = ['Guitar']) {
   signups += 1
   const agent = request.agent(app)
-  const res = await agent
-    .post('/api/auth/signup')
-    .send({ email: `player${signups}@example.com`, password: 'correct horse', displayName: `Player ${signups}`, skills })
-    .expect(201)
+  const res = await signUpConfirmed(agent, { email: `player${signups}@example.com`, password: 'correct horse', displayName: `Player ${signups}`, skills })
+  expect(res.status).toBe(200)
   return { agent, id: res.body.data.id as string }
 }
 

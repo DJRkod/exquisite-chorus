@@ -12,6 +12,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
+import { signUpConfirmed } from './accounts.js'
 import { withStems } from './fixtures.js'
 
 const ZWSP = '​'
@@ -39,9 +40,7 @@ let signups = 0
 async function signedIn(body: Record<string, unknown> = {}) {
   signups += 1
   const agent = request.agent(app)
-  const res = await agent
-    .post('/api/auth/signup')
-    .send({ email: `user${signups}@example.com`, password: 'correct horse', displayName: `User ${signups}`, skills: ['Bass'], ...body })
+  const res = await signUpConfirmed(agent, { email: `user${signups}@example.com`, password: 'correct horse', displayName: `User ${signups}`, skills: ['Bass'], ...body })
   return { agent, res }
 }
 
@@ -55,7 +54,7 @@ describe('display name at sign-up', () => {
   })
 
   it('counts an emoji as one character', async () => {
-    expect((await signedIn({ displayName: FAMILY.repeat(50) })).res.status).toBe(201)
+    expect((await signedIn({ displayName: FAMILY.repeat(50) })).res.status).toBe(200)
     expect((await signedIn({ displayName: FAMILY.repeat(51) })).res.status).toBe(400)
   })
 })
@@ -111,7 +110,7 @@ describe('Other descriptions', () => {
   it('take 40 emoji and refuse 41, on skills, needs, genres and moods', async () => {
     const forty = FAMILY.repeat(40)
     const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': forty } })
-    expect(res.status).toBe(201)
+    expect(res.status).toBe(200)
     expect(res.body.data.skillNotes).toEqual({ 'Other Strings': forty })
     const { agent } = await signedIn()
     const described = {

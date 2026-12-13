@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import { User } from '../src/auth/user.model.js'
 import { loadConfig } from '../src/config.js'
+import { signUpConfirmed } from './accounts.js'
 
 const config = loadConfig({ NODE_ENV: 'test' })
 let app: ReturnType<typeof createApp>
@@ -18,7 +19,8 @@ beforeEach(() => {
 
 async function signup(name: string, email: string, skills: string[] = []) {
   const agent = request.agent(app)
-  const res = await agent.post('/api/auth/signup').send({ displayName: name, email, password, skills }).expect(201)
+  const res = await signUpConfirmed(agent, { displayName: name, email, password, skills })
+  expect(res.status).toBe(200)
   return { agent, id: res.body.data.id as string }
 }
 
@@ -79,6 +81,29 @@ describe('Friends API', () => {
     await agent.post('/api/friends/invalid').expect(400)
     await agent.delete('/api/friends/invalid').expect(400)
     await agent.post(`/api/friends/${new Types.ObjectId()}`).expect(404)
+  })
+
+  it('leaves unconfirmed accounts out of search and refuses to save one as a friend', async () => {
+    const { agent } = await signup('Alice', 'a@example.com')
+    await signup('Alicia', 'b@example.com')
+    const pending = await User.create({
+      email: 'squatter@example.com', displayName: 'Alicia Pending', passwordHash: 'not-a-real-hash', emailConfirmed: false,
+    })
+    const result = await agent.get('/api/users?search=ali').expect(200)
+    expect(result.body.data.map((m: { displayName: string }) => m.displayName)).toEqual(['Alicia'])
+    await agent.post(`/api/friends/${pending.id}`).expect(404)
+  })
+
+  it('finds and saves accounts stored before email confirmation existed', async () => {
+    const { agent } = await signup('Alice', 'a@example.com')
+    const now = new Date()
+    // A raw insert, as documents created before the field existed are stored.
+    const { insertedId } = await User.collection.insertOne({
+      email: 'legacy@example.com', displayName: 'Alicia Legacy', passwordHash: 'not-a-real-hash', skills: [], friendIds: [], createdAt: now, updatedAt: now,
+    })
+    const result = await agent.get('/api/users?search=legacy').expect(200)
+    expect(result.body.data.map((m: { displayName: string }) => m.displayName)).toEqual(['Alicia Legacy'])
+    await agent.post(`/api/friends/${String(insertedId)}`).expect(200)
   })
 
   it('omits stale references to deleted musicians', async () => {

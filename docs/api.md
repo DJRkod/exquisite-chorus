@@ -15,7 +15,9 @@ This is the server contract for the project, feed and contribution screens. All 
 | Method and path | Input | Success data |
 | --- | --- | --- |
 | GET `/api/health` | None | 200, `{ db }` |
-| POST `/api/auth/signup` | `SignUpRequest` | 201, `PublicUser` |
+| POST `/api/auth/signup` | `SignUpRequest` | 201, `SignUpResponse` (`{ email }`), no session |
+| POST `/api/auth/confirm-email` | `ConfirmEmailRequest` | 200, `PublicUser`, signed in |
+| POST `/api/auth/resend-confirmation` | `ResendConfirmationRequest` | 200, `null` |
 | POST `/api/auth/login` | `SignInRequest` | 200, `PublicUser` |
 | POST `/api/auth/logout` | No body | 204, empty |
 | GET `/api/auth/me` | None | 200, `PublicUser`, or `null` when signed out |
@@ -46,6 +48,15 @@ This is the server contract for the project, feed and contribution screens. All 
 ### Authentication and picker options
 
 Signup accepts `email`, `password` (8–128 characters), `displayName` (1–50 characters) and optional `skills` (array from the vocabulary). Login accepts `email` and `password`. `PublicUser` returns `id`, `email`, `displayName` and `skills`.
+
+An account must confirm its email address before it can be used. The messages below are exported from `@exquisite-chorus/shared/messages`, so the client can tell the answers apart by status and message.
+
+- **Sign-up** creates the account unconfirmed, emails a link to `<APP_URL>/confirm-email?token=<token>`, and answers 201 `CHECK_YOUR_EMAIL` with `{ email }`. It does not sign in. Signing up with the address of an unconfirmed account replaces that account (only the new link works); a confirmed address gets 409 `An account with that email already exists`. If the email can't be sent, the account still exists and the answer is still 201, so the person can ask for a new link. Sign-up is limited to 30 attempts per 15 minutes per IP.
+- **Confirm** (`POST /api/auth/confirm-email` with `{ token, password }`): the right password confirms the account and signs in (200, `PublicUser`, new session cookie). A wrong password, an unknown or replaced token, or a malformed body gets 400 `CONFIRM_LINK_INVALID`; a link already used 409 `CONFIRM_LINK_USED`; a link more than 24 hours old 410 `CONFIRM_LINK_EXPIRED`. Opening the link only shows the page; nothing is confirmed until the password is sent. Wrong attempts are limited to 10 per link and 30 per IP in 15 minutes (429).
+- **Resend** (`POST /api/auth/resend-confirmation` with `{ email }`, or `{ token }` from an earlier link) sends a new link to the account's own address, and earlier links stop working. It answers 200 `CONFIRMATION_RESENT` whether or not anything was sent, so it never reveals whether an address has an account. An account gets at most one email a minute, whether asked for by sign-up or resend. One IP causes at most 20 confirmation emails per 15 minutes across sign-up and resend together; past that, both still answer as usual but send nothing. It is limited to 5 per 15 minutes per IP and address (or link) and 20 per 15 minutes per IP (429). A body with neither field gets 400.
+- **Login** to an unconfirmed account answers 403 `EMAIL_NOT_CONFIRMED` whether or not the password was right. An unknown address or a wrong password for a confirmed account still gets 401. A session never belongs to an unconfirmed account, and musician search and saving friends leave unconfirmed accounts out.
+
+Accounts created before email confirmation existed count as confirmed.
 
 `GET /api/auth/me` answers 200 whether or not anyone is signed in: `data` is the signed-in `PublicUser`, or `null` with the message `Not signed in` when there is no session or its account no longer exists. It is asked on every page load, so a signed-out visitor is a normal answer rather than an error. Every data route still answers 401 when signed out.
 
@@ -243,12 +254,13 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 | --- | --- |
 | 400 | Display the server message and correct invalid fields or query parameters |
 | 401 | Prompt for sign-in |
-| 403 | Show permission denied (owner-only edits or disallowed origin) |
+| 403 | Show permission denied (owner-only edits or disallowed origin); at login, `EMAIL_NOT_CONFIRMED` means offer a new confirmation link |
 | 404 | Show missing project/recording/version; a recording not owned by the submitter also returns 404 on attachment |
-| 409 | Offer to send again after a same-moment version, confirm unfinished uploads, or report a recording already attached/closed project, a version someone has built on (when deleting), a deleted base version (when sending), or a project made before stems (when sending); duplicate records may also return this status |
+| 409 | At confirm-email, `CONFIRM_LINK_USED`: link to sign-in. Elsewhere, offer to send again after a same-moment version, confirm unfinished uploads, or report a recording already attached/closed project, a version someone has built on (when deleting), a deleted base version (when sending), or a project made before stems (when sending); duplicate records may also return this status |
+| 410 | Confirmation link expired: offer a new link for the same token |
 | 415 | Send JSON for API writes |
 | 422 | Recording upload rejected |
-| 429 | Wait before retrying signup or login, or show the daily-limit message (see Daily limits) |
+| 429 | Wait before retrying signup, login, confirm-email or resend-confirmation, or show the daily-limit message (see Daily limits) |
 | 500 | Show a generic server error; do not expose internals |
 | 503 | Audio storage not configured |
 

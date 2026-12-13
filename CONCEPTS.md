@@ -2,6 +2,11 @@
 
 > Shared domain vocabulary for this project — entities, named processes, and status concepts with project-specific meaning. Seeded with core domain vocabulary, then accretes as ce-compound captures and refreshes learnings; direct edits are fine. Glossary only, not a spec or catch-all.
 
+## Accounts
+
+### Account
+A musician's sign-in, named by an email address. A new account is unconfirmed until its owner opens the link emailed to that address and enters the account's password; until then it can't sign in, isn't listed in musician search, and can't be saved as a friend. Signing up again with the address of an unconfirmed account replaces it, so whoever controls the inbox ends up with the address. Accounts made before email confirmation existed count as confirmed.
+
 ## Recordings and projects
 
 ### Recording

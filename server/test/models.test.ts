@@ -292,7 +292,7 @@ describe('sign-up with skills', () => {
     return createApp(config, { clientDist: null, bcryptRounds: 4 })
   }
 
-  it('stores and returns chosen skills', async () => {
+  it('stores chosen skills', async () => {
     const res = await request(makeApp())
       .post('/api/auth/signup')
       .send({
@@ -302,7 +302,6 @@ describe('sign-up with skills', () => {
         skills: ['Bass', 'Vocals'],
       })
     expect(res.status).toBe(201)
-    expect(res.body.data.skills).toEqual(['Bass', 'Vocals'])
 
     const stored = await User.findOne({ email: 'riley@example.com' }).lean()
     expect(stored?.skills).toEqual(['Bass', 'Vocals'])
@@ -313,7 +312,7 @@ describe('sign-up with skills', () => {
       .post('/api/auth/signup')
       .send({ email: 'plain@example.com', password: 'correct horse', displayName: 'Plain' })
     expect(res.status).toBe(201)
-    expect(res.body.data.skills).toEqual([])
+    expect((await User.findOne({ email: 'plain@example.com' }).lean())?.skills).toEqual([])
   })
 
   it('rejects a skill outside the vocabulary and creates no user', async () => {

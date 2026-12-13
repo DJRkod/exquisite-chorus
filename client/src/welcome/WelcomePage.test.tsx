@@ -35,10 +35,9 @@ describe('Welcome and the home page', () => {
     expect(screen.queryByRole('heading', { name: HEADLINE })).not.toBeInTheDocument()
   })
 
-  it('takes a visitor from Welcome to sign-up and on to the Feed', async () => {
+  it('takes a visitor from Welcome through sign-up to "Check your email"', async () => {
     renderApp('/', {
-      'POST /api/auth/signup': envelope(201, 'Account created', ADA),
-      'GET /api/projects?matched=true': envelope(200, 'OK', []),
+      'POST /api/auth/signup': envelope(201, 'Check your email', { email: 'ada@example.com' }),
     })
     const user = userEvent.setup()
 
@@ -50,8 +49,8 @@ describe('Welcome and the home page', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Bass' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByRole('heading', { name: 'Projects that need you' })).toBeInTheDocument()
-    expect(address()).toHaveTextContent(/^\/$/)
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(address()).toHaveTextContent(/^\/check-email$/)
   })
 
   it('keeps sending a signed-out visit to a project page through sign-in and back', async () => {

@@ -8,7 +8,15 @@ export interface ApiEnvelope<T> {
   data: T
 }
 
-export type { PublicUser, SignInRequest, SignUpRequest, UpdateSkillsRequest } from './auth.js'
+export type {
+  ConfirmEmailRequest,
+  PublicUser,
+  ResendConfirmationRequest,
+  SignInRequest,
+  SignUpRequest,
+  SignUpResponse,
+  UpdateSkillsRequest,
+} from './auth.js'
 export type { MusicianDto } from './friends.js'
 export type { DailyAllowanceDto } from './limits.js'
 export type {
