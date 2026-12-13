@@ -253,8 +253,8 @@ converts it in place, keeping every version's number, author, note, approval, pa
 v1 (CS) plays the Drums and 303 stems, v2 (409) keeps both and adds the Bass stem, v4 (RAB)
 keeps v2's three and adds the guitar solo stem, and v5 (UIUC Web) keeps v1's two and plays its
 own 12-second bass as a stem, with its MIDI file unchanged. Every stem plays at full volume:
-the stem files reproduce each old mix at that balance. It refuses, writing nothing, unless
-Dm87's versions are exactly 1, 2, 4 and 5 with those authors and parents, and it prints only
+the stem files reproduce each old mix at that balance. The dry run and `--apply` refuse,
+writing nothing, unless Dm87's versions are exactly 1, 2, 4 and 5 with those authors and parents, and it prints only
 counts and version numbers.
 
 Never run it against production without raburt3's go-ahead. Run it from your own terminal,
@@ -272,15 +272,19 @@ never inside an LLM session.
    1, 2, 4, 5 and 4 stem files to upload.
 4. **Apply:** `npm run convert:dm87 -- "<folder>" --apply --env-file .env.production`. It
    uploads the four stems as their versions' authors, gives each version its stems and marks
-   Dm87 as a stems project. The old mixes stay claimed, so nothing is lost yet. If it stops
-   partway, run the same command again: it reuses the stems already uploaded and finishes.
+   Dm87 as a stems project. Each of v1, v2 and v4 keeps its old mix, still claimed, so
+   nothing is lost yet; deleting one of those versions on the site deletes its old mix too.
+   If it stops partway, run the same command again: it reuses the stems already uploaded,
+   finishes the versions still without stems, and leaves the ones that already play stems
+   (and any balance or finished mix saved on them) as they are.
 5. **Listen** on the live site to v1, v2, v4 and v5: each plays its stems together, and v1,
    v2 and v4 sound as their old mixes did (overall loudness may differ). v4 still shows RAB,
    "Added a little guitar solo." and parent v2.
 6. **Release the old mixes** once they sound right:
    `npm run convert:dm87 -- --release-premixes --env-file .env.production`. It lets go of the
-   recordings Dm87 no longer plays (the three old mixes), and the leftover sweep deletes them
-   from the bucket on its next run. It refuses until step 4 has run.
+   old mixes the versions kept in step 4, and nothing else, and the leftover sweep deletes
+   them from the bucket on its next run. Versions added or deleted since step 4 don't stop
+   it. It refuses until step 4 has run (while any version still plays a full mix).
 
 ## 8. Post-deploy smoke checklist
 

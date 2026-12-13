@@ -74,6 +74,13 @@ export interface ContributionFields extends ContributionLevels {
   recording?: Types.ObjectId
   /** Every stem this version plays, in order; absent on versions made before stems. */
   stems?: StoredStem[]
+  /**
+   * The full mix a version played before a one-off conversion to stems, kept
+   * claimed so the conversion can be undone; nothing plays it. Absent on every
+   * other version, and once the conversion script releases the old mixes.
+   * Deleting the version deletes it with its other files.
+   */
+  premix?: Types.ObjectId
   /** The optional finished mix, played first; absent when the version has none. */
   finishedMix?: StoredFinishedMix
   /** MIDI and text Recordings sent with this version, in the order sent; absent on older versions. */
@@ -148,6 +155,7 @@ const contributionSchema = new Schema<ContributionFields>(
     attachments: { type: [{ type: Schema.Types.ObjectId, ref: 'Recording' }], default: undefined },
     // No default: an absent list marks a version saved before stems.
     stems: { type: [stemSchema], default: undefined },
+    premix: { type: Schema.Types.ObjectId, ref: 'Recording' },
     finishedMix: { type: finishedMixSchema },
     removing: { type: Boolean },
   },

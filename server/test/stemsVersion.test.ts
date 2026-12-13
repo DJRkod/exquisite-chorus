@@ -181,6 +181,39 @@ describe('a version’s finished mix', () => {
     expect(await projectOf(master)).toBeUndefined()
   })
 
+  it('says whether the version is still lossless after the finished mix changes', async () => {
+    const { lee, path, bass, drums, guitar } = await jamWithLee()
+    const flac = (id: string) => Recording.collection.updateOne({ _id: new Types.ObjectId(id) }, { $set: { contentType: 'audio/flac' } })
+    for (const stem of [bass, drums, guitar]) await flac(stem)
+    const lossy = await readyFile(lee.agent)
+    const lossless = await readyFile(lee.agent)
+    await flac(lossless)
+
+    const withLossy = await lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: lossy, tags: ['Mastering'] }).expect(200)
+    expect(withLossy.body.data.losslessAudio).toBe(false)
+    const withLossless = await lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: lossless, tags: ['Mastering'] }).expect(200)
+    expect(withLossless.body.data.losslessAudio).toBe(true)
+    const removed = await lee.agent.delete(`${path}/2/finished-mix`).expect(200)
+    expect(removed.body.data.losslessAudio).toBe(true)
+    const balanced = await lee.agent.put(`${path}/2/balance`).send({ balance: [{ recordingId: bass, volume: 0.5, muted: false }] }).expect(200)
+    expect(balanced.body.data.losslessAudio).toBe(true)
+  })
+
+  it('keeps the needs a version derived before its finished mix changed what it added', async () => {
+    const { lee, id, path } = await jamWithLee()
+    // Versions saved before they stored needs derive them: v1 from the project, v2 from v1.
+    await Project.collection.updateOne({ _id: new Types.ObjectId(id) }, { $set: { needs: ['Vocals', 'Mastering'] } })
+    await Contribution.collection.updateMany({ project: new Types.ObjectId(id) }, { $unset: { needs: 1, needNotes: 1 } })
+    const needsOfV2 = async () => (await lee.agent.get(path).expect(200)).body.data.find((v: { version: number }) => v.version === 2).needs
+    expect(await needsOfV2()).toEqual(['Vocals', 'Mastering'])
+
+    const master = await readyFile(lee.agent)
+    await lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: master, tags: ['Mastering'] }).expect(200)
+    expect(await needsOfV2()).toEqual(['Vocals', 'Mastering'])
+    await lee.agent.delete(`${path}/2/finished-mix`).expect(200)
+    expect(await needsOfV2()).toEqual(['Vocals', 'Mastering'])
+  })
+
   it('deletes a finished mix attached after the delete read the version', async () => {
     const { lee, id, path } = await jamWithLee()
     const master = await readyFile(lee.agent)
@@ -218,6 +251,41 @@ describe('deleting stems versions', () => {
     // The versions that play them still let listeners play them.
     expect((await jo.agent.get(`/api/recordings/${guitar}/playback-url`)).status).toBe(200)
     expect((await lee.agent.get(`/api/recordings/${drums}/playback-url`)).status).toBe(200)
+  })
+
+  it('deletes the old mix a converted version kept, with the version or with the project', async () => {
+    const { jo, lee, id, path } = await jamWithLee()
+    // A version converted to stems by a one-off script keeps its old mix, claimed for the project.
+    const keep = async (version: number, owner: typeof jo) => {
+      const premix = await readyFile(owner.agent)
+      await Recording.collection.updateOne({ _id: new Types.ObjectId(premix) }, { $set: { project: new Types.ObjectId(id) } })
+      await Contribution.collection.updateOne({ version }, { $set: { premix: new Types.ObjectId(premix) } })
+      return keyOf(premix)
+    }
+    const leeKey = await keep(2, lee)
+    const joKey = await keep(1, jo)
+
+    await lee.agent.delete(`${path}/2`).expect(204)
+    expect(deletedKeys()).toContain(leeKey)
+    await jo.agent.delete(`/api/projects/${id}`).expect(204)
+    expect(deletedKeys()).toContain(joKey)
+    expect(await Recording.countDocuments()).toBe(0)
+  })
+
+  it('releases a finished mix attached while the project is being deleted', async () => {
+    const { jo, lee, id, path } = await jamWithLee()
+    const master = await readyFile(lee.agent)
+    // The attach lands after the project delete has read its versions' files, just before it deletes them.
+    let attach: number | undefined
+    const original = Contribution.deleteMany.bind(Contribution)
+    vi.spyOn(Contribution, 'deleteMany').mockImplementationOnce(((...args: Parameters<typeof original>) =>
+      lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: master, tags: ['Mastering'] })
+        .then((res) => { attach = res.status })
+        .then(() => original(...args))) as unknown as typeof Contribution.deleteMany)
+
+    await jo.agent.delete(`/api/projects/${id}`).expect(204)
+    expect(attach).toBe(404)
+    expect(await projectOf(master)).toBeUndefined()
   })
 
   it('deletes each stem’s file once when the project goes, however many versions play it', async () => {

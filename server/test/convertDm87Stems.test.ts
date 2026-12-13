@@ -1,6 +1,7 @@
 // The Dm87 conversion to stems: a dry run writes nothing, --apply builds every
-// version's stems and keeps the old mixes claimed, --release-premixes lets them
-// go, and a Dm87 that differs from the expected versions is refused untouched.
+// version's stems and keeps each old mix claimed on its version,
+// --release-premixes lets exactly those go, and a Dm87 that differs from the
+// expected versions is refused untouched.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -103,7 +104,7 @@ function claimed(owner: Types.ObjectId, project: Types.ObjectId, extra: object =
 }
 
 /** Dm87 as it is live: four mix versions, v3 deleted, v5 a 12-second bass with a MIDI file. */
-async function liveDm87(changes: { extraVersion?: boolean; v4Parent?: number; v2Author?: string } = {}) {
+async function liveDm87(changes: { extraVersion?: boolean; v4Parent?: number; v2Author?: string; v2Unstored?: boolean } = {}) {
   const [cs, nine, rab, uiuc] = [await user('CS'), await user('409'), await user('RAB'), await user('UIUC Web')]
   const project = await Project.create({ owner: cs._id, title: 'Dm87', needs: ['Bass', 'Guitar'], currentVersion: changes.extraVersion ? 6 : 5 })
   const id = project._id
@@ -115,7 +116,10 @@ async function liveDm87(changes: { extraVersion?: boolean; v4Parent?: number; v2
   const v2Author = changes.v2Author ? await user(changes.v2Author) : nine
   const rows: Partial<ContributionFields>[] = [
     { project: id, contributor: cs._id, version: 1, parentVersion: null, note: 'Original track', recording: mixOne._id, needs: ['Bass'], skillsAdded: [] },
-    { project: id, contributor: v2Author._id, version: 2, parentVersion: 1, approved: true, recording: mixTwo._id, skillsAdded: ['Bass'], needs: ['Guitar'] },
+    // v2Unstored: saved before versions stored needs or added parts, so it derives its needs from v1's.
+    changes.v2Unstored
+      ? { project: id, contributor: v2Author._id, version: 2, parentVersion: 1, approved: true, recording: mixTwo._id, skillsAdded: [] }
+      : { project: id, contributor: v2Author._id, version: 2, parentVersion: 1, approved: true, recording: mixTwo._id, skillsAdded: ['Bass'], needs: ['Guitar'] },
     { project: id, contributor: rab._id, version: 4, parentVersion: changes.v4Parent ?? 2, note: 'Added a little guitar solo.', recording: mixFour._id, skillsAdded: ['Electric guitar'], needs: [] },
     { project: id, contributor: uiuc._id, version: 5, parentVersion: 1, recording: bassFive._id, attachments: [midi._id], skillsAdded: ['Bass'], needs: ['Guitar'] },
     ...(changes.extraVersion
@@ -242,6 +246,74 @@ describe('convertDm87Stems', () => {
     for (const used of [bassFive, midi]) expect((await Recording.findById(used).lean())!.status).toBe('ready')
     expect(await Recording.countDocuments({ project: id, status: 'ready' })).toBe(6)
     expect(lines.join('\n')).toContain('3')
+    // The link to each old mix goes with it.
+    expect((await versionsOf(id)).map((v) => v.premix)).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it('keeps each version’s old mix on it with --apply, and says which versions keep one', async () => {
+    const { id, premixes } = await liveDm87()
+    const { lines, log } = collect()
+    await run('dry-run', log)
+    await run('apply', log)
+    // v5's own recording becomes its stem, so it keeps no old mix.
+    expect((await versionsOf(id)).map((v) => v.premix && String(v.premix))).toEqual([...premixes.map(String), undefined])
+    expect(lines.filter((line) => /old mix/i.test(line) && line.includes('v1, v2, v4'))).toHaveLength(2)
+  })
+
+  it('releases only the kept old mixes after a later version was added', async () => {
+    const { id, users, premixes } = await liveDm87()
+    await run('apply')
+    // Someone sends v6 on the stems project, and a send in flight has claimed a file it has not saved yet.
+    const v4 = (await Contribution.findOne({ project: id, version: 4 }).lean())!
+    const keys = await claimed(users.cs._id, id)
+    await Contribution.create({
+      project: id, contributor: users.cs._id, version: 6, parentVersion: 4, skillsAdded: ['Keys'],
+      stems: [...v4.stems!, { recording: keys._id, labels: ['Keys'], player: users.cs._id, addedIn: 6, edits: [], volume: 1, muted: false }],
+    })
+    await Project.updateOne({ _id: id }, { $set: { currentVersion: 6 } })
+    const inFlight = await claimed(users.nine._id, id)
+
+    const report = await run('release-premixes')
+    expect(report.premixesReleased).toBe(3)
+    for (const premix of premixes) expect((await Recording.findById(premix).lean())!.status).toBe('deleting')
+    for (const kept of [keys._id, inFlight._id]) {
+      expect(await Recording.findById(kept).lean()).toMatchObject({ status: 'ready', project: id })
+    }
+  })
+
+  it('releases the old mixes of the versions that are left after one was deleted', async () => {
+    const { id, premixes } = await liveDm87()
+    await run('apply')
+    await Contribution.deleteOne({ project: id, version: 4 })
+
+    const report = await run('release-premixes')
+    expect(report.premixesReleased).toBe(2)
+    for (const premix of premixes.slice(0, 2)) expect((await Recording.findById(premix).lean())!.status).toBe('deleting')
+  })
+
+  it('leaves a converted version’s saved balance and finished mix alone when --apply runs again', async () => {
+    const { id, users } = await liveDm87()
+    await run('apply')
+    const v2 = (await Contribution.findOne({ project: id, version: 2 }).lean())!
+    const master = await claimed(users.nine._id, id)
+    await Contribution.updateOne(
+      { _id: v2._id },
+      { $set: { 'stems.0.volume': 0.3, 'stems.1.muted': true, finishedMix: { recording: master._id, tags: ['Mastering'] }, skillsAdded: ['Bass', 'Mastering'] } },
+    )
+    const before = await Contribution.findById(v2._id).lean()
+
+    const { lines, log } = collect()
+    const report = await run('apply', log)
+    expect(await Contribution.findById(v2._id).lean()).toEqual(before)
+    expect(report.versionsConverted).toBe(0)
+    expect(lines.join('\n')).toMatch(/already play stems/i)
+  })
+
+  it('stores the needs a version derived before --apply changes what it added', async () => {
+    const { id } = await liveDm87({ v2Unstored: true })
+    await run('apply')
+    // v1 needs Bass; v2 added nothing before, so it still needs Bass, whatever its stems now add.
+    expect((await Contribution.findOne({ project: id, version: 2 }).lean())!.needs).toEqual(['Bass'])
   })
 
   it('refuses to release the old mixes before --apply', async () => {

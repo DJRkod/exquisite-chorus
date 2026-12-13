@@ -478,19 +478,21 @@ async function releaseClaimed(claimed: Types.ObjectId[], project: Types.ObjectId
   }
 }
 
-type FileSource = Pick<ContributionFields, 'version' | 'recording' | 'stems' | 'finishedMix' | 'attachments'>
+type FileSource = Pick<ContributionFields, 'version' | 'recording' | 'premix' | 'stems' | 'finishedMix' | 'attachments'>
 
 /** What to read to know a version's files. */
-const FILE_FIELDS = { version: 1, recording: 1, stems: 1, finishedMix: 1, attachments: 1 } as const
+const FILE_FIELDS = { version: 1, recording: 1, premix: 1, stems: 1, finishedMix: 1, attachments: 1 } as const
 
 /**
  * The files a version uploaded: its full mix or the stems and edits it added,
- * its finished mix, and its MIDI and text attachments. Never a stem it kept:
- * that belongs to the version that added it.
+ * the old mix it kept when converted to stems, its finished mix, and its MIDI
+ * and text attachments. Never a stem it kept: that belongs to the version that
+ * added it.
  */
 function versionFiles(version: FileSource): Types.ObjectId[] {
   return [
     version.recording,
+    version.premix,
     ...(version.stems ?? []).filter((stem) => stem.addedIn === version.version).map((stem) => stem.recording),
     version.finishedMix?.recording,
     ...(version.attachments ?? []),
@@ -823,8 +825,10 @@ export function projectsRouter(storage: Storage | null = null): Router {
 
   // The owner can delete the project, which is its original version, with
   // every version anyone added and all their files. Closing it first makes a
-  // send still in flight roll itself back. A failure part way leaves it
-  // closed; deleting again finishes.
+  // send still in flight roll itself back, and marking its versions before
+  // reading their files makes a finished mix attached after the read refuse
+  // itself, as for a version delete. A failure part way leaves it closed and
+  // marked; deleting again finishes.
   router.delete('/projects/:id', async (req, res) => {
     const id = projectId(req.params.id)
     const project = await Project.findById(id, { owner: 1 }).lean()
@@ -839,6 +843,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
     if (!closed) throw new HttpError(404, 'Project not found')
     // Closed, the project can't move on, so a version above its number is a
     // send still in flight: its own rollback gives the files back to the sender.
+    await Contribution.updateMany({ project: id, version: { $lte: closed.currentVersion } }, { $set: { removing: true } }, { timestamps: false })
     const versions = await Contribution.find(
       { project: id, version: { $lte: closed.currentVersion } },
       FILE_FIELDS,
@@ -1018,10 +1023,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
     respond<ContributionDto>(res, 200, 'Version needs updated', toContributionDto(updated, req.user!.displayName, needs))
   })
 
-  /** A version as its author sees it after a change, with its stems and finished mix filled in. */
+  /**
+   * A version as its author sees it after a change, with its stems and finished
+   * mix filled in, and whether its audio is still lossless.
+   */
   async function withStems(version: Parameters<typeof toContributionDto>[0] & StemSource, displayName: string): Promise<ContributionDto> {
-    const stemsOf = await stemsByVersion([version])
-    return { ...toContributionDto(version, displayName), ...stemsOf(version) }
+    const [stemsOf, lossless] = await Promise.all([stemsByVersion([version]), losslessVersions([version])])
+    return { ...toContributionDto(version, displayName), ...stemsOf(version), losslessAudio: lossless(version) }
   }
 
   /** Deletes the finished mix a version had before a change (if any), like a deleted version's files. */
@@ -1061,6 +1069,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const author = req.user!._id
     const existing = await ownStemsVersion(id, version, author, 'finished mix')
     const skillsAdded = await partsWithFinishedMix(existing, finishedMix)
+    // Store the needs versions derive before this version's added parts change.
+    await materializeVersionNeeds(id)
     const claimed: Types.ObjectId[] = []
     let before
     try {
@@ -1085,6 +1095,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const version = versionNumber(req.params.version)
     const existing = await ownStemsVersion(id, version, req.user!._id, 'finished mix')
     const skillsAdded = await partsWithFinishedMix(existing, null)
+    // Store the needs versions derive before this version's added parts change.
+    await materializeVersionNeeds(id)
     const before = await Contribution.findOneAndUpdate(
       { _id: existing._id },
       { $set: { skillsAdded }, $unset: { finishedMix: 1 } },

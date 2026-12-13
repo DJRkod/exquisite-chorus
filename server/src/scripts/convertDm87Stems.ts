@@ -6,16 +6,20 @@
 //   v5 (UIUC Web) keeps v1's two and plays its own 12-second bass as a stem,
 //   with its MIDI file unchanged.
 // Every stem plays at full volume, unmuted: the four stem files reproduce each
-// old mix at that balance. It refuses, writing nothing, unless Dm87's versions
-// are exactly 1, 2, 4 and 5 with those authors and parents.
+// old mix at that balance. The conversion refuses, writing nothing, unless
+// Dm87's versions are exactly 1, 2, 4 and 5 with those authors and parents.
 //
 // A dry run by default: it checks Dm87 and the stem files and writes nothing.
 // --apply uploads the four stem files to storage, gives each version its stems
-// and marks Dm87 as a stems project; the old mixes stay claimed, so nothing is
-// lost if the result sounds wrong. Once the converted versions have been played
-// on the site, --release-premixes lets the old mixes go for the leftover sweep.
+// and marks Dm87 as a stems project. Each version keeps its old mix as its
+// `premix`, still claimed, so nothing is lost if the result sounds wrong, and
+// deleting the version deletes it too. Once the converted versions have been
+// played on the site, --release-premixes lets exactly those kept mixes go for
+// the leftover sweep, whatever versions were added or deleted since.
 // Running --apply again after a failure finishes the job without uploading a
-// stem twice. It prints counts and version numbers only.
+// stem twice, and never rewrites a version that already plays stems, so a
+// balance or finished mix its author saved stays. It prints counts and version
+// numbers only.
 //
 //   npm run convert:dm87 -- <folder-with-the-four-stems>                       dry run
 //   npm run convert:dm87 -- <folder-with-the-four-stems> --apply               write
@@ -39,6 +43,7 @@ import { loadSeedEnvFile } from '../models/seed.js'
 import { releaseForRemoval } from '../projects/routes.js'
 import { AUDIO_KIND, Recording } from '../recordings/recording.model.js'
 import { sweepIn, SWEEP_UNCONFIRMED_MS } from '../recordings/sweep.js'
+import { materializeVersionNeeds } from '../versionNeeds.js'
 import { FILES, flacDurationMs, PROJECT_TITLE } from './demoAudio.js'
 
 export const OWNER_NAME = 'CS'
@@ -107,8 +112,14 @@ type Version = ContributionFields & { _id: Types.ObjectId }
 
 const listed = (numbers: readonly number[]) => numbers.join(', ')
 
-/** Dm87 and its versions, or an error naming everything that differs from the plan. */
-async function findDm87(): Promise<{ projectId: Types.ObjectId; stems: boolean; versions: Map<number, Version>; authors: Map<number, Types.ObjectId> }> {
+interface Dm87 {
+  projectId: Types.ObjectId
+  stems: boolean
+  versions: Map<number, Version>
+}
+
+/** Dm87 and its versions as they are now, whatever they are. */
+async function findDm87(): Promise<Dm87> {
   const titled = await Project.find({ title: PROJECT_TITLE }, { owner: 1, stems: 1 }).lean()
   const owners = await User.find({ _id: { $in: titled.map((p) => p.owner) }, displayName: OWNER_NAME }, { _id: 1 }).lean()
   const found = titled.filter((p) => owners.some((o) => o._id.equals(p.owner)))
@@ -117,6 +128,12 @@ async function findDm87(): Promise<{ projectId: Types.ObjectId; stems: boolean; 
   }
   const [project] = found
   const list = (await Contribution.find({ project: project._id }).sort({ version: 1 }).lean()) as Version[]
+  return { projectId: project._id, stems: project.stems === true, versions: new Map(list.map((v) => [v.version, v])) }
+}
+
+/** Each planned version's author, or an error naming everything in Dm87 that differs from the plan. */
+async function checkPlan(versions: Map<number, Version>): Promise<Map<number, Types.ObjectId>> {
+  const list = [...versions.values()]
   const numbers = list.map((v) => v.version)
   const problems: string[] = []
   const unexpected = numbers.filter((n) => !EXPECTED_VERSIONS.includes(n))
@@ -124,7 +141,6 @@ async function findDm87(): Promise<{ projectId: Types.ObjectId; stems: boolean; 
   if (unexpected.length) problems.push(`unexpected ${unexpected.map((n) => `v${n}`).join(', ')}`)
   if (missing.length) problems.push(`missing ${missing.map((n) => `v${n}`).join(', ')}`)
 
-  const versions = new Map(list.map((v) => [v.version, v]))
   const names = new Map(
     (await User.find({ _id: { $in: list.map((v) => v.contributor) } }, { displayName: 1 }).lean()).map((u) => [String(u._id), u.displayName]),
   )
@@ -143,12 +159,7 @@ async function findDm87(): Promise<{ projectId: Types.ObjectId; stems: boolean; 
   if (problems.length) {
     throw new Error(`${PROJECT_TITLE} has versions ${listed(numbers)}, expected ${listed(EXPECTED_VERSIONS)}: ${problems.join('; ')}. Nothing was written.`)
   }
-  return {
-    projectId: project._id,
-    stems: project.stems === true,
-    versions,
-    authors: new Map(PLAN.map((p) => [p.version, versions.get(p.version)!.contributor])),
-  }
+  return new Map(PLAN.map((p) => [p.version, versions.get(p.version)!.contributor]))
 }
 
 /** A version's own audio: its full mix before converting, the stem it added after. */
@@ -256,24 +267,29 @@ function buildStems(
   return built
 }
 
-/** Lets go of the recordings claimed for Dm87 that no version plays or attaches any more: the old mixes. */
-async function releasePremixes(projectId: Types.ObjectId, converted: boolean, versions: Map<number, Version>, log: Log): Promise<number> {
-  if (!converted || [...versions.values()].some((v) => !v.stems)) {
-    throw new Error(`${PROJECT_TITLE} is not converted yet: run --apply first. Nothing was released.`)
+/** The versions that keep an old mix, as `v1, v2` (or 'none'). */
+function withPremix(versions: Iterable<Pick<Version, 'version' | 'premix'>>): string {
+  const numbers = [...versions].filter((v) => v.premix).map((v) => `v${v.version}`)
+  return numbers.length ? numbers.join(', ') : 'none'
+}
+
+/**
+ * Lets go of the old mixes the versions still keep, and only those: never a
+ * file a send in flight has just claimed. Versions added or deleted since
+ * --apply don't matter; a deleted version took its old mix with it.
+ */
+async function releasePremixes({ projectId, stems: converted, versions }: Dm87, log: Log): Promise<number> {
+  const unconverted = [...versions.values()].filter((v) => !v.stems).map((v) => `v${v.version}`)
+  if (!converted || unconverted.length) {
+    const which = unconverted.length ? ` (${unconverted.join(', ')} still play a full mix)` : ''
+    throw new Error(`${PROJECT_TITLE} is not converted yet${which}: run --apply first. Nothing was released.`)
   }
-  const used = new Set(
-    [...versions.values()].flatMap((v) => [
-      v.recording,
-      ...(v.stems ?? []).map((s) => s.recording),
-      v.finishedMix?.recording,
-      ...(v.attachments ?? []),
-    ]).filter((id) => id !== undefined).map(String),
-  )
-  const claimed = await Recording.find({ project: projectId, status: 'ready' }, { _id: 1 }).lean()
-  const unused = claimed.map((r) => r._id).filter((id) => !used.has(String(id)))
-  await releaseForRemoval(unused)
-  log(`Released ${unused.length} old mixes for removal; the leftover sweep deletes them.`)
-  return unused.length
+  const premixes = [...versions.values()].flatMap((v) => (v.premix ? [v.premix] : []))
+  const kept = withPremix(versions.values())
+  await releaseForRemoval(premixes)
+  await Contribution.updateMany({ project: projectId, premix: { $exists: true } }, { $unset: { premix: 1 } }, { timestamps: false })
+  log(`Released ${premixes.length} old mixes for removal (kept by ${kept}); the leftover sweep deletes them.`)
+  return premixes.length
 }
 
 export async function convertDm87Stems({
@@ -295,15 +311,19 @@ export async function convertDm87Stems({
         ? `Converting ${PROJECT_TITLE} to stems (--apply).`
         : `Releasing ${PROJECT_TITLE}'s old mixes (--release-premixes).`,
   )
-  const { projectId, stems: converted, versions, authors } = await findDm87()
+  const dm87 = await findDm87()
+  const { projectId, stems: converted, versions } = dm87
   const numbers = [...versions.keys()]
-  log(`${PROJECT_TITLE} has versions ${listed(numbers)} with the expected authors and parents.`)
   const report: Dm87Report = { versions: numbers, toUpload: 0, alreadyUploaded: 0, versionsConverted: 0, premixesReleased: 0 }
 
   if (mode === 'release-premixes') {
-    report.premixesReleased = await releasePremixes(projectId, converted, versions, log)
+    log(`${PROJECT_TITLE} has versions ${listed(numbers)}.`)
+    report.premixesReleased = await releasePremixes(dm87, log)
     return report
   }
+
+  const authors = await checkPlan(versions)
+  log(`${PROJECT_TITLE} has versions ${listed(numbers)} with the expected authors and parents.`)
 
   const files = await readStemFiles(folder)
   const owners = fileOwners(authors)
@@ -314,11 +334,19 @@ export async function convertDm87Stems({
   }
   report.alreadyUploaded = recordings.size
   report.toUpload = files.size - recordings.size
-  const unconverted = [...versions.values()].filter((v) => !v.stems).map((v) => v.version)
+  const unconverted = [...versions.values()].filter((v) => !v.stems)
+  const done = [...versions.values()].filter((v) => v.stems).map((v) => v.version)
+  // The old mix each unconverted version keeps: its full mix, unless that becomes its own stem.
+  const premixOf = (v: Version) => (PLAN.find((p) => p.version === v.version)!.adds.some((a) => a.file === 'own recording') ? undefined : v.recording)
+  const keeping = withPremix(unconverted.map((v) => ({ version: v.version, premix: premixOf(v) })))
+  const alreadyNote = done.length ? `; ${done.map((n) => `v${n}`).join(', ')} already play stems and are left as they are` : ''
 
   if (mode === 'dry-run') {
     log(`Would upload ${report.toUpload} stem files (${report.alreadyUploaded} already uploaded).`)
-    log(`Would give versions ${listed(numbers)} their stems (${unconverted.length ? `v${unconverted.join(', v')} still play a full mix` : 'all already converted'}).`)
+    log(unconverted.length
+      ? `Would give versions ${listed(unconverted.map((v) => v.version))} their stems${alreadyNote}.`
+      : `All versions already play stems; nothing to convert.`)
+    if (unconverted.length) log(`Would keep the old mixes of ${keeping} on their versions until --release-premixes.`)
     log(converted ? `${PROJECT_TITLE} is already a stems project.` : `Would mark ${PROJECT_TITLE} as a stems project.`)
     return report
   }
@@ -330,18 +358,27 @@ export async function convertDm87Stems({
   }
   log(`Uploaded ${report.toUpload} stem files (${report.alreadyUploaded} already uploaded).`)
 
-  for (const [version, stems] of buildStems(versions, authors, recordings)) {
+  // Store the needs each version derives before its added parts change (see versionNeeds.ts).
+  if (unconverted.length) await materializeVersionNeeds(projectId)
+  const built = buildStems(versions, authors, recordings)
+  for (const v of unconverted) {
+    const stems = built.get(v.version)!
     // Every version uploads audio, so its MIDI or text files never count as added parts.
-    const skillsAdded = addedParts({ stems, version, finishedMixTags: null, attachmentParts: [] })
-    await Contribution.updateOne(
-      { _id: versions.get(version)!._id },
-      { $set: { stems: stems.map(toStoredStem), skillsAdded }, $unset: { recording: 1 } },
+    const skillsAdded = addedParts({ stems, version: v.version, finishedMixTags: null, attachmentParts: [] })
+    const premix = premixOf(v)
+    // Only a version still without stems, so a rerun never overwrites what its author saved since.
+    const result = await Contribution.updateOne(
+      { _id: v._id, stems: { $exists: false } },
+      { $set: { stems: stems.map(toStoredStem), skillsAdded, ...(premix ? { premix } : {}) }, $unset: { recording: 1 } },
       { runValidators: true, timestamps: false },
     )
-    report.versionsConverted += 1
+    report.versionsConverted += result.modifiedCount
   }
   await Project.updateOne({ _id: projectId }, { $set: { stems: true } }, { timestamps: false })
-  log(`Versions ${listed(numbers)} now play stems; ${PROJECT_TITLE} is a stems project.`)
+  log(unconverted.length
+    ? `Versions ${listed(unconverted.map((v) => v.version))} now play stems${alreadyNote}; ${PROJECT_TITLE} is a stems project.`
+    : `All versions already play stems and are left as they are; ${PROJECT_TITLE} is a stems project.`)
+  if (unconverted.length) log(`Kept the old mixes of ${keeping} on their versions.`)
   log('The old mixes stay claimed. After listening to the converted versions, run again with --release-premixes.')
   return report
 }
