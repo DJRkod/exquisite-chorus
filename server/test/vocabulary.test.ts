@@ -32,12 +32,12 @@ const OTHERS = [
   'Other Strings', 'Other Brass', 'Other Woodwinds', 'Other Percussion', 'Other Keys', 'Other Guitar',
   'Other voice', 'Other folk', 'Other electronic', 'Other instrument',
 ]
-const STUDIO = ['Production', 'Mixing', 'Lyrics', 'Other studio skill']
+const STUDIO = ['Production', 'Mixing', 'Mastering', 'Lyrics', 'Other studio skill']
 
 describe('skill list', () => {
-  it('has the 36 instruments, 10 Other entries and 4 studio skills, each once', () => {
+  it('has the 36 instruments, 10 Other entries and 5 studio skills, each once', () => {
     expect(INSTRUMENTS).toHaveLength(36)
-    expect(SKILLS).toHaveLength(50)
+    expect(SKILLS).toHaveLength(51)
     expect([...SKILLS].sort()).toEqual([...INSTRUMENTS, ...OTHERS, ...STUDIO].sort())
   })
 

@@ -26,6 +26,7 @@ import mandolin from '../assets/icons/mandolin.png'
 import maracas from '../assets/icons/maracas.png'
 import midi from '../assets/icons/midi.png'
 import mixing from '../assets/icons/mixing.png'
+import mastering from '../assets/icons/mastering.png'
 import modular from '../assets/icons/modular.png'
 import organ from '../assets/icons/organ.png'
 import otherGuitar from '../assets/icons/other-guitar.png'
@@ -112,6 +113,7 @@ const SKILL_ICONS: Record<Skill, string> = {
   'Other instrument': otherInstrument,
   Production: production,
   Mixing: mixing,
+  Mastering: mastering,
   Lyrics: lyrics,
   'Other studio skill': otherStudio,
 }
