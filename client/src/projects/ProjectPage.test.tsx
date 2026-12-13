@@ -1469,6 +1469,53 @@ describe('ProjectPage stems', () => {
     expect(within(panel).getByRole('button', { name: 'Save balance' })).toBeEnabled()
   })
 
+  it('drops unsaved level changes when the author opens another version and comes back', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=3', JO)
+    let panel = await mixer()
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai, mixed by Jo' }), { target: { value: '40' } })
+    expect(within(panel).getByRole('button', { name: 'Save balance' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: /^v2 by Kai/ }))
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Open version: v2' })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /^v3 by Jo/ }))
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Open version: v3' })).toBeInTheDocument())
+
+    panel = await mixer()
+    expect(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai, mixed by Jo' })).toHaveValue('100')
+    const save = within(panel).getByRole('button', { name: 'Save balance' })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
+  })
+
+  it('stops the stems when the author attaches a finished mix while they play', async () => {
+    const user = userEvent.setup()
+    stemsPage('/projects/p1?v=2', KAI, {
+      'PUT /api/projects/p1/contributions/2/finished-mix': envelope(200, 'Finished mix saved', {
+        ...V2,
+        finishedMix: { recordingId: 'rec1', tags: ['Mastering'], contentType: 'audio/flac' },
+        skillsAdded: ['Bass', 'Mastering'],
+      }),
+    })
+    const open = await card()
+    const panel = await mixer()
+    await user.click(within(open).getByRole('button', { name: 'Play v2' }))
+    expect(await within(panel).findByRole('button', { name: 'Stop mix' })).toBeInTheDocument()
+
+    await user.click(within(open).getByRole('button', { name: 'Add a finished mix' }))
+    const editor = within(open).getByRole('group', { name: 'Finished mix for v2' })
+    await user.upload(within(editor).getByLabelText('Choose a finished mix'), flac('master.flac'))
+    await within(editor).findByText(/^master\.flac/)
+    await user.click(within(editor).getByRole('checkbox', { name: 'Mastering' }))
+    await user.click(within(editor).getByRole('button', { name: 'Save finished mix' }))
+
+    expect(await within(open).findByText('Finished mix: Mastering')).toBeInTheDocument()
+    expect(within(open).getByRole('button', { name: 'Play v2' })).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Play mix' })).toBeEnabled()
+    for (const source of ctx().sources) expect(source.stop).toHaveBeenCalled()
+  })
+
   it('lets anyone else move the levels for themselves only, sending nothing', async () => {
     const { fetch } = stemsPage('/projects/p1?v=2', RILEY)
     const panel = await mixer()

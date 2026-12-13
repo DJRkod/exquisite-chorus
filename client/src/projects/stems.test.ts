@@ -117,6 +117,20 @@ describe('downloadFiles', () => {
     expect(await files[4].getUrl()).toBe('https://s3/mid')
   })
 
+  it('names a MIDI or text file by its checked kind, whatever extension it was uploaded with', () => {
+    const files = downloadFiles(
+      {
+        attachments: [
+          { id: 'cmd', kind: 'text', name: 'x.cmd', size: 10 },
+          { id: 'song', kind: 'midi', name: 'song.mid', size: 10 },
+          { id: 'bare', kind: 'text', name: 'chords', size: 10 },
+        ],
+      },
+      url,
+    )
+    expect(files.map((f) => f.name)).toEqual(['x.txt', 'song.mid', 'chords.txt'])
+  })
+
   it('is empty for a version with nothing to download', () => {
     expect(downloadFiles({}, url)).toEqual([])
   })

@@ -28,6 +28,7 @@ import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import AttachmentPicker from '../components/AttachmentPicker.tsx'
 import { Icon } from '../components/Icon.tsx'
+import LengthWarning from '../components/LengthWarning.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import Mixer, { type TrackLevel } from '../components/Mixer.tsx'
 import SkillPicker from '../components/SkillPicker.tsx'
@@ -109,8 +110,6 @@ export default function ContributePage() {
   const { files } = uploads
   // Mixer levels the sender changed, by track id; they become the new version's balance.
   const [levels, setLevels] = useState<Record<string, TrackLevel>>({})
-  // The length warning the sender dismissed, so the same one stays away.
-  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null)
   // The new version's needs start from the base version's minus what it
   // adds. These are the contributor's own changes on top, kept when what it
   // adds changes. Descriptions are null until edited, then the edited set.
@@ -301,8 +300,6 @@ export default function ContributePage() {
   const mixBalance = Object.fromEntries(playing.map((p) => [p.track.id, p.level]))
 
   const mismatched = lengthNotes(playing.map((p) => ({ label: p.track.label, durationMs: p.durationMs })))
-  const warningKey = mismatched.join('\n')
-  const showWarning = mismatched.length > 0 && warningKey !== dismissedWarning
 
   /**
    * What to do with each base stem: a replaced one names its edit by `withOf`
@@ -505,17 +502,7 @@ export default function ContributePage() {
           disabled={busy}
         />
 
-        {showWarning && (
-          <div className="ct-notice" role="status">
-            {mismatched.map((text) => (
-              <p key={text}>{text}</p>
-            ))}
-            <p>Bounce every stem from the song’s first beat to its end so the parts line up. You can still send it as it is.</p>
-            <button type="button" className="btn" onClick={() => setDismissedWarning(warningKey)}>
-              Dismiss
-            </button>
-          </div>
-        )}
+        <LengthWarning notes={mismatched} action="send it" className="ct-notice" />
 
         <Mixer tracks={mixTracks} balance={mixBalance} onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}>
           <p className="hint">The levels you set here are saved with your version.</p>

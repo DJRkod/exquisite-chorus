@@ -22,6 +22,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import AttachmentPicker from '../components/AttachmentPicker.tsx'
+import LengthWarning from '../components/LengthWarning.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
@@ -150,7 +151,7 @@ export default function NewProjectPage() {
   const [finishedTags, setFinishedTags] = useState<Skill[]>([])
   const uploads = useAttachmentUploads()
   const { files } = uploads
-  // The length warning the owner dismissed, so the same one stays away.
+  // The length warning the owner dismissed, kept here so it stays away between the steps.
   const [dismissedWarning, setDismissedWarning] = useState<string | null>(null)
   // A draft came back but its files could not, so the stems must be picked again.
   const [repick, setRepick] = useState(restored !== null)
@@ -201,8 +202,6 @@ export default function NewProjectPage() {
   // Stems whose length differs markedly from the longest: a sign they weren't
   // bounced from the first beat. Never blocks moving on.
   const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
-  const warningKey = mismatched.join('\n')
-  const showWarning = mismatched.length > 0 && warningKey !== dismissedWarning
 
   useEffect(() => {
     mounted.current = true
@@ -536,17 +535,13 @@ export default function NewProjectPage() {
       </p>
       {repick && stems.files.length === 0 && <p role="status">{REPICK_NOTICE}</p>}
       <StemsPicker id="np-stems" label="Stems" stems={stems.files} onChange={changeStems} disabled={busy} />
-      {showWarning && (
-        <div className="np-notice" role="status">
-          {mismatched.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
-          <p>Bounce every stem from the song’s first beat to its end so the parts line up. You can still go on as it is.</p>
-          <button type="button" className="btn" onClick={() => setDismissedWarning(warningKey)}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <LengthWarning
+        notes={mismatched}
+        action="go on"
+        className="np-notice"
+        dismissed={dismissedWarning}
+        onDismiss={setDismissedWarning}
+      />
       <fieldset className="np-finished">
         <legend className="attachment-picker-label">
           Finished mix <span className="muted">(optional)</span>

@@ -104,7 +104,9 @@ export function newStemRequest(picked: Pick<PickedStem, 'labels' | 'name'>, reco
 /**
  * Everything "Download all" saves for a version, named for a DAW: each stem
  * it plays by order, part and player ("02 Bass - Kai.flac"), then the
- * finished mix, then the MIDI and text files under their own names.
+ * finished mix, then the MIDI and text files under their own names, each
+ * ending in the extension of its checked kind (.mid or .txt) so no file
+ * unzips as something runnable.
  */
 export function downloadFiles(
   node: { stems?: readonly StemDto[]; finishedMix?: FinishedMixDto | null; attachments?: readonly AttachmentDto[] },
@@ -119,8 +121,15 @@ export function downloadFiles(
     ? [{ name: `Finished mix${audioExtension(finishedMix.contentType)}`, getUrl: () => recordingUrl(finishedMix.recordingId) }]
     : []
   const files = (node.attachments ?? []).map((file) => ({
-    name: file.name ?? (file.kind === 'midi' ? 'MIDI.mid' : 'Lyrics.txt'),
+    name: attachmentName(file),
     getUrl: () => recordingUrl(file.id),
   }))
   return [...stems, ...mix, ...files]
+}
+
+/** An attachment's file name: its uploaded name, extension swapped for its kind's. */
+function attachmentName(file: AttachmentDto): string {
+  const ext = file.kind === 'midi' ? '.mid' : '.txt'
+  const base = file.name?.replace(/\.[^.]*$/, '')
+  return base ? base + ext : file.kind === 'midi' ? 'MIDI.mid' : 'Lyrics.txt'
 }

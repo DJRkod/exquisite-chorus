@@ -166,6 +166,13 @@ export default function ProjectPage({
   useEffect(() => {
     openNow.current = open
   }, [open])
+  // Opening another version remounts the mixer at its saved balance, so
+  // unsaved level changes go too, even on coming back to their version.
+  const [levelsOpen, setLevelsOpen] = useState(open)
+  if (open !== levelsOpen) {
+    setLevelsOpen(open)
+    setLevels({ version: null, byTrack: {} })
+  }
 
   if (load.status === 'loading') return <Shell source={source}><p role="status">Loading project…</p></Shell>
   if (load.status === 'notFound')
@@ -419,15 +426,21 @@ export default function ProjectPage({
   // Both throw on failure so the editor keeps the picked file and shows why.
   async function saveFinishedMix(version: number, input: FinishedMixRequest) {
     const saved = await source.setFinishedMix!(version, input)
-    // What was playing is the old file.
-    if (openNow.current === version) stopPlayback()
+    // What was playing is the old file, or stems now behind the finished mix.
+    if (openNow.current === version) {
+      stopPlayback()
+      mixerRef.current?.stop()
+    }
     patchVersion(version, saved)
     setAnnounce(`Saved the finished mix of v${version}.`)
   }
 
   async function removeFinishedMix(version: number) {
     const saved = await source.removeFinishedMix!(version)
-    if (openNow.current === version) stopPlayback()
+    if (openNow.current === version) {
+      stopPlayback()
+      mixerRef.current?.stop()
+    }
     patchVersion(version, saved)
     setAnnounce(`Removed the finished mix of v${version}.`)
   }

@@ -545980,3 +545980,970 @@ Files changed (all LF), under `C:\Users\User\AppData\Local\Temp\claude\8eeb96706
 "48b7cabb-418b-4521-8214-6659545ebbcf:0","2026-12-13T12:58:16.462Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","HEAD passes, so my change is the cause. Investigating."
 "a6f61d98-f620-48fc-a055-61d45e0f7094:0","2026-12-13T12:58:18.377Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && npx vitest run src/projects/NewProjectPage.test.tsx 2>&1 | grep -E \""Tests \""; grep -n \""np-notice\\|role=\\\""status\\\""\\|getByRole('status'\\|findByRole('status'\"" src/projects/NewProjectPage.test.tsx | head"", ""description"": ""Rerun mine alone and look for status queries"", ""timeout"": 300000}"
 "4c99441b-7c6c-4337-923d-7ad0c084b194:0","2026-12-13T12:58:35.951Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && (cd server && npx vitest run 2>&1 | grep -E \""Tests |FAIL\""; npx tsc --noEmit -p . && echo tsc-ok) && F=\""server/src/models/contribution.model.ts server/src/projects/routes.ts server/src/scripts/convertDm87Stems.ts server/test/convertDm87Stems.test.ts server/test/stemsVersion.test.ts docs/setup.md docs/api.md\"" && for f in $F; do grep -lq $'\\r' $f && echo CRLF $f; done; cat > ../msg.txt <<'EOF'\nfix(review): keep Dm87's old mixes recoverable and close finished-mix races\n\nThe Dm87 conversion now keeps each converted version's old mix id on the\nversion instead of dropping it. Deleting a version or the project releases\nthat kept mix, and --release-premixes releases exactly those ids, whatever\nversions were added or deleted since --apply, so nothing can be stranded\nand an in-flight send's file can't be swept up. The exact-versions check\napplies only to the dry run and --apply; re-running --apply leaves\nalready-converted versions (and their saved balances) alone; and needs are\nmaterialized before conversion.\n\nBalance and finished-mix responses now carry losslessAudio, so the\nExquisite badge updates at once. A project delete marks its versions as\nbeing removed before reading their files, so a finished mix attached in\nthat moment is released instead of left claimed. Finished-mix changes\nmaterialize derived needs before rewriting what the version adds.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nEOF\ngit add $F && git commit -q -F ../msg.txt -- $F && git log --oneline -1"", ""description"": ""Verify and commit server review fixes"", ""timeout"": 400000}"
+"64191655-59ee-42e2-823d-b350fdbe8721:0","2026-12-13T12:59:29.972Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","      Tests  611 passed (611)
+tsc-ok
+llm_logs_raburt3.csv: 30975 rows from C:\Users\User\.claude\projects\C--Users-User-Dropbox-UIUC-2026-Fall-CS-409-Art-of-Web-Programming-Project
+7d934e1 fix(review): keep Dm87's old mixes recoverable and close finished-mix races
+Shell cwd was reset to C:\Users\User\Dropbox\UIUC\2026 Fall\CS 409 Art of Web Programming\Project"
+"38b800f0-e44a-42ee-a087-c5a2533bebed:0","2026-12-13T12:59:30.952Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","The server fixes are verified (611 tests pass) and committed. The client fixes are still running."
+"9ac90467-3946-4797-93eb-30e524f82d03:0","2026-12-13T12:59:53.168Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","⎯⎯⎯⎯⎯⎯ Failed Tests 27 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  27 failed | 31 passed (58)
+826:    expect(screen.getByRole('status')).toHaveTextContent('Pick the stems, any finished mix and any MIDI or text files again to continue.')"
+"0a49ecdd-657c-47ca-9f58-d3a4d98d6c3f:0","2026-12-13T12:59:57.898Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && git diff src/projects/NewProjectPage.tsx; npx vitest run src/projects/NewProjectPage.test.tsx -t \""uploads the stem, then publishes\"" 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | grep -E \""^\\s+(Publish|Review|Couldn|Step|Back|Bounce|[A-Z][a-z]+.*…)\"" | head -30"", ""description"": ""Show diff and visible text at failure""}"
+"5365f1cf-f21c-43fa-850b-22925e920d05:0","2026-12-13T13:00:03.967Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","diff --git a/client/src/projects/NewProjectPage.tsx b/client/src/projects/NewProjectPage.tsx
+index 380683a..c4d4ce6 100644
+--- a/client/src/projects/NewProjectPage.tsx
++++ b/client/src/projects/NewProjectPage.tsx
+@@ -22,6 +22,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
+ import { ReauthForm } from '../auth/ReauthForm.tsx'
+ import { useAuth } from '../auth/useAuth.ts'
+ import AttachmentPicker from '../components/AttachmentPicker.tsx'
++import LengthWarning from '../components/LengthWarning.tsx'
+ import LevelSliders from '../components/LevelSliders.tsx'
+ import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
+ import SkillPicker from '../components/SkillPicker.tsx'
+@@ -150,8 +151,6 @@ export default function NewProjectPage() {
+   const [finishedTags, setFinishedTags] = useState<Skill[]>([])
+   const uploads = useAttachmentUploads()
+   const { files } = uploads
+-  // The length warning the owner dismissed, so the same one stays away.
+-  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null)
+   // A draft came back but its files could not, so the stems must be picked again.
+   const [repick, setRepick] = useState(restored !== null)
+   const [details, setDetails] = useState<Details>(restored ?? EMPTY_DETAILS)
+@@ -201,8 +200,6 @@ export default function NewProjectPage() {
+   // Stems whose length differs markedly from the longest: a sign they weren't
+   // bounced from the first beat. Never blocks moving on.
+   const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
+-  const warningKey = mismatched.join('\n')
+-  const showWarning = mismatched.length > 0 && warningKey !== dismissedWarning
+ 
+   useEffect(() => {
+     mounted.current = true
+@@ -536,17 +533,7 @@ export default function NewProjectPage() {
+       </p>
+       {repick && stems.files.length === 0 && <p role=""status"">{REPICK_NOTICE}</p>}
+       <StemsPicker id=""np-stems"" label=""Stems"" stems={stems.files} onChange={changeStems} disabled={busy} />
+-      {showWarning && (
+-        <div className=""np-notice"" role=""status"">
+-          {mismatched.map((text) => (
+-            <p key={text}>{text}</p>
+-          ))}
+-          <p>Bounce every stem from the song’s first beat to its end so the parts line up. You can still go on as it is.</p>
+-          <button type=""button"" className=""btn"" onClick={() => setDismissedWarning(warningKey)}>
+-            Dismiss
+-          </button>
+-        </div>
+-      )}
++      <LengthWarning notes={mismatched} action=""go on"" className=""np-notice"" />
+       <fieldset className=""np-finished"">
+         <legend className=""attachment-picker-label"">
+           Finished mix <span className=""muted"">(optional)</span>
+        Step 1 of 3
+        Step 1 of 3"
+"0f4f6a5e-ce07-43a6-9e29-01f18110b24a:0","2026-12-13T13:00:08.760Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && grep -n \""uploads the stem, then publishes\"" -A25 src/projects/NewProjectPage.test.tsx | head -40; grep -n \""async function \\(fill\\|pick\\|toReview\\|next\\)\"" -A15 src/projects/NewProjectPage.test.tsx | head -60"", ""description"": ""Read the failing test and helpers""}"
+"14098bfa-e4ed-4d03-876c-6749dafa9016:0","2026-12-13T13:00:08.891Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","171:  it('uploads the stem, then publishes the project with it and every tag', async () => {
+172-    const { fetch } = page()
+173-    const user = userEvent.setup()
+174-
+175-    await toDetails(user)
+176-    await fillDetails(user)
+177-
+178-    // The review shows what will be published; needs are in picker order.
+179-    expect(summaryRow('Stems')).toBe('Guitar: porch.mp3 · 0:03')
+180-    expect(summaryRow('Finished mix')).toBe('None')
+181-    expect(screen.getByText('G major')).toBeInTheDocument()
+182-    expect(screen.getByText('Vocals, Bass')).toBeInTheDocument()
+183-    expect(screen.getByText('Vocals or Bass')).toBeInTheDocument()
+184-    expect(screen.getByText('Folk, Ambient')).toBeInTheDocument()
+185-    expect(screen.getByText('Melancholy, Hopeful')).toBeInTheDocument()
+186-    expect(summaryRow('Files')).toBe('None')
+187-    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+188-
+189-    await user.click(screen.getByRole('button', { name: 'Publish project' }))
+190-
+191-    expect(await screen.findByRole('heading', { name: 'Your project is published' })).toBeInTheDocument()
+192-    expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentType: 'audio/mpeg', size: 9, name: 'porch.mp3' })
+193-    expect(FakeXHR.instances).toHaveLength(1)
+194-    expect(FakeXHR.instances[0].url).toBe(S3)
+195-    expect(sentBody(fetch, 'POST /api/recordings/rec1/confirm')).toEqual({ durationMs: 3200 })
+196-    expect(sentBody(fetch, 'POST /api/projects')).toEqual({
+97:async function pickStem(user: User, file: File = mp3(), parts: string[] = ['Guitar']) {
+98-  await user.upload(await screen.findByLabelText('Choose stem files'), file)
+99-  const picker = await partsOf(file.name)
+100-  for (const part of parts) await user.click(within(picker).getByRole('checkbox', { name: part }))
+101-}
+102-
+103-/** Step 1 → step 2 with one labelled stem. */
+104-async function toDetails(user: User) {
+105-  await pickStem(user)
+106-  await user.click(screen.getByRole('button', { name: 'Continue' }))
+107-  await screen.findByRole('heading', { name: 'Describe it' })
+108-}
+109-
+110-/** Fills every field on step 2 and goes to review. */
+111:async function fillDetails(user: User) {
+112-  await user.type(screen.getByLabelText('Title'), '  Porch Chords ')
+113-  await user.type(screen.getByLabelText('BPM'), '92')
+114-  await user.selectOptions(screen.getByLabelText('Key'), 'G')
+115-  await user.click(tag('Genres', 'Ambient'))
+116-  await user.click(tag('Genres', 'Folk'))
+117-  await user.click(tag('Moods', 'Melancholy'))
+118-  await user.click(tag('Moods', 'Hopeful'))
+119-  await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+120-  await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
+121-  await user.type(screen.getByLabelText(/note to contributors/i), 'Keep the strumming')
+122-  await user.click(screen.getByRole('button', { name: 'Review' }))
+123-  await screen.findByRole('heading', { name: 'Check and publish' })
+124-}
+125-
+126-/** The value a review row shows, e.g. summaryRow('Effects') → 'Heavy'. */"
+"803688d5-4dc4-4e0e-88be-936c89211ca3:0","2026-12-13T13:00:13.456Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && grep -n \""published\\|setStep\\|step ===\\|Your project is published\"" src/projects/NewProjectPage.tsx | head -40"", ""description"": ""Find publish/step logic""}"
+"71b67d47-f312-4664-9eeb-2c3dde3013a3:0","2026-12-13T13:00:13.533Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","55:type Step = 'files' | 'details' | 'review' | 'published'
+59:  return step === 'details' || step === 'review' || step === 'published' ? step : 'files'
+62:const stepSearch = (step: Step) => (step === 'files' ? '' : `?step=${step}`)
+159:  const [published, setPublished] = useState<ProjectDto | null>(null)
+173:    // Leaving the published screen (Start another project, or browser Back)
+175:    if (lastRequested === 'published') setPublished(null)
+190:  // The step to show: the project just published, else what the address asks
+194:  if (published) step = 'published'
+195:  else if (requested === 'published' || (requested !== 'files' && !filesReady)) step = 'files'
+340:      // can't come back and be published a second time.
+344:      // address follows to ?step=published.
+365:  /** Leaves the published screen for an empty first step. */
+372:  if (step === 'published' && published) {
+376:          Your project is published
+379:          <strong>{published.title}</strong> is open to musicians who play {orList(published.needs)}.
+382:          <Link className=""btn primary"" to={`/projects/${encodeURIComponent(published.id)}`}>
+393:  if (step === 'review') {
+474:  if (step === 'details') {
+482:        {busy && <p role=""status"">Your project is being published, so the details can't change right now.</p>}"
+"a7d316bb-60ef-4b34-a146-e8cd6e84d197:0","2026-12-13T13:00:15.260Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems\\client\\src\\projects\\NewProjectPage.tsx"", ""offset"": 155, ""limit"": 50}"
+"32806cb0-5599-4de9-a805-7a5544a26603:0","2026-12-13T13:00:15.272Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","155	  const [repick, setRepick] = useState(restored !== null)
+156	  const [details, setDetails] = useState<Details>(restored ?? EMPTY_DETAILS)
+157	  const [errors, setErrors] = useState<DetailErrors>({})
+158	  const [publish, setPublish] = useState<Publish>({ phase: 'idle' })
+159	  const [published, setPublished] = useState<ProjectDto | null>(null)
+160	
+161	  // Set before the first await of a publish, so a second click in the same
+162	  // frame (before `busy` re-renders) can't start a second upload and project.
+163	  const publishing = useRef(false)
+164	  const heading = useRef<HTMLHeadingElement>(null)
+165	  const mounted = useRef(true)
+166	  const firstRender = useRef(true)
+167	
+168	  const requested = requestedStep(searchParams.get('step'))
+169	  const invalid = validate(details)
+170	  const [lastRequested, setLastRequested] = useState(requested)
+171	  if (requested !== lastRequested) {
+172	    setLastRequested(requested)
+173	    // Leaving the published screen (Start another project, or browser Back)
+174	    // lets go of the project, so the page is a fresh, empty first step.
+175	    if (lastRequested === 'published') setPublished(null)
+176	    // Forward to a review the details no longer pass shows why.
+177	    if (requested === 'review') setErrors(invalid)
+178	  }
+179	
+180	  // What keeps the first step from moving on: every stem needs a part, and a
+181	  // finished mix needs the studio work it shows. With no stem picked at all,
+182	  // Continue is simply unavailable.
+183	  const missing = stems.files.some((stem) => stem.labels.length === 0)
+184	    ? STEM_NEEDS_PART
+185	    : finished.files.length > 0 && finishedTags.length === 0
+186	      ? EDIT_NEEDS_TAG
+187	      : null
+188	  const filesReady = stems.files.length > 0 && missing === null
+189	
+190	  // The step to show: the project just published, else what the address asks
+191	  // for, unless the page can't show it: a later step needs labelled stems, and
+192	  // the review needs valid details.
+193	  let step: Step = requested
+194	  if (published) step = 'published'
+195	  else if (requested === 'published' || (requested !== 'files' && !filesReady)) step = 'files'
+196	  else if (requested === 'review' && Object.keys(invalid).length > 0) step = 'details'
+197	
+198	  const unsaved = stems.files.length > 0 || finished.files.length > 0 || files.length > 0 || !isEmpty(details)
+199	
+200	  // Stems whose length differs markedly from the longest: a sign they weren't
+201	  // bounced from the first beat. Never blocks moving on.
+202	  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
+203	
+204	  useEffect(() => {"
+"c9f4bfbf-b646-46bb-8f34-fef89ccd8805:0","2026-12-13T13:00:18.979Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && npx vitest run src/projects/NewProjectPage.test.tsx -t \""uploads the stem, then publishes\"" 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | grep -vE \""^\\s*<|^\\s*/?>$|=\\\""|^\\s+at \"" | grep -v \""^\\s*$\"" | head -80"", ""description"": ""Dump rendered text at failure""}"
+"40319045-cf0b-4b11-8beb-c0740d5c48f6:0","2026-12-13T13:00:24.681Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," RUN  v5.1.0 C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client
+ ❯ src/projects/NewProjectPage.test.tsx (58 tests | 1 failed | 57 skipped) 2563ms
+   ❯ Start a project (28)
+     × uploads the stem, then publishes the project with it and every tag 2562ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/projects/NewProjectPage.test.tsx > Start a project > uploads the stem, then publishes the project with it and every tag
+Ignored nodes: comments, script, style
+      Skip to content
+          Exquisite Chorus
+            Feed
+            Start a project
+            My projects
+            Friends
+            Ada Lovelace
+               (your skills)
+            Sign out
+        Step 1 of 3
+        Start a project
+        Upload the unfinished song as stems: one audio file for each part, each labelled with what it plays. It can be rough: a voice memo, a loop, a demo.
+        Every stem must start at the top of the song: bounce it from the song’s first beat to the end, even if the part comes in later, so all the parts line up.
+          Stems
+              Choose stem files
+            Audio files up to 100 MB each
+          Finished mix 
+            (optional)
+          A finished mix plays first; listeners can still switch to the stems.
+                Choose a finished mix
+          MIDI and text files 
+            (optional)
+Ignored nodes: comments, script, style
+      Skip to content
+          Exquisite Chorus
+            Feed
+            Start a project
+            My projects
+            Friends
+            Ada Lovelace
+               (your skills)
+            Sign out
+        Step 1 of 3
+        Start a project
+        Upload the unfinished song as stems: one audio file for each part, each labelled with what it plays. It can be rough: a voice memo, a loop, a demo.
+        Every stem must start at the top of the song: bounce it from the song’s first beat to the end, even if the part comes in later, so all the parts line up.
+          Stems
+              Choose stem files
+            Audio files up to 100 MB each
+          Finished mix 
+            (optional)
+          A finished mix plays first; listeners can still switch to the stems.
+                Choose a finished mix
+          MIDI and text files 
+            (optional)
+ ❯ waitForWrapper ../node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/projects/NewProjectPage.test.tsx:191:25
+    189|     await user.click(screen.getByRole('button', { name: 'Publish proje…
+    190|
+    191|     expect(await screen.findByRole('heading', { name: 'Your project is…
+       |                         ^
+    192|     expect(sentBody(fetch, 'POST /api/recordings')).toEqual({ contentT…
+    193|     expect(FakeXHR.instances).toHaveLength(1)
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 57 skipped (58)
+   Start at  07:00:20
+   Duration  4.18s (tests 63%, environment 20%, transform 6%, import 6%, setup 5%)"
+"48318f71-bd0b-4c41-816f-8f70f295a8a7:0","2026-12-13T13:00:28.177Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems\\client\\src\\projects\\NewProjectPage.tsx"", ""offset"": 200, ""limit"": 170}"
+"2c8ceee7-7e74-48c2-97e7-6dd8fb68c379:0","2026-12-13T13:00:28.190Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","200	  // Stems whose length differs markedly from the longest: a sign they weren't
+201	  // bounced from the first beat. Never blocks moving on.
+202	  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
+203	
+204	  useEffect(() => {
+205	    mounted.current = true
+206	    return () => {
+207	      mounted.current = false
+208	    }
+209	  }, [])
+210	
+211	  // Bring the address in line with the step shown, in place, so Back doesn't
+212	  // return to a step the page can't show.
+213	  useEffect(() => {
+214	    if (step !== requested) navigate({ search: stepSearch(step) }, { replace: true })
+215	  }, [step, requested, navigate])
+216	
+217	  // Move focus to each new step's heading so screen readers announce it.
+218	  useEffect(() => {
+219	    if (firstRender.current) {
+220	      firstRender.current = false
+221	      return
+222	    }
+223	    heading.current?.focus()
+224	  }, [step])
+225	
+226	  // Keep the details for this tab, so a refresh doesn't lose them.
+227	  useEffect(() => {
+228	    if (isEmpty(details)) clearDraft(userId)
+229	    else saveDraft(userId, details)
+230	  }, [details, userId])
+231	
+232	  // Ask before leaving the page with unsaved work. Moving between the steps
+233	  // stays on the page, and the redirect after signing out is never held up
+234	  // (the draft is still there on signing back in).
+235	  const blocker = useBlocker(
+236	    ({ currentLocation, nextLocation }) =>
+237	      unsaved && nextLocation.pathname !== currentLocation.pathname && nextLocation.pathname !== '/signin',
+238	  )
+239	  useEffect(() => {
+240	    if (blocker.state !== 'blocked') return
+241	    if (window.confirm(LEAVE_PROMPT)) blocker.proceed()
+242	    else blocker.reset()
+243	  }, [blocker])
+244	
+245	  // A refresh, closing the tab or a typed address: the browser asks in its own words.
+246	  useEffect(() => {
+247	    if (!unsaved) return
+248	    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+249	    window.addEventListener('beforeunload', ask)
+250	    return () => window.removeEventListener('beforeunload', ask)
+251	  }, [unsaved])
+252	
+253	  const busy = publish.phase === 'uploading' || publish.phase === 'creating'
+254	
+255	  function goTo(next: Step) {
+256	    navigate({ search: stepSearch(next) }, { state: { pushedByPage: true } satisfies StepState })
+257	  }
+258	
+259	  /** Shows a step in place of the current history entry. */
+260	  function replaceWith(step: Step) {
+261	    navigate({ search: stepSearch(step) }, { replace: true })
+262	  }
+263	
+264	  /** The on-page Back and Edit: undo this page's own step, or replace it. */
+265	  function goBackTo(previous: Step) {
+266	    if ((location.state as StepState | null)?.pushedByPage) navigate(-1)
+267	    else replaceWith(previous)
+268	  }
+269	
+270	  function update<K extends keyof Details>(key: K, value: Details[K]) {
+271	    setDetails((d) => ({ ...d, [key]: value }))
+272	  }
+273	
+274	  // ---- step 1: the files ----
+275	
+276	  /** A failure belonged to the files as they were; changed files start fresh. */
+277	  function filesChanged() {
+278	    if (!publishing.current) setPublish({ phase: 'idle' })
+279	  }
+280	
+281	  function changeStems(next: PickedStem[]) {
+282	    if (next.length > 0) setRepick(false)
+283	    stems.change(next)
+284	    filesChanged()
+285	  }
+286	
+287	  function changeFinished(next: PickedAudio | null) {
+288	    finished.change(next ? [next] : [])
+289	    filesChanged()
+290	  }
+291	
+292	  function changeFiles(next: PickedAttachment[]) {
+293	    uploads.change(next)
+294	    filesChanged()
+295	  }
+296	
+297	  // ---- step 2: details ----
+298	
+299	  function handleReview(event: FormEvent<HTMLFormElement>) {
+300	    event.preventDefault()
+301	    const found = validate(details)
+302	    setErrors(found)
+303	    if (Object.keys(found).length > 0) return
+304	    // The publish state is left alone: an attempt still running, or one that
+305	    // failed while the user was on this step, shows on the review.
+306	    goTo('review')
+307	  }
+308	
+309	  // ---- step 3: publish ----
+310	
+311	  async function handlePublish() {
+312	    if (!filesReady || publishing.current) return
+313	    publishing.current = true
+314	    try {
+315	      await publishOnce()
+316	    } finally {
+317	      publishing.current = false
+318	    }
+319	  }
+320	
+321	  async function publishOnce() {
+322	    const ids = await uploadLists<UploadList>(
+323	      [
+324	        ['stem', stems],
+325	        ['finishedMix', finished],
+326	        ['file', uploads],
+327	      ],
+328	      {
+329	        mounted,
+330	        onProgress: (progress) => setPublish({ phase: 'uploading', ...progress }),
+331	        onFailure: ({ message, sessionExpired, dailyLimit }) => setPublish({ phase: 'error', message, sessionExpired, dailyLimit }),
+332	      },
+333	    )
+334	    if (!ids) return
+335	
+336	    setPublish({ phase: 'creating' })
+337	    try {
+338	      const project = await createProject(toRequest(details, { stems: stems.files, 
+[... truncated, 6162 characters total]"
+"d134b072-5ecb-4ac1-9491-f20fb4978086:0","2026-12-13T13:00:45.764Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src\"" && cat > components/LengthWarning.tsx <<'EOF'\n// The notice that stems differ markedly in length, a sign they weren't bounced\n// from the first beat. It never blocks: Dismiss hides it until the notes change.\n// The new project page and the contribute page share it.\nimport { useState } from 'react'\n\ninterface Props {\n  /** One sentence per mismatched stem, from lengthNotes. Nothing shows when empty. */\n  notes: readonly string[]\n  /** What the person can still do as it is, e.g. \""send it\"" or \""go on\"". */\n  action: string\n  className: string\n  /**\n   * The dismissed notes, for a page that keeps them while this notice is\n   * unmounted (as between steps); left out, the notice keeps them itself.\n   */\n  dismissed?: string | null\n  onDismiss?: (dismissed: string) => void\n}\n\nexport default function LengthWarning({ notes, action, className, dismissed: kept, onDismiss }: Props) {\n  const [own, setOwn] = useState<string | null>(null)\n  const dismissed = onDismiss ? kept : own\n  const key = notes.join('\\n')\n  if (notes.length === 0 || key === dismissed) return null\n  return (\n    <div className={className} role=\""status\"">\n      {notes.map((text) => (\n        <p key={text}>{text}</p>\n      ))}\n      <p>Bounce every stem from the song’s first beat to its end so the parts line up. You can still {action} as it is.</p>\n      <button type=\""button\"" className=\""btn\"" onClick={() => (onDismiss ?? setOwn)(key)}>\n        Dismiss\n      </button>\n    </div>\n  )\n}\nEOF\npython - <<'EOF'\np='projects/NewProjectPage.tsx'\ns=open(p,encoding='utf-8',newline='').read()\nfor a,b in [\n(\""\""\""  const { files } = uploads\n\""\""\"",\""\""\""  const { files } = uploads\n  // The length warning the owner dismissed, kept here so it stays away between the steps.\n  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null)\n\""\""\""),\n(\""\""\""      <LengthWarning notes={mismatched} action=\""go on\"" className=\""np-notice\"" />\""\""\"",\n\""\""\""      <LengthWarning\n        notes={mismatched}\n        action=\""go on\""\n        className=\""np-notice\""\n        dismissed={dismissedWarning}\n        onDismiss={setDismissedWarning}\n      />\""\""\""),\n]:\n    assert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ncd .. && npx tsc --noEmit -p . && npx vitest run src/projects/ContributePage.test.tsx src/projects/NewProjectPage.test.tsx 2>&1 | grep -E \""×|Tests \"""", ""description"": ""Make LengthWarning optionally controlled; typecheck and run page tests"", ""timeout"": 300000}"
+"0a171b61-e1cd-4598-b7a7-8c1735d2716f:0","2026-12-13T13:01:57.497Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  91 passed (91)"
+"a2e30ca3-b739-42e5-9adb-ed092db04b20:0","2026-12-13T13:02:00.136Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && sed -n 440,475p src/projects/NewProjectPage.test.tsx"", ""description"": ""Read NewProjectPage dismiss test""}"
+"6fabd7b3-f47f-4ea4-8e90-487736a83e75:0","2026-12-13T13:02:00.206Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","    expect(sentBody(fetch, 'POST /api/projects')).toMatchObject({
+      stems: [
+        { recordingId: 'rec1', labels: ['Guitar'] },
+        { recordingId: 'rec3', labels: ['Bass'] },
+      ],
+    })
+  })
+
+  it('warns about a stem much shorter than the others without holding it back', async () => {
+    page()
+    const user = userEvent.setup()
+
+    const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(111)
+    await pickStem(user)
+    duration.mockReturnValue(12)
+    await pickStem(user, flac('shaker.flac'), ['Percussion'])
+
+    expect(await screen.findByText('shaker.flac is 0:12 long, but the longest stem is 1:51.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText(/shaker\.flac is 0:12 long/)).not.toBeInTheDocument()
+  })
+
+  it('uploads the stem and then each MIDI or text file, and publishes with every id', async () => {
+    const { fetch } = page(numberedUploads(3))
+    const user = userEvent.setup()
+
+    await pickStem(user)
+    await attach(user, midi(), lyrics())
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+
+    expect(await screen.findByRole('heading', { name: 'Check and publish' })).toBeInTheDocument()"
+"25c4399f-45cf-468a-97c1-5bdc53d151af:0","2026-12-13T13:02:02.119Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Adding a small component test, since the controlled mode and re-show-on-change aren't covered by the page tests."
+"26a97d8f-17c3-48a9-938e-e28e4e5cb9aa:0","2026-12-13T13:02:09.426Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/components\"" && head -8 WakeBanner.test.tsx; cat > LengthWarning.test.tsx <<'EOF'\nimport { render, screen } from '@testing-library/react'\nimport userEvent from '@testing-library/user-event'\nimport { useState } from 'react'\nimport { describe, expect, it } from 'vitest'\nimport LengthWarning from './LengthWarning.tsx'\n\nconst SHAKER = 'Shaker is 0:12 long, but the longest stem is 1:51.'\nconst BASS = 'Bass is 1:40 long, but the longest stem is 1:51.'\n\ndescribe('LengthWarning', () => {\n  it('shows nothing without notes', () => {\n    const { container } = render(<LengthWarning notes={[]} action=\""send it\"" className=\""n\"" />)\n    expect(container).toBeEmptyDOMElement()\n  })\n\n  it('stays dismissed for the same notes, and comes back when they change', async () => {\n    const user = userEvent.setup()\n    const { rerender } = render(<LengthWarning notes={[SHAKER]} action=\""send it\"" className=\""n\"" />)\n    expect(screen.getByRole('status')).toHaveTextContent('You can still send it as it is.')\n    await user.click(screen.getByRole('button', { name: 'Dismiss' }))\n    expect(screen.queryByRole('status')).not.toBeInTheDocument()\n    rerender(<LengthWarning notes={[SHAKER]} action=\""send it\"" className=\""n\"" />)\n    expect(screen.queryByRole('status')).not.toBeInTheDocument()\n    rerender(<LengthWarning notes={[SHAKER, BASS]} action=\""send it\"" className=\""n\"" />)\n    expect(screen.getByText(BASS)).toBeInTheDocument()\n  })\n\n  it('stays dismissed through being unmounted when the page keeps the dismissal', async () => {\n    const user = userEvent.setup()\n    function Page() {\n      const [shown, setShown] = useState(true)\n      const [dismissed, setDismissed] = useState<string | null>(null)\n      return (\n        <>\n          <button type=\""button\"" onClick={() => setShown((s) => !s)}>\n            Toggle\n          </button>\n          {shown && <LengthWarning notes={[SHAKER]} action=\""go on\"" className=\""n\"" dismissed={dismissed} onDismiss={setDismissed} />}\n        </>\n      )\n    }\n    render(<Page />)\n    await user.click(screen.getByRole('button', { name: 'Dismiss' }))\n    await user.click(screen.getByRole('button', { name: 'Toggle' }))\n    await user.click(screen.getByRole('button', { name: 'Toggle' }))\n    expect(screen.queryByText(SHAKER)).not.toBeInTheDocument()\n  })\n})\nEOF\ncd ../.. && npx vitest run src/components/LengthWarning.test.tsx 2>&1 | grep -E \""×|Tests |Error\"" | head"", ""description"": ""Add LengthWarning test and run it""}"
+"77f500fc-af60-48e4-9228-889987d54eb3:0","2026-12-13T13:02:12.386Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { envelope, fakeApi, HEALTHY } from '../test/fakeApi.ts'
+import WakeBanner from './WakeBanner.tsx'
+
+const WAKING = /waking the server, this can take up to a minute/i
+const FAILED = ""The server didn't respond.""
+      Tests  3 passed (3)"
+"56a314d1-c72b-4614-8e34-4b072e2adc86:0","2026-12-13T13:02:13.959Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the saveTake residual."
+"071a4369-d25a-4f98-a9c8-936e14aafcf8:0","2026-12-13T13:02:15.812Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems\"" && grep -rn \""saveTake\\|SaveError\\|SaveFrom\\|uploadRecording\\b\"" client/src --include=*.ts --include=*.tsx | grep -v \""^client/src/recordings/upload.ts:\"" ; echo ---; grep -n \""^export\\|^function\\|^async function\\|^const\\|^interface\\|^type\"" client/src/recordings/upload.ts"", ""description"": ""Find saveTake and related usages""}"
+"237793bf-2ee1-40d0-9886-216003c3cec2:0","2026-12-13T13:02:15.926Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","client/src/recordings/upload.test.ts:13:  saveTake,
+client/src/recordings/upload.test.ts:14:  SaveError,
+client/src/recordings/upload.test.ts:200:describe('saveTake', () => {
+client/src/recordings/upload.test.ts:210:    const saved = await saveTake(take, { step: 'upload' }, { XHR, onFinalizing })
+client/src/recordings/upload.test.ts:227:    await saveTake({ ...take, name: 'Dm87 1 Drums.flac' }, { step: 'upload' }, { XHR })
+client/src/recordings/upload.test.ts:238:    await saveTake({ ...take, durationMs: undefined }, { step: 'confirm', recordingId: 'r1' }, { XHR })
+client/src/recordings/upload.test.ts:250:    const upload = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+client/src/recordings/upload.test.ts:251:    expect(upload).toBeInstanceOf(SaveError)
+client/src/recordings/upload.test.ts:252:    expect((upload as SaveError).resume).toEqual({ step: 'upload' })
+client/src/recordings/upload.test.ts:254:    const confirm = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+client/src/recordings/upload.test.ts:255:    expect(confirm).toBeInstanceOf(SaveError)
+client/src/recordings/upload.test.ts:256:    expect((confirm as SaveError).resume).toEqual({ step: 'confirm', recordingId: 'r1' })
+client/src/recordings/upload.test.ts:257:    expect((confirm as SaveError).sessionExpired).toBe(true)
+client/src/recordings/upload.test.ts:262:    const err = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+client/src/recordings/upload.test.ts:263:    expect(err).toBeInstanceOf(SaveError)
+client/src/recordings/upload.test.ts:264:    expect((err as SaveError).resume).toEqual({ step: 'upload' })
+client/src/recordings/upload.test.ts:265:    expect((err as SaveError).sessionExpired).toBe(true)
+client/src/recordings/upload.test.ts:266:    expect((err as SaveError).message).toBe(SESSION_EXPIRED)
+client/src/recordings/upload.test.ts:275:    const err = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+client/src/recordings/upload.test.ts:276:    expect(err).toBeInstanceOf(SaveError)
+client/src/recordings/upload.test.ts:277:    expect((err as SaveError).resume).toEqual({ step: 'upload' })
+client/src/recordings/upload.test.ts:278:    expect((err as SaveError).sessionExpired).toBe(false)
+client/src/recordings/upload.test.ts:279:    expect((err as SaveError).message).toBe('The upload did not match')
+client/src/recordings/upload.test.ts:284:    const err = await saveTake(take, { step: 'confirm', recordingId: 'r1' }, { XHR }).catch((e: unknown) => e)
+client/src/recordings/upload.test.ts:285:    expect(err).toBeInstanceOf(SaveError)
+client/src/recordings/upload.test.ts:286:    expect((err as SaveError).resume).toEqual({ step: 'upload' })
+---
+15:export const NOT_AUDIO = 'That isn’t an audio file. Pick an audio file instead.'
+16:export const TOO_LARGE = `That file is over ${MAX_UPLOAD_MB} MB. Pick a smaller one.`
+17:export const TAKE_TOO_LARGE = `That recording is over ${MAX_UPLOAD_MB} MB, too large to save. Record a shorter take.`
+18:export const EMPTY_FILE = 'That file is empty. Pick another one.'
+19:export const UNREADABLE = 'That file couldn’t be read. Pick it again.'
+20:export const UPLOAD_FAILED = 'The upload failed. Check your connection and retry.'
+21:export const SESSION_EXPIRED = 'Your session expired — sign in again to finish saving'
+22:export const MIDI_NOT_AUDIO = 'That’s a MIDI file. Add it under MIDI and text files instead.'
+23:export const TEXT_NOT_AUDIO = 'That’s a text file. Add it under MIDI and text files instead.'
+24:export const NOT_MIDI = 'That isn’t a MIDI file.'
+25:export const NOT_TEXT = `Text files must be plain UTF-8 text up to ${UPLOAD_LIMITS.text.label}.`
+26:export const MIDI_TOO_LARGE = `That MIDI file is over ${UPLOAD_LIMITS.midi.label}.`
+27:export const NOT_ATTACHMENT = 'Pick a MIDI (.mid) or text (.txt) file.'
+28:const METADATA_TIMEOUT_MS = 4_000
+30:const UPLOAD_BASE_TIMEOUT_MS = 120_000
+31:const UPLOAD_TIMEOUT_MS_PER_MB = 30_000
+33:function uploadTimeoutMs(bytes: number): number {
+38:async function readHead(file: Blob): Promise<Uint8Array | null> {
+53:export async function checkAudioFile(file: Blob): Promise<string | null> {
+68:export interface PickedAttachment {
+78:export interface PickedAudio {
+86:export interface PickedStem extends PickedAudio {
+92:export type PickedFile = PickedAttachment | PickedAudio
+99:export async function pickAudio(file: File): Promise<PickedAudio | { error: string }> {
+111:export async function checkAttachmentFile(file: File): Promise<{ kind: AttachmentKind } | { error: string }> {
+125:export interface MeasureDeps {
+134:function metadataSeconds(blob: Blob, deps: Required<Omit<MeasureDeps, 'decode'>>): Promise<number> {
+157:async function decodeSeconds(data: ArrayBuffer): Promise<number> {
+173:export async function measureDuration(blob: Blob, deps: MeasureDeps = {}): Promise<number | undefined> {
+189:export class S3UploadError extends Error {
+200:export interface PostDeps {
+207:e
+[... truncated, 5943 characters total]"
+"2501e084-4cf9-4189-a10c-c5a1dd8596ea:0","2026-12-13T13:02:17.744Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems\\client\\src\\recordings\\upload.ts"", ""offset"": 245, ""limit"": 165}"
+"7cac313b-81c2-418f-af0b-9c15081fbb97:0","2026-12-13T13:02:17.756Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","245	export async function publishLimitMessage(): Promise<string | null> {
+246	  try {
+247	    const allowance = await getPublishAllowance()
+248	    return allowance.remaining > 0 ? null : allowance.message
+249	  } catch {
+250	    return null
+251	  }
+252	}
+253	
+254	/** Where saveTake starts: from scratch, or at confirm for an uploaded take. */
+255	export type SaveFrom = { step: 'upload' } | { step: 'confirm'; recordingId: string }
+256	
+257	/**
+258	 * The daily upload or publish limit refused it (429). Its message names the
+259	 * wait, which is hours, so the pages offer no Retry for it.
+260	 */
+261	export const isDailyLimit = (err: unknown) => err instanceof ApiError && err.status === 429
+262	
+263	export class SaveError extends Error {
+264	  /** Where a retry should start: confirm once the bytes are in S3, otherwise upload. */
+265	  readonly resume: SaveFrom
+266	  readonly sessionExpired: boolean
+267	  /** The daily limit refused it: retrying now can't succeed. */
+268	  readonly dailyLimit: boolean
+269	
+270	  constructor(message: string, resume: SaveFrom, sessionExpired = false, dailyLimit = false) {
+271	    super(message)
+272	    this.resume = resume
+273	    this.sessionExpired = sessionExpired
+274	    this.dailyLimit = dailyLimit
+275	    this.name = 'SaveError'
+276	  }
+277	}
+278	
+279	const isUnauthorized = (err: unknown) => err instanceof ApiError && err.status === 401
+280	
+281	export interface SaveDeps extends PostDeps {
+282	  /** Called once the bytes are in S3 and confirm starts. */
+283	  onFinalizing?: (recordingId: string) => void
+284	}
+285	
+286	/**
+287	 * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
+288	 * A picked file's name goes with the presign request; a recorded take has none.
+289	 */
+290	export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+291	  return uploadRecording(take, from, deps)
+292	}
+293	
+294	/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */
+295	async function uploadRecording(
+296	  take: Take & { name?: string; kind?: AttachmentKind },
+297	  from: SaveFrom,
+298	  deps: SaveDeps,
+299	): Promise<RecordingDto> {
+300	  let recordingId: string
+301	  if (from.step === 'confirm') {
+302	    recordingId = from.recordingId
+303	  } else {
+304	    try {
+305	      const target = await createUpload({
+306	        ...(take.kind ? { kind: take.kind } : {}),
+307	        contentType: take.contentType,
+308	        size: take.blob.size,
+309	        ...(take.name ? { name: take.name } : {}),
+310	      })
+311	      recordingId = target.recordingId
+312	      deps.onProgress?.(0)
+313	      await postToS3(target, take.blob, deps)
+314	    } catch (err) {
+315	      if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, { step: 'upload' }, true)
+316	      throw new SaveError(errorMessage(err, UPLOAD_FAILED), { step: 'upload' }, false, isDailyLimit(err))
+317	    }
+318	  }
+319	
+320	  deps.onFinalizing?.(recordingId)
+321	  try {
+322	    // JSON.stringify drops an undefined durationMs, so the body is {} without one.
+323	    return await confirmUpload(recordingId, { durationMs: take.durationMs })
+324	  } catch (err) {
+325	    const confirm: SaveFrom = { step: 'confirm', recordingId }
+326	    if (isUnauthorized(err)) throw new SaveError(SESSION_EXPIRED, confirm, true)
+327	    // A rejected upload cannot be confirmed again, and one left unconfirmed
+328	    // too long has been cleaned up (404); start over with a new one.
+329	    if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
+330	      throw new SaveError(err.message, { step: 'upload' })
+331	    }
+332	    throw new SaveError(errorMessage(err, 'Saving failed. Retry to finish.'), confirm)
+333	  }
+334	}
+335	
+336	/** Where uploadAttachments starts: the files already confirmed, then the next file's step. */
+337	export interface AttachmentsFrom {
+338	  confirmed: readonly string[]
+339	  next: SaveFrom
+340	}
+341	
+342	/** A fresh start: no file confirmed yet. */
+343	export const NO_FILES_CONFIRMED: AttachmentsFrom = { confirmed: [], next: { step: 'upload' } }
+344	
+345	export class AttachmentUploadError extends Error {
+346	  /** Pass back to uploadAttachments, with the same files, to carry on from the file that failed. */
+347	  readonly resume: AttachmentsFrom
+348	  readonly sessionExpired: boolean
+349	  /** The daily limit refused it: retrying now can't succeed. */
+350	  readonly dailyLimit: boolean
+351	
+352	  constructor(message: string, resume: AttachmentsFrom, sessionExpired = false, dailyLimit = false) {
+353	    super(message)
+354	    this.resume = resume
+355	    this.sessionExpired = sessionExpired
+356	    this.dailyLimit = dailyLimit
+357	    this.name = 'AttachmentUploadError'
+358	  }
+359	}
+360	
+361	export interface AttachmentProgress {
+362	  /** The file being uploaded, counted from 0. */
+363	  index: number
+364	  count: number
+365	  /** Percent of that file's bytes sent, 0–100. */
+3
+[... truncated, 6985 characters total]"
+"96f2003f-ebf9-4aa7-ba91-a49b742535c4:0","2026-12-13T13:02:24.687Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && grep -rn \""onFinalizing\\|SaveDeps\\|\\bTake\\b\"" src --include=*.ts --include=*.tsx | grep -v \""upload.test.ts\""; sed -n 1,30p src/recordings/upload.test.ts; sed -n 195,300p src/recordings/upload.test.ts; grep -n \""describe(\\|  it(\"" src/recordings/upload.test.ts | sed -n '1,200p' | awk -F: '$1>290'"", ""description"": ""Inspect saveTake tests and remaining coverage""}"
+"ec2f8037-5b14-4a7a-959c-57b113c7caed:0","2026-12-13T13:02:24.986Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","src/recordings/recorder.ts:8:export interface Take {
+src/recordings/upload.ts:12:import { toDurationMs, type Take } from './recorder.ts'
+src/recordings/upload.ts:281:export interface SaveDeps extends PostDeps {
+src/recordings/upload.ts:283:  onFinalizing?: (recordingId: string) => void
+src/recordings/upload.ts:290:export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
+src/recordings/upload.ts:296:  take: Take & { name?: string; kind?: AttachmentKind },
+src/recordings/upload.ts:298:  deps: SaveDeps,
+src/recordings/upload.ts:320:  deps.onFinalizing?.(recordingId)
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { envelope, fakeApi, type Reply, type Routes } from '../test/fakeApi.ts'
+import { FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import {
+  AttachmentUploadError,
+  checkAttachmentFile,
+  checkAudioFile,
+  EMPTY_FILE,
+  measureDuration,
+  NOT_AUDIO,
+  pickAudio,
+  postToS3,
+  saveTake,
+  SaveError,
+  SESSION_EXPIRED,
+  TOO_LARGE,
+  UNREADABLE,
+  UPLOAD_FAILED,
+  uploadAttachments,
+} from './upload.ts'
+
+const XHR = FakeXHR as unknown as typeof XMLHttpRequest
+const TARGET = {
+  url: 'https://bucket.s3.example.com/',
+  fields: { key: 'pending/u1/abc', 'Content-Type': 'audio/webm', Policy: 'p', 'X-Amz-Signature': 's' },
+}
+const READY = {
+  id: 'r1',
+  ownerId: 'u1',
+  status: 'ready',
+    const decode = vi.fn().mockRejectedValue(new Error('bad'))
+    expect(await measureDuration(blob, { ...urls, createAudio: () => fakeAudio(NaN, 'error'), decode })).toBeUndefined()
+  })
+})
+
+describe('saveTake', () => {
+  const take = { blob: new Blob(['abc'], { type: 'audio/webm' }), contentType: 'audio/webm', durationMs: 3200 }
+
+  it('presigns, uploads, then confirms with the duration', async () => {
+    const { fetch } = fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
+    })
+    const onFinalizing = vi.fn()
+
+    const saved = await saveTake(take, { step: 'upload' }, { XHR, onFinalizing })
+
+    expect(saved).toEqual(READY)
+    expect(onFinalizing).toHaveBeenCalledWith('r1')
+    const bodies = fetch.mock.calls.map(([input, init]) => [String(input), JSON.parse(String(init?.body))])
+    expect(bodies).toEqual([
+      ['/api/recordings', { contentType: 'audio/webm', size: 3 }],
+      ['/api/recordings/r1/confirm', { durationMs: 3200 }],
+    ])
+  })
+
+  it(""sends the take's file name with the presign request"", async () => {
+    const { fetch } = fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
+    })
+
+    await saveTake({ ...take, name: 'Dm87 1 Drums.flac' }, { step: 'upload' }, { XHR })
+
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+      contentType: 'audio/webm',
+      size: 3,
+      name: 'Dm87 1 Drums.flac',
+    })
+  })
+
+  it('resumes from confirm without presigning or uploading again', async () => {
+    const { fetch } = fakeApi({ 'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY) })
+    await saveTake({ ...take, durationMs: undefined }, { step: 'confirm', recordingId: 'r1' }, { XHR })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({})
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+
+  it('reports which step failed', async () => {
+    fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /api/recordings/r1/confirm': envelope(401, 'Not signed in'),
+    })
+    FakeXHR.statuses = [500]
+    const upload = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+    expect(upload).toBeInstanceOf(SaveError)
+    expect((upload as SaveError).resume).toEqual({ step: 'upload' })
+
+    const confirm = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+    expect(confirm).toBeInstanceOf(SaveError)
+    expect((confirm as SaveError).resume).toEqual({ step: 'confirm', recordingId: 'r1' })
+    expect((confirm as SaveError).sessionExpired).toBe(true)
+  })
+
+  it('flags an expired session when presigning answers 401', async () => {
+    fakeApi({ 'POST /api/recordings': envelope(401, 'Not signed in') })
+    const err = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(SaveError)
+    expect((err as SaveError).resume).toEqual({ step: 'upload' })
+    expect((err as SaveError).sessionExpired).toBe(true)
+    expect((err as SaveError).message).toBe(SESSION_EXPIRED)
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+
+  it('restarts from upload when confirm rejects the upload with 422', async () => {
+    fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /ap
+[... truncated, 7267 characters total]"
+"87dc34f0-e4b6-48a9-a57e-2cd8bf299001:0","2026-12-13T13:02:29.979Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Read {""file_path"": ""C:\\Users\\User\\AppData\\Local\\Temp\\claude\\8eeb967062a64003\\e98c1602-5de1-48cb-b5cf-ad09189e70d7\\scratchpad\\ec-stems\\client\\src\\recordings\\upload.test.ts"", ""offset"": 290, ""limit"": 170}"
+"55e4f2ef-a6c0-4c01-8d73-a3d984d4b6bc:0","2026-12-13T13:02:29.991Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","290	describe('uploadAttachments', () => {
+291	  const files = [
+292	    { file: picked(MIDI, 'bass.mid', 'audio/midi'), kind: 'midi' as const },
+293	    { file: picked(LYRICS, 'lyrics.txt', 'text/plain'), kind: 'text' as const },
+294	    { file: picked(MIDI, 'keys.mid', ''), kind: 'midi' as const },
+295	  ]
+296	
+297	  /** Presigns a1, a2, … in turn; each confirm answers from `confirms`, else 200. */
+298	  function attachmentApi(confirms: Record<string, Reply[]> = {}) {
+299	    let created = 0
+300	    const routes: Routes = {
+301	      'POST /api/recordings': () => envelope(201, 'Upload URL created', { recordingId: `a${++created}`, ...TARGET }),
+302	    }
+303	    for (const id of ['a1', 'a2', 'a3', 'a4']) {
+304	      const replies = [...(confirms[id] ?? [])]
+305	      routes[`POST /api/recordings/${id}/confirm`] = () => replies.shift() ?? envelope(200, 'OK', { ...READY, id })
+306	    }
+307	    return fakeApi(routes)
+308	  }
+309	  const created = (fetch: ReturnType<typeof fakeApi>['fetch']) =>
+310	    fetch.mock.calls.filter(([input]) => String(input) === '/api/recordings').map(([, init]) => JSON.parse(String(init?.body)))
+311	
+312	  it('uploads each file in order with its kind, reporting which file and how far', async () => {
+313	    const { fetch } = attachmentApi()
+314	    const onProgress = vi.fn()
+315	
+316	    expect(await uploadAttachments(files, undefined, { XHR, onProgress })).toEqual(['a1', 'a2', 'a3'])
+317	
+318	    expect(created(fetch)).toEqual([
+319	      expect.objectContaining({ kind: 'midi', name: 'bass.mid', size: MIDI.length }),
+320	      expect.objectContaining({ kind: 'text', name: 'lyrics.txt', size: new TextEncoder().encode(LYRICS).length }),
+321	      expect.objectContaining({ kind: 'midi', name: 'keys.mid', size: MIDI.length }),
+322	    ])
+323	    const confirmBodies = fetch.mock.calls.filter(([input]) => String(input).endsWith('/confirm')).map(([, init]) => JSON.parse(String(init?.body)))
+324	    expect(confirmBodies).toEqual([{}, {}, {}])
+325	    expect(onProgress).toHaveBeenCalledWith({ index: 1, count: 3, percent: 50 })
+326	    expect(onProgress.mock.calls.map(([p]) => `${p.index + 1}/${p.count} ${p.percent}%`)).toEqual([
+327	      '1/3 0%',
+328	      '1/3 50%',
+329	      '1/3 100%',
+330	      '2/3 0%',
+331	      '2/3 50%',
+332	      '2/3 100%',
+333	      '3/3 0%',
+334	      '3/3 50%',
+335	      '3/3 100%',
+336	    ])
+337	  })
+338	
+339	  it('resumes a failed confirm at that file without uploading earlier files again', async () => {
+340	    const { fetch } = attachmentApi({ a2: [envelope(500, 'Saving failed on the server')] })
+341	
+342	    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+343	    expect(err).toBeInstanceOf(AttachmentUploadError)
+344	    expect((err as AttachmentUploadError).message).toBe('Saving failed on the server')
+345	    expect((err as AttachmentUploadError).sessionExpired).toBe(false)
+346	    expect(created(fetch)).toHaveLength(2)
+347	    expect(FakeXHR.instances).toHaveLength(2)
+348	
+349	    fetch.mockClear()
+350	    FakeXHR.instances = []
+351	    const onProgress = vi.fn()
+352	    const ids = await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR, onProgress })
+353	
+354	    expect(ids).toEqual(['a1', 'a2', 'a3'])
+355	    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+356	      '/api/recordings/a2/confirm',
+357	      '/api/recordings',
+358	      '/api/recordings/a3/confirm',
+359	    ])
+360	    expect(FakeXHR.instances).toHaveLength(1)
+361	    expect(onProgress.mock.calls[0][0]).toEqual({ index: 1, count: 3, percent: 100 })
+362	  })
+363	
+364	  it('keeps the resume point when the session expires mid-upload', async () => {
+365	    const { fetch, routes } = attachmentApi()
+366	    routes['POST /api/recordings/a2/confirm'] = envelope(401, 'Not signed in')
+367	
+368	    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+369	    expect(err).toBeInstanceOf(AttachmentUploadError)
+370	    expect((err as AttachmentUploadError).message).toBe(SESSION_EXPIRED)
+371	    expect((err as AttachmentUploadError).sessionExpired).toBe(true)
+372	
+373	    routes['POST /api/recordings/a2/confirm'] = envelope(200, 'OK', { ...READY, id: 'a2' })
+374	    fetch.mockClear()
+375	    expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a2', 'a3'])
+376	    expect(created(fetch)).toHaveLength(1)
+377	  })
+378	
+379	  it('uploads a file again when its S3 upload failed', async () => {
+380	    const { fetch } = attachmentApi()
+381	    FakeXHR.statuses = [204, 500]
+382	
+383	    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+384	    expect((err as AttachmentUploadError).message).toBe(UPLOAD_FAILED)
+385	
+386	    fetch.mockClear()
+387	    expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a3', 'a4'])
+388	    expect(created(fetch).map((body) => body.na
+[... truncated, 8396 characters total]"
+"8627ee8a-6427-492d-aea1-92b46d01980f:0","2026-12-13T13:02:44.425Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client/src/recordings\"" && python - <<'EOF'\np='upload.ts'\ns=open(p,encoding='utf-8',newline='').read()\nfor a,b in [\n(\""/** Where saveTake starts: from scratch, or at confirm for an uploaded take. */\"",\n \""/** Where one recording's upload starts: from scratch, or at confirm for one already in S3. */\""),\n(\""\""\""export interface SaveDeps extends PostDeps {\n  /** Called once the bytes are in S3 and confirm starts. */\n  onFinalizing?: (recordingId: string) => void\n}\n\n/**\n * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.\n * A picked file's name goes with the presign request; a recorded take has none.\n */\nexport function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {\n  return uploadRecording(take, from, deps)\n}\n\n/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */\nasync function uploadRecording(\n  take: Take & { name?: string; kind?: AttachmentKind },\n  from: SaveFrom,\n  deps: SaveDeps,\n): Promise<RecordingDto> {\""\""\"",\n\""\""\""/**\n * One recording from `from` to confirmed. Without a kind the server takes it\n * as audio. Rejects with a SaveError naming the step to resume.\n */\nasync function uploadRecording(\n  take: Take & { name?: string; kind?: AttachmentKind },\n  from: SaveFrom,\n  deps: PostDeps,\n): Promise<RecordingDto> {\""\""\""),\n(\""\""\""  deps.onFinalizing?.(recordingId)\n  try {\""\""\"",\""\""\""  try {\""\""\""),\n]:\n    assert s.count(a)==1,a[:50]; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\n\np='upload.test.ts'\ns=open(p,encoding='utf-8',newline='').read()\nstart=s.index(\""describe('saveTake', () => {\"")\nend=s.index(\""describe('uploadAttachments', () => {\"")\ns=s[:start]+s[end:]\nfor a,b in [\n(\""  saveTake,\\n  SaveError,\\n\"",\""\""),\n(\""\""\""  it('uploads a file again when its S3 upload failed', async () => {\""\""\"",\n\""\""\""  it('flags an expired session when presigning answers 401, without uploading', async () => {\n    fakeApi({ 'POST /api/recordings': envelope(401, 'Not signed in') })\n    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)\n    expect((err as AttachmentUploadError).message).toBe(SESSION_EXPIRED)\n    expect((err as AttachmentUploadError).sessionExpired).toBe(true)\n    expect((err as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })\n    expect(FakeXHR.instances).toHaveLength(0)\n  })\n\n  it('starts a file over when confirm rejects its upload (422) or finds it cleaned up (404)', async () => {\n    attachmentApi({ a1: [envelope(422, 'The upload did not match')] })\n    const rejected = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)\n    expect((rejected as AttachmentUploadError).message).toBe('The upload did not match')\n    expect((rejected as AttachmentUploadError).sessionExpired).toBe(false)\n    expect((rejected as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })\n\n    attachmentApi({ a1: [envelope(404, 'Recording not found')] })\n    const gone = await uploadAttachments(files, { confirmed: [], next: { step: 'confirm', recordingId: 'a1' } }, { XHR }).catch(\n      (e: unknown) => e,\n    )\n    expect((gone as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })\n  })\n\n  it('uploads a file again when its S3 upload failed', async () => {\""\""\""),\n]:\n    assert s.count(a)==1,a[:50]; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\ngrep -n \""SaveDeps\\|saveTake\\|onFinalizing\"" upload.ts upload.test.ts; cd ../.. && npx vitest run src/recordings/upload.test.ts 2>&1 | grep -E \""×|Tests |Error\"" | head"", ""description"": ""Remove saveTake, port its unique error-path tests""}"
+"58cd7718-0e90-41ad-8760-f4d7336c7f9e:0","2026-12-13T13:02:47.229Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  28 passed (28)"
+"9c0e3524-a899-414c-9dab-3b9f0a66a1e0:0","2026-12-13T13:02:49.252Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","Now the full checks."
+"0a414e12-16d0-40d1-89ab-5965f873f1dc:0","2026-12-13T13:02:50.916Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && npx vitest run 2>&1 | grep -E \""×|Test Files|Tests \"" ; npx tsc --noEmit -p . ; echo tsc=$?; npx oxlint src 2>&1 | tail -5"", ""description"": ""Run full client suite, typecheck and lint"", ""timeout"": 600000}"
+"6872cea5-a201-4c64-811a-7d46bb86597f:0","2026-12-13T13:04:04.683Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  42 passed (42)
+      Tests  739 passed (739)
+tsc=0
+src/projects/ProjectPage.tsx:169:5: warning react(set-state-in-effect): Calling setState synchronously within an effect can trigger cascading renders help: Effects should synchronize React with external systems. Calling setState synchronously inside an effect starts another render and is usually unnecessary. Derive the value during render, initialize state directly, or update it from the event that caused the change. Use an effect only when synchronizing with an external system."
+"c1339321-783a-4f2e-a12b-197afb9393cd:0","2026-12-13T13:04:13.917Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && python - <<'EOF'\np='src/projects/ProjectPage.tsx'\ns=open(p,encoding='utf-8',newline='').read()\na=\""\""\""  useEffect(() => {\n    openNow.current = open\n    // The mixer remounts at the saved balance, so unsaved level changes go too.\n    setLevels({ version: null, byTrack: {} })\n  }, [open])\n\""\""\""\nb=\""\""\""  useEffect(() => {\n    openNow.current = open\n  }, [open])\n  // Opening another version remounts the mixer at its saved balance, so\n  // unsaved level changes go too, even on coming back to their version.\n  const [levelsOpen, setLevelsOpen] = useState(open)\n  if (open !== levelsOpen) {\n    setLevelsOpen(open)\n    setLevels({ version: null, byTrack: {} })\n  }\n\""\""\""\nassert s.count(a)==1; s=s.replace(a,b)\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF\nnpx vitest run src/projects/ProjectPage.test.tsx 2>&1 | grep -E \""×|Tests \""; npx oxlint src 2>&1 | tail -3"", ""description"": ""Use render-time reset; rerun tests and lint"", ""timeout"": 300000}"
+"7c514190-5830-41c2-9781-008373284212:0","2026-12-13T13:04:30.571Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result","      Tests  105 passed (105)"
+"2c4ab3e9-b5bc-44eb-b75a-bf74d844f3b4:0","2026-12-13T13:04:34.449Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_tool_call","Bash {""command"": ""cd \""C:/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems/client\"" && npx vitest run 2>&1 | grep -E \""×|Test Files|Tests \"" ; npx tsc --noEmit -p . ; echo tsc=$?; npx oxlint src; echo oxlint=$?; cd .. && git status --short client; grep -lc $'\\r' client/src/components/LengthWarning*.tsx client/src/projects/*.ts* client/src/recordings/upload*.ts 2>/dev/null; echo crlf-check-done"", ""description"": ""Final full checks and line-ending check"", ""timeout"": 600000}"
+"6819b20f-b966-4d7c-8f58-b84c59ba2493:0","2026-12-13T13:05:48.485Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","subagent_tool_result"," Test Files  42 passed (42)
+      Tests  739 passed (739)
+tsc=0
+oxlint=0
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/NewProjectPage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/stems.test.ts
+ M client/src/projects/stems.ts
+ M client/src/recordings/upload.test.ts
+ M client/src/recordings/upload.ts
+?? client/src/components/LengthWarning.test.tsx
+?? client/src/components/LengthWarning.tsx
+crlf-check-done"
+"df800b30-edfb-46ba-ba24-e747f185aff2:0","2026-12-13T13:06:02.481Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","subagent_response","All five findings are applied. The full client suite passes (42 files, 739 tests), and `npx tsc --noEmit -p .` and `npx oxlint src` both come back clean (exit 0, no warnings). I checked the worktree first: branch `feat/stems`, HEAD `49b9e68`. I ran no git command that writes, and touched nothing under `server/`, `shared/` or `docs/`. The `llm_logs_raburt3.csv` in the status was already modified when I started; I didn't touch it.
+
+**#3 (P2), Save balance after leaving and returning — applied.** When the open version changes, `ProjectPage.tsx` now clears the page's `levels`, so the page agrees with the remounted Mixer. My first attempt used a `useEffect`, but oxlint warned about calling setState inside an effect. So the reset now happens during render, the same way `NewProjectPage` handles `lastRequested`. This also covers a version change made through the address bar.
+- Red first: the new test failed with the slider still at 40 and Save balance enabled.
+
+**#9 (P3), mixer kept playing after a finished-mix change — applied.** `saveFinishedMix` and `removeFinishedMix` now also call `mixerRef.current?.stop()` when the change is on the open version.
+- Red first: the new test couldn't find ""Play mix"" because the mixer was still playing.
+
+**#2 (P2), duplicated length warning — applied, with one change from the suggested design.** The new `client/src/components/LengthWarning.tsx` takes the notes, the closing words and a class name (the pages use `np-notice` and `ct-notice`). It renders the notice and its Dismiss button, and keeps its own dismissed state keyed by the joined notes. Both pages use it.
+- **The change:** the component can't hold the dismissal for NewProjectPage. That page unmounts step 1 on the other steps, so a dismissed warning would come back after going to the details step and returning. To keep behaviour identical, the component takes optional `dismissed`/`onDismiss` props. NewProjectPage passes its page-level state, which it already resets after publishing; ContributePage lets the component hold it.
+- I caught this because my first version broke 27 NewProjectPage tests: the page still called `setDismissedWarning(null)` after publishing. The existing page tests pass unchanged.
+- I added `client/src/components/LengthWarning.test.tsx` (3 tests) for what the page tests don't cover: dismissed for the same notes, back when the notes change, and still dismissed after an unmount when the page holds the state. It is new code, so it had no red run.
+
+**Security residual, attachment names in the zip — applied.** `downloadFiles` in `stems.ts` now names each MIDI or text file by its checked kind. It takes the uploaded name without its last extension and adds `.mid` or `.txt`. Files with no name still get `MIDI.mid` / `Lyrics.txt`.
+- Red first: the new test got `x.cmd` and `chords` where it expected `x.txt` and `chords.txt`. `song.mid` stays `song.mid`.
+
+**Maintainability residual, unused saveTake — applied.** A grep of `client/src` found no caller outside `upload.test.ts`. I deleted `saveTake`, its describe block, and the `onFinalizing` hook that only saveTake callers passed, which made `SaveDeps` redundant (`uploadRecording` now takes `PostDeps`). `SaveError`, `SaveFrom` and `uploadRecording` stay because `uploadAttachments` uses them.
+- The saveTake tests were the only coverage for three upload error paths: an expired session when asking for the upload URL, and a confirm answering 422 or 404 (both restart the file from upload). I moved those into the `uploadAttachments` tests so that coverage isn't lost.
+
+Files changed (all LF), under `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\`:
+- `projects\ProjectPage.tsx`
+- `projects\ProjectPage.test.tsx` (2 new tests)
+- `projects\NewProjectPage.tsx`
+- `projects\ContributePage.tsx`
+- `projects\stems.ts`
+- `projects\stems.test.ts` (1 new test)
+- `recordings\upload.ts`
+- `recordings\upload.test.ts`
+- `components\LengthWarning.tsx` (new)
+- `components\LengthWarning.test.tsx` (new)"
+"636791d7-11a3-4bae-ac08-9a131fc58e20:0","2026-12-13T13:06:02.508Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","prompt","<task-notification>
+<task-id>a4d7adfe354b98611</task-id>
+<tool-use-id>toolu_01SufANuYMG1AXaCS9er38fZ</tool-use-id>
+<output-file>C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\816fd2e6-90ee-4ca8-8995-c1e3836948d2\tasks\a4d7adfe354b98611.output</output-file>
+<status>completed</status>
+<summary>Agent ""Apply client review fixes"" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>All five findings are applied. The full client suite passes (42 files, 739 tests), and `npx tsc --noEmit -p .` and `npx oxlint src` both come back clean (exit 0, no warnings). I checked the worktree first: branch `feat/stems`, HEAD `49b9e68`. I ran no git command that writes, and touched nothing under `server/`, `shared/` or `docs/`. The `llm_logs_raburt3.csv` in the status was already modified when I started; I didn't touch it.
+
+**#3 (P2), Save balance after leaving and returning — applied.** When the open version changes, `ProjectPage.tsx` now clears the page's `levels`, so the page agrees with the remounted Mixer. My first attempt used a `useEffect`, but oxlint warned about calling setState inside an effect. So the reset now happens during render, the same way `NewProjectPage` handles `lastRequested`. This also covers a version change made through the address bar.
+- Red first: the new test failed with the slider still at 40 and Save balance enabled.
+
+**#9 (P3), mixer kept playing after a finished-mix change — applied.** `saveFinishedMix` and `removeFinishedMix` now also call `mixerRef.current?.stop()` when the change is on the open version.
+- Red first: the new test couldn't find ""Play mix"" because the mixer was still playing.
+
+**#2 (P2), duplicated length warning — applied, with one change from the suggested design.** The new `client/src/components/LengthWarning.tsx` takes the notes, the closing words and a class name (the pages use `np-notice` and `ct-notice`). It renders the notice and its Dismiss button, and keeps its own dismissed state keyed by the joined notes. Both pages use it.
+- **The change:** the component can't hold the dismissal for NewProjectPage. That page unmounts step 1 on the other steps, so a dismissed warning would come back after going to the details step and returning. To keep behaviour identical, the component takes optional `dismissed`/`onDismiss` props. NewProjectPage passes its page-level state, which it already resets after publishing; ContributePage lets the component hold it.
+- I caught this because my first version broke 27 NewProjectPage tests: the page still called `setDismissedWarning(null)` after publishing. The existing page tests pass unchanged.
+- I added `client/src/components/LengthWarning.test.tsx` (3 tests) for what the page tests don't cover: dismissed for the same notes, back when the notes change, and still dismissed after an unmount when the page holds the state. It is new code, so it had no red run.
+
+**Security residual, attachment names in the zip — applied.** `downloadFiles` in `stems.ts` now names each MIDI or text file by its checked kind. It takes the uploaded name without its last extension and adds `.mid` or `.txt`. Files with no name still get `MIDI.mid` / `Lyrics.txt`.
+- Red first: the new test got `x.cmd` and `chords` where it expected `x.txt` and `chords.txt`. `song.mid` stays `song.mid`.
+
+**Maintainability residual, unused saveTake — applied.** A grep of `client/src` found no caller outside `upload.test.ts`. I deleted `saveTake`, its describe block, and the `onFinalizing` hook that only saveTake callers passed, which made `SaveDeps` redundant (`uploadRecording` now takes `PostDeps`). `SaveError`, `SaveFrom` and `uploadRecording` stay because `uploadAttachments` uses them.
+- The saveTake tests were the only coverage for three upload error paths: an expired session when asking for the upload URL, and a confirm answering 422 or 404 (both restart the file from upload). I moved those into the `uploadAttachments` tests so that coverage isn't lost.
+
+Files changed (all LF), under `C:\Users\User\AppData\Local\Temp\claude\8eeb967062a64003\e98c1602-5de1-48cb-b5cf-ad09189e70d7\scratchpad\ec-stems\client\src\`:
+- `projects\ProjectPage.tsx`
+- `projects\ProjectPage.test.tsx` (2 new tests)
+- `projects\NewProjectPage.tsx`
+- `projects\ContributePage.tsx`
+- `projects\stems.ts`
+- `projects\stems.test.ts` (1 new test)
+- `recordings\upload.ts`
+- `recordings\upload.test.ts`
+- `components\LengthWarning.tsx` (new)
+- `components\LengthWarning.test.tsx` (new)</result>
+<usage><subagent_tokens>122314</subagent_tokens><tool_uses>42</tool_uses><duration_ms>759958</duration_ms></usage>
+</task-notification>"
+"e9b38604-9de8-4617-b24a-40a3fb80f12e:0","2026-12-13T13:06:36.505Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && git status --short | grep -v llm_logs; npm test 2>&1 | grep -E \""Tests |FAIL\""; npm run typecheck 2>&1 | grep -c \""error TS\""; npm run lint >/dev/null 2>&1; echo lint=$?; npm run build >/dev/null 2>&1; echo build=$?; for f in $(git status --short | grep -v llm_logs | awk '{print $2}'); do grep -lq $'\\r' $f && echo CRLF $f; done"", ""description"": ""Full verification after client fixes"", ""timeout"": 600000}"
+"768d0ed7-a0ef-4a80-b44a-c8df6f9e70ce:0","2026-12-13T13:08:07.018Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","","user","tool_result","Exit code 1
+ M client/src/projects/ContributePage.tsx
+ M client/src/projects/NewProjectPage.tsx
+ M client/src/projects/ProjectPage.test.tsx
+ M client/src/projects/ProjectPage.tsx
+ M client/src/projects/stems.test.ts
+ M client/src/projects/stems.ts
+ M client/src/recordings/upload.test.ts
+ M client/src/recordings/upload.ts
+?? client/src/components/LengthWarning.test.tsx
+?? client/src/components/LengthWarning.tsx
+      Tests  611 passed (611)
+      Tests  739 passed (739)
+0
+lint=0
+build=0"
+"b99a7714-3270-471d-a44a-e5f36a7536ad:0","2026-12-13T13:08:08.433Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","response","Everything passes: server 611 tests, client 739, typecheck, lint and build. Committing the client fixes."
+"053c2b87-eb4e-4156-ab7c-f1bce60e78fd:0","2026-12-13T13:08:12.283Z","e98c1602-5de1-48cb-b5cf-ad09189e70d7","claude-opus-5-5","assistant","tool_call","Bash {""command"": ""cd /c/Users/User/AppData/Local/Temp/claude/8eeb967062a64003/e98c1602-5de1-48cb-b5cf-ad09189e70d7/scratchpad/ec-stems && cat > ../msg.txt <<'EOF'\nfix(review): project page state after edits, shared length warning, safe zip names\n\nLeaving a version and coming back now clears unsaved slider changes, so\nSave balance never sends levels that aren't on screen. Adding, replacing\nor removing a finished mix stops the stems mixer if it was playing. The\nlength warning is one LengthWarning component on both upload pages. In\nDownload all, MIDI and text files are named by their checked kind (.mid,\n.txt), so a text file can't unzip as something runnable. saveTake had no\ncallers left and is gone; its error-path tests moved to uploadAttachments.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nEOF\nF=$(git status --short | grep -v llm_logs | awk '{print $2}') && git add $F && git commit -q -F ../msg.txt -- $F && git log --oneline origin/main..HEAD | head -3 && git status --short"", ""description"": ""Commit client review fixes""}"

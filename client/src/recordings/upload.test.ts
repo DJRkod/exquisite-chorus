@@ -10,8 +10,6 @@ import {
   NOT_AUDIO,
   pickAudio,
   postToS3,
-  saveTake,
-  SaveError,
   SESSION_EXPIRED,
   TOO_LARGE,
   UNREADABLE,
@@ -197,96 +195,6 @@ describe('measureDuration', () => {
   })
 })
 
-describe('saveTake', () => {
-  const take = { blob: new Blob(['abc'], { type: 'audio/webm' }), contentType: 'audio/webm', durationMs: 3200 }
-
-  it('presigns, uploads, then confirms with the duration', async () => {
-    const { fetch } = fakeApi({
-      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
-      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
-    })
-    const onFinalizing = vi.fn()
-
-    const saved = await saveTake(take, { step: 'upload' }, { XHR, onFinalizing })
-
-    expect(saved).toEqual(READY)
-    expect(onFinalizing).toHaveBeenCalledWith('r1')
-    const bodies = fetch.mock.calls.map(([input, init]) => [String(input), JSON.parse(String(init?.body))])
-    expect(bodies).toEqual([
-      ['/api/recordings', { contentType: 'audio/webm', size: 3 }],
-      ['/api/recordings/r1/confirm', { durationMs: 3200 }],
-    ])
-  })
-
-  it("sends the take's file name with the presign request", async () => {
-    const { fetch } = fakeApi({
-      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
-      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
-    })
-
-    await saveTake({ ...take, name: 'Dm87 1 Drums.flac' }, { step: 'upload' }, { XHR })
-
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
-      contentType: 'audio/webm',
-      size: 3,
-      name: 'Dm87 1 Drums.flac',
-    })
-  })
-
-  it('resumes from confirm without presigning or uploading again', async () => {
-    const { fetch } = fakeApi({ 'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY) })
-    await saveTake({ ...take, durationMs: undefined }, { step: 'confirm', recordingId: 'r1' }, { XHR })
-    expect(fetch).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({})
-    expect(FakeXHR.instances).toHaveLength(0)
-  })
-
-  it('reports which step failed', async () => {
-    fakeApi({
-      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
-      'POST /api/recordings/r1/confirm': envelope(401, 'Not signed in'),
-    })
-    FakeXHR.statuses = [500]
-    const upload = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
-    expect(upload).toBeInstanceOf(SaveError)
-    expect((upload as SaveError).resume).toEqual({ step: 'upload' })
-
-    const confirm = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
-    expect(confirm).toBeInstanceOf(SaveError)
-    expect((confirm as SaveError).resume).toEqual({ step: 'confirm', recordingId: 'r1' })
-    expect((confirm as SaveError).sessionExpired).toBe(true)
-  })
-
-  it('flags an expired session when presigning answers 401', async () => {
-    fakeApi({ 'POST /api/recordings': envelope(401, 'Not signed in') })
-    const err = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(SaveError)
-    expect((err as SaveError).resume).toEqual({ step: 'upload' })
-    expect((err as SaveError).sessionExpired).toBe(true)
-    expect((err as SaveError).message).toBe(SESSION_EXPIRED)
-    expect(FakeXHR.instances).toHaveLength(0)
-  })
-
-  it('restarts from upload when confirm rejects the upload with 422', async () => {
-    fakeApi({
-      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
-      'POST /api/recordings/r1/confirm': envelope(422, 'The upload did not match'),
-    })
-    const err = await saveTake(take, { step: 'upload' }, { XHR }).catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(SaveError)
-    expect((err as SaveError).resume).toEqual({ step: 'upload' })
-    expect((err as SaveError).sessionExpired).toBe(false)
-    expect((err as SaveError).message).toBe('The upload did not match')
-  })
-
-  it('restarts from upload when a retried confirm finds the unconfirmed upload cleaned up', async () => {
-    fakeApi({ 'POST /api/recordings/r1/confirm': envelope(404, 'Recording not found') })
-    const err = await saveTake(take, { step: 'confirm', recordingId: 'r1' }, { XHR }).catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(SaveError)
-    expect((err as SaveError).resume).toEqual({ step: 'upload' })
-  })
-})
-
 describe('uploadAttachments', () => {
   const files = [
     { file: picked(MIDI, 'bass.mid', 'audio/midi'), kind: 'midi' as const },
@@ -374,6 +282,29 @@ describe('uploadAttachments', () => {
     fetch.mockClear()
     expect(await uploadAttachments(files, (err as AttachmentUploadError).resume, { XHR })).toEqual(['a1', 'a2', 'a3'])
     expect(created(fetch)).toHaveLength(1)
+  })
+
+  it('flags an expired session when presigning answers 401, without uploading', async () => {
+    fakeApi({ 'POST /api/recordings': envelope(401, 'Not signed in') })
+    const err = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect((err as AttachmentUploadError).message).toBe(SESSION_EXPIRED)
+    expect((err as AttachmentUploadError).sessionExpired).toBe(true)
+    expect((err as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+
+  it('starts a file over when confirm rejects its upload (422) or finds it cleaned up (404)', async () => {
+    attachmentApi({ a1: [envelope(422, 'The upload did not match')] })
+    const rejected = await uploadAttachments(files, undefined, { XHR }).catch((e: unknown) => e)
+    expect((rejected as AttachmentUploadError).message).toBe('The upload did not match')
+    expect((rejected as AttachmentUploadError).sessionExpired).toBe(false)
+    expect((rejected as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })
+
+    attachmentApi({ a1: [envelope(404, 'Recording not found')] })
+    const gone = await uploadAttachments(files, { confirmed: [], next: { step: 'confirm', recordingId: 'a1' } }, { XHR }).catch(
+      (e: unknown) => e,
+    )
+    expect((gone as AttachmentUploadError).resume).toEqual({ confirmed: [], next: { step: 'upload' } })
   })
 
   it('uploads a file again when its S3 upload failed', async () => {

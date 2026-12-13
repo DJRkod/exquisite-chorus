@@ -251,7 +251,7 @@ export async function publishLimitMessage(): Promise<string | null> {
   }
 }
 
-/** Where saveTake starts: from scratch, or at confirm for an uploaded take. */
+/** Where one recording's upload starts: from scratch, or at confirm for one already in S3. */
 export type SaveFrom = { step: 'upload' } | { step: 'confirm'; recordingId: string }
 
 /**
@@ -278,24 +278,14 @@ export class SaveError extends Error {
 
 const isUnauthorized = (err: unknown) => err instanceof ApiError && err.status === 401
 
-export interface SaveDeps extends PostDeps {
-  /** Called once the bytes are in S3 and confirm starts. */
-  onFinalizing?: (recordingId: string) => void
-}
-
 /**
- * Runs the upload from `from` to the end. Rejects with a SaveError naming the step to resume.
- * A picked file's name goes with the presign request; a recorded take has none.
+ * One recording from `from` to confirmed. Without a kind the server takes it
+ * as audio. Rejects with a SaveError naming the step to resume.
  */
-export function saveTake(take: Take & { name?: string }, from: SaveFrom, deps: SaveDeps = {}): Promise<RecordingDto> {
-  return uploadRecording(take, from, deps)
-}
-
-/** One recording from `from` to confirmed. Without a kind the server takes it as audio. */
 async function uploadRecording(
   take: Take & { name?: string; kind?: AttachmentKind },
   from: SaveFrom,
-  deps: SaveDeps,
+  deps: PostDeps,
 ): Promise<RecordingDto> {
   let recordingId: string
   if (from.step === 'confirm') {
@@ -317,7 +307,6 @@ async function uploadRecording(
     }
   }
 
-  deps.onFinalizing?.(recordingId)
   try {
     // JSON.stringify drops an undefined durationMs, so the body is {} without one.
     return await confirmUpload(recordingId, { durationMs: take.durationMs })
