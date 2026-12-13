@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { envelope, type Routes } from '../test/fakeApi.ts'
+import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Vocals', 'Bass'] }
@@ -280,5 +280,104 @@ describe('Feed', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in and show projects' }))
 
     expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+  })
+})
+
+describe('Feed tabs', () => {
+  const ALL = 'GET /api/projects'
+  const ALL_RNB = 'GET /api/projects?genre=R%26B'
+  const MINE = project('p3', 'My Demo', 'Ada Lovelace', { ownerId: 'u1', needs: ['Keys'] })
+
+  it('opens on "For you" with the matched feed', async () => {
+    const { fetch } = feed()
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    expect(screen.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('heading', { level: 1, name: 'Projects that need you' })).toBeInTheDocument()
+    expect(calls(fetch, MATCHED)).toBe(1)
+    expect(calls(fetch, ALL)).toBe(0)
+  })
+
+  it('shows every open project on "All projects", keeping the choice in the address', async () => {
+    const user = userEvent.setup()
+    const { fetch } = feed({ [ALL]: envelope(200, 'OK', [{ ...PORCH, matchedVersions: [2] }, MINE, LOW_TIDE]) })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    await user.click(screen.getByRole('tab', { name: 'All projects' }))
+    expect(await screen.findByRole('article', { name: 'My Demo' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { level: 1, name: 'All projects' })).toBeInTheDocument()
+    expect(screen.getByTestId('address')).toHaveTextContent('/?view=all')
+    expect(calls(fetch, ALL)).toBe(1)
+    // Parts you play stay highlighted, and versions that need you stay linked.
+    const porch = card('Porch Chords')
+    expect(within(porch).getByText('(you play this)', { exact: false })).toBeInTheDocument()
+    expect(within(porch).getByText(/Needs you on/)).toHaveTextContent('Needs you on v2')
+  })
+
+  it('opens straight on "All projects" from the address', async () => {
+    renderApp('/?view=all', {
+      'GET /api/auth/me': envelope(200, 'OK', ADA),
+      [ALL]: envelope(200, 'OK', [LOW_TIDE]),
+    })
+    expect(await screen.findByRole('article', { name: 'Low Tide' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('filters "All projects" by genre too', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderApp('/?view=all', {
+      'GET /api/auth/me': envelope(200, 'OK', ADA),
+      [ALL]: envelope(200, 'OK', [PORCH, LOW_TIDE]),
+      [ALL_RNB]: envelope(200, 'OK', [LOW_TIDE]),
+    })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    await user.click(screen.getByRole('button', { name: 'R&B' }))
+    await screen.findByRole('article', { name: 'Low Tide' })
+    expect(screen.queryByRole('article', { name: 'Porch Chords' })).not.toBeInTheDocument()
+    expect(calls(fetch, ALL_RNB)).toBe(1)
+  })
+
+  it('moves between tabs with the arrow keys', async () => {
+    const user = userEvent.setup()
+    feed({ [ALL]: envelope(200, 'OK', [LOW_TIDE]) })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    screen.getByRole('tab', { name: 'For you' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'All projects' })).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows loading, not the other tab\'s list, when Back changes the tab', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const held = () => new Promise<Reply>((resolve) => (release = () => resolve(envelope(200, 'OK', [PORCH]))))
+    let first = true
+    const { router } = feed({
+      [MATCHED]: () => {
+        if (!first) return held()
+        first = false
+        return envelope(200, 'OK', [PORCH])
+      },
+      [ALL]: envelope(200, 'OK', [MINE]),
+    })
+    await screen.findByRole('article', { name: 'Porch Chords' })
+    await user.click(screen.getByRole('tab', { name: 'All projects' }))
+    await screen.findByRole('article', { name: 'My Demo' })
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('article', { name: 'My Demo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading projects…')
+    release()
+    expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+  })
+
+  it('says when there are no open projects at all', async () => {
+    renderApp('/?view=all', {
+      'GET /api/auth/me': envelope(200, 'OK', ADA),
+      [ALL]: envelope(200, 'OK', []),
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: 'No open projects right now.' })).toBeInTheDocument()
   })
 })

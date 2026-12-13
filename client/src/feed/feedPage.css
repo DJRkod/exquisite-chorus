@@ -118,3 +118,17 @@
   z-index: 1;
   text-decoration: none;
 }
+
+/* The selected tab looks like a pressed chip. */
+.feed-tabs .chip[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+/* The tab panel keeps the page's spacing between its own blocks. */
+.feed-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}

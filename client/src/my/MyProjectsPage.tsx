@@ -149,16 +149,17 @@ export default function MyProjectsPage() {
       </p>
 
       <section className="panel" aria-labelledby="my-projects-heading">
-        <h2 id="my-projects-heading">Your projects</h2>
+        <div className="my-section-head">
+          <h2 id="my-projects-heading">Your projects</h2>
+          <Link className="btn primary" to="/projects/new">
+            Start a project
+          </Link>
+        </div>
         <SectionBody
           list={projects}
           reload={reloadProjects}
           loading="Loading your projects…"
-          empty={
-            <>
-              You haven't started a project yet. <Link to="/projects/new">Start a project</Link>
-            </>
-          }
+          empty="You haven't started a project yet."
         >
           {(items) => (
             <ul className="my-list" aria-label="Your projects">

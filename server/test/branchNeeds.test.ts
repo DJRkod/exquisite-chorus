@@ -230,6 +230,23 @@ describe('projects saved before versions had needs', () => {
   })
 })
 
+describe('the full list of open projects', () => {
+  const allProjects = async (agent: request.Agent) =>
+    ((await agent.get('/api/projects').expect(200)).body.data as { id: string; matchedVersions?: number[] }[])
+
+  it('also points the viewer at versions that need them, except on their own projects', async () => {
+    const { agent: owner } = await signedIn(['Bass'])
+    const id = await startProject(owner, ['Bass', 'Drums'])
+    const { agent: drummer } = await signedIn(['Drums'])
+    const ownId = await startProject(drummer, ['Drums'])
+    const { agent: singer } = await signedIn(['Vocals'])
+    const list = await allProjects(drummer)
+    expect(list.find((p) => p.id === id)?.matchedVersions).toEqual([1])
+    expect(list.find((p) => p.id === ownId)?.matchedVersions).toEqual([])
+    expect((await allProjects(singer)).find((p) => p.id === id)?.matchedVersions).toEqual([])
+  })
+})
+
 describe('the matched feed', () => {
   it('points each musician at the versions that need them', async () => {
     const { agent: owner } = await signedIn()
@@ -267,12 +284,15 @@ describe('the matched feed', () => {
     expect(await matchedFeed(bassist)).toEqual([])
   })
 
-  it('gives a project without versions an empty list, and other lists no field', async () => {
+  it('gives a project without versions an empty list, on the full list too, and My projects no field', async () => {
     const { agent: viewer } = await signedIn(['Bass'])
     await Project.create({ owner: new Types.ObjectId(), title: 'Bare', needs: ['Bass'] })
     expect(await matchedFeed(viewer)).toMatchObject([{ title: 'Bare', matchedVersions: [] }])
     const general = await viewer.get('/api/projects').expect(200)
-    expect(general.body.data[0]).not.toHaveProperty('matchedVersions')
+    expect(general.body.data[0]).toMatchObject({ title: 'Bare', matchedVersions: [] })
+    await startProject(viewer, ['Drums'])
+    const mine = await viewer.get('/api/projects?mine=true').expect(200)
+    expect(mine.body.data[0]).not.toHaveProperty('matchedVersions')
   })
 
   it('points at versions of a project saved before versions had needs', async () => {
