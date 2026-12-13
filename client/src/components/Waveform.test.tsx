@@ -36,6 +36,28 @@ describe('Waveform drawing', () => {
     expect(Number(playhead.getAttribute('x1')) / 640).toBeCloseTo(0.4, 2)
   })
 
+  it('fits the bars to the lane’s measured width, and follows it when it changes', () => {
+    let resize: (width: number) => void = () => {}
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+          resize = (width) => callback([{ contentRect: { width } }])
+        }
+        observe() {}
+        disconnect = disconnect
+      },
+    )
+    const { container, unmount } = renderWave({ positionMs: 0 })
+    act(() => resize(300))
+    expect(unplayed(container)).toHaveLength(75)
+    act(() => resize(0))
+    expect(unplayed(container)).toHaveLength(75)
+    unmount()
+    expect(disconnect).toHaveBeenCalled()
+  })
+
   it('draws no bar for silence, always draws the dotted centre line, and gives sound a visible height', () => {
     // Silent for the first half, then the quietest level above silence.
     const { container } = renderWave({ outline: outline(128, 1) })

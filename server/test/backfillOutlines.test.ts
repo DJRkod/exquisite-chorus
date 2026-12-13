@@ -174,6 +174,17 @@ describe('backfillOutlines', () => {
     expect((await Recording.findById(toFill[2]._id).lean())!.outline).toBe(EXISTING)
   })
 
+  it('leaves alone a recording its owner started deleting while the backfill ran', async () => {
+    const { toFill } = await site()
+    const { decoder } = fakeDecoder(async (bytes) => {
+      if (bytes === toFill[0].key) await Recording.updateOne({ _id: toFill[0]._id }, { status: 'deleting' })
+      return LEVELS
+    })
+    const { report } = await run('apply', decoder)
+    expect(report).toMatchObject({ filled: 2, skipped: 1, failed: 0 })
+    expect((await Recording.findById(toFill[0]._id).lean())!.outline).toBeUndefined()
+  })
+
   it('stops before changing anything when the decoder will not run', async () => {
     await site()
     const { decoder } = fakeDecoder()

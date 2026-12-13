@@ -219,10 +219,18 @@ function metadataDurationMs(seconds: number): number | undefined {
  */
 let decodeQueue: Promise<unknown> = Promise.resolve()
 
-function inDecodeSlot<T>(task: () => Promise<T>): Promise<T> {
-  const run = decodeQueue.then(task)
-  decodeQueue = run.catch(() => {})
-  return run
+/**
+ * Starts `decode` once the previous file's decode is done with, and gives up
+ * on its result after `timeoutMs`. A decode that outlives that keeps holding
+ * the slot until it settles, for up to another `timeoutMs`: a slow decode
+ * cannot be cancelled and still holds its memory, so the next file waits for
+ * it, while a decode that never settles cannot hold up later files forever.
+ */
+function decodeInTurn<T>(decode: () => Promise<T>, timeoutMs: number): Promise<T> {
+  // Wrapped so the turn resolves to the running decode, not its result.
+  const turn = decodeQueue.then(() => ({ work: decode() }))
+  decodeQueue = turn.then(({ work }) => withTimeout(work, 2 * timeoutMs)).catch(() => {})
+  return turn.then(({ work }) => withTimeout(work, timeoutMs))
 }
 
 /** Rejects after `ms` unless `promise` settles first, so a decode that never ends cannot hold the slot. */
@@ -244,16 +252,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 async function measureAudio(blob: Blob, deps: MeasureDeps): Promise<{ durationMs?: number; outline?: string }> {
   const metadataMs = metadataDurationMs(await metadataSeconds(blob, metadataDeps(deps)))
   const decode = deps.decodeAudio ?? decodeOffline
-  const decoded = await inDecodeSlot(() =>
-    withTimeout(
-      (async () => {
-        const audio = await decode(await blob.arrayBuffer())
-        const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i))
-        return { seconds: audio.duration, outline: encodeOutline(outlineFromChannels(channels)) }
-      })(),
-      deps.decodeTimeoutMs ?? DECODE_TIMEOUT_MS,
-    ),
-  ).catch(() => undefined)
+  const decoded = await decodeInTurn(async () => {
+    const audio = await decode(await blob.arrayBuffer())
+    const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i))
+    return { seconds: audio.duration, outline: encodeOutline(outlineFromChannels(channels)) }
+  }, deps.decodeTimeoutMs ?? DECODE_TIMEOUT_MS).catch(() => undefined)
   const durationMs = metadataMs ?? (decoded ? toDurationMs(decoded.seconds * 1000) : undefined)
   return { durationMs, outline: decoded?.outline }
 }

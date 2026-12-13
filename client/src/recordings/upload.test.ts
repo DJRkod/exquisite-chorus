@@ -477,6 +477,16 @@ describe('pickAudio', () => {
     expect(await pickAudio(file, { decodeAudio })).toEqual({ file, kind: 'audio', contentType: 'audio/wav', durationMs: 61_500 })
   })
 
+  it('still picks a file with neither a metadata length nor a working decode', async () => {
+    media.restore()
+    media = installMedia({ durationSeconds: Infinity })
+    const decodeAudio = vi.fn(async () => {
+      throw new Error('EncodingError')
+    })
+    const file = picked(WAV_HEAD, 'take.wav', 'audio/wav')
+    expect(await pickAudio(file, { decodeAudio })).toEqual({ file, kind: 'audio', contentType: 'audio/wav' })
+  })
+
   it('takes both length and outline from one decode when metadata has no length', async () => {
     media.restore()
     media = installMedia({ durationSeconds: Infinity })
@@ -504,6 +514,25 @@ describe('pickAudio', () => {
     const [a, b] = await Promise.all(picks)
     expect(a).not.toHaveProperty('outline')
     expect(b).toMatchObject({ outline: outlineOf(SAMPLES) })
+  })
+
+  it('keeps the next file waiting while a decode that outlived its timeout is still running', async () => {
+    const { decodeAudio, calls } = heldDecoder()
+    const first = spiedFile('drums.wav')
+    const second = spiedFile('bass.wav')
+    const deps = { decodeAudio, decodeTimeoutMs: 30 }
+    const firstPick = pickAudio(first.file, deps)
+    const secondPick = pickAudio(second.file, deps)
+
+    // The first pick gives up on its outline after 30 ms, but its decode is still running.
+    expect(await firstPick).not.toHaveProperty('outline')
+    expect(second.read).not.toHaveBeenCalled()
+
+    calls[0].resolve(fakeBuffer(SAMPLES, 2))
+    await flush()
+    expect(second.read).toHaveBeenCalledTimes(1)
+    calls[1].resolve(fakeBuffer(SAMPLES, 2))
+    expect(await secondPick).toMatchObject({ outline: outlineOf(SAMPLES) })
   })
 
   it('gives up on a decode that never settles, and the next file still decodes', async () => {
