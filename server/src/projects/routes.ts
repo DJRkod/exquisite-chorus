@@ -737,8 +737,9 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const owners = await User.find({ _id: { $in: ownerIds } }, { displayName: 1 }).lean()
     const names = new Map(owners.map((user) => [String(user._id), user.displayName]))
     const dtos = projects.map((project) => toProjectDto(project, names.get(String(project.owner))))
-    if (matched) {
-      // Point each card at the published versions that need the viewer.
+    if (!mine) {
+      // Point each card at the published versions that need the viewer, on
+      // the matched feed and on the full list alike; never on their own projects.
       const fits = matchingSkills(req.user!.skills)
       const versions = await Contribution.find(
         { project: { $in: projects.map((project) => project._id) } },
@@ -751,6 +752,10 @@ export function projectsRouter(storage: Storage | null = null): Router {
         byProject.get(key)!.push(v)
       }
       projects.forEach((project, i) => {
+        if (project.owner.equals(req.user!._id)) {
+          dtos[i].matchedVersions = []
+          return
+        }
         const own = (byProject.get(String(project._id)) ?? []).filter((v) => v.version <= project.currentVersion)
         dtos[i].matchedVersions = [...effectiveNeeds(project, own)]
           .filter(([, v]) => v.needs.some((need) => fits.includes(need)))

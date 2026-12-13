@@ -122,6 +122,12 @@ describe('My projects', () => {
     expect(within(old).getByText('Closed')).toBeInTheDocument()
   })
 
+  it('offers Start a project next to your projects, even when you have some', async () => {
+    page()
+    await screen.findByRole('list', { name: 'Your projects' })
+    expect(within(section('Your projects')).getByRole('link', { name: 'Start a project' })).toHaveAttribute('href', '/projects/new')
+  })
+
   it('lists the versions you added, naming version, project and owner, opening that version', async () => {
     page()
     await screen.findByRole('list', { name: 'Versions you added' })

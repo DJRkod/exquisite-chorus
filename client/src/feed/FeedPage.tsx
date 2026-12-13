@@ -1,9 +1,11 @@
-// The signed-in home: open projects that need at least one of your skills,
-// most recently active first (the server's order), filtered by genre chips.
+// The signed-in home: open projects, most recently active first (the server's
+// order), filtered by genre chips. "For you" keeps those that need at least
+// one of your skills; "All projects" shows every open project. The tab lives in
+// the address (?view=all) so it survives a reload and can be shared.
 import type { ProjectDto, Skill } from '@exquisite-chorus/shared'
 import { GENRES, OTHER, matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, listProjects } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
@@ -12,6 +14,13 @@ import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { listText, projectTags, timeAgo, withNote } from '../projects/format.ts'
 import NeedChips from '../projects/NeedChips.tsx'
 import './feedPage.css'
+
+type View = 'for' | 'all'
+
+const TABS: { view: View; label: string }[] = [
+  { view: 'for', label: 'For you' },
+  { view: 'all', label: 'All projects' },
+]
 
 type Load =
   | { status: 'loading' }
@@ -75,14 +84,17 @@ export default function FeedPage() {
   const skills = user?.skills ?? []
   // The skills as read aloud in the summary lines, e.g. "Other strings (cello)".
   const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get('view') === 'all' ? 'all' : 'for'
   const [genre, setGenre] = useState<string | null>(null)
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const allChip = useRef<HTMLButtonElement>(null)
+  const tabRefs = useRef<Record<View, HTMLButtonElement | null>>({ for: null, all: null })
 
   useEffect(() => {
     let active = true
-    listProjects({ matched: true, genre: genre ?? undefined }).then(
+    listProjects({ matched: view === 'for', genre: genre ?? undefined }).then(
       (projects) => active && setLoad({ status: 'ready', projects }),
       (err: unknown) => {
         if (!active) return
@@ -93,12 +105,28 @@ export default function FeedPage() {
     return () => {
       active = false
     }
-  }, [genre, attempt])
+  }, [view, genre, attempt])
 
   // Each new request starts from the loading state, set where it is asked for.
   function retry() {
     setLoad({ status: 'loading' })
     setAttempt((n) => n + 1)
+  }
+
+  function chooseView(next: View) {
+    if (next === view) return
+    setLoad({ status: 'loading' })
+    setParams(next === 'all' ? { view: 'all' } : {})
+  }
+
+  // Arrow keys move between tabs and select the one they land on, as tabs do.
+  function onTabKey(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+    event.preventDefault()
+    const i = TABS.findIndex((t) => t.view === view)
+    const next = TABS[(i + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].view
+    chooseView(next)
+    tabRefs.current[next]?.focus()
   }
 
   function chooseGenre(next: string | null) {
@@ -110,11 +138,37 @@ export default function FeedPage() {
   return (
     <main className="feed-page">
       <div>
-        <h1>Projects that need you</h1>
-        <p className="muted">
-          Matched to what you play: <strong>{listText(described, 'and') || 'nothing yet'}</strong>.{' '}
-          <Link to="/skills">Change skills</Link>
-        </p>
+        <h1>{view === 'all' ? 'All projects' : 'Projects that need you'}</h1>
+        {view === 'all' ? (
+          <p className="muted">Every open project, most recently active first. Parts you play are highlighted.</p>
+        ) : (
+          <p className="muted">
+            Matched to what you play: <strong>{listText(described, 'and') || 'nothing yet'}</strong>.{' '}
+            <Link to="/skills">Change skills</Link>
+          </p>
+        )}
+      </div>
+
+      <div className="chips feed-tabs" role="tablist" aria-label="Which projects">
+        {TABS.map((tab) => (
+          <button
+            key={tab.view}
+            ref={(el) => {
+              tabRefs.current[tab.view] = el
+            }}
+            type="button"
+            role="tab"
+            id={`feed-tab-${tab.view}`}
+            className="chip"
+            aria-selected={view === tab.view}
+            aria-controls="feed-results"
+            tabIndex={view === tab.view ? 0 : -1}
+            onClick={() => chooseView(tab.view)}
+            onKeyDown={onTabKey}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       <div className="feed-genres" role="group" aria-labelledby="feed-genre-label">
@@ -145,66 +199,79 @@ export default function FeedPage() {
         </div>
       </div>
 
-      {load.status === 'loading' && <p role="status">Loading projects…</p>}
-      {load.status === 'error' && (
-        <div className="panel">
-          <p role="alert">Couldn't load projects. {load.message}</p>
-          <div>
-            <button type="button" className="btn" onClick={retry}>
-              Retry
-            </button>
+      <div className="feed-results" id="feed-results" role="tabpanel" aria-labelledby={`feed-tab-${view}`}>
+        {load.status === 'loading' && <p role="status">Loading projects…</p>}
+        {load.status === 'error' && (
+          <div className="panel">
+            <p role="alert">Couldn't load projects. {load.message}</p>
+            <div>
+              <button type="button" className="btn" onClick={retry}>
+                Retry
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-      {load.status === 'expired' && (
-        <div className="panel">
-          <p className="form-error" role="alert">
-            Your session expired. Sign in again to continue.
-          </p>
-          <ReauthForm label="Sign in and show projects" onSignedIn={retry} />
-        </div>
-      )}
-      {load.status === 'ready' && load.projects.length > 0 && (
-        <ul className="feed-cards">
-          {load.projects.map((project) => (
-            <li key={project.id}>
-              <ProjectCard project={project} skills={skills} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {load.status === 'ready' && load.projects.length === 0 && genre === null && (
-        <div className="panel">
-          <h2>No projects need {described.length ? listText(described, 'or') : 'your skills'} right now.</h2>
-          <p className="muted">Add more skills you play, or post a track of your own.</p>
-          <div className="feed-empty-actions">
-            <Link className="btn" to="/skills">
-              Change your skills
-            </Link>
-            <Link className="btn primary" to="/projects/new">
-              Start your own project
-            </Link>
+        )}
+        {load.status === 'expired' && (
+          <div className="panel">
+            <p className="form-error" role="alert">
+              Your session expired. Sign in again to continue.
+            </p>
+            <ReauthForm label="Sign in and show projects" onSignedIn={retry} />
           </div>
-        </div>
-      )}
-      {load.status === 'ready' && load.projects.length === 0 && genre !== null && (
-        <div className="panel">
-          <h2>No open {genre === OTHER ? 'projects with other genres' : `${genre} projects`} need your skills right now.</h2>
-          <div className="feed-empty-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                chooseGenre(null)
-                // The button goes away with the filter; keep keyboard focus on the chips.
-                allChip.current?.focus()
-              }}
-            >
-              Show all genres
-            </button>
+        )}
+        {load.status === 'ready' && load.projects.length > 0 && (
+          <ul className="feed-cards">
+            {load.projects.map((project) => (
+              <li key={project.id}>
+                <ProjectCard project={project} skills={skills} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {load.status === 'ready' && load.projects.length === 0 && genre === null && (
+          <div className="panel">
+            <h2>
+              {view === 'all'
+                ? 'No open projects right now.'
+                : `No projects need ${described.length ? listText(described, 'or') : 'your skills'} right now.`}
+            </h2>
+            <p className="muted">
+              {view === 'all' ? 'Post a track of your own to get one going.' : 'Add more skills you play, or post a track of your own.'}
+            </p>
+            <div className="feed-empty-actions">
+              {view === 'for' && (
+                <Link className="btn" to="/skills">
+                  Change your skills
+                </Link>
+              )}
+              <Link className="btn primary" to="/projects/new">
+                Start your own project
+              </Link>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+        {load.status === 'ready' && load.projects.length === 0 && genre !== null && (
+          <div className="panel">
+            <h2>
+              No open {genre === OTHER ? 'projects with other genres' : `${genre} projects`}
+              {view === 'all' ? '' : ' need your skills'} right now.
+            </h2>
+            <div className="feed-empty-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  chooseGenre(null)
+                  // The button goes away with the filter; keep keyboard focus on the chips.
+                  allChip.current?.focus()
+                }}
+              >
+                Show all genres
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </main>
   )
 }
