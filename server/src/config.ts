@@ -80,7 +80,18 @@ function parseAppUrl(raw: string): string {
   return raw.replace(/\/+$/, '')
 }
 
-export function loadConfig(env: Env): Config {
+export interface LoadConfigOptions {
+  /**
+   * Also require the mail settings in production. Only the web server sends
+   * mail, so only it passes this; scripts that load .env.production (seeding,
+   * conversions, backfills) run without them.
+   */
+  requireMail?: boolean
+}
+
+const MAIL_SETTINGS = ['RESEND_API_KEY', 'MAIL_FROM', 'APP_URL']
+
+export function loadConfig(env: Env, { requireMail = false }: LoadConfigOptions = {}): Config {
   const nodeEnv = parseNodeEnv(value(env, 'NODE_ENV'))
   const production = nodeEnv === 'production'
 
@@ -91,9 +102,7 @@ export function loadConfig(env: Env): Config {
       'APP_ORIGIN',
       'S3_BUCKET',
       'AWS_REGION',
-      'RESEND_API_KEY',
-      'MAIL_FROM',
-      'APP_URL',
+      ...(requireMail ? MAIL_SETTINGS : []),
     ]
     const missing = required.filter((name) => value(env, name) === undefined)
     if (missing.length > 0) {

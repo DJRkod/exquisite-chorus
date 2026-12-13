@@ -13,19 +13,29 @@ const productionEnv = {
   APP_URL: 'https://chorus.example/',
 }
 
+const withoutMail: Record<string, string | undefined> = { ...productionEnv }
+delete withoutMail.RESEND_API_KEY
+delete withoutMail.MAIL_FROM
+delete withoutMail.APP_URL
+
 describe('loadConfig mail settings', () => {
-  it.each(['RESEND_API_KEY', 'MAIL_FROM', 'APP_URL'])('throws in production when %s is missing', (name) => {
-    const env: Record<string, string | undefined> = { ...productionEnv }
-    delete env[name]
-    expect(() => loadConfig(env)).toThrow(new RegExp(name))
+  it.each(['RESEND_API_KEY', 'MAIL_FROM', 'APP_URL'])(
+    'refuses to start the production web server when %s is missing',
+    (name) => {
+      const env: Record<string, string | undefined> = { ...productionEnv }
+      delete env[name]
+      expect(() => loadConfig(env, { requireMail: true })).toThrow(new RegExp(name))
+    },
+  )
+
+  it('names every missing mail variable at once for the web server', () => {
+    expect(() => loadConfig(withoutMail, { requireMail: true })).toThrow(/RESEND_API_KEY, MAIL_FROM, APP_URL/)
   })
 
-  it('names every missing mail variable at once', () => {
-    const env: Record<string, string | undefined> = { ...productionEnv }
-    delete env.RESEND_API_KEY
-    delete env.MAIL_FROM
-    delete env.APP_URL
-    expect(() => loadConfig(env)).toThrow(/RESEND_API_KEY, MAIL_FROM, APP_URL/)
+  it('loads a production env without mail settings for scripts, linking to the first APP_ORIGIN', () => {
+    const config = loadConfig(withoutMail)
+    expect(config.mongodbUri).toBe('mongodb://db.example/chorus')
+    expect(config.mail).toEqual({ resendApiKey: undefined, from: undefined, appUrl: 'https://chorus.example' })
   })
 
   it('loads the production mail settings with the trailing slash removed from APP_URL', () => {

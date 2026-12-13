@@ -49,7 +49,7 @@ describe('loadConfig', () => {
     )
   })
 
-  it.each(['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION', 'RESEND_API_KEY', 'MAIL_FROM', 'APP_URL'])(
+  it.each(['MONGODB_URI', 'SESSION_SECRET', 'APP_ORIGIN', 'S3_BUCKET', 'AWS_REGION'])(
     'throws in production when %s is missing',
     (name) => {
       const env: Record<string, string | undefined> = { ...productionEnv }

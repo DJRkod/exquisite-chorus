@@ -192,9 +192,9 @@ The app is one Web Service: Express serves the built client and the API from the
 
    The server refuses to start in production if `MONGODB_URI`, `SESSION_SECRET`, `APP_ORIGIN`,
    `S3_BUCKET`, `AWS_REGION`, `RESEND_API_KEY`, `MAIL_FROM` or `APP_URL` is missing, if `APP_URL`
-   is not an http(s) address, or if the secret is under 32 characters. Local scripts that load
-   `.env.production` (seeding, conversions) check the same list, so that file needs the three mail
-   settings too. The sending domain (`mail.exquisitechorus.com`) must show as Verified in Resend,
+   is not an http(s) address, or if the secret is under 32 characters. Only the web server needs
+   the three mail settings: scripts that load `.env.production` (seeding, conversions) run without
+   them. The sending domain (`mail.exquisitechorus.com`) must show as Verified in Resend,
    or confirmation emails won't arrive.
 4. **Advanced → Health Check Path**: `/api/health`. Auto-Deploy: on. **Create Web Service**.
 5. Scripted alternative (same settings): put the table's values in `.env.production` (KEY=VALUE,

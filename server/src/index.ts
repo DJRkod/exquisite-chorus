@@ -10,7 +10,9 @@ import { connectDb } from './db.js'
 // .env; real environment variables win either way.
 dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true })
 
-const config = loadConfig(process.env)
+// The web server sends confirmation emails, so in production it refuses to
+// start without the mail settings; scripts load the config without them.
+const config = loadConfig(process.env, { requireMail: true })
 
 try {
   await connectDb(config.mongodbUri)
