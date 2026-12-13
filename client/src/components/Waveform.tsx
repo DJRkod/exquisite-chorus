@@ -4,9 +4,19 @@
 // the keyboard asks the parent to move playback, and the parent's next
 // position moves the playhead. It never plays audio itself.
 import { decodeOutline } from '@exquisite-chorus/shared/outline'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type RefObject,
+} from 'react'
 import { formatDuration } from '../projects/format.ts'
-import { barLevels, clamp, playheadX, quietUntilMs } from './waveform.ts'
+import { barLevels, clamp, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 import './waveform.css'
 
 interface Props {
@@ -28,6 +38,8 @@ const MAX_BAR_H = 48
 const BAR_W = 2.4
 /** Used until the lane is measured, and where it can't be. */
 const FALLBACK_WIDTH = 640
+/** How far an arrow key moves, in ms. */
+const KEY_STEP_MS = 5_000
 
 /** The glow's blur and opacity: SVG filter attributes cannot read CSS variables. */
 const GLOW = { dark: { blur: 3, alpha: 0.75 }, light: { blur: 2.5, alpha: 0.5 } }
@@ -82,6 +94,27 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
   const pitch = width / Math.max(1, bars.length)
   const mid = LANE_H / 2
 
+  function handleClick(event: MouseEvent<HTMLDivElement>) {
+    if (!duration) return
+    const box = event.currentTarget.getBoundingClientRect()
+    if (box.width <= 0) return
+    onSeek(seekTime((event.clientX - box.left) / box.width, duration))
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
+    const target: Record<string, number> = {
+      ArrowLeft: position - KEY_STEP_MS,
+      ArrowDown: position - KEY_STEP_MS,
+      ArrowRight: position + KEY_STEP_MS,
+      ArrowUp: position + KEY_STEP_MS,
+      Home: 0,
+      End: duration ?? 0,
+    }
+    if (!(event.key in target)) return
+    event.preventDefault()
+    if (duration) onSeek(clamp(target[event.key], 0, duration))
+  }
+
   const played: ReactElement[] = []
   const unplayed: ReactElement[] = []
   bars.forEach((level, i) => {
@@ -110,6 +143,8 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
         aria-valuenow={Math.round(position / 1000)}
         aria-valuetext={duration ? `${formatDuration(position)} of ${formatDuration(duration)}` : undefined}
         aria-disabled={duration ? undefined : true}
+        onClick={handleClick}
+        onKeyDown={handleKey}
       >
         <svg viewBox={`0 0 ${width} ${LANE_H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>

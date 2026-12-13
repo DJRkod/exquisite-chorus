@@ -1,5 +1,6 @@
 import { encodeOutline } from '@exquisite-chorus/shared/outline'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Waveform from './Waveform.tsx'
 
@@ -101,5 +102,93 @@ describe('Waveform drawing', () => {
     dark = false
     act(() => listeners.forEach((fn) => fn()))
     expect([blur(), alpha()]).toEqual(['2.5', '0.5'])
+  })
+})
+
+describe('Waveform seeking', () => {
+  /** Puts the lane at x 100-500 on screen, so a click's clientX maps to a fraction of it. */
+  function boxAt(left: number, width: number) {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left,
+      width,
+      right: left + width,
+      top: 0,
+      bottom: 56,
+      height: 56,
+      x: left,
+      y: 0,
+      toJSON: () => ({}),
+    })
+  }
+
+  it('asks for the clicked point: three-quarters along a 1:51 recording is about 1:23', () => {
+    boxAt(100, 400)
+    const { onSeek } = renderWave()
+    fireEvent.click(screen.getByRole('slider'), { clientX: 400 })
+    expect(onSeek).toHaveBeenCalledWith(83_250)
+  })
+
+  it('asks for the start when clicked left of the lane', () => {
+    boxAt(100, 400)
+    const { onSeek } = renderWave()
+    fireEvent.click(screen.getByRole('slider'), { clientX: 60 })
+    expect(onSeek).toHaveBeenCalledWith(0)
+  })
+
+  it('steps 5 s with the arrow keys and jumps to either end with Home and End', async () => {
+    const user = userEvent.setup()
+    const { onSeek } = renderWave()
+    await user.tab()
+    expect(screen.getByRole('slider')).toHaveFocus()
+    for (const key of ['{End}', '{Home}', '{ArrowRight}', '{ArrowLeft}', '{ArrowUp}', '{ArrowDown}']) await user.keyboard(key)
+    expect(onSeek.mock.calls.map(([ms]) => ms)).toEqual([111_000, 0, 49_000, 39_000, 49_000, 39_000])
+  })
+
+  it('never steps past the end', async () => {
+    const user = userEvent.setup()
+    const { onSeek } = renderWave({ positionMs: 109_000 })
+    await user.tab()
+    await user.keyboard('{ArrowRight}')
+    expect(onSeek).toHaveBeenCalledWith(111_000)
+  })
+
+  it('keeps the page from scrolling on the keys it handles', () => {
+    renderWave()
+    const slider = screen.getByRole('slider')
+    expect(fireEvent.keyDown(slider, { key: 'ArrowDown' })).toBe(false)
+    expect(fireEvent.keyDown(slider, { key: 'Tab' })).toBe(true)
+  })
+
+  it('tells screen readers the position, the length and the recording', () => {
+    renderWave()
+    const slider = screen.getByRole('slider', { name: 'Guitar solo' })
+    expect(slider).toHaveAttribute('aria-valuenow', '44')
+    expect(slider).toHaveAttribute('aria-valuemin', '0')
+    expect(slider).toHaveAttribute('aria-valuemax', '111')
+    expect(slider).toHaveAttribute('aria-valuetext', '0:44 of 1:51')
+    expect(slider).toHaveAttribute('tabIndex', '0')
+  })
+
+  it('is disabled and asks for nothing without a length', async () => {
+    const user = userEvent.setup()
+    const { onSeek } = renderWave({ durationMs: null })
+    const slider = screen.getByRole('slider')
+    expect(slider).toHaveAttribute('aria-disabled', 'true')
+    await user.click(slider)
+    await user.tab()
+    await user.keyboard('{End}{ArrowRight}')
+    expect(onSeek).not.toHaveBeenCalled()
+  })
+
+  it('never makes or plays audio', async () => {
+    const audio = vi.fn()
+    vi.stubGlobal('Audio', audio)
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+    const user = userEvent.setup()
+    renderWave()
+    await user.click(screen.getByRole('slider'))
+    await user.keyboard('{End}')
+    expect(audio).not.toHaveBeenCalled()
+    expect(play).not.toHaveBeenCalled()
   })
 })
