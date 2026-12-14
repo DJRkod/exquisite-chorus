@@ -381,6 +381,16 @@ describe('player engine', () => {
       expect(engine.position()).toBeCloseTo(12)
     })
 
+    it('reads the time asked for while it loads, so a waveform’s playhead stays where it was clicked', async () => {
+      engine.playMix({ key: 'version:p1:4:stems', details: MIX_DETAILS, tracks: [BASS, KEYS], levels: {}, at: 12 })
+      expect(state()?.phase).toBe('loading')
+      expect(engine.position()).toBe(12)
+      await settle()
+      engine.playFile({ key: 'version:p1:2:mix', details: FILE_DETAILS, url: () => new Promise(() => {}), at: 30 })
+      expect(state()?.phase).toBe('loading')
+      expect(engine.position()).toBe(30)
+    })
+
     it('lands a mix paused while loading at the time asked for, and resumes from it', async () => {
       engine.playMix({ key: 'version:p1:4:stems', details: MIX_DETAILS, tracks: [BASS, KEYS], levels: {}, at: 12 })
       decodeAs()

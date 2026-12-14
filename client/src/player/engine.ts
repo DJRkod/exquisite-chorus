@@ -287,6 +287,8 @@ export function createPlayerEngine(): PlayerEngine {
     ctx = context
     halt()
     begin({ kind: 'mix', ...next })
+    // Where it will start, so a playhead reads it while the tracks load.
+    offset = next.at ?? 0
     tracks = next.tracks
     patch({ trackIds: tracks.map((track) => track.id), levels: { ...next.levels } })
     const ctl = new AbortController()
@@ -299,7 +301,6 @@ export function createPlayerEngine(): PlayerEngine {
         masterGain = headroom(decoded)
         const hold = holdPaused
         holdPaused = false
-        offset = next.at ?? 0
         if (!hold) startMixAt(offset)
         patch({ phase: hold ? 'paused' : 'playing', length: mixLength(decoded), turnedDown: turnDown(masterGain) })
       },
@@ -322,7 +323,8 @@ export function createPlayerEngine(): PlayerEngine {
     position() {
       if (!state) return 0
       let at: number
-      if (state.kind === 'file') at = audio?.currentTime ?? 0
+      // A loading file reads where it will start; its element still holds the last one.
+      if (state.kind === 'file') at = state.phase === 'loading' ? fileAt : (audio?.currentTime ?? 0)
       else if (mix && ctx) at = offset + Math.max(0, ctx.currentTime - mix.when)
       else at = offset
       return state.length !== null ? Math.min(at, state.length) : at
