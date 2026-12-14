@@ -15,11 +15,13 @@ cp scripts/export_llm_logs.py "$common/llm_log_merge_driver.py"
 git config merge.llmlog.name "llm_logs_raburt3.csv: keep every row of both versions"
 git config merge.llmlog.driver "python \"$common/llm_log_merge_driver.py\" --merge-driver %O %A %B"
 mkdir -p "$common/info"
-grep -qxF "llm_logs_raburt3.csv merge=llmlog" "$common/info/attributes" 2>/dev/null ||
-  echo "llm_logs_raburt3.csv merge=llmlog" >> "$common/info/attributes"
+grep -qxF "llm_logs_raburt3*.csv merge=llmlog" "$common/info/attributes" 2>/dev/null ||
+  echo "llm_logs_raburt3*.csv merge=llmlog" >> "$common/info/attributes"
 
 python scripts/export_llm_logs.py || {
   echo "pre-commit: llm_logs_raburt3.csv export failed; commit blocked." >&2
   exit 1
 }
-git add llm_logs_raburt3.csv
+# Every part of the log (llm_logs_raburt3.csv, _part2.csv, ...), including a
+# part the export removed.
+git add -A -- 'llm_logs_raburt3*.csv'
