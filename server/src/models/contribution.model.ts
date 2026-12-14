@@ -5,9 +5,11 @@
 //
 // A version made with stems lists every stem it plays (kept from the version
 // it built on, edited, or new), so reading what it plays is one document read.
-// A version made before stems has a single `recording` mix instead; a version
+// A version made before stems has a single `recording` mix instead, which it
+// plays as its one stem (playedStems) until its author changes it; a version
 // that carries only MIDI or text files has neither.
 import type { ContributionDto, ContributionLevels, FinishedMixDto, Skill, SkillNotes, StemDto, StemEntry } from '@exquisite-chorus/shared'
+import { MIX_STEM_NAME, mixStemLabels } from '@exquisite-chorus/shared/stems'
 import { LEVEL_SCALES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, Types, type HydratedDocument } from 'mongoose'
 import { NOTES_SCHEMA, type StoredNotes } from '../notes.js'
@@ -69,10 +71,11 @@ export interface ContributionFields extends ContributionLevels {
   note?: string
   /**
    * The full mix of a version made before stems; absent on stems versions and
-   * on versions that carry only MIDI or text files.
+   * on versions that carry only MIDI or text files. The first change its
+   * author makes moves it into `stems`, so a version never has both.
    */
   recording?: Types.ObjectId
-  /** Every stem this version plays, in order; absent on versions made before stems. */
+  /** Every stem this version plays, in order; absent on versions made before stems and not changed since. */
   stems?: StoredStem[]
   /**
    * The full mix a version played before a one-off conversion to stems, kept
@@ -187,6 +190,29 @@ export const Contribution = model<ContributionFields>('Contribution', contributi
 
 export type ContributionDocument = HydratedDocument<ContributionFields>
 
+/**
+ * Every stem a version plays: its stored stems, or, for a version made before
+ * stems, its full mix as one stem named as the full mix, labelled with the
+ * parts the version lists and credited to its author. Worked out on read, so
+ * nothing is stored until the author changes the version.
+ */
+export function playedStems(
+  version: Pick<ContributionFields, 'stems' | 'recording' | 'contributor' | 'version' | 'skillsAdded'>,
+): StoredStem[] {
+  if (version.stems) return version.stems
+  if (!version.recording) return []
+  return [{
+    recording: version.recording,
+    labels: mixStemLabels(version.skillsAdded ?? []),
+    name: MIX_STEM_NAME,
+    player: version.contributor,
+    addedIn: version.version,
+    edits: [],
+    volume: 1,
+    muted: false,
+  }]
+}
+
 /** A stored stem in the shared shape the stems rules work on. */
 export function toStemEntry(stem: StoredStem): StemEntry {
   return {
@@ -250,10 +276,8 @@ export function toContributionDto(
     ai: contribution.ai ?? null,
     note: contribution.note ?? null,
     recordingId: contribution.recording ? String(contribution.recording) : null,
-    // Versions made before stems carry neither field.
-    ...(contribution.stems
-      ? { stems: contribution.stems.map((stem): StemDto => toStemEntry(stem)), finishedMix: finishedMixDto(contribution.finishedMix) }
-      : {}),
+    stems: playedStems(contribution).map((stem): StemDto => toStemEntry(stem)),
+    finishedMix: finishedMixDto(contribution.finishedMix),
     createdAt: new Date(contribution.createdAt).toISOString(),
   }
 }

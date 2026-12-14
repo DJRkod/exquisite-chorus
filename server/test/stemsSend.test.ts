@@ -3,7 +3,7 @@
 // refuse a stale or empty send, and which files a failed send gives back.
 import { S3Client } from '@aws-sdk/client-s3'
 import type { StemDto } from '@exquisite-chorus/shared'
-import { MIX_ONLY_PROJECT, NEEDS_A_FILE, SENT_AT_SAME_MOMENT, STEM_STUDIO_LABEL, STEMS_OUT_OF_DATE } from '@exquisite-chorus/shared/messages'
+import { NEEDS_A_FILE, SENT_AT_SAME_MOMENT, STEM_STUDIO_LABEL, STEMS_OUT_OF_DATE } from '@exquisite-chorus/shared/messages'
 import { mockClient } from 'aws-sdk-client-mock'
 import session from 'express-session'
 import { Types } from 'mongoose'
@@ -240,33 +240,6 @@ describe('building a version on another', () => {
     }).expect(400)
     expect(res.body.message).toBe(NEEDS_A_FILE)
     expect(await Contribution.countDocuments({ version: 4 })).toBe(0)
-  })
-})
-
-describe('a project made before stems', () => {
-  /** A mix-only project, inserted as one saved before stems: no stems flag, v1 a single claimed mix. */
-  async function mixOnlyProject(ownerId: string, mix: string) {
-    const owner = new Types.ObjectId(ownerId)
-    const project = await Project.create({ owner, title: 'Old Song', needs: ['Bass'], status: 'open', currentVersion: 1 })
-    await Contribution.create({ project: project._id, contributor: owner, version: 1, parentVersion: null, recording: new Types.ObjectId(mix) })
-    await Recording.updateOne({ _id: mix }, { $set: { project: project._id } })
-    return String(project._id)
-  }
-
-  it('takes no new version, and its versions still play', async () => {
-    const ana = await signedIn('Ana')
-    const kai = await signedIn('Kai')
-    const mix = await readyFile(ana.agent)
-    const id = await mixOnlyProject(ana.id, mix)
-    const bass = await readyFile(kai.agent)
-    const res = await kai.agent.post(`/api/projects/${id}/contributions`).send({
-      baseStems: [],
-      newStems: [{ recordingId: bass, labels: ['Bass'] }],
-    }).expect(409)
-    expect(res.body.message).toBe(MIX_ONLY_PROJECT)
-    expect(await projectOf(bass)).toBeUndefined()
-    expect((await kai.agent.get(`/api/recordings/${mix}/playback-url`)).status).toBe(200)
-    expect((await kai.agent.get(`/api/projects/${id}`).expect(200)).body.data.stems).toBeUndefined()
   })
 })
 

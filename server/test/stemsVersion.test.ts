@@ -106,12 +106,6 @@ describe('saving a version’s balance', () => {
     await jo.agent.put(`${path}/1/balance`).send({ balance: [{ recordingId: guitar, volume: 0.5, muted: false }] }).expect(400)
   })
 
-  it('refuses a version made before stems', async () => {
-    const { jo } = await jamWithLee()
-    const old = await Project.create({ owner: new Types.ObjectId(jo.id), title: 'Old Song', needs: ['Bass'] })
-    await Contribution.create({ project: old._id, contributor: new Types.ObjectId(jo.id), version: 1, parentVersion: null, recording: new Types.ObjectId() })
-    await jo.agent.put(`/api/projects/${String(old._id)}/contributions/1/balance`).send({ balance: [] }).expect(409)
-  })
 })
 
 describe('loudness outlines in version lists', () => {

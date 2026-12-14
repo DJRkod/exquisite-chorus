@@ -2,7 +2,7 @@
 // /api/projects/* endpoints, agreed before the routes are built (see
 // team-roles.md: both pairs agree on the model and vocabulary first).
 import type { AttachmentKind } from './recordings.js'
-import type { BaseStemChoice, NewStem, StemEdit, StemEntry, StemLevel } from './stems.js'
+import type { BaseStemChoice, NewStem, StemEdit, StemEditChoice, StemEntry, StemLevel } from './stems.js'
 import type { AiLevel, EffectsLevel, PostProcessingLevel, Skill, SkillNotes } from './vocabulary.js'
 
 export type ProjectStatus = 'open' | 'closed'
@@ -46,8 +46,9 @@ export interface ProjectDto {
   exquisiteVersions?: number[]
   status: ProjectStatus
   /**
-   * True for projects made with stems. Projects made before stems (absent or
-   * false) keep their full-mix versions but take no new versions.
+   * True for projects started with stems; absent on projects made before
+   * stems. It gates nothing: every project takes new versions, and a version
+   * made before stems plays its full mix as its one stem.
    */
   stems?: boolean
   /** Highest published version number, not a canonical mix; 1 is the original. */
@@ -97,17 +98,15 @@ export interface ContributionDto {
   /** What changed, e.g. 'Added brushed drums'. */
   note: string | null
   /**
-   * The full mix of a version made before stems; null on stems versions, on
-   * versions that carry only MIDI or text files, and on older note-only versions.
+   * The stored full mix of a version made before stems and not changed since
+   * by its author; it is also the version's one stem. Null on every other version.
    */
   recordingId: string | null
-  /** Only on a project's version list, for a version made before stems: its mix's length in ms, or null. */
-  recordingDurationMs?: number | null
-  /** Only on a project's version list, for a version made before stems: its mix's loudness outline, or null. */
-  recordingOutline?: string | null
   /**
    * Every stem this version plays, in order: kept from the version it built
-   * on, edited, or new. Absent on versions made before stems.
+   * on, edited, or new. A version made before stems plays its full mix as one
+   * stem named "Full mix", labelled with the parts it lists (or Other
+   * instrument), until its author changes it; one with no mix plays none.
    */
   stems?: StemDto[]
   /** The optional finished mix, played first when present; null or absent when there is none. */
@@ -236,6 +235,18 @@ export interface UpdateVersionNeedsRequest {
 /** PUT /api/projects/:id/contributions/:version/balance: only the version's author may send it. */
 export interface UpdateBalanceRequest {
   balance: StemLevel[]
+}
+
+/**
+ * PUT /api/projects/:id/contributions/:version/stems: only the version's author
+ * may send it. Stems the version kept from earlier versions are not named and
+ * stay as they are.
+ */
+export interface EditStemsRequest {
+  /** Exactly one choice for every stem the version itself uploaded: keep (relabelled as given) or replace with one or more files. */
+  stems: StemEditChoice[]
+  /** New stems, each labelled with what it plays. */
+  newStems?: NewStem[]
 }
 
 /** PATCH /api/projects/:id: omit unchanged fields; null clears optional tags. */

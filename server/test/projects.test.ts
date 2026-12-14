@@ -268,7 +268,7 @@ describe('original audio attachment', () => {
     expect(await Project.countDocuments()).toBe(1)
   })
 
-  it('gives a version made before stems its mix’s length and outline, and a stems version neither', async () => {
+  it('lists a version made before stems with its mix as one stem, with its length and outline', async () => {
     const agent = await signedIn()
     const user = await User.findOne({ email: alice.email }).orFail()
     const outline = 'A'.repeat(344)
@@ -284,13 +284,8 @@ describe('original audio attachment', () => {
     ])
     const list = (await agent.get(`/api/projects/${insertedId}/contributions`).expect(200)).body.data
     const byVersion = (n: number) => list.find((v: { version: number }) => v.version === n)
-    expect(byVersion(1)).toMatchObject({ recordingId: withOutline.id, recordingDurationMs: 111_000, recordingOutline: outline })
-    expect(byVersion(2)).toMatchObject({ recordingId: without.id, recordingDurationMs: null, recordingOutline: null })
-
-    const stemsProject = await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)
-    const [original] = (await agent.get(`/api/projects/${stemsProject.body.data.id}/contributions`).expect(200)).body.data
-    expect(original).not.toHaveProperty('recordingOutline')
-    expect(original).not.toHaveProperty('recordingDurationMs')
+    expect(byVersion(1)).toMatchObject({ recordingId: withOutline.id, stems: [{ recordingId: withOutline.id, durationMs: 111_000, outline }], finishedMix: null })
+    expect(byVersion(2)).toMatchObject({ recordingId: without.id, stems: [{ recordingId: without.id, durationMs: null, outline: null }] })
   })
 
   it('rejects malformed, missing, foreign and unconfirmed recordings', async () => {
