@@ -293,6 +293,105 @@ class ExistingLogTest(ExporterTestCase):
         self.assertEqual([p.name for p in self.output.parent.glob("*.tmp")], [])
 
 
+class PartsTest(ExporterTestCase):
+    """The log is split into parts so no file reaches GitHub's size limits."""
+
+    def prompts(self, count, start=0):
+        return [entry("u%d" % i, "user", "prompt %03d " % i + "x" * 200,
+                      "2026-09-20T10:%02d:%02dZ" % (i // 60, i % 60))
+                for i in range(start, start + count)]
+
+    def part(self, number):
+        return self.output.with_name("llm_logs_part%d.csv" % number)
+
+    def all_rows(self):
+        rows = []
+        number = 1
+        while (self.output if number == 1 else self.part(number)).exists():
+            rows += self.rows(self.output if number == 1 else self.part(number))
+            number += 1
+        return rows
+
+    def test_a_log_under_the_limit_stays_one_file(self):
+        self.write_transcript(self.prompts(3))
+        self.run_export()
+        self.assertEqual(len(self.rows()), 3)
+        self.assertFalse(self.part(2).exists())
+
+    def test_rows_fill_parts_in_order_each_under_the_limit(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+        self.assertTrue(self.part(3).exists())
+        contents = [row["content"][:10] for row in self.all_rows()]
+        self.assertEqual(contents, ["prompt %03d" % i for i in range(30)])
+        number = 2
+        while self.part(number).exists():
+            # Each part is a complete CSV (header included) near or under the limit.
+            self.assertLess(self.part(number).stat().st_size, 2500 + 400)
+            number += 1
+
+    def test_new_rows_leave_earlier_parts_unchanged(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+            first, second = self.output.read_bytes(), self.part(2).read_bytes()
+            self.write_transcript(self.prompts(10, start=30), name="session-2.jsonl")
+            self.run_export()
+        self.assertEqual(self.output.read_bytes(), first)
+        self.assertEqual(self.part(2).read_bytes(), second)
+        self.assertEqual(len(self.all_rows()), 40)
+
+    def test_rows_in_parts_survive_deletion_of_their_transcripts_without_duplicates(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+            (self.transcripts / "session-1.jsonl").unlink()
+            self.archive.unlink()
+            self.run_export()
+        ids = [row["entry_id"] for row in self.all_rows()]
+        self.assertEqual(len(ids), 30)
+        self.assertEqual(len(set(ids)), 30)
+
+    def test_a_part_past_the_new_last_one_is_removed(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+        self.assertTrue(self.part(3).exists())
+        self.run_export()  # the default limit fits everything in one file
+        self.assertFalse(self.part(2).exists())
+        self.assertFalse(self.part(3).exists())
+        self.assertEqual(len(self.rows()), 30)
+
+    def test_a_merged_part_holding_rows_of_another_part_is_deduplicated(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+            # As after a union merge: part 2 also carries part 3's rows.
+            exporter.write_log(self.part(2), self.rows(self.part(2)) + self.rows(self.part(3)))
+            self.run_export()
+        ids = [row["entry_id"] for row in self.all_rows()]
+        self.assertEqual(len(ids), 30)
+        self.assertEqual(len(set(ids)), 30)
+
+    def test_hook_mode_reads_every_part_into_the_private_copy(self):
+        self.write_transcript(self.prompts(30))
+        with mock.patch.object(exporter, "PART_LIMIT", 2500):
+            self.run_export()
+            (self.transcripts / "session-1.jsonl").unlink()
+            self.archive.unlink()
+            self.run_export("--hook")
+        self.assertEqual(len(self.rows(self.archive)), 30)
+
+    def test_other_files_with_similar_names_are_not_parts(self):
+        self.write_transcript(self.prompts(3))
+        stray = self.output.with_name("llm_logs_part2.csv.123.tmp")
+        stray.write_text("not a part", encoding="utf-8")
+        self.run_export()
+        self.assertTrue(stray.exists())
+        self.assertEqual(len(self.rows()), 3)
+
+
 class RedactionFileTest(ExporterTestCase):
     def test_a_missing_term_file_blocks_the_export(self):
         self.redact_file.unlink()

@@ -1,7 +1,8 @@
 # Normalize line endings to LF for everyone (the team is cross-platform).
 * text=auto eol=lf
 
-# The exporter writes this file itself; keep Git from rewriting its line endings.
-llm_logs_raburt3.csv -text merge=llmlog
+# The exporter writes these files (the log and its parts) itself; keep Git
+# from rewriting their line endings.
+llm_logs_raburt3*.csv -text merge=llmlog
 # Written manually as CSV; same protection.
 llm_logs_zsuarez2.csv -text

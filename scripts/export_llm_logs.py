@@ -6,6 +6,12 @@ Claude Code records every session as JSONL under
 into llm_logs_raburt3.csv (one row per prompt, response, tool call, and
 tool result).
 
+GitHub refuses files over 100 MB and warns above 50 MB, so the log is split
+into parts of at most PART_LIMIT bytes, oldest rows first:
+llm_logs_raburt3.csv, then llm_logs_raburt3_part2.csv, _part3.csv and so on.
+Each part is a complete CSV with its own header. New rows are always the
+newest, so they only ever extend the last part; earlier parts stay unchanged.
+
 Three ways it runs:
 - Claude Code hooks (--hook) keep a private copy current after every message:
   ARCHIVE, inside the repository's .git folder, shared by every worktree and
@@ -26,6 +32,7 @@ this repo neither run it nor get logged into it.
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -36,6 +43,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = REPO_ROOT / "llm_logs_raburt3.csv"
+# Bytes per part file, under GitHub's 50 MB warning.
+PART_LIMIT = 45_000_000
 
 
 def git_common_dir(start):
@@ -295,26 +304,78 @@ def write_log(output, ordered):
         temp.unlink(missing_ok=True)
 
 
+def part_path(number):
+    """Part 1 is OUTPUT itself; part n is OUTPUT's name with _part<n>."""
+    if number == 1:
+        return OUTPUT
+    return OUTPUT.with_name("%s_part%d%s" % (OUTPUT.stem, number, OUTPUT.suffix))
+
+
+def log_parts():
+    """The tracked log's part files that exist, as (number, path), in order."""
+    pattern = re.compile(r"%s_part(\d+)%s" % (re.escape(OUTPUT.stem), re.escape(OUTPUT.suffix)))
+    parts = [(1, OUTPUT)] if OUTPUT.exists() else []
+    for path in OUTPUT.parent.glob("%s_part*%s" % (OUTPUT.stem, OUTPUT.suffix)):
+        match = pattern.fullmatch(path.name)
+        if match and int(match.group(1)) > 1:
+            parts.append((int(match.group(1)), path))
+    return sorted(parts)
+
+
+def row_bytes(row):
+    """Bytes one row takes in a written log."""
+    buffer = io.StringIO()
+    csv.DictWriter(buffer, fieldnames=FIELDS, quoting=csv.QUOTE_ALL).writerow(row)
+    return len(buffer.getvalue().encode("utf-8"))
+
+
+def split_rows(ordered, limit):
+    """Cut the ordered rows into consecutive parts of at most `limit` bytes.
+
+    A part always takes at least one row, so a single row larger than the
+    limit gets a part to itself. There is always at least one part.
+    """
+    parts, size = [[]], 0
+    for row in ordered:
+        length = row_bytes(row)
+        if parts[-1] and size + length > limit:
+            parts.append([])
+            size = 0
+        parts[-1].append(row)
+        size += length
+    return parts
+
+
 def export(args):
-    """Rebuild the tracked log (and refresh the private copy). Returns (path, rows)."""
+    """Rebuild the tracked log's parts (and refresh the private copy). Returns (paths, rows)."""
     cap = 0 if args.full else args.cap
-    ordered = collect([OUTPUT, ARCHIVE], build_redactor(), cap)
-    write_log(OUTPUT, ordered)
+    ordered = collect([path for _, path in log_parts()] + [ARCHIVE], build_redactor(), cap)
+    parts = split_rows(ordered, PART_LIMIT)
+    for number, rows in enumerate(parts, start=1):
+        write_log(part_path(number), rows)
+    # A part past the new last one (from an older, differently split log)
+    # holds only rows that are now in earlier parts.
+    for number, path in log_parts():
+        if number > len(parts):
+            path.unlink()
     if ARCHIVE.parent.is_dir():
         write_log(ARCHIVE, ordered)
-    return OUTPUT, len(ordered)
+    return [part_path(number) for number in range(1, len(parts) + 1)], len(ordered)
 
 
 def refresh_archive(args):
     """Hook mode: bring the private copy up to date; never touch the tracked log."""
     cap = 0 if args.full else args.cap
-    ordered = collect([ARCHIVE, OUTPUT], build_redactor(), cap)
+    ordered = collect([ARCHIVE] + [path for _, path in log_parts()], build_redactor(), cap)
     ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
     write_log(ARCHIVE, ordered)
 
 
 def merge_versions(ours, theirs):
-    """Merge driver: write every row of both versions into `ours`.
+    """Merge driver: write every row of both versions of one part into `ours`.
+
+    The merged part may hold rows that another part also holds, or run past
+    PART_LIMIT; the next export removes the duplicates and splits it again.
 
     Rows are only ever added, so the union is the right merge. A failure exits
     non-zero, and git then reports an ordinary conflict instead of guessing.
@@ -341,8 +402,9 @@ def main():
 
     if not args.hook:
         # A failure here raises, so the git pre-commit hook blocks the commit.
-        output, count = export(args)
-        print("%s: %d rows from %s" % (output.name, count, transcript_dir()), file=sys.stderr)
+        paths, count = export(args)
+        print("%s: %d rows from %s" % (", ".join(path.name for path in paths), count, transcript_dir()),
+              file=sys.stderr)
         if not any(transcript_dir().rglob("*.jsonl")):
             # Not an error: on a machine where Claude Code was never used for this
             # repo there is nothing new to log, and the existing rows are kept.
