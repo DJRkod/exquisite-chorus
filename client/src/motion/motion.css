@@ -171,3 +171,62 @@
     animation: none !important;
   }
 }
+
+/* ---- buttons, cards and tiles ---- */
+
+@keyframes tile-pop {
+  40% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .card {
+    transition:
+      transform 0.16s cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 0.16s,
+      border-color 0.16s,
+      filter 0.16s;
+  }
+
+  /* A button settles as it is pressed. */
+  .btn:not(.link, [disabled], [aria-disabled='true']):active {
+    transform: scale(0.97);
+    box-shadow: none;
+    transition-duration: 0.06s;
+  }
+
+  /* A skill tile pops as it is ticked (SkillPicker adds .pop). */
+  .skill-choice.pop {
+    animation: tile-pop 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+}
+
+/* Lifting and the spotlight follow a real pointer, so touch screens skip them. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .btn:not(.link, [disabled], [aria-disabled='true']):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px var(--shadow);
+  }
+
+  /* Cards that open something lift. */
+  .feed-card:hover,
+  .my-row:hover,
+  a.card:hover,
+  button.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -12px var(--shadow);
+  }
+
+  /* A soft accent glow under the pointer (--mx, --my from useSpotlight). */
+  .card:hover {
+    background:
+      radial-gradient(
+        260px circle at var(--mx, -999px) var(--my, -999px),
+        color-mix(in srgb, var(--accent) 9%, transparent),
+        transparent 60%
+      ),
+      var(--surface);
+  }
+}

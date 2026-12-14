@@ -7,6 +7,7 @@
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
+import { replayAnimation } from '../motion/replayAnimation.ts'
 import { SkillIcon } from './Icon.tsx'
 import NoteList from './NoteList.tsx'
 import './skillPicker.css'
@@ -75,7 +76,16 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
           <div className="skill-choices tiles">
             {offered(category).map((skill) => (
               <label key={skill} className="skill-choice skill-tile">
-                <input type="checkbox" checked={chosen.has(skill)} onChange={() => toggle(skill)} />
+                <input
+                  type="checkbox"
+                  checked={chosen.has(skill)}
+                  onChange={(event) => {
+                    toggle(skill)
+                    // A tile pops as it is ticked.
+                    const tile = event.currentTarget.parentElement
+                    if (event.currentTarget.checked && tile) replayAnimation(tile, 'pop')
+                  }}
+                />
                 <SkillIcon skill={skill} />
                 <span className="skill-name">{skillLabel(skill)}</span>
               </label>
