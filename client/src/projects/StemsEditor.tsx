@@ -93,7 +93,6 @@ export default function StemsEditor({ version, stems, onSave, onClose }: Props) 
     if (!replace) setReplacing(stem, [])
   }
 
-
   const changed =
     added.files.length > 0 ||
     own.some((stem) => {

@@ -2073,6 +2073,16 @@ describe('ProjectPage stems', () => {
       }))
     })
 
+    it('closes when the author opens another version', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=2', KAI)
+      await user.click(within(await card()).getByRole('button', { name: 'Edit stems' }))
+      await editor()
+      await user.click(screen.getByRole('button', { name: /^v1 by Maya/ }))
+      await waitFor(() => expect(screen.getByRole('article', { name: 'Open version: v1' })).toBeInTheDocument())
+      expect(screen.queryByRole('group', { name: /^Edit the stems of/ })).not.toBeInTheDocument()
+    })
+
     it('keeps the form and says why when saving fails', async () => {
       const user = userEvent.setup()
       stemsPage('/projects/p1?v=2', KAI, { 'PUT /api/projects/p1/contributions/2/stems': envelope(409, 'This page is out of date. Reload it and send again.') })
