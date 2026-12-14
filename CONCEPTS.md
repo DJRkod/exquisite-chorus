@@ -33,6 +33,9 @@ A version's author can delete it, with the files it uploaded (never a stem it on
 ### Need
 An open slot on a version: a kind of part (a skill from the shared vocabulary) the version still wants, optionally with a short description on an Other entry. Only the version's author can change its needs; the owner holds version 1's. A new version starts from its parent's needs, minus the ones its added parts fill, and the parent keeps its own.
 
+### Skill family
+A skill that names a group of instruments: Strings, Brass, Woodwinds, Percussion, Keys, Guitar and Vocals. Someone who plays a family fits a need for any of its instruments, but someone who plays one named instrument does not fit a need for the whole family (a Xylophone player does not fit a Percussion need), since a family request often wants more than one instrument can give. The family's Other entry ("Other strings") still fits a need for the family, since Other is vague. Filling a version's needs goes both ways: a part fills a need for its family, and a family part fills a need for one of its instruments.
+
 ### Element
 A part already in a version: one of the skills added by the stems, edits and finished mixes of the versions along its line, as listed by their labels and tags. Version 1 lists its parts too, from its stems' labels.
 

@@ -16,6 +16,7 @@ import {
   SKILL_NOTE_MAX,
   SKILL_FAMILIES,
   SKILLS,
+  fitsNeed,
   matchingSkills,
   remainingNeeds,
   skillLabel,
@@ -104,7 +105,7 @@ describe('skill list', () => {
   })
 })
 
-describe('skillsMatch', () => {
+describe('skillsMatch, the rule for filling a need', () => {
   it('matches a family and its member both ways', () => {
     expect(skillsMatch('Saxophone', 'Woodwinds')).toBe(true)
     expect(skillsMatch('Woodwinds', 'Saxophone')).toBe(true)
@@ -125,7 +126,7 @@ describe('skillsMatch', () => {
   })
 })
 
-describe('Other entries', () => {
+describe('Other entries, when filling a need', () => {
   it('match their family both ways, and others in the same entry', () => {
     expect(skillsMatch('Other Strings', 'Strings')).toBe(true)
     expect(skillsMatch('Strings', 'Other Strings')).toBe(true)
@@ -185,8 +186,13 @@ describe('Cello, Piano and Sitar', () => {
 describe('matchingSkills', () => {
   const sorted = (skills: readonly Skill[]) => [...skills].sort()
 
-  it('adds the family to a member', () => {
-    expect(sorted(matchingSkills(['Saxophone']))).toEqual(['Saxophone', 'Woodwinds'])
+  it('does not add the family to a named member', () => {
+    expect(matchingSkills(['Saxophone'])).toEqual(['Saxophone'])
+    expect(matchingSkills(['Xylophone'])).toEqual(['Xylophone'])
+  })
+
+  it('adds the family to an Other member', () => {
+    expect(sorted(matchingSkills(['Other Woodwinds']))).toEqual(['Other Woodwinds', 'Woodwinds'])
   })
 
   it('adds every member to a family', () => {
@@ -204,6 +210,50 @@ describe('matchingSkills', () => {
     const both = matchingSkills(['Strings', 'Violin'])
     expect(new Set(both).size).toBe(both.length)
     expect(sorted(both)).toEqual(['Cello', 'Harp', 'Other Strings', 'Strings', 'Violin'])
+  })
+})
+
+describe('fitsNeed, the rule for who a need fits', () => {
+  it('lets a family player fit a member need, but not a member player a family need', () => {
+    expect(fitsNeed('Percussion', 'Xylophone')).toBe(true)
+    expect(fitsNeed('Xylophone', 'Percussion')).toBe(false)
+    expect(fitsNeed('Woodwinds', 'Saxophone')).toBe(true)
+    expect(fitsNeed('Saxophone', 'Woodwinds')).toBe(false)
+  })
+
+  it('lets an Other player fit a need for their family, and the family fit an Other need', () => {
+    expect(fitsNeed('Other Strings', 'Strings')).toBe(true)
+    expect(fitsNeed('Violin', 'Strings')).toBe(false)
+    expect(fitsNeed('Strings', 'Other Strings')).toBe(true)
+    expect(fitsNeed('Other voice', 'Vocals')).toBe(true)
+    expect(fitsNeed('Vocals', 'Other voice')).toBe(true)
+  })
+
+  it('does not let an Other player fit a sibling need', () => {
+    expect(fitsNeed('Other Strings', 'Violin')).toBe(false)
+  })
+
+  it('fits a skill to itself, but not to a sibling', () => {
+    expect(fitsNeed('Bass', 'Bass')).toBe(true)
+    expect(fitsNeed('Saxophone', 'Clarinet')).toBe(false)
+    expect(fitsNeed('Clarinet', 'Saxophone')).toBe(false)
+  })
+
+  it('leaves Other entries in no family on their own', () => {
+    for (const skill of ['Other folk', 'Other electronic', 'Other instrument', 'Other studio skill'] as const) {
+      expect(matchingSkills([skill])).toEqual([skill])
+    }
+  })
+
+  it('follows the same rule in every family', () => {
+    for (const [family, members] of Object.entries(SKILL_FAMILIES) as [Skill, readonly Skill[]][]) {
+      for (const member of members) {
+        const isOther = OTHER_SKILLS.includes(member)
+        expect(fitsNeed(member, member), member).toBe(true)
+        expect(fitsNeed(member, family), `${member} -> ${family}`).toBe(isOther)
+        expect(fitsNeed(family, member), `${family} -> ${member}`).toBe(true)
+      }
+    }
   })
 })
 
@@ -226,6 +276,10 @@ describe('remainingNeeds', () => {
 
   it('takes exact matches across every part before any family match', () => {
     expect(remainingNeeds(['Woodwinds', 'Flute'], ['Saxophone', 'Flute'])).toEqual([])
+  })
+
+  it('lets a member part fill a family need, though its player does not fit that need', () => {
+    expect(remainingNeeds(['Percussion'], ['Xylophone'])).toEqual([])
   })
 
   it('fills the first matching need in the list when a part could fill several', () => {

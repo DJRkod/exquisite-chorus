@@ -18,8 +18,9 @@
 //
 // Keep every declaration erasable (no enums, no parameter properties).
 //
-// It also holds the one rule for when two skills match (skillsMatch,
-// matchingSkills). Plain functions are erasable too.
+// It also holds the two rules for when skills match: who a need fits
+// (fitsNeed, matchingSkills) and what fills a need (skillsMatch). Plain
+// functions are erasable too.
 
 /**
  * The groups the skill picker shows, in order. They are only for display: a
@@ -46,8 +47,15 @@ export const SKILLS = Object.values(SKILL_CATEGORIES).flat() as readonly Skill[]
 export type Skill = (typeof SKILL_CATEGORIES)[keyof typeof SKILL_CATEGORIES][number]
 
 /**
- * Families and their members. A family and each of its members match each
- * other both ways; two members of one family do not match each other.
+ * Families and their members. Two members of one family never match each other.
+ *
+ * - Who a need fits (fitsNeed): a family player fits a need for any member,
+ *   but a named member's player does not fit a need for the family, since a
+ *   family request often wants more than one instrument can give. A player of
+ *   the family's Other entry ("Other strings") still fits it, since Other is
+ *   vague.
+ * - What fills a need (skillsMatch): a family and each of its members match
+ *   both ways, so a Xylophone part fills a Percussion need.
  */
 export const SKILL_FAMILIES: Readonly<Partial<Record<Skill, readonly Skill[]>>> = {
   Strings: ['Violin', 'Cello', 'Harp', 'Other Strings'],
@@ -87,14 +95,25 @@ export type SkillNotes = Partial<Record<Skill, string>>
 const familyOf = (skill: Skill): Skill | undefined =>
   (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
 
-/** Whether someone who plays `a` fits a request for `b` (or the reverse). */
+/**
+ * Whether a part for `a` fills a need for `b` (or the reverse): the rule for
+ * filling needs, used by remainingNeeds.
+ */
 export function skillsMatch(a: Skill, b: Skill): boolean {
   return a === b || familyOf(a) === b || familyOf(b) === a
 }
 
-/** Every skill that matches at least one of `skills`, each once. */
+/**
+ * Whether someone who plays `plays` fits a need for `need`: the same skill, a
+ * member of the family they play, or the family of the Other entry they play.
+ */
+export function fitsNeed(plays: Skill, need: Skill): boolean {
+  return plays === need || familyOf(need) === plays || (OTHER_SKILLS.includes(plays) && familyOf(plays) === need)
+}
+
+/** Every need a player of one of `skills` fits, each once. */
 export function matchingSkills(skills: readonly Skill[]): Skill[] {
-  return SKILLS.filter((candidate) => skills.some((skill) => skillsMatch(skill, candidate)))
+  return SKILLS.filter((candidate) => skills.some((skill) => fitsNeed(skill, candidate)))
 }
 
 /**

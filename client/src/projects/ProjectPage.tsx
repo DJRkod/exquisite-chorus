@@ -574,7 +574,8 @@ export default function ProjectPage({
   // Everything any version needs, from the loaded versions so a saved edit
   // shows at once; the project's own list when the versions carry none.
   const needed = load.data.versions.some((v) => v.needs) ? allNeeds(load.data.versions) : project
-  // Every need that fits one of your skills, so a Woodwinds need counts for a saxophonist.
+  // Every need one of your skills fits: a Saxophone need counts for a Woodwinds
+  // player, and a Woodwinds need for an Other woodwinds player, not a saxophonist.
   const played = matchingSkills(viewerSkills)
   const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
   // A later version is its author's to delete; the original is the project
