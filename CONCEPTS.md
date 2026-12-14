@@ -31,7 +31,7 @@ Version 1 is the owner's original track and has no parent. Every later version n
 A version's author can delete it, with the files it uploaded (never a stem it only kept), while no other version is built on it; version 1 cannot be deleted on its own. The project's owner can delete the whole project, which deletes every version on it, whoever added it, with all their files, each once. A deleted version's number is never used again.
 
 ### Need
-An open slot on a version: a kind of part (a skill from the shared vocabulary) the version still wants, optionally with a short description on an Other entry. Only the version's author can change its needs; the owner holds version 1's. A new version starts from its parent's needs, minus the ones its added parts fill, and the parent keeps its own.
+An open slot on a version: a kind of part (a skill from the shared vocabulary) the version still wants, optionally with a short description on an Other entry. An Other need can carry up to five descriptions, and each one is its own slot: a version needing Other strings (viola, contrabass) takes two Other strings parts to fill. Only the version's author can change its needs; the owner holds version 1's. A new version starts from its parent's needs, minus the ones its added parts fill, and the parent keeps its own.
 
 ### Element
 A part already in a version: one of the skills added by the stems, edits and finished mixes of the versions along its line, as listed by their labels and tags. Version 1 lists its parts too, from its stems' labels.
