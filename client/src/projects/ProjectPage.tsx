@@ -10,6 +10,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
+import { useMediaQuery } from '../components/useMediaQuery.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
@@ -40,18 +41,7 @@ type Load =
 
 const WIDE = '(min-width: 900px)'
 
-function useWide(): boolean {
-  const query = () => globalThis.matchMedia?.(WIDE).matches ?? true
-  const [wide, setWide] = useState(query)
-  useEffect(() => {
-    const mq = globalThis.matchMedia?.(WIDE)
-    if (!mq) return
-    const onChange = () => setWide(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return wide
-}
+const useWide = () => useMediaQuery(WIDE, true)
 
 
 /** The viewer's own ready recordings, for the mixer. */
@@ -74,7 +64,6 @@ export default function ProjectPage({
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  // The title a project card handed over, so the page heads with it while it loads.
   const passedTitle = (useLocation().state as Partial<ProjectTitleState> | null)?.title
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
@@ -104,7 +93,6 @@ export default function ProjectPage({
   const editButton = useRef<HTMLButtonElement>(null)
   // Set when the edit form closes, so focus goes back to Edit project.
   const refocusEdit = useRef(false)
-  // Replay history: the version whose snippet plays, and how to stop the replay.
   const [replaying, setReplaying] = useState<number | null>(null)
   const stopReplay = useRef<(() => void) | null>(null)
   useEffect(() => () => stopReplay.current?.(), [])

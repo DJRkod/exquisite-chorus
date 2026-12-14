@@ -9,8 +9,8 @@ import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
 import Waveform from '../components/Waveform.tsx'
-import { beatTarget } from '../motion/beatTargets.ts'
 import { mixOutline } from '../components/waveform.ts'
+import { beatTarget } from '../motion/beatTargets.ts'
 import { DEFAULT_LEVEL, gainOf } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
 import type { PlayerState } from './engine.ts'
@@ -84,7 +84,6 @@ export default function PlayerBar() {
           aria-busy={loading || undefined}
           aria-label={`${playing ? 'Pause' : 'Play'} ${details.name}`}
         >
-          {/* Both icons, so one can turn into the other. */}
           <Icon name="play" className="pb-icon-play" />
           <Icon name="pause" className="pb-icon-pause" />
         </button>
@@ -111,6 +110,7 @@ export default function PlayerBar() {
             onSeek={(ms) => engine.seek(ms / 1000)}
             showQuietLabel={false}
             compact
+            pulse={!!details.bpm}
           />
         </div>
       ) : (

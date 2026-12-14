@@ -25,6 +25,9 @@ const SHOWCASE: readonly Skill[] = [
 /** One pass of the hero's playhead across Dm87, in ms: faster than the song, so it reads as motion. */
 const HERO_LOOP_MS = 16_000
 
+/** How often the hero's playhead moves, in ms: smooth enough, without redrawing every bar each frame. */
+const HERO_STEP_MS = 50
+
 /** Where the hero's playhead rests when the system asks for reduced motion. */
 const HERO_REST = 0.42
 
@@ -36,8 +39,12 @@ function Hero() {
     if (reduce) return
     let frame = 0
     const start = performance.now()
+    let drawn = -HERO_STEP_MS
     const tick = (now: number) => {
-      setFraction(((now - start) % HERO_LOOP_MS) / HERO_LOOP_MS)
+      if (now - drawn >= HERO_STEP_MS) {
+        drawn = now
+        setFraction(((now - start) % HERO_LOOP_MS) / HERO_LOOP_MS)
+      }
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)

@@ -76,7 +76,6 @@ export default function VersionTree({
   useEffect(() => {
     if (growKey !== undefined) grown.add(growKey)
   }, [growKey])
-  // Each version's delay as the tree grows, in version order.
   const growDelay = useMemo(() => {
     const order = tree.nodes.map((n) => n.version).sort((a, b) => a - b)
     const step = Math.min(GROW_STEP, GROW_TOTAL / Math.max(1, order.length))

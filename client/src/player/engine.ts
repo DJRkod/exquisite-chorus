@@ -302,19 +302,25 @@ export function createPlayerEngine(): PlayerEngine {
     }
   }
 
+  /** Opens the shared audio context, or resumes it, watching a new one for interruptions. */
+  function adoptContext(): AudioContext {
+    const context = openAudioContext(ctx ?? undefined)
+    if (context !== ctx) watch(context)
+    ctx = context
+    return context
+  }
+
   function startMix(next: MixRequest) {
     let context: AudioContext
     try {
       // Inside the click, before any await, so Safari allows the audio.
-      context = openAudioContext(ctx ?? undefined)
+      context = adoptContext()
     } catch (err) {
       halt()
       begin({ kind: 'mix', ...next })
       patch({ phase: 'error', error: (err as Error).message })
       return
     }
-    if (context !== ctx) watch(context)
-    ctx = context
     halt()
     begin({ kind: 'mix', ...next })
     // Where it will start, so a playhead reads it while the tracks load.
@@ -482,9 +488,7 @@ export function createPlayerEngine(): PlayerEngine {
     unlock() {
       if (audio) unlockForGesture(audio)
       try {
-        const context = openAudioContext(ctx ?? undefined)
-        if (context !== ctx) watch(context)
-        ctx = context
+        adoptContext()
       } catch {
         // A browser that cannot mix still plays single files.
       }

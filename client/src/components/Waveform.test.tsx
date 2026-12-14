@@ -259,15 +259,17 @@ describe('Waveform motion', () => {
   })
 
   it('layers a softer copy of the played bars under them for the beat glow', () => {
-    const { container } = renderWave()
+    const { container } = renderWave({ pulse: true })
     const playedGroup = container.querySelector('.waveform-played')!
     const pulse = container.querySelector('use.waveform-pulse')!
     expect(pulse.getAttribute('href')).toBe(`#${playedGroup.id}`)
     expect(playedGroup.id).not.toBe('')
   })
 
-  it('has no beat glow before anything has played', () => {
-    const { container } = renderWave({ positionMs: 0 })
+  it('has no beat glow before anything has played, or without a tempo', () => {
+    const { container } = renderWave({ positionMs: 0, pulse: true })
     expect(container.querySelector('.waveform-pulse')).toBeNull()
+    const noTempo = renderWave()
+    expect(noTempo.container.querySelector('.waveform-pulse')).toBeNull()
   })
 })

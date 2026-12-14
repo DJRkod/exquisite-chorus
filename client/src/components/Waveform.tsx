@@ -21,9 +21,9 @@ import {
   type RefObject,
 } from 'react'
 import { beatTarget } from '../motion/beatTargets.ts'
-import { prefersReducedMotion } from '../motion/reducedMotion.ts'
 import { replayAnimation } from '../motion/replayAnimation.ts'
 import { formatDuration } from '../projects/format.ts'
+import { useMediaQuery } from './useMediaQuery.ts'
 import { barHeights, clamp, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 import './waveform.css'
 
@@ -42,6 +42,8 @@ interface Props {
   compact?: boolean
   /** Whether what this draws is playing now, so the lane can flare when its part comes in. */
   playing?: boolean
+  /** Whether what this draws has a tempo, so its played bars glow on the beat. */
+  pulse?: boolean
   /** Only a picture, as on the welcome page: no slider, and nothing to click or focus. */
   decorative?: boolean
 }
@@ -65,18 +67,7 @@ const FLARE_MAX_STEP_MS = 1_500
 
 const DARK = '(prefers-color-scheme: dark)'
 
-function usePrefersDark(): boolean {
-  const query = () => globalThis.matchMedia?.(DARK).matches ?? false
-  const [dark, setDark] = useState(query)
-  useEffect(() => {
-    const mq = globalThis.matchMedia?.(DARK)
-    if (!mq) return
-    const onChange = () => setDark(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return dark
-}
+const usePrefersDark = () => useMediaQuery(DARK, false)
 
 /** The element's width, following resizes. */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
@@ -105,6 +96,7 @@ export default function Waveform({
   showQuietLabel = true,
   compact = false,
   playing = false,
+  pulse = false,
   decorative = false,
 }: Props) {
   const { lane: laneH, maxBar: maxBarH } = SIZES[compact ? 'compact' : 'regular']
@@ -138,7 +130,7 @@ export default function Waveform({
     const before = lastPosition.current
     lastPosition.current = position
     const el = lane.current
-    if (!playing || quietUntil === null || !el || prefersReducedMotion()) return
+    if (!playing || quietUntil === null || !el) return
     if (before < quietUntil && position >= quietUntil && position - before < FLARE_MAX_STEP_MS) replayAnimation(el, 'waveform-flare')
   }, [position, playing, quietUntil])
 
@@ -217,7 +209,7 @@ export default function Waveform({
           {levels ? (
             <>
               <g className="waveform-unplayed">{unplayed}</g>
-              {played.length > 0 && <use className="waveform-pulse" href={`#${playedId}`} filter={`url(#${pulseId})`} />}
+              {pulse && played.length > 0 && <use className="waveform-pulse" href={`#${playedId}`} filter={`url(#${pulseId})`} />}
               <g id={playedId} className="waveform-played" fill={`url(#${gradientId})`} filter={`url(#${filterId})`}>
                 {played}
               </g>

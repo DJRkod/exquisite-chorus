@@ -40,6 +40,7 @@ export default function HeldWaveform({ outline, durationMs, name, held, onSeek, 
         showQuietLabel={!compact}
         compact={compact}
         playing={held && state?.phase === 'playing'}
+        pulse={held && !!state?.details.bpm}
       />
     </div>
   )

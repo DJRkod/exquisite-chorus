@@ -6,7 +6,8 @@
 /* ---- music ---- */
 
 /* A faint glow rising from the bottom of the window that brightens with the
-   loudness of what plays (--wash, written by MusicMotion; 0 at rest). */
+   loudness of what plays (--loud, written by MusicMotion; 0 at rest). Only
+   its opacity changes, so the browser never repaints the gradient. */
 .music-wash {
   position: fixed;
   inset: 0;
@@ -14,9 +15,11 @@
   pointer-events: none;
   background: radial-gradient(
     1100px 520px at 50% 115%,
-    color-mix(in srgb, var(--wave-to) calc(var(--wash, 0) * 22%), transparent),
+    color-mix(in srgb, var(--wave-to) 17.6%, transparent),
     transparent 70%
   );
+  opacity: var(--loud, 0);
+  will-change: opacity;
 }
 
 /* ---- waveforms ---- */
@@ -102,7 +105,7 @@
     height: 2px;
     background: linear-gradient(90deg, var(--wave-from), var(--wave-to));
     opacity: var(--loud, 0);
-    box-shadow: 0 0 calc(var(--loud, 0) * 18px) var(--wave-to);
+    box-shadow: 0 0 18px var(--wave-to);
     pointer-events: none;
   }
 }

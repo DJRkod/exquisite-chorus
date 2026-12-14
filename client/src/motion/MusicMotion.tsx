@@ -16,9 +16,6 @@ import { prefersReducedMotion } from './reducedMotion.ts'
 /** How far the shown loudness moves towards the real one each frame, so an outline step never jumps. */
 const EASE = 0.2
 
-/** The wash is a little fainter than the bar's edge. */
-const WASH_SHARE = 0.8
-
 export default function MusicMotion() {
   const { state, engine } = usePlayer()
   const playing = state?.phase === 'playing'
@@ -34,14 +31,17 @@ export default function MusicMotion() {
   const shownLoud = useRef(0)
 
   useEffect(() => {
-    if (!playing || prefersReducedMotion()) return
+    if (!playing) {
+      shownLoud.current = 0
+      return
+    }
+    if (prefersReducedMotion()) return
     let frame = 0
     const tick = () => {
       const at = engine.position()
       const { pulse, logo } = beatAt(at, bpm)
       shownLoud.current += (loudnessAt(parts, at) - shownLoud.current) * EASE
-      const loud = shownLoud.current
-      setBeatVars({ beat: pulse, logoBeat: logo, loud, wash: loud * WASH_SHARE })
+      setBeatVars({ beat: pulse, logoBeat: logo, loud: shownLoud.current })
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -50,10 +50,6 @@ export default function MusicMotion() {
       setBeatVars(AT_REST)
     }
   }, [playing, bpm, parts, engine])
-
-  useEffect(() => {
-    if (!playing) shownLoud.current = 0
-  }, [playing])
 
   return <div ref={beatTarget} className="music-wash" aria-hidden="true" />
 }

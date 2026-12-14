@@ -1,6 +1,6 @@
 // The system's reduced-motion setting. Every animation the app starts from
 // script checks it; the stylesheets put their motion behind the same query.
-import { useEffect, useState } from 'react'
+import { useMediaQuery } from '../components/useMediaQuery.ts'
 
 const REDUCE = '(prefers-reduced-motion: reduce)'
 
@@ -10,14 +10,4 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** The reduced-motion setting, following changes while the page is open. */
-export function useReducedMotion(): boolean {
-  const [reduce, setReduce] = useState(prefersReducedMotion)
-  useEffect(() => {
-    const mq = globalThis.matchMedia?.(REDUCE)
-    if (!mq) return
-    const onChange = () => setReduce(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return reduce
-}
+export const useReducedMotion = () => useMediaQuery(REDUCE, false)

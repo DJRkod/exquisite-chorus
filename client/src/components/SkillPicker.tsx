@@ -81,7 +81,6 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
                   checked={chosen.has(skill)}
                   onChange={(event) => {
                     toggle(skill)
-                    // A tile pops as it is ticked.
                     const tile = event.currentTarget.parentElement
                     if (event.currentTarget.checked && tile) replayAnimation(tile, 'pop')
                   }}
