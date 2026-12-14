@@ -50,6 +50,23 @@ html.has-player {
   filter: brightness(1.06);
 }
 
+/* Play and Pause share one spot in the button; the one that doesn't apply
+   is hidden, turned and shrunk, so a change can morph between them. */
+.pb-play .icon {
+  grid-area: 1 / 1;
+}
+
+.pb-play .pb-icon-pause,
+.pb-play.playing .pb-icon-play {
+  opacity: 0;
+  transform: scale(0.5) rotate(-90deg);
+}
+
+.pb-play.playing .pb-icon-pause {
+  opacity: 1;
+  transform: none;
+}
+
 .pb-play[disabled] {
   opacity: 0.45;
   cursor: progress;

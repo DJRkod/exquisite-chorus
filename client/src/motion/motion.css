@@ -66,3 +66,43 @@
     filter: none;
   }
 }
+
+/* ---- player bar and logo ---- */
+
+@keyframes pb-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The logo's dot grows on each beat of what plays (--logo-beat; 0 at rest). */
+  .logo-dot {
+    transform: scale(calc(1 + var(--logo-beat, 0)));
+  }
+
+  /* The bar slides up the first time something plays in a visit. */
+  .player-bar.pb-arrive {
+    animation: pb-rise 0.42s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .pb-play .icon {
+    transition:
+      opacity 0.22s,
+      transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* The bar's top edge brightens with the loudness of what plays (--loud). */
+  .player-bar::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--wave-from), var(--wave-to));
+    opacity: var(--loud, 0);
+    box-shadow: 0 0 calc(var(--loud, 0) * 18px) var(--wave-to);
+    pointer-events: none;
+  }
+}

@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import { beatTarget } from '../motion/beatTargets.ts'
 import MusicMotion from '../motion/MusicMotion.tsx'
 import PlayerBar from '../player/PlayerBar.tsx'
 import PlayerProvider from '../player/PlayerProvider.tsx'
@@ -52,10 +53,11 @@ function Shell() {
       </a>
       <header className="app-header">
         <div className="app-header-inner">
-          <span className="app-name">
-            <span className="logo-dot" aria-hidden="true" />
+          {/* The dot pulses on the beat of whatever plays. */}
+          <Link to="/" className="app-name">
+            <span ref={beatTarget} className="logo-dot" aria-hidden="true" />
             Exquisite Chorus
-          </span>
+          </Link>
           <nav className="app-nav" aria-label="Main">
             <NavLink to="/" end>
               Feed
