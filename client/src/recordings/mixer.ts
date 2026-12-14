@@ -249,3 +249,6 @@ export interface TrackLevel {
 
 /** A track's level until it is set: full volume, unmuted. */
 export const DEFAULT_LEVEL = { volume: 1, muted: false } as const
+
+/** How loud a track plays at a level: 0 when muted, else its volume. */
+export const gainOf = (level: TrackLevel): number => (level.muted ? 0 : level.volume)
