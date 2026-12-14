@@ -13,6 +13,12 @@ export interface Config {
   appOrigins: string[]
   /** Number of reverse-proxy hops to trust, or false. Never `true`. */
   trustProxy: number | false
+  /**
+   * The one origin the site answers on, from CANONICAL_ORIGIN, e.g.
+   * `https://exquisitechorus.com`. Requests for any other host are redirected
+   * there. Undefined (the default) means no redirect.
+   */
+  canonicalOrigin?: string
   aws: {
     region: string
     bucket: string
@@ -80,6 +86,34 @@ function parseAppUrl(raw: string): string {
   return raw.replace(/\/+$/, '')
 }
 
+function parseCanonicalOrigin(raw: string | undefined, appOrigins: string[]): string | undefined {
+  if (raw === undefined) return undefined
+  let url: URL | undefined
+  try {
+    url = new URL(raw)
+  } catch {
+    url = undefined
+  }
+  // Only an origin: a path, query or fragment would be dropped from every
+  // redirect without anyone noticing.
+  if (
+    !url ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
+    throw new Error(`CANONICAL_ORIGIN must be an http or https origin with no path, like https://example.com (got "${raw}")`)
+  }
+  // Redirecting to an origin the CSRF check rejects would break every form.
+  if (!appOrigins.includes(url.origin)) {
+    throw new Error(`CANONICAL_ORIGIN (${url.origin}) must also be listed in APP_ORIGIN`)
+  }
+  return url.origin
+}
+
 export interface LoadConfigOptions {
   /**
    * Also require the mail settings in production. Only the web server sends
@@ -135,6 +169,7 @@ export function loadConfig(env: Env, { requireMail = false }: LoadConfigOptions 
     sessionSecret,
     appOrigins,
     trustProxy: parseTrustProxy(value(env, 'TRUST_PROXY'), nodeEnv),
+    canonicalOrigin: parseCanonicalOrigin(value(env, 'CANONICAL_ORIGIN'), appOrigins),
     aws: {
       region,
       bucket,
