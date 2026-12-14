@@ -18,14 +18,17 @@ interface Props {
   onChange: (value: string[]) => void
 }
 
-/** Whether a press is under way on a button, such as the form's submit or a Remove. */
+/**
+ * Whether the latest press was on a button, such as the form's submit or a
+ * Remove. It holds until the next press or key: on touch, the blur a tap
+ * causes comes after the finger lifts, well after the press began.
+ */
 let pressingButton = false
 function notePress(event: PointerEvent) {
   pressingButton = event.target instanceof Element && event.target.closest('button') !== null
-  // The press's blur comes before this; the next press decides again.
-  setTimeout(() => {
-    pressingButton = false
-  })
+}
+function noteKey() {
+  pressingButton = false
 }
 
 // Every list shares one listener, kept while any list is on the page: the
@@ -33,9 +36,14 @@ function notePress(event: PointerEvent) {
 // would otherwise remove it for the rest.
 let lists = 0
 function watchPresses() {
-  if (lists++ === 0) document.addEventListener('pointerdown', notePress, true)
+  if (lists++ === 0) {
+    document.addEventListener('pointerdown', notePress, true)
+    document.addEventListener('keydown', noteKey, true)
+  }
   return () => {
-    if (--lists === 0) document.removeEventListener('pointerdown', notePress, true)
+    if (--lists > 0) return
+    document.removeEventListener('pointerdown', notePress, true)
+    document.removeEventListener('keydown', noteKey, true)
   }
 }
 

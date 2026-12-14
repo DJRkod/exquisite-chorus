@@ -220,6 +220,32 @@ describe('several descriptions under one Other entry', () => {
     expect(boxes()).toHaveLength(1)
   })
 
+  it('adds a box when a description is confirmed after an earlier press on a button', async () => {
+    render(<FormHarness onSubmit={() => {}} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), 'viola')
+    await user.tab()
+    expect(boxes()).toHaveLength(2)
+  })
+
+  it('turns a cleared unconfirmed description back into the empty box', async () => {
+    render(<NotesHarness initial={['Other Strings']} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), 'v{Backspace}')
+    expect(notes()).toEqual({})
+    expect(boxes()).toHaveLength(1)
+    expect(boxes()[0]).toHaveFocus()
+  })
+
+  it('moves Enter in a confirmed description to the next box', async () => {
+    render(<NotesHarness initial={['Other Strings']} initialNotes={{ 'Other Strings': ['viola', 'cello'] }} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), '{Enter}')
+    expect(screen.getByRole('textbox', { name: 'Describe Other strings, 2 of 5' })).toHaveFocus()
+    expect(boxes()).toHaveLength(3)
+  })
+
   it('removes one description and keeps the rest in order', async () => {
     render(<NotesHarness initial={['Other Guitar']} initialNotes={{ 'Other Guitar': ['7 string', '8 string', 'lap steel'] }} />)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Remove 8 string' }))

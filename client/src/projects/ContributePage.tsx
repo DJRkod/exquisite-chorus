@@ -119,10 +119,11 @@ export default function ContributePage() {
   const [levels, setLevels] = useState<Record<string, TrackLevel>>({})
   // The new version's needs start from the base version's minus what it
   // adds. These are the contributor's own changes on top, kept when what it
-  // adds changes. Descriptions are null until edited, then the edited set.
+  // adds changes. Descriptions are kept only for the entries the contributor
+  // edited ([] when cleared); the rest keep following what the version adds.
   const [addedNeeds, setAddedNeeds] = useState<Skill[]>([])
   const [removedNeeds, setRemovedNeeds] = useState<Skill[]>([])
-  const [needNotes, setNeedNotes] = useState<SkillNotes | null>(null)
+  const [noteEdits, setNoteEdits] = useState<SkillNotes>({})
   const [note, setNote] = useState('')
   // How the version was made; only the levels that were set.
   const [madeWith, setMadeWith] = useState<ContributionLevels>({})
@@ -365,7 +366,9 @@ export default function ContributePage() {
   const left = remainingDescribedNeeds({ needs: baseNode.needs ?? [], needNotes: baseNotes }, countedParts(parts))
   const filled = left.needs
   const newNeeds = [...filled.filter((n) => !removedNeeds.includes(n)), ...addedNeeds.filter((n) => !filled.includes(n))]
-  const newNotes = needNotes ?? { ...baseNotes, ...left.needNotes }
+  const newNotes = Object.fromEntries(
+    Object.entries({ ...baseNotes, ...left.needNotes, ...noteEdits }).filter(([, list]) => list?.length),
+  ) as SkillNotes
   const busy = send.phase === 'uploading' || send.phase === 'sending'
 
   /** What keeps the version from being sent yet, or null when it can go. */
@@ -386,6 +389,13 @@ export default function ContributePage() {
 
   /** Any change to what is sent clears a failed send's message, so Send shows again. */
   const changed = () => setSend({ phase: 'idle' })
+
+  /** Records the entries whose descriptions changed; the picker passes the others through unchanged. */
+  function editNotes(next: SkillNotes) {
+    const entries = new Set([...Object.keys(next), ...Object.keys(newNotes)] as Skill[])
+    const edited = [...entries].filter((entry) => next[entry] !== newNotes[entry])
+    setNoteEdits((cur) => ({ ...cur, ...Object.fromEntries(edited.map((entry) => [entry, next[entry] ?? []])) }))
+  }
 
   function changeNeeds(next: Skill[]) {
     const ticked = next.filter((n) => !newNeeds.includes(n))
@@ -591,7 +601,7 @@ export default function ContributePage() {
             value={newNeeds}
             onChange={changeNeeds}
             notes={newNotes}
-            onNotesChange={setNeedNotes}
+            onNotesChange={editNotes}
             disabled={busy}
           />
           {newNeeds.length === 0 && <p className="hint">Your version will need nothing more.</p>}
