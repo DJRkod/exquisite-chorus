@@ -1,13 +1,14 @@
 // Checkboxes for the shared skill vocabulary, in the vocabulary's display
 // groups. Used for "What do you play?" at sign-up
 // and "What does it need?" when starting a project. When the caller collects
-// descriptions, each ticked Other entry gets a description box below its group.
+// descriptions, each ticked Other entry gets description boxes below its group,
+// one per description (NoteList).
 // A caller can offer only some of the skills, such as what a stem may play.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { OTHER_SKILLS, SKILL_CATEGORIES, SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import type { ReactNode } from 'react'
 import { SkillIcon } from './Icon.tsx'
-import NoteInput from './NoteInput.tsx'
+import NoteList from './NoteList.tsx'
 import './skillPicker.css'
 
 interface Props {
@@ -49,8 +50,9 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
     }
   }
 
-  function describe(skill: Skill, text: string) {
-    onNotesChange?.({ ...notes, [skill]: text })
+  function describe(skill: Skill, list: string[]) {
+    const { [skill]: _old, ...rest } = notes ?? {}
+    onNotesChange?.(list.length ? { ...rest, [skill]: list } : rest)
   }
 
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ')
@@ -83,12 +85,12 @@ export default function SkillPicker({ id, legend, hint, value, onChange, error, 
             offered(category)
               .filter((skill) => isOther(skill) && chosen.has(skill))
               .map((skill) => (
-                <NoteInput
+                <NoteList
                   key={skill}
                   id={`${id}-note-${SKILLS.indexOf(skill)}`}
                   entry={skillLabel(skill)}
-                  value={notes?.[skill] ?? ''}
-                  onChange={(text) => describe(skill, text)}
+                  value={notes?.[skill] ?? []}
+                  onChange={(list) => describe(skill, list)}
                 />
               ))}
         </div>

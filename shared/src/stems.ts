@@ -139,6 +139,11 @@ export function isOwnStem(stem: StemEntry, version: number): boolean {
   return stem.addedIn === version
 }
 
+/** What one of a version's own stems adds: the latest edit's tags, or its labels when it is not an edit. */
+function ownParts(stem: StemEntry): readonly Skill[] {
+  return stem.edits.length > 0 ? stem.edits[stem.edits.length - 1].tags : stem.labels
+}
+
 export interface AddedPartsInput {
   stems: readonly StemEntry[]
   version: number
@@ -162,11 +167,26 @@ export function addedParts({ stems, version, finishedMixTags, attachmentParts }:
   for (const stem of stems) {
     if (!isOwnStem(stem, version)) continue
     uploadsAudio = true
-    const own = stem.edits.length > 0 ? stem.edits[stem.edits.length - 1].tags : stem.labels
-    own.forEach(add)
+    ownParts(stem).forEach(add)
   }
   finishedMixTags?.forEach(add)
   if (!uploadsAudio) attachmentParts.forEach(add)
+  return parts
+}
+
+/**
+ * What a version adds, counted for filling needs: one part per label of each
+ * of its own stems (two stems labelled Other Strings count twice), then the
+ * finished mix's tags and attached files' parts that no stem already supplies,
+ * each once. Attached files count only when addedParts would count them.
+ */
+export function countedParts(input: AddedPartsInput): Skill[] {
+  const parts: Skill[] = []
+  for (const stem of input.stems) {
+    if (isOwnStem(stem, input.version)) parts.push(...ownParts(stem))
+  }
+  const fromStems = new Set(parts)
+  for (const part of addedParts(input)) if (!fromStems.has(part)) parts.push(part)
   return parts
 }
 

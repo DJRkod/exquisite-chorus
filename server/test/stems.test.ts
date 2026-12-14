@@ -7,6 +7,7 @@ import {
   STUDIO_WORK,
   addedParts,
   applyBalance,
+  countedParts,
   lengthWarnings,
   planStems,
   stemsLossless,
@@ -166,6 +167,26 @@ describe('what a version adds', () => {
   it('lists version 1’s parts from its stem labels', () => {
     const v1 = [stem('d', { labels: ['Drums'], addedIn: 1 }), stem('s', { labels: ['Synth'], addedIn: 1 })]
     expect(addedParts({ stems: v1, version: 1, finishedMixTags: null, attachmentParts: [] })).toEqual(['Drums', 'Synth'])
+  })
+})
+
+describe('counting what a version adds', () => {
+  const strings = (id: string) => stem(id, { labels: ['Other Strings'], addedIn: 4 })
+
+  it('counts a part once per stem that plays it, where addedParts lists it once', () => {
+    const stems = [...v3, strings('viola'), strings('contrabass')]
+    expect(countedParts({ stems, version: 4, finishedMixTags: null, attachmentParts: [] })).toEqual(['Other Strings', 'Other Strings'])
+    expect(addedParts({ stems, version: 4, finishedMixTags: null, attachmentParts: [] })).toEqual(['Other Strings'])
+  })
+
+  it('does not count a finished mix tag that a stem already supplies', () => {
+    const stems = [...v3, strings('viola')]
+    expect(countedParts({ stems, version: 4, finishedMixTags: ['Other Strings', 'Mixing'], attachmentParts: [] })).toEqual(['Other Strings', 'Mixing'])
+  })
+
+  it('counts attached files only when the version uploads no audio, as addedParts does', () => {
+    expect(countedParts({ stems: v3, version: 4, finishedMixTags: null, attachmentParts: ['MIDI'] })).toEqual(['MIDI'])
+    expect(countedParts({ stems: [...v3, strings('viola')], version: 4, finishedMixTags: null, attachmentParts: ['MIDI'] })).toEqual(['Other Strings'])
   })
 })
 

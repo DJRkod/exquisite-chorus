@@ -11,7 +11,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
-import { listText, projectTags, timeAgo, withNote } from '../projects/format.ts'
+import { describedSkills, listText, projectTags, timeAgo } from '../projects/format.ts'
 import NeedChips from '../projects/NeedChips.tsx'
 import './feedPage.css'
 
@@ -84,7 +84,7 @@ export default function FeedPage() {
   const { user } = useAuth()
   const skills = user?.skills ?? []
   // The skills as read aloud in the summary lines, e.g. "Other strings (cello)".
-  const described = skills.map((skill) => withNote(skill, user?.skillNotes?.[skill], 'plain'))
+  const described = describedSkills(skills, user?.skillNotes, 'plain')
   const [params, setParams] = useSearchParams()
   const view: View = params.get('view') === 'all' ? 'all' : 'for'
   const [genre, setGenre] = useState<string | null>(null)

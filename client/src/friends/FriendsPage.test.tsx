@@ -36,8 +36,8 @@ it('lets a signed-in musician search, add, and remove a friend', async () => {
 })
 
 it('shows a friend’s described skill in plain text', async () => {
-  page({ 'GET /api/friends': envelope(200, 'OK', [{ ...bob, skills: ['Other Strings', 'Drums'], skillNotes: { 'Other Strings': 'cello' } }]) })
-  expect(await screen.findByText('Other strings (cello), Drums')).toBeInTheDocument()
+  page({ 'GET /api/friends': envelope(200, 'OK', [{ ...bob, skills: ['Other Guitar', 'Drums'], skillNotes: { 'Other Guitar': ['7 string', '8 string'] } }]) })
+  expect(await screen.findByText('Other guitar (7 string), Other guitar (8 string), Drums')).toBeInTheDocument()
 })
 
 it('keeps the existing list when removing a friend fails', async () => {

@@ -89,8 +89,15 @@ export function skillLabel(skill: string): string {
 /** The longest description an Other entry, genre or mood can carry. */
 export const SKILL_NOTE_MAX = 40
 
-/** Typed descriptions, by Other entry: { 'Other Strings': 'cello' }. */
-export type SkillNotes = Partial<Record<Skill, string>>
+/** The most descriptions one Other entry can carry. */
+export const SKILL_NOTES_PER_ENTRY = 5
+
+/**
+ * Typed descriptions, by Other entry, in the order they were typed:
+ * { 'Other Strings': ['viola', 'contrabass'] }. On a need, each description is
+ * its own open slot.
+ */
+export type SkillNotes = Partial<Record<Skill, readonly string[]>>
 
 const familyOf = (skill: Skill): Skill | undefined =>
   (Object.keys(SKILL_FAMILIES) as Skill[]).find((family) => SKILL_FAMILIES[family]!.includes(skill))
@@ -136,6 +143,29 @@ export function remainingNeeds(needs: readonly Skill[], added: readonly Skill[])
     if (family >= 0) open.splice(family, 1)
   }
   return open
+}
+
+/**
+ * The needs, with their descriptions, that a new version still has after the
+ * parts it added. A described need has one slot per description, and one when
+ * it has none; remainingNeeds fills the slots, so the earlier descriptions of
+ * an entry are filled first. Descriptions are never compared with anything.
+ */
+export function remainingDescribedNeeds(
+  { needs, needNotes }: { needs: readonly Skill[]; needNotes: SkillNotes },
+  added: readonly Skill[],
+): { needs: Skill[]; needNotes: SkillNotes } {
+  const slots = needs.flatMap((need) => Array<Skill>(Math.max(1, needNotes[need]?.length ?? 0)).fill(need))
+  const open = remainingNeeds(slots, added)
+  const remaining: { needs: Skill[]; needNotes: SkillNotes } = { needs: [], needNotes: {} }
+  for (const need of needs) {
+    const left = open.filter((slot) => slot === need).length
+    if (left === 0) continue
+    remaining.needs.push(need)
+    const notes = needNotes[need] ?? []
+    if (notes.length) remaining.needNotes[need] = notes.slice(notes.length - left)
+  }
+  return remaining
 }
 
 /** The last genre and the last mood: the owner can type what it means. */

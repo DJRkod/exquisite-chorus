@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@exquisite-chorus/shared'
 import { describe, expect, it } from 'vitest'
-import { approvedLabel, audioExtension, formatDuration, listText, noAudioNote, projectTagList, projectTags, recordingLabel, withNote } from './format.ts'
+import { approvedLabel, audioExtension, describedSkills, filledNotes, formatDuration, listText, noAudioNote, projectTagList, projectTags, recordingLabel, withNote } from './format.ts'
 
 const base: ProjectDto = {
   id: 'p1',
@@ -30,6 +30,21 @@ describe('withNote', () => {
   it('shows a skill with no description by its label', () => {
     expect(withNote('Bass', undefined)).toBe('Bass')
     expect(withNote('Other Brass', '', 'plain')).toBe('Other brass')
+  })
+})
+
+describe('describedSkills', () => {
+  it('gives one label per description, and the bare label for a skill with none', () => {
+    const notes = { 'Other Strings': ['viola', 'contrabass'] }
+    expect(describedSkills(['Bass', 'Other Strings'], notes, 'plain')).toEqual(['Bass', 'Other strings (viola)', 'Other strings (contrabass)'])
+    expect(describedSkills(['Other Strings'], notes)).toEqual(['Other strings · viola', 'Other strings · contrabass'])
+    expect(describedSkills(['Other Brass'], undefined)).toEqual(['Other brass'])
+  })
+})
+
+describe('filledNotes', () => {
+  it('trims, drops blanks and repeats ignoring case, and drops an entry left empty', () => {
+    expect(filledNotes({ 'Other Guitar': [' 7 string ', '', '7 String'], 'Other Brass': ['  '] })).toEqual({ 'Other Guitar': ['7 string'] })
   })
 })
 

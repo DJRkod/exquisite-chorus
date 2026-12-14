@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
-import { withNote } from '../projects/format.ts'
+import { describedSkills } from '../projects/format.ts'
 import './friendsPage.css'
 
 function Musician({ musician }: { musician: MusicianDto }) {
@@ -13,7 +13,7 @@ function Musician({ musician }: { musician: MusicianDto }) {
     <div className="friend-details">
       <strong>{musician.displayName}</strong>
       <span className="hint">
-        {musician.skills.map((skill) => withNote(skill, musician.skillNotes?.[skill], 'plain')).join(', ') || 'No skills listed'}
+        {describedSkills(musician.skills, musician.skillNotes, 'plain').join(', ') || 'No skills listed'}
       </span>
     </div>
   )

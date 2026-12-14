@@ -16,6 +16,9 @@ declare global {
 
 export const NOT_SIGNED_IN = 'Not signed in'
 
+/** Leaves out what an account's own requests never need back: the password hash and confirmation link. */
+export const PRIVATE_FIELDS_HIDDEN = '-passwordHash -emailConfirmation'
+
 /**
  * The session's user, or null when nobody is signed in or their account is
  * gone. An unconfirmed account never counts as signed in.
@@ -23,7 +26,7 @@ export const NOT_SIGNED_IN = 'Not signed in'
 export async function sessionUser(req: Parameters<RequestHandler>[0]): Promise<UserDocument | null> {
   const userId = req.session?.userId
   return userId
-    ? await User.findOne({ _id: userId, ...CONFIRMED }).select('-passwordHash -emailConfirmation')
+    ? await User.findOne({ _id: userId, ...CONFIRMED }).select(PRIVATE_FIELDS_HIDDEN)
     : null
 }
 

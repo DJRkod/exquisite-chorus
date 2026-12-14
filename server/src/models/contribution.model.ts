@@ -8,9 +8,9 @@
 // A version made before stems has a single `recording` mix instead; a version
 // that carries only MIDI or text files has neither.
 import type { ContributionDto, ContributionLevels, FinishedMixDto, Skill, SkillNotes, StemDto, StemEntry } from '@exquisite-chorus/shared'
-import { LEVEL_SCALES, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { LEVEL_SCALES, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, Types, type HydratedDocument } from 'mongoose'
-import type { StoredNotes } from '../notes.js'
+import { NOTES_SCHEMA, type StoredNotes } from '../notes.js'
 import { textLimit } from '../text.js'
 
 export const NOTE_MAX = 500
@@ -145,7 +145,7 @@ const contributionSchema = new Schema<ContributionFields>(
     skillsAdded: { type: [String], enum: [...SKILLS], default: [] },
     // No default: an absent list marks a version saved before this field.
     needs: { type: [String], enum: [...SKILLS], default: undefined },
-    needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
+    needNotes: NOTES_SCHEMA,
     // How the version was made, as its sender stated; absent when not stated.
     postProcessing: { type: String, enum: [...LEVEL_SCALES.postProcessing] },
     effects: { type: String, enum: [...LEVEL_SCALES.effects] },

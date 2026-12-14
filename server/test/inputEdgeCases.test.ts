@@ -109,27 +109,27 @@ describe('project title and description', () => {
 describe('Other descriptions', () => {
   it('take 40 emoji and refuse 41, on skills, needs, genres and moods', async () => {
     const forty = FAMILY.repeat(40)
-    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': forty } })
+    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': [forty] } })
     expect(res.status).toBe(200)
-    expect(res.body.data.skillNotes).toEqual({ 'Other Strings': forty })
+    expect(res.body.data.skillNotes).toEqual({ 'Other Strings': [forty] })
     const { agent } = await signedIn()
     const described = {
       ...project,
       needs: ['Other Strings'],
-      needNotes: { 'Other Strings': forty },
+      needNotes: { 'Other Strings': [forty] },
       genres: ['Other'],
       genreNote: forty,
       moods: ['Other'],
       moodNote: forty,
     }
     const saved = await agent.post('/api/projects').send(await withStems(agent, described)).expect(201)
-    expect(saved.body.data).toMatchObject({ needNotes: { 'Other Strings': forty }, genreNote: forty, moodNote: forty })
+    expect(saved.body.data).toMatchObject({ needNotes: { 'Other Strings': [forty] }, genreNote: forty, moodNote: forty })
     await agent.post('/api/projects').send(await withStems(agent, { ...described, genreNote: `${forty}x` })).expect(400)
-    await agent.post('/api/projects').send(await withStems(agent, { ...described, needNotes: { 'Other Strings': `${forty}x` } })).expect(400)
+    await agent.post('/api/projects').send(await withStems(agent, { ...described, needNotes: { 'Other Strings': [`${forty}x`] } })).expect(400)
   })
 
   it('store nothing for a description with nothing visible', async () => {
-    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': INVISIBLE } })
+    const { res } = await signedIn({ skills: ['Other Strings'], skillNotes: { 'Other Strings': [INVISIBLE] } })
     expect(res.body.data.skillNotes).toEqual({})
     const { agent } = await signedIn()
     const saved = await agent.post('/api/projects').send(await withStems(agent, { ...project, genres: ['Other'], genreNote: ZWSP })).expect(201)
@@ -159,14 +159,14 @@ describe('the schemas count characters too', () => {
       title: FAMILY.repeat(140),
       description: FAMILY.repeat(2000),
       needs: ['Other Strings'],
-      needNotes: { 'Other Strings': FAMILY.repeat(40) },
+      needNotes: { 'Other Strings': [FAMILY.repeat(40)] },
       genres: ['Other'],
       genreNote: FAMILY.repeat(40),
     })
-    await Contribution.create({ project: saved._id, contributor: owner._id, version: 1, note: FAMILY.repeat(500), needNotes: { 'Other Strings': FAMILY.repeat(40) } })
+    await Contribution.create({ project: saved._id, contributor: owner._id, version: 1, note: FAMILY.repeat(500), needNotes: { 'Other Strings': [FAMILY.repeat(40)] } })
     await expect(Project.create({ owner: owner._id, title: INVISIBLE, needs: ['Bass'] })).rejects.toThrow()
     await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Bass'], genres: ['Other'], genreNote: 'x'.repeat(41) })).rejects.toThrow()
-    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Other Strings'], needNotes: { 'Other Strings': 'x'.repeat(41) } })).rejects.toThrow()
+    await expect(Project.create({ owner: owner._id, title: 'x', needs: ['Other Strings'], needNotes: { 'Other Strings': ['x'.repeat(41)] } })).rejects.toThrow()
   })
 })
 

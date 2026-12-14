@@ -13,7 +13,7 @@ import { Contribution } from '../src/models/contribution.model.js'
 import { Project } from '../src/models/project.model.js'
 import { Recording } from '../src/recordings/recording.model.js'
 import { signUpConfirmed } from './accounts.js'
-import { withStems } from './fixtures.js'
+import { readyFile, withStems } from './fixtures.js'
 
 let app: ReturnType<typeof createApp>
 beforeEach(() => {
@@ -40,7 +40,7 @@ async function signedIn(skills: Skill[] = ['Guitar']) {
   return { agent, id: res.body.data.id as string }
 }
 
-async function startProject(owner: request.Agent, needs: Skill[], needNotes?: Record<string, string>) {
+async function startProject(owner: request.Agent, needs: Skill[], needNotes?: Record<string, string[]>) {
   const res = await owner.post('/api/projects').send(await withStems(owner, { title: 'Porch Song', needs, ...(needNotes ? { needNotes } : {}) })).expect(201)
   return res.body.data.id as string
 }
@@ -48,13 +48,13 @@ async function startProject(owner: request.Agent, needs: Skill[], needNotes?: Re
 /** Each published version's needs and descriptions, oldest first. */
 async function versionNeeds(agent: request.Agent, id: string) {
   const res = await agent.get(`/api/projects/${id}/contributions`).expect(200)
-  return (res.body.data as { version: number; needs: Skill[]; needNotes: Record<string, string> }[])
+  return (res.body.data as { version: number; needs: Skill[]; needNotes: Record<string, string[]> }[])
     .map(({ version, needs, needNotes }) => ({ version, needs, needNotes }))
     .reverse()
 }
 
 async function summary(agent: request.Agent, id: string) {
-  return (await agent.get(`/api/projects/${id}`).expect(200)).body.data as { needs: Skill[]; needNotes: Record<string, string> }
+  return (await agent.get(`/api/projects/${id}`).expect(200)).body.data as { needs: Skill[]; needNotes: Record<string, string[]> }
 }
 
 const matchedFeed = async (agent: request.Agent) =>
@@ -94,15 +94,44 @@ describe('a new version’s needs', () => {
 
   it('inherits the parent’s descriptions of the needs it keeps, unless it sends its own', async () => {
     const { agent: owner } = await signedIn()
-    const id = await startProject(owner, ['Other Strings', 'Bass'], { 'Other Strings': 'cello' })
+    const id = await startProject(owner, ['Other Strings', 'Bass'], { 'Other Strings': ['cello'] })
     const { agent: bassist } = await signedIn(['Bass'])
     const inherited = await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bass', skillsAdded: ['Bass'] }, `/api/projects/${id}/contributions`)).expect(201)
-    expect(inherited.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } })
+    expect(inherited.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['cello'] } })
     const own = await bassist.post(`/api/projects/${id}/contributions`)
-      .send(await withStems(bassist, { note: 'Bass again', baseVersion: 1, skillsAdded: ['Bass'], needNotes: { 'Other Strings': 'viola' } }, `/api/projects/${id}/contributions`)).expect(201)
-    expect(own.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } })
-    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bad', needs: ['Bass'], needNotes: { 'Other Strings': 'viola' } }, `/api/projects/${id}/contributions`)).expect(400)
-    expect((await summary(owner, id)).needNotes).toEqual({ 'Other Strings': 'cello' })
+      .send(await withStems(bassist, { note: 'Bass again', baseVersion: 1, skillsAdded: ['Bass'], needNotes: { 'Other Strings': ['viola'] } }, `/api/projects/${id}/contributions`)).expect(201)
+    expect(own.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola'] } })
+    await bassist.post(`/api/projects/${id}/contributions`).send(await withStems(bassist, { note: 'Bad', needs: ['Bass'], needNotes: { 'Other Strings': ['viola'] } }, `/api/projects/${id}/contributions`)).expect(400)
+    expect((await summary(owner, id)).needNotes).toEqual({ 'Other Strings': ['cello'] })
+  })
+
+  it('fills one described Other need per stem, the earlier descriptions first', async () => {
+    const { agent: owner } = await signedIn()
+    const id = await startProject(owner, ['Other Strings'], { 'Other Strings': ['viola', 'contrabass'] })
+    const { agent: player } = await signedIn(['Other Strings'])
+    const path = `/api/projects/${id}/contributions`
+    const one = await player.post(path).send(await withStems(player, { note: 'Viola', baseVersion: 1, skillsAdded: ['Other Strings'] }, path)).expect(201)
+    expect(one.body.data).toMatchObject({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['contrabass'] } })
+
+    const both = await withStems(player, { note: 'Viola and contrabass', baseVersion: 1, skillsAdded: ['Other Strings'] }, path)
+    both.newStems = [...(both.newStems as object[]), { recordingId: await readyFile(player), labels: ['Other Strings'] }]
+    const two = await player.post(path).send(both).expect(201)
+    expect(two.body.data).toMatchObject({ skillsAdded: ['Other Strings'], needs: [], needNotes: {} })
+    expect((await versionNeeds(owner, id))[0]).toEqual({ version: 1, needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola', 'contrabass'] } })
+  })
+
+  it('keeps the descriptions left open on needs the contributor sends, and the parent’s on a need sent back', async () => {
+    const { agent: owner } = await signedIn()
+    const id = await startProject(owner, ['Other Strings', 'Bass'], { 'Other Strings': ['viola', 'contrabass'] })
+    const { agent: player } = await signedIn(['Other Strings'])
+    const path = `/api/projects/${id}/contributions`
+    const kept = await player.post(path).send(await withStems(player, { note: 'Viola', baseVersion: 1, skillsAdded: ['Other Strings'], needs: ['Other Strings'] }, path)).expect(201)
+    expect(kept.body.data.needNotes).toEqual({ 'Other Strings': ['contrabass'] })
+
+    const both = await withStems(player, { note: 'Both', baseVersion: 1, skillsAdded: ['Other Strings'], needs: ['Other Strings', 'Bass'] }, path)
+    both.newStems = [...(both.newStems as object[]), { recordingId: await readyFile(player), labels: ['Other Strings'] }]
+    const back = await player.post(path).send(both).expect(201)
+    expect(back.body.data.needNotes).toEqual({ 'Other Strings': ['viola', 'contrabass'] })
   })
 
   it('leaves no new version and the summary unchanged when the contribution fails', async () => {
@@ -123,7 +152,7 @@ describe('a new version’s needs', () => {
 describe('nobody changes another person’s version', () => {
   it('keeps every existing version as it was when someone else contributes with needs and descriptions', async () => {
     const { agent: owner } = await signedIn()
-    const id = await startProject(owner, ['Other Strings', 'Drums'], { 'Other Strings': 'cello' })
+    const id = await startProject(owner, ['Other Strings', 'Drums'], { 'Other Strings': ['cello'] })
     const { agent: drummer } = await signedIn(['Drums'])
     await drummer.post(`/api/projects/${id}/contributions`).send(await withStems(drummer, { note: 'Drums', skillsAdded: ['Drums'] }, `/api/projects/${id}/contributions`)).expect(201)
     const before = await versionNeeds(owner, id)
@@ -174,7 +203,7 @@ describe('nobody changes another person’s version', () => {
     await owner.put(`/api/projects/${id}/contributions/2/needs`).send({ needs: [] }).expect(404)
     await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Triangle'] }).expect(400)
     await owner.put(`/api/projects/${id}/contributions/1/needs`).send({}).expect(400)
-    await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'], needNotes: { 'Other Strings': 'cello' } }).expect(400)
+    await owner.put(`/api/projects/${id}/contributions/1/needs`).send({ needs: ['Bass'], needNotes: { 'Other Strings': ['cello'] } }).expect(400)
     await owner.put(`/api/projects/${id}/contributions/0/needs`).send({ needs: [] }).expect(400)
     expect((await versionNeeds(owner, id))[0].needs).toEqual(['Bass'])
   })

@@ -22,7 +22,7 @@ const owner = new Types.ObjectId()
 async function legacyProject(
   needs: Skill[],
   versions: { version: number; parentVersion?: number; skillsAdded?: Skill[]; needs?: Skill[] }[],
-  needNotes?: Record<string, string>,
+  needNotes?: Record<string, string | string[]>,
 ) {
   const now = new Date()
   const { insertedId } = await Project.collection.insertOne({
@@ -87,9 +87,25 @@ describe('reading needs from versions saved before they were stored', () => {
       { version: 3, parentVersion: 1, skillsAdded: ['Other Strings'] },
     ], { 'Other Strings': 'cello' })
     const needs = await derived(id)
-    expect(needs.get(1)!.needNotes).toEqual({ 'Other Strings': 'cello' })
-    expect(needs.get(2)).toEqual({ needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } })
+    expect(needs.get(1)!.needNotes).toEqual({ 'Other Strings': ['cello'] })
+    expect(needs.get(2)).toEqual({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['cello'] } })
     expect(needs.get(3)).toEqual({ needs: ['Bass'], needNotes: {} })
+  })
+
+  it('derives from a single-string description as from a one-item list', async () => {
+    const id = await legacyProject(['Other Strings', 'Bass'], [
+      { version: 2, parentVersion: 1, skillsAdded: ['Other Strings'] },
+    ], { 'Other Strings': 'viola' })
+    const needs = await derived(id)
+    expect(needs.get(1)).toEqual({ needs: ['Other Strings', 'Bass'], needNotes: { 'Other Strings': ['viola'] } })
+    expect(needs.get(2)).toEqual({ needs: ['Bass'], needNotes: {} })
+  })
+
+  it('gives a described need one slot per description when deriving', async () => {
+    const id = await legacyProject(['Other Strings'], [
+      { version: 2, parentVersion: 1, skillsAdded: ['Other Strings'] },
+    ], { 'Other Strings': ['viola', 'contrabass'] })
+    expect((await derived(id)).get(2)).toEqual({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['contrabass'] } })
   })
 
   it('prefers stored needs over derivation, including a stored empty list', async () => {
@@ -137,7 +153,7 @@ describe('writing derived needs onto versions', () => {
     await materializeVersionNeeds(id)
     const v1 = await Contribution.findOne({ project: id, version: 1 }).lean()
     expect(v1!.needs).toEqual(['Other Strings'])
-    expect(Object.fromEntries(Object.entries(v1!.needNotes ?? {}))).toEqual({ 'Other Strings': 'cello' })
+    expect(Object.fromEntries(Object.entries(v1!.needNotes ?? {}))).toEqual({ 'Other Strings': ['cello'] })
   })
 })
 
@@ -146,12 +162,22 @@ describe('the project summary of its versions’ needs', () => {
     const id = await legacyProject(['Other Strings'], [
       { version: 2, parentVersion: 1, skillsAdded: [], needs: ['Bass', 'Vocals', 'Other Strings'] },
     ], { 'Other Strings': 'cello' })
-    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Other Strings'], needNotes: { 'Other Strings': 'cello' } } })
-    await Contribution.updateOne({ project: id, version: 2 }, { $set: { needNotes: { 'Other Strings': 'viola' } } })
+    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Other Strings'], needNotes: { 'Other Strings': ['cello'] } } })
+    await Contribution.updateOne({ project: id, version: 2 }, { $set: { needNotes: { 'Other Strings': ['viola'] } } })
     await refreshNeedsSummary(id)
     const project = await Project.findById(id).lean()
     expect(project!.needs).toEqual(['Vocals', 'Bass', 'Other Strings'])
-    expect(project!.needNotes).toEqual({ 'Other Strings': 'cello' })
+    expect(project!.needNotes).toEqual({ 'Other Strings': ['cello'] })
+  })
+
+  it('takes the lowest version’s whole list without merging a later version’s', async () => {
+    const id = await legacyProject(['Other Strings'], [
+      { version: 2, parentVersion: 1, skillsAdded: [], needs: ['Other Strings'] },
+    ])
+    await Contribution.updateOne({ project: id, version: 1 }, { $set: { needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola', 'cello'] } } })
+    await Contribution.updateOne({ project: id, version: 2 }, { $set: { needNotes: { 'Other Strings': ['contrabass'] } } })
+    await refreshNeedsSummary(id)
+    expect((await Project.findById(id).lean())!.needNotes).toEqual({ 'Other Strings': ['viola', 'cello'] })
   })
 
   it('leaves out a version not yet published', async () => {

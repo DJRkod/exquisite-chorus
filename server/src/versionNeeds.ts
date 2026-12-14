@@ -9,7 +9,7 @@
 // The project keeps `needs` as a summary of every published version's needs,
 // for the matched feed. refreshNeedsSummary rebuilds it after each change.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { SKILLS, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
+import { SKILLS, remainingDescribedNeeds } from '@exquisite-chorus/shared/vocabulary'
 import type { Types } from 'mongoose'
 import { Contribution, type ContributionFields } from './models/contribution.model.js'
 import { Project, type ProjectFields } from './models/project.model.js'
@@ -36,8 +36,7 @@ export function effectiveNeeds(project: NeedsSource, versions: readonly VersionS
       result.set(1, { needs: [...project.needs], needNotes: keptNotes(project.needNotes, project.needs) })
     } else {
       const parent = result.get(v.parentVersion ?? v.version - 1) ?? { needs: [], needNotes: {} }
-      const needs = remainingNeeds(parent.needs, v.skillsAdded ?? [])
-      result.set(v.version, { needs, needNotes: keptNotes(parent.needNotes, needs) })
+      result.set(v.version, remainingDescribedNeeds(parent, v.skillsAdded ?? []))
     }
   }
   return result
@@ -67,14 +66,14 @@ export async function materializeVersionNeeds(id: Types.ObjectId): Promise<Map<n
 
 /**
  * Every need of any version in vocabulary order, each Other entry described
- * as the lowest-numbered version describes it.
+ * by the whole list of the lowest-numbered version that describes it.
  */
 export function needsSummary(versions: ReadonlyMap<number, VersionNeeds>): VersionNeeds {
   const ascending = [...versions.entries()].sort(([a], [b]) => a - b).map(([, v]) => v)
   const needs = SKILLS.filter((skill) => ascending.some((v) => v.needs.includes(skill)))
   const needNotes: SkillNotes = {}
   for (const v of ascending) {
-    for (const [entry, note] of Object.entries(v.needNotes) as [Skill, string][]) needNotes[entry] ??= note
+    for (const [entry, notes] of Object.entries(v.needNotes) as [Skill, readonly string[]][]) needNotes[entry] ??= notes
   }
   return { needs, needNotes: keptNotes(needNotes, needs) }
 }

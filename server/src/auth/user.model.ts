@@ -8,9 +8,9 @@
 // migration. Only sign-up writes false. Queries for confirmed accounts must
 // therefore spread CONFIRMED (`{ $ne: false }`), never match `true`.
 import type { PublicUser, Skill } from '@exquisite-chorus/shared'
-import { SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
+import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
-import { plainNotes } from '../notes.js'
+import { NOTES_SCHEMA, plainNotes, type StoredNotes } from '../notes.js'
 import { textLimit } from '../text.js'
 
 export const DISPLAY_NAME_MAX = 50
@@ -21,7 +21,7 @@ export interface UserFields {
   passwordHash: string
   skills: Skill[]
   /** Typed descriptions of Other entries in `skills`, keyed by entry. */
-  skillNotes?: Map<string, string>
+  skillNotes?: StoredNotes
   /** One-way saved collaborators; never exposed by the account DTO. */
   friendIds: Types.ObjectId[]
   /** False from sign-up until the emailed link is used; missing (true) on older accounts. */
@@ -52,7 +52,7 @@ const userSchema = new Schema<UserFields>(
     displayName: { type: String, required: true, trim: true, validate: textLimit(DISPLAY_NAME_MAX, { required: true }) },
     passwordHash: { type: String, required: true },
     skills: { type: [String], enum: [...SKILLS], default: [] },
-    skillNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
+    skillNotes: NOTES_SCHEMA,
     friendIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
     emailConfirmed: { type: Boolean, default: true },
     emailConfirmation: { type: emailConfirmationSchema, default: undefined },

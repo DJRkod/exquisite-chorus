@@ -68,7 +68,7 @@ describe('auth flows', () => {
     expect(await screen.findByRole('heading', { name: CHECK_EMAIL })).toBeInTheDocument()
     expect(sentBody(fetch, 'POST /api/auth/signup')).toMatchObject({
       skills: ['Other Strings', 'Other Brass'],
-      skillNotes: { 'Other Strings': 'cello' },
+      skillNotes: { 'Other Strings': ['cello'] },
     })
   })
 

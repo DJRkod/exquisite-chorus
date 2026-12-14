@@ -250,7 +250,7 @@ describe('VersionCard', () => {
   })
 
   it('shows the version’s needs with their descriptions', () => {
-    renderCard({ node: { ...NODE, needs: ['Other Strings', 'Keys'], needNotes: { 'Other Strings': 'cello' } } })
+    renderCard({ node: { ...NODE, needs: ['Other Strings', 'Keys'], needNotes: { 'Other Strings': ['cello'] } } })
     const needs = within(screen.getByRole('list', { name: 'Needs' })).getAllByRole('listitem')
     expect(needs.map((chip) => chip.textContent)).toEqual(['Other strings · cello', 'Keys'])
   })

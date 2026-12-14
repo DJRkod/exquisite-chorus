@@ -16,9 +16,9 @@ import {
   STEMS_OUT_OF_DATE,
 } from '@exquisite-chorus/shared/messages'
 import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
-import { addedParts, applyBalance, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
+import { addedParts, applyBalance, countedParts, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
-import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingNeeds } from '@exquisite-chorus/shared/vocabulary'
+import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingDescribedNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
 import { Types, type QueryFilter } from 'mongoose'
 import { requireAuth } from '../auth/guards.js'
@@ -246,6 +246,8 @@ interface VersionAudio {
   stems: StemEntry[]
   finishedMix?: FinishedMixRequest
   skillsAdded: Skill[]
+  /** What it adds counted once per stem, for filling needs: two Other Strings stems fill two slots. */
+  partsFilling: Skill[]
   /** The audio this version uploads (its new stems, edits and finished mix), to claim in this order. */
   newAudio: string[]
 }
@@ -268,12 +270,13 @@ async function planVersionAudio(
     throw new HttpError(400, NEEDS_A_FILE)
   }
   const kinds = await attachmentKinds(input.attachmentIds, sender)
-  const skillsAdded = addedParts({ stems, version, finishedMixTags: input.finishedMix?.tags ?? null, attachmentParts: partsOfKinds(kinds) })
+  const parts = { stems, version, finishedMixTags: input.finishedMix?.tags ?? null, attachmentParts: partsOfKinds(kinds) }
+  const skillsAdded = addedParts(parts)
   const newAudio = [
     ...stems.filter((stem) => isOwnStem(stem, version)).map((stem) => stem.recordingId),
     ...(input.finishedMix ? [input.finishedMix.recordingId] : []),
   ]
-  return { stems, ...(input.finishedMix ? { finishedMix: input.finishedMix } : {}), skillsAdded, newAudio }
+  return { stems, ...(input.finishedMix ? { finishedMix: input.finishedMix } : {}), skillsAdded, partsFilling: countedParts(parts), newAudio }
 }
 
 /** The stems and finished mix to store on a version. */
@@ -990,10 +993,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
     // parts fill, unless the contributor said what it needs. No other
     // version changes, beyond storing the needs older versions derive.
     const parentNeeds = (await materializeVersionNeeds(id)).get(parentVersion)!
-    const needList = input.needs ?? remainingNeeds(parentNeeds.needs, skillsAdded)
+    const left = remainingDescribedNeeds(parentNeeds, audio.partsFilling)
+    const needList = input.needs ?? left.needs
+    // Without sent descriptions, a need keeps the ones its parts left open; a
+    // need the contributor added back after it was filled takes the parent's.
     const needs: VersionNeeds = {
       needs: needList,
-      needNotes: parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes') ?? keptNotes(parentNeeds.needNotes, needList),
+      needNotes: parseSkillNotes(field(req.body, 'needNotes'), needList, 'needNotes') ?? keptNotes({ ...parentNeeds.needNotes, ...left.needNotes }, needList),
     }
 
     // The unique project/version index prevents simultaneous submissions from

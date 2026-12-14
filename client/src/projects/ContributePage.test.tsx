@@ -427,6 +427,40 @@ describe('Contribute with stems', () => {
     })
   })
 
+  it('fills the first description of an Other need with one stem, keeping the later one to send', async () => {
+    const { fetch } = page(withBase({ needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola', 'contrabass'] } }))
+    const user = userEvent.setup()
+    await addStem(user, flac('viola.flac'), ['Other strings'])
+
+    const needs = await screen.findByRole('group', { name: 'Your version will need' })
+    expect(within(needs).getAllByRole('checkbox', { checked: true }).map((b) => b.closest('label')!.textContent)).toEqual(['Other strings'])
+    expect(within(needs).getAllByRole('textbox').map((box) => (box as HTMLInputElement).value)).toEqual(['contrabass', ''])
+    await user.click(send())
+
+    await sentHeading()
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({
+      needs: ['Other Strings'],
+      needNotes: { 'Other Strings': ['contrabass'] },
+    })
+  })
+
+  it('keeps following the stems for descriptions the contributor did not edit', async () => {
+    const { fetch } = page(withBase({ needs: ['Other Strings', 'Other Brass'], needNotes: { 'Other Strings': ['viola', 'contrabass'], 'Other Brass': ['tuba'] } }))
+    const user = userEvent.setup()
+    const needs = await screen.findByRole('group', { name: 'Your version will need' })
+    await user.click(within(needs).getByRole('checkbox', { name: 'Other brass' }))
+    await addStem(user, flac('viola.flac'), ['Other strings'])
+
+    expect(within(needs).getAllByRole('textbox').map((box) => (box as HTMLInputElement).value)).toEqual(['contrabass', ''])
+    await user.click(send())
+
+    await sentHeading()
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({
+      needs: ['Other Strings'],
+      needNotes: { 'Other Strings': ['contrabass'] },
+    })
+  })
+
   it('names no one to send to when the owner builds on their own project', async () => {
     page({ 'GET /api/auth/me': envelope(200, 'OK', { ...JO, id: 'u-ana', displayName: 'Ana' }) })
     const user = userEvent.setup()

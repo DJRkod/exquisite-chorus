@@ -21,3 +21,37 @@
   margin: 0;
   font-size: 0.8rem;
 }
+
+/* Several descriptions under one Other entry: one row per box, each filled
+   box with its Remove button beside it. The rows share the list's columns,
+   so the empty box lines up with the filled ones. */
+.note-list {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+  max-width: 28rem;
+}
+
+.note-list-label,
+.note-list .hint {
+  grid-column: 1 / -1;
+}
+
+.note-list-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.note-list-row {
+  display: contents;
+}
+
+.note-list-row input {
+  grid-column: 1;
+  max-width: none;
+}
+
+/* Forms space their buttons from the field above; here it sits beside one. */
+.note-list .note-list-row .btn {
+  margin: 0;
+}
