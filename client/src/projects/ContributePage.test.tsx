@@ -7,10 +7,10 @@ import {
   STEM_NEEDS_PART,
 } from '@exquisite-chorus/shared/messages'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_EXPIRED } from '../recordings/upload.ts'
 import { envelope, sentBody, type Routes } from '../test/fakeApi.ts'
-import { FakeAudioContext, FakeXHR, installMedia } from '../test/fakeMedia.ts'
+import { FakeAudioContext, FakeXHR, fakeBuffer, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 // Jo builds on v3 of Ana's Copper Wire, which plays Ana's Guitar and Vocals,
@@ -567,6 +567,23 @@ describe('Contribute mixer', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
     const fetched = fetch.mock.calls.map(([url]) => String(url))
     expect(fetched.filter((url) => !url.startsWith('/api/') && !url.startsWith('https://s3/'))).toEqual([])
+  })
+
+  it('draws the waveforms of a picked stem and an edit from the outlines measured when they were picked', async () => {
+    // Decoding a picked file gives its outline; the fake decodes every file to
+    // the same short sound. installMedia's restore removes it again.
+    vi.stubGlobal('OfflineAudioContext', class {
+      decodeAudioData = async () => fakeBuffer([[0, 0.5, 0.25, 0]], 111)
+    })
+    page(urls)
+    const user = userEvent.setup()
+    await addStem(user, flac('shaker.flac'), ['Percussion'])
+    await replaceWithEdit(user, 'Bass — Kai', flac('bass-mixed.flac'), ['Mixing'])
+    const mixer = screen.getByRole('region', { name: 'Mixer' })
+    expect(within(mixer).getByRole('slider', { name: 'Position in Percussion' })).toBeInTheDocument()
+    expect(within(mixer).getByRole('slider', { name: 'Position in Bass — Kai (your edit)' })).toBeInTheDocument()
+    // The base stems carry no outline here, so they have no lane.
+    expect(within(mixer).queryByRole('slider', { name: 'Position in Guitar — Ana' })).not.toBeInTheDocument()
   })
 
   it('plays the preview in the player bar, which plays on after leaving the page', async () => {

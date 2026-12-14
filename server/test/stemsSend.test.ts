@@ -360,4 +360,71 @@ describe('playing stems', () => {
     // The stems it keeps still play through the published versions.
     for (const kept of [vocals, bass, drums]) expect((await listener.agent.get(`/api/recordings/${kept}/playback-url`)).status).toBe(200)
   })
+
+  it('judges a kept stem by its earliest version, even when an unpublished later one is stored first', async () => {
+    const { id, guitar, vocals, bass, drums } = await copperWire()
+    const listener = await signedIn('Lee')
+    const jo = await signedIn('Jo')
+    // v4 is mid-send (saved, project still at v3) and keeps every stem. v3 is
+    // stored again after it, so v4 comes first in storage order.
+    const v3 = await Contribution.collection.findOne({ project: new Types.ObjectId(id), version: 3 })
+    await Contribution.collection.deleteOne({ _id: v3!._id })
+    await Contribution.create({
+      project: id, contributor: new Types.ObjectId(jo.id), version: 4, parentVersion: 3,
+      stems: v3!.stems,
+    })
+    await Contribution.collection.insertOne(v3!)
+    // Without the (project, version) index the lookup walks the stem index,
+    // which lists v4 first; the version order must come from the query itself.
+    await Contribution.collection.dropIndex('project_1_version_1')
+    try {
+      const unsorted = await Contribution.collection.findOne({ project: new Types.ObjectId(id), 'stems.recording': new Types.ObjectId(drums) })
+      expect(unsorted!.version).toBe(4)
+      expect((await listener.agent.get(`/api/recordings/${drums}/playback-url`)).status).toBe(200)
+      for (const kept of [guitar, vocals, bass]) expect((await listener.agent.get(`/api/recordings/${kept}/playback-url`)).status).toBe(200)
+    } finally {
+      await Contribution.syncIndexes()
+    }
+  })
+})
+
+describe('sending someone else’s recording', () => {
+  it('refuses another user’s upload as a new project’s stem, claiming nothing', async () => {
+    const ana = await signedIn('Ana')
+    const kai = await signedIn('Kai')
+    const own = await readyFile(ana.agent)
+    const kais = await readyFile(kai.agent)
+    const res = await ana.agent.post('/api/projects').send({
+      title: 'Dm87',
+      needs: ['Bass'],
+      stems: [{ recordingId: own, labels: ['Drums'] }, { recordingId: kais, labels: ['Synth'] }],
+    })
+    expect(res.status).toBe(404)
+    expect(res.body.message).toBe('Recording not found')
+    expect(await projectOf(kais)).toBeUndefined()
+    expect(await projectOf(own)).toBeUndefined()
+    expect(await Project.countDocuments()).toBe(0)
+  })
+
+  it('refuses another user’s upload as a new stem, an edit or a finished mix, releasing the send’s own claims', async () => {
+    const { ana, path, guitar, vocals, bass, drums } = await copperWire()
+    const jo = await signedIn('Jo')
+    const anas = await readyFile(ana.agent)
+    const baseStems = [keep(guitar), keep(vocals), keep(bass), keep(drums)]
+    const sends = [
+      { baseStems, newStems: [{ recordingId: anas, labels: ['Piano'] }] },
+      { baseStems: [keep(guitar), keep(vocals), { recordingId: bass, action: 'replace', with: anas, tags: ['Mixing'] }, keep(drums)] },
+      { baseStems, finishedMix: { recordingId: anas, tags: ['Mastering'] } },
+    ]
+    for (const send of sends) {
+      // Jo's own new stem goes first, so the refusal comes after one claim.
+      const own = await readyFile(jo.agent)
+      const res = await jo.agent.post(path).send({ ...send, newStems: [{ recordingId: own, labels: ['Percussion'] }, ...(send.newStems ?? [])] })
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Recording not found')
+      expect(await projectOf(anas)).toBeUndefined()
+      expect(await projectOf(own)).toBeUndefined()
+    }
+    expect(await Contribution.countDocuments({ version: 4 })).toBe(0)
+  })
 })

@@ -1,3 +1,4 @@
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -227,6 +228,23 @@ describe('My projects recordings', () => {
     expect(await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })).toBeInTheDocument()
     expect(media.play).toHaveBeenCalled()
     expect(audio.src).toBe('https://s3/m1')
+  })
+
+  it('draws a recording’s waveform in the player bar from its outline', async () => {
+    const outline = encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => (i % 2 ? 200 : 40)))
+    page({}, [{ ...NEW, outline }, MID])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+
+    await user.click(playButton(rowFor('m1')))
+    const bar = await screen.findByRole('region', { name: 'Player' })
+    await within(rowFor('m1')).findByRole('button', { name: /^Pause/ })
+    // The waveform takes the seek line's place.
+    expect(bar.querySelector('.pb-wave')).not.toBeNull()
+
+    await user.click(playButton(rowFor('m3')))
+    await within(rowFor('m3')).findByRole('button', { name: /^Pause/ })
+    expect(bar.querySelector('.pb-wave')).toBeNull()
   })
 
   it('deletes after confirmation, announces it, and moves focus to the next row’s Play', async () => {

@@ -152,6 +152,38 @@ describe('mixer', () => {
     })
   })
 
+  describe('releasing nodes', () => {
+    it('disconnects every source and gain once stopped, and only once', () => {
+      const ctx = new FakeAudioContext()
+      const mix = startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[])
+      expect(ctx.connectedNodes).toBe(4)
+      mix.stop()
+      expect(ctx.connectedNodes).toBe(0)
+      // The stopped sources' ended events come later and change nothing.
+      for (const source of ctx.sources) source.onended?.()
+      mix.stop()
+      for (const node of [...ctx.sources, ...ctx.gains]) expect(node.disconnect).toHaveBeenCalledTimes(1)
+    })
+
+    it('disconnects them when the last track ends on its own', () => {
+      const ctx = new FakeAudioContext()
+      const onEnded = vi.fn()
+      startTracks(asCtx(ctx), [{}, {}] as unknown as AudioBuffer[], onEnded)
+      ctx.sources[0].onended?.()
+      expect(ctx.connectedNodes).toBe(4)
+      ctx.sources[1].onended?.()
+      expect(ctx.connectedNodes).toBe(0)
+      expect(onEnded).toHaveBeenCalledTimes(1)
+    })
+
+    it('disconnects the gains of a start past every track’s end', async () => {
+      const ctx = new FakeAudioContext()
+      startTracks(asCtx(ctx), [{ duration: 2 }] as unknown as AudioBuffer[], undefined, { offset: 5 })
+      await Promise.resolve()
+      expect(ctx.connectedNodes).toBe(0)
+    })
+  })
+
   describe('stop and restart, and tracks of different lengths', () => {
     it('stops every source, and a fresh start works afterwards', () => {
       const ctx = new FakeAudioContext()

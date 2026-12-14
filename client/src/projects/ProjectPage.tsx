@@ -9,13 +9,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
+import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
-import { gainOf, longestMs, mixOutline } from '../components/waveform.ts'
+import { longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
-import { bytesFromUrl, DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
+import { bytesFromUrl, DEFAULT_LEVEL, gainOf, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { saveAll, saveFromUrl } from '../recordings/download.ts'
 import { isAbort } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
@@ -23,7 +24,6 @@ import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
-import type { CardWaveformProps } from './CardWaveform.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -85,6 +85,8 @@ export default function ProjectPage({
   const focusOpenCard = useRef(false)
   const [downloading, setDownloading] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<{ index: number; count: number } | null>(null)
+  // Cancels the Download all that is running.
+  const downloadAbort = useRef<AbortController | null>(null)
   // Whether the listener chose a version's stems or its finished mix, for a version with both.
   const [listenChoice, setListenChoice] = useState<{ version: number; stems: boolean } | null>(null)
   const [levels, setLevels] = useState<Levels>({ version: null, byTrack: {} })
@@ -450,13 +452,18 @@ export default function ProjectPage({
     setDownloading(true)
     setDownloadProgress(null)
     setMessage(null)
+    const ctl = new AbortController()
+    downloadAbort.current = ctl
     const result = await saveAll(downloadFiles(node, source.recordingUrl), `${project.title} v${node.version}.zip`, {
       onProgress: (progress) => mounted.current && setDownloadProgress(progress),
+      signal: ctl.signal,
     })
+    if (downloadAbort.current === ctl) downloadAbort.current = null
     if (!mounted.current) return
     setDownloading(false)
     setDownloadProgress(null)
-    if (!result.ok) {
+    if ('cancelled' in result) setAnnounce('Download cancelled.')
+    else if (!result.ok) {
       const text = `Couldn’t download ${result.failed}, so nothing was saved. Try again.`
       setMessage({ version: node.version, text })
       setAnnounce(text)
@@ -522,7 +529,7 @@ export default function ProjectPage({
 
   // The card draws what its Play plays: the stems with the mixer's tracks at
   // the levels the mixer shows, else the finished mix or a pre-stems mix.
-  let cardWaveform: CardWaveformProps | undefined
+  let cardWaveform: HeldWaveformProps | undefined
   if (openNode && !source.noAudio) {
     let outline: string | null | undefined
     let durationMs: number | null | undefined
@@ -650,6 +657,7 @@ export default function ProjectPage({
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
+              onCancelDownload={() => downloadAbort.current?.abort()}
               recordingUrl={source.recordingUrl}
               waveform={cardWaveform}
               noAudio={source.noAudio}

@@ -84,6 +84,12 @@ describe('mixOutline', () => {
     expect(mixOutline([{ outline: solo, durationMs: 111_000, gain: 0.5 }])).toBe(solo)
   })
 
+  it('draws one muted part as silence, whether or not it has an outline', () => {
+    const silence = Array(256).fill(0)
+    expect(levels(mixOutline([{ outline: flat(200), durationMs: 111_000, gain: 0 }]))).toEqual(silence)
+    expect(levels(mixOutline([{ outline: null, durationMs: null, gain: 0 }]))).toEqual(silence)
+  })
+
   it('makes two parts together at least as loud as the louder one at every point', () => {
     const mixed = levels(mixOutline([
       { outline: flat(200), durationMs: 60_000, gain: 1 },

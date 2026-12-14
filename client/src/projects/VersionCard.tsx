@@ -2,7 +2,7 @@ import type { FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/sh
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
-import CardWaveform, { type CardWaveformProps } from './CardWaveform.tsx'
+import HeldWaveform, { type HeldWaveformProps } from '../components/HeldWaveform.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
@@ -40,10 +40,12 @@ export interface VersionCardProps {
   message: string | null
   onTogglePlay: () => void
   onDownload: () => void
+  /** Stops a running "Download all". */
+  onCancelDownload?: () => void
   /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
   recordingUrl: (recordingId: string) => Promise<string>
   /** The waveform of what Play plays; absent when it has no outline or no audio. */
-  waveform?: CardWaveformProps
+  waveform?: HeldWaveformProps
   /** True when no audio stands behind the version (the demo), so nothing offers to play or download it. */
   noAudio?: boolean
   /** Absent when this project cannot take a new part (the demo). */
@@ -172,7 +174,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
       />
       {node.note && <p className="vc-note">{node.note}</p>}
       <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
-      {props.waveform && !noRecording && <CardWaveform {...props.waveform} />}
+      {props.waveform && !noRecording && <HeldWaveform className="vc-wave" compact {...props.waveform} />}
 
       <div className="vc-actions">
         {props.onAddPart && (
@@ -206,6 +208,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               >
                 {downloadText}
               </button>
+              {props.downloading && isStems && props.onCancelDownload && (
+                <button type="button" className="btn" onClick={props.onCancelDownload}>
+                  Cancel download
+                </button>
+              )}
             </>
           )}
           {/* The original is the owner's own track, so there is nothing to

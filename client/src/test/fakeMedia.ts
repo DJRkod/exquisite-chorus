@@ -47,6 +47,7 @@ export class FakeXHR extends EventTarget {
 export interface FakeSource {
   buffer: unknown
   connect: ReturnType<typeof vi.fn>
+  disconnect: ReturnType<typeof vi.fn>
   start: ReturnType<typeof vi.fn>
   stop: ReturnType<typeof vi.fn>
   onended: (() => void) | null
@@ -55,6 +56,7 @@ export interface FakeSource {
 export interface FakeGain {
   gain: { value: number }
   connect: ReturnType<typeof vi.fn>
+  disconnect: ReturnType<typeof vi.fn>
 }
 
 /** A decoded buffer holding the given samples, one array per channel. */
@@ -89,13 +91,18 @@ export class FakeAudioContext {
   }
 
   createBufferSource() {
-    const source: FakeSource = { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null }
+    const source: FakeSource = { buffer: null, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null }
     this.sources.push(source)
     return source
   }
 
+  /** Nodes connected and not yet disconnected, which a leak would grow. */
+  get connectedNodes(): number {
+    return [...this.sources, ...this.gains].filter((node) => node.connect.mock.calls.length > node.disconnect.mock.calls.length).length
+  }
+
   createGain() {
-    const gain: FakeGain = { gain: { value: 1 }, connect: vi.fn() }
+    const gain: FakeGain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }
     this.gains.push(gain)
     return gain
   }

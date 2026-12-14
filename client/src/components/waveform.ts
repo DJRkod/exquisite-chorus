@@ -4,7 +4,6 @@
 // first sound comes late enough to point out, and how several files that
 // play together combine into one outline.
 import { decodeOutline, encodeOutline, OUTLINE_FLOOR_DB, OUTLINE_POINTS, toLevel } from '@exquisite-chorus/shared/outline'
-import type { TrackLevel } from '../recordings/mixer.ts'
 
 /** Bars sit this far apart, centre to centre, until there is one per outline point. */
 const BAR_PITCH = 4
@@ -34,9 +33,6 @@ function barLevels(levels: Uint8Array, width: number): number[] {
 function amplitude(level: number): number {
   return level === 0 ? 0 : 10 ** (((level / 255 - 1) * -OUTLINE_FLOOR_DB) / 20)
 }
-
-/** How loud a track plays at a level: 0 when muted, else its volume. */
-export const gainOf = (level: TrackLevel): number => (level.muted ? 0 : level.volume)
 
 /** The longest of these lengths in ms, 0 when none is known: the time axis files that play together share. */
 export const longestMs = (parts: readonly { durationMs?: number | null }[]): number =>
