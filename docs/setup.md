@@ -7,7 +7,8 @@ Placeholders: `<bucket>` is the production bucket name, `<service>` the Render s
 `<region>` the AWS region (default `us-east-2`).
 
 **Live production (set up Dec 4, 2026):** service `exquisite-chorus` at
-https://exquisite-chorus.onrender.com (Render, Ohio, free plan, auto-deploys `main`); bucket
+https://exquisitechorus.com since Dec 14, 2026 (custom domain, section 6a; the old
+https://exquisite-chorus.onrender.com address redirects there) (Render, Ohio, free plan, auto-deploys `main`); bucket
 `exquisite-chorus-audio` in `us-east-2` with app user `exquisite-chorus-app`; Atlas M0 cluster
 in AWS Ohio, database `exquisite-chorus`. Dev bucket: `exquisite-chorus-audio-dev` with user
 `exquisite-chorus-dev`.
