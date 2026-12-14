@@ -93,6 +93,17 @@ describe('Waveform drawing', () => {
     expect(container.querySelector('.waveform-playhead')).toBeInTheDocument()
   })
 
+  it('draws a shorter lane when compact, and the regular one otherwise', () => {
+    const { container, rerender, onSeek } = renderWave()
+    expect(container.querySelector('svg')).toHaveAttribute('viewBox', '0 0 640 56')
+    expect(container.querySelector('.waveform-compact')).not.toBeInTheDocument()
+    rerender(<Waveform outline={outline()} durationMs={LENGTH} positionMs={0} name="Guitar solo" onSeek={onSeek} compact />)
+    expect(container.querySelector('svg')).toHaveAttribute('viewBox', '0 0 640 36')
+    expect(container.querySelector('.waveform-compact')).toBeInTheDocument()
+    const tallest = Math.max(...[...unplayed(container)].map((bar) => Number(bar.getAttribute('height'))))
+    expect(tallest).toBe(28)
+  })
+
   it('gives each waveform on a page its own gradient and glow ids', () => {
     const { container } = render(
       <>

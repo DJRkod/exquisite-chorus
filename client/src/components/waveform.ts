@@ -1,8 +1,9 @@
 // The geometry behind the Waveform component, kept free of React so it can
 // be checked on its own: how many bars fit a width and how loud each is,
 // where the playhead sits, what time a click asks for, and when a recording's
-// first sound comes late enough to point out.
-import { OUTLINE_FLOOR_DB, OUTLINE_POINTS } from '@exquisite-chorus/shared/outline'
+// first sound comes late enough to point out, and how several files that
+// play together combine into one outline.
+import { decodeOutline, encodeOutline, OUTLINE_FLOOR_DB, OUTLINE_POINTS } from '@exquisite-chorus/shared/outline'
 
 /** Bars sit this far apart, centre to centre, until there is one per outline point. */
 const BAR_PITCH = 4
@@ -31,6 +32,58 @@ function barLevels(levels: Uint8Array, width: number): number[] {
 /** An outline level back to peak amplitude (0-1) from its dB scale; silence stays 0. */
 function amplitude(level: number): number {
   return level === 0 ? 0 : 10 ** (((level / 255 - 1) * -OUTLINE_FLOOR_DB) / 20)
+}
+
+/** A peak amplitude (0-1 or above) back to an outline level, as the outline measures it. */
+function levelOf(amp: number): number {
+  if (!(amp > 0)) return 0
+  const level = Math.round(((20 * Math.log10(amp) - OUTLINE_FLOOR_DB) / -OUTLINE_FLOOR_DB) * 255)
+  return Math.min(255, Math.max(0, level))
+}
+
+/** One file that plays in a mix: its outline, its length, and how loud it plays (0 when muted). */
+export interface MixPart {
+  outline: string | null | undefined
+  durationMs: number | null | undefined
+  gain: number
+}
+
+/**
+ * One encoded outline for files that play together from the same start:
+ * each audible part's peaks, scaled by its gain and summed point by point
+ * over `lengthMs` (the longest part when left out), so a part that ends
+ * early is silent after its end. Summing peaks overstates overlaps a little,
+ * which drawing hides, as bars are scaled to the loudest. Null when there is
+ * nothing to draw from: no parts, or an audible part without an outline or,
+ * among several, without a length.
+ */
+export function mixOutline(parts: readonly MixPart[], lengthMs?: number | null): string | null {
+  if (parts.length === 0) return null
+  const audible = parts.filter((part) => part.gain > 0)
+  const decoded = audible.map((part) => decodeOutline(part.outline))
+  if (decoded.some((levels) => levels === null)) return null
+  if (parts.length === 1) return audible.length ? (parts[0].outline as string) : encodeOutline(new Uint8Array(OUTLINE_POINTS))
+  if (audible.some((part) => !part.durationMs || part.durationMs <= 0)) return null
+  const length = lengthMs && lengthMs > 0 ? lengthMs : Math.max(0, ...parts.map((part) => part.durationMs ?? 0))
+  if (length <= 0) return null
+  const mixed = new Uint8Array(OUTLINE_POINTS)
+  for (let i = 0; i < OUTLINE_POINTS; i++) {
+    const start = (i * length) / OUTLINE_POINTS
+    const end = ((i + 1) * length) / OUTLINE_POINTS
+    let sum = 0
+    audible.forEach((part, p) => {
+      const duration = part.durationMs as number
+      if (start >= duration) return
+      const levels = decoded[p] as Uint8Array
+      const first = Math.floor((start / duration) * OUTLINE_POINTS)
+      const last = Math.min(OUTLINE_POINTS, Math.max(first + 1, Math.ceil((end / duration) * OUTLINE_POINTS)))
+      let peak = 0
+      for (let j = first; j < last; j++) peak = Math.max(peak, amplitude(levels[j]))
+      sum += part.gain * peak
+    })
+    mixed[i] = levelOf(sum)
+  }
+  return encodeOutline(mixed)
 }
 
 /**

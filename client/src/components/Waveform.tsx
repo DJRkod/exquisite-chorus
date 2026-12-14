@@ -31,11 +31,12 @@ interface Props {
   onSeek: (ms: number) => void
   /** Show "quiet until m:ss" when the first sound comes a few seconds in. On by default. */
   showQuietLabel?: boolean
+  /** A shorter lane, for the player bar and version cards. */
+  compact?: boolean
 }
 
-/** The lane's height and its tallest bar, in px. */
-const LANE_H = 56
-const MAX_BAR_H = 48
+/** The lane's height and its tallest bar, in px, regular and compact. */
+const SIZES = { regular: { lane: 56, maxBar: 48 }, compact: { lane: 36, maxBar: 28 } }
 const BAR_W = 2.4
 /** Used until the lane is measured, and where it can't be. */
 const FALLBACK_WIDTH = 640
@@ -78,7 +79,8 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
-export default function Waveform({ outline, durationMs, positionMs, name, onSeek, showQuietLabel = true }: Props) {
+export default function Waveform({ outline, durationMs, positionMs, name, onSeek, showQuietLabel = true, compact = false }: Props) {
+  const { lane: laneH, maxBar: maxBarH } = SIZES[compact ? 'compact' : 'regular']
   const lane = useRef<HTMLDivElement>(null)
   const width = useWidth(lane)
   const glow = GLOW[usePrefersDark() ? 'dark' : 'light']
@@ -92,9 +94,9 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
   const levels = useMemo(() => decodeOutline(outline), [outline])
   const quietUntil = showQuietLabel && levels ? quietUntilMs(levels, duration) : null
   const x = playheadX(position, duration, width)
-  const bars = useMemo(() => (levels ? barHeights(levels, width, MAX_BAR_H) : []), [levels, width])
+  const bars = useMemo(() => (levels ? barHeights(levels, width, maxBarH) : []), [levels, width, maxBarH])
   const pitch = width / Math.max(1, bars.length)
-  const mid = LANE_H / 2
+  const mid = laneH / 2
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     if (!duration) return
@@ -127,7 +129,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
   })
 
   return (
-    <div className="waveform">
+    <div className={compact ? 'waveform waveform-compact' : 'waveform'}>
       {quietUntil !== null && (
         <div className="waveform-label">
           <span className="waveform-quiet">quiet until {formatDuration(quietUntil)}</span>
@@ -147,7 +149,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
         onClick={handleClick}
         onKeyDown={handleKey}
       >
-        <svg viewBox={`0 0 ${width} ${LANE_H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <svg viewBox={`0 0 ${width} ${laneH}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={Math.max(x, 1)} y2={0}>
               <stop className="waveform-from" offset={0} />
@@ -186,7 +188,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
               />
             )
           )}
-          <line className="waveform-playhead" x1={x} y1={2} x2={x} y2={LANE_H - 2} strokeWidth={2} strokeLinecap="round" />
+          <line className="waveform-playhead" x1={x} y1={2} x2={x} y2={laneH - 2} strokeWidth={2} strokeLinecap="round" />
         </svg>
       </div>
     </div>
