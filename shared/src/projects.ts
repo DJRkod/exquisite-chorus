@@ -88,7 +88,7 @@ export interface ContributionDto {
    * version list and on create and needs-edit responses.
    */
   needs?: Skill[]
-  /** Typed descriptions of this version's Other needs. */
+  /** Typed descriptions of this version's Other needs; each one is its own open slot. */
   needNotes?: SkillNotes
   /** How processed, how much effect and how much AI, as the sender stated; null when not stated. */
   postProcessing?: PostProcessingLevel | null
@@ -221,7 +221,7 @@ export interface CreateContributionRequest extends ContributionLevels {
    * any other version.
    */
   needs?: Skill[]
-  /** Descriptions for the new version's Other needs; omit to keep the base version's for kept needs. */
+  /** Descriptions for the new version's Other needs; omit to keep the ones its parts leave open. */
   needNotes?: SkillNotes
 }
 

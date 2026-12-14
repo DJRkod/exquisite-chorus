@@ -170,6 +170,22 @@ export function addedParts({ stems, version, finishedMixTags, attachmentParts }:
   return parts
 }
 
+/**
+ * What a version adds, counted for filling needs: one part per label of each
+ * of its own stems (two stems labelled Other Strings count twice), then the
+ * finished mix's tags and attached files' parts that no stem already supplies,
+ * each once. Attached files count only when addedParts would count them.
+ */
+export function countedParts(input: AddedPartsInput): Skill[] {
+  const parts: Skill[] = []
+  for (const stem of input.stems) {
+    if (isOwnStem(stem, input.version)) parts.push(...(stem.edits.length > 0 ? stem.edits[stem.edits.length - 1].tags : stem.labels))
+  }
+  const fromStems = new Set(parts)
+  for (const part of addedParts(input)) if (!fromStems.has(part)) parts.push(part)
+  return parts
+}
+
 /** Whether a version uploads at least one file: a new stem, an edit, a finished mix, or a MIDI or text file. */
 export function uploadsAFile(input: {
   stems: readonly StemEntry[]

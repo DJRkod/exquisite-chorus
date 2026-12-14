@@ -14,9 +14,11 @@ import {
   POST_PROCESSING_LEVELS,
   SKILL_CATEGORIES,
   SKILL_NOTE_MAX,
+  SKILL_NOTES_PER_ENTRY,
   SKILL_FAMILIES,
   SKILLS,
   matchingSkills,
+  remainingDescribedNeeds,
   remainingNeeds,
   skillLabel,
   skillsMatch,
@@ -273,5 +275,48 @@ describe('skillLabel', () => {
     for (const skill of SKILLS.filter((s) => !OTHER_SKILLS.includes(s))) expect(skillLabel(skill)).toBe(skill)
     expect(skillLabel('Other')).toBe('Other')
     expect(skillLabel('Other Things')).toBe('Other Things')
+  })
+})
+
+describe('remainingDescribedNeeds', () => {
+  const strings = { needs: ['Other Strings'] as Skill[], needNotes: { 'Other Strings': ['viola', 'contrabass'] } }
+
+  it('allows up to five descriptions per Other entry', () => {
+    expect(SKILL_NOTES_PER_ENTRY).toBe(5)
+  })
+
+  it('fills one described need per added part, the earlier ones first', () => {
+    expect(remainingDescribedNeeds(strings, ['Other Strings'])).toEqual({
+      needs: ['Other Strings'],
+      needNotes: { 'Other Strings': ['contrabass'] },
+    })
+  })
+
+  it('removes the need once every description is filled', () => {
+    expect(remainingDescribedNeeds(strings, ['Other Strings', 'Other Strings'])).toEqual({ needs: [], needNotes: {} })
+  })
+
+  it('gives an undescribed need one slot', () => {
+    expect(remainingDescribedNeeds({ needs: ['Other Strings', 'Bass'], needNotes: {} }, ['Other Strings'])).toEqual({
+      needs: ['Bass'],
+      needNotes: {},
+    })
+  })
+
+  it('fills slots exactly as remainingNeeds fills the same list with each description as its own need', () => {
+    const needs: Skill[] = ['Strings', 'Other Strings']
+    const expanded: Skill[] = ['Strings', 'Other Strings', 'Other Strings']
+    for (const added of [['Violin'], ['Other Strings'], ['Violin', 'Other Strings'], ['Strings', 'Cello']] as Skill[][]) {
+      const left = remainingNeeds(expanded, added).filter((need) => need === 'Other Strings').length
+      const result = remainingDescribedNeeds({ needs, needNotes: { 'Other Strings': ['viola', 'contrabass'] } }, added)
+      expect(result.needs).toEqual(needs.filter((need) => remainingNeeds(expanded, added).includes(need)))
+      expect(result.needNotes['Other Strings'] ?? []).toEqual(['viola', 'contrabass'].slice(2 - left))
+    }
+  })
+
+  it('agrees with remainingNeeds when no need is described', () => {
+    const needs: Skill[] = ['Woodwinds', 'Saxophone', 'Bass', 'Drums']
+    const added: Skill[] = ['Saxophone', 'Clarinet', 'Percussion']
+    expect(remainingDescribedNeeds({ needs, needNotes: {} }, added)).toEqual({ needs: remainingNeeds(needs, added), needNotes: {} })
   })
 })
