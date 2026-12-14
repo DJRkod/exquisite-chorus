@@ -134,6 +134,7 @@ export class ZipWriter {
   private readonly date: number
   private readonly used = new Set<string>()
   private readonly central: Uint8Array[] = []
+  private count = 0
   private offset = 0
 
   constructor(sink: ZipSink, modified = new Date()) {
@@ -192,6 +193,7 @@ export class ZipWriter {
     // Extra field, comment, disk number, internal and external attributes are all zero.
     header.setUint32(42, at, true)
     this.central.push(new Uint8Array(header.buffer), encoded)
+    this.count += 1
     this.offset = start + size
   }
 
@@ -202,11 +204,10 @@ export class ZipWriter {
       await this.sink.write(at, part)
       at += part.length
     }
-    const count = this.central.length / 2
     const end = new DataView(new ArrayBuffer(22))
     end.setUint32(0, 0x06054b50, true)
-    end.setUint16(8, count, true)
-    end.setUint16(10, count, true)
+    end.setUint16(8, this.count, true)
+    end.setUint16(10, this.count, true)
     end.setUint32(12, at - this.offset, true)
     end.setUint32(16, this.offset, true)
     await this.sink.write(at, new Uint8Array(end.buffer))

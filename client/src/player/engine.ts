@@ -178,8 +178,7 @@ export function createPlayerEngine(): PlayerEngine {
   function halt() {
     loading?.abort()
     loading = null
-    resuming?.abort()
-    resuming = null
+    endResume()
     holdPaused = false
     stopSources()
     if (settleTimer) clearTimeout(settleTimer)
@@ -269,11 +268,16 @@ export function createPlayerEngine(): PlayerEngine {
     tracks.forEach((track, index) => applyLevel(started, index, levelOf(track.id)))
   }
 
+  /** Stops waiting for a resume: its result, and its timer, then change nothing. */
+  function endResume() {
+    resuming?.abort()
+    resuming = null
+  }
+
   /** Starts the mix once a resumed context runs, or lands it paused if the context still doesn't. */
   function resumed(ctl: AbortController, context: AudioContext) {
     if (ctl.signal.aborted) return
-    ctl.abort()
-    resuming = null
+    endResume()
     const running = context === ctx && context.state === 'running'
     if (running) startMixAt(offset)
     patch({ phase: running ? 'playing' : 'paused' })
@@ -383,8 +387,7 @@ export function createPlayerEngine(): PlayerEngine {
       if (!state) return
       if (resuming) {
         // Stays paused where it was; the context may still start later, silently.
-        resuming.abort()
-        resuming = null
+        endResume()
         patch({ phase: 'paused' })
         return
       }

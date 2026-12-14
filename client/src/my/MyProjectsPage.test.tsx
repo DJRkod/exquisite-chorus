@@ -1,10 +1,10 @@
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envelope, type Reply, type Routes } from '../test/fakeApi.ts'
 import { installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
-import { encodeOutline } from '@exquisite-chorus/shared/outline'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace' }
 

@@ -35,7 +35,8 @@ export default function HeldWaveform({ outline, durationMs, name, held, onSeek, 
         positionMs={position * 1000}
         name={name}
         onSeek={onSeek}
-        {...(compact ? { showQuietLabel: false, compact: true } : {})}
+        showQuietLabel={!compact}
+        compact={compact}
       />
     </div>
   )

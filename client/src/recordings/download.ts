@@ -1,6 +1,6 @@
 // Saving files to the listener's computer: one file from its signed URL, or
 // every file of a version as one zip.
-import { isAbort } from './playback.ts'
+import { isAbort, unlessAborted } from './playback.ts'
 import { MemorySink, ZipWriter, type ZipSink } from './zip.ts'
 
 /** Saves bytes already in memory under `fileName`. */
@@ -141,7 +141,8 @@ export async function saveAll(
     if (signal?.aborted) return cancelled()
     onProgress?.({ index, count: files.length })
     try {
-      const response = await fetch(await file.getUrl(), { signal })
+      const url = await unlessAborted(file.getUrl(), signal)
+      const response = await fetch(url, { signal })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       await zip.add(file.name, bodyChunks(response))
     } catch {
