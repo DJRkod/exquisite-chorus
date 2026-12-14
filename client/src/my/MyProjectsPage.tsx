@@ -1,9 +1,10 @@
 // My projects: your own projects (closed ones too) with Close and Reopen, the
 // versions you added to other people's projects with whether the owner
-// approved them, and your recordings with Play and Delete. Each section loads,
-// fails and retries on its own.
-import type { MyContributionDto, ProjectDto, RecordingDto } from '@exquisite-chorus/shared'
-import { UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
+// approved them, and your recordings with Play and Delete. Recordings can be
+// saved here without a project, and a leftover from a failed send kept, within
+// the saved-recordings limit. Each section loads, fails and retries on its own.
+import type { MyContributionDto, ProjectDto, RecordingDto, RecordingSpaceDto } from '@exquisite-chorus/shared'
+import { formatSpaceUsed, UNUSED_RECORDING_HOURS } from '@exquisite-chorus/shared/recordings'
 import { skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -11,18 +12,22 @@ import {
   ApiError,
   deleteRecording,
   getPlaybackUrl,
+  getRecordingSpace,
+  keepRecording,
   listMyContributions,
   listMyProjects,
   listRecordings,
   updateProject,
 } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
+import AudioPicker from '../components/AudioPicker.tsx'
 import { SkillIcon } from '../components/Icon.tsx'
 import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
 import type { DeletedProjectState } from '../projects/types.ts'
 import { holds } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
+import { AttachmentUploadError, NO_FILES_CONFIRMED, pickedName, uploadAttachments, type PickedAudio } from '../recordings/upload.ts'
 import './myProjectsPage.css'
 
 type ListState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; items: T[] }
@@ -248,27 +253,41 @@ function RecordingsSection({
   const [openedAt] = useState(() => Date.now())
   const { state: player, engine } = usePlayer()
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
-  const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [keeping, setKeeping] = useState<ReadonlySet<string>>(() => new Set())
+  const [notice, setNotice] = useState<string | null>(null)
+  const [rowError, setRowError] = useState<string | null>(null)
+  const [space, setSpace] = useState<RecordingSpaceDto | null>(null)
+  // The file being saved and its progress, while a save runs.
+  const [saving, setSaving] = useState<{ name: string; percent: number } | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const mounted = useRef(true)
-  // Where focus goes once the list re-renders after a delete: a row's Play
+  // Where focus goes once the list re-renders after a delete or Keep: a row's Play
   // button, or the section heading when no rows are left.
   const heading = useRef<HTMLHeadingElement>(null)
   const playButtons = useRef(new Map<string, HTMLButtonElement>())
-  const focusAfterDelete = useRef<{ id: string } | 'heading' | null>(null)
+  const focusAfterChange = useRef<{ id: string } | 'heading' | null>(null)
 
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
+  const loadSpace = useCallback(() => {
+    getRecordingSpace().then(
+      (next) => mounted.current && setSpace(next),
+      // The line just stays as it was; saving still enforces the limit.
+      () => {},
+    )
   }, [])
 
   useEffect(() => {
-    const target = focusAfterDelete.current
+    mounted.current = true
+    loadSpace()
+    return () => {
+      mounted.current = false
+    }
+  }, [loadSpace])
+
+  useEffect(() => {
+    const target = focusAfterChange.current
     if (!target) return
-    focusAfterDelete.current = null
+    focusAfterChange.current = null
     if (target === 'heading') heading.current?.focus()
     else playButtons.current.get(target.id)?.focus()
   }, [list])
@@ -296,14 +315,69 @@ function RecordingsSection({
     }
   }
 
+  // ---- save and keep ----
+
+  /**
+   * Saves the picked files in turn. One refused (over the limit, say) stops
+   * the rest and says why; those saved before it stay saved.
+   */
+  async function handleSave(picked: PickedAudio[]) {
+    setSaveError(null)
+    setNotice(null)
+    const names = picked.map(pickedName)
+    setSaving({ name: names[0], percent: 0 })
+    let saved = picked.length
+    try {
+      await uploadAttachments(picked, NO_FILES_CONFIRMED, {
+        save: true,
+        onProgress: ({ index, percent }) => mounted.current && setSaving({ name: names[index], percent }),
+      })
+    } catch (err) {
+      const failure = err instanceof AttachmentUploadError ? err : null
+      saved = failure?.resume.confirmed.length ?? 0
+      if (mounted.current) setSaveError(`Couldn't save ${names[saved] ?? 'the recording'}. ${failure?.message ?? errorMessage(err)}`)
+    }
+    if (!mounted.current) return
+    setSaving(null)
+    if (saved > 0) {
+      setNotice(saved === 1 ? `Saved ${names[0]}.` : `Saved ${saved} recordings.`)
+      reload()
+    }
+    loadSpace()
+  }
+
+  async function handleKeep(rec: RecordingDto) {
+    if (keeping.has(rec.id)) return
+    const about = aboutRecording(rec)
+    setNotice(null)
+    setRowError(null)
+    setKeeping((current) => new Set(current).add(rec.id))
+    try {
+      const kept = await keepRecording(rec.id)
+      if (!mounted.current) return
+      setList((current) => {
+        if (current.status !== 'ready') return current
+        // Its Keep button is about to disappear; focus moves to the row's Play.
+        focusAfterChange.current = { id: rec.id }
+        return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...kept, ownerDisplayName: item.ownerDisplayName } : item)) }
+      })
+      setNotice(`Kept ${about}.`)
+      loadSpace()
+    } catch (err) {
+      if (mounted.current) setRowError(`Couldn't keep ${about}. ${errorMessage(err)}`)
+    } finally {
+      if (mounted.current) setKeeping((current) => without(current, rec.id))
+    }
+  }
+
   // ---- delete ----
 
   async function handleDelete(rec: RecordingDto) {
     if (deleting.has(rec.id)) return
     const about = aboutRecording(rec)
     if (!window.confirm(`Delete ${about}? This can't be undone.`)) return
-    setDeleteNotice(null)
-    setDeleteError(null)
+    setNotice(null)
+    setRowError(null)
     setDeleting((current) => new Set(current).add(rec.id))
     const done = () => setDeleting((current) => without(current, rec.id))
 
@@ -318,12 +392,12 @@ function RecordingsSection({
           setList((current) => {
             if (current.status !== 'ready') return current
             // Its Delete button is about to disappear; keep focus in the row.
-            focusAfterDelete.current = { id: rec.id }
+            focusAfterChange.current = { id: rec.id }
             return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
           })
-          setDeleteError(`${about[0].toUpperCase()}${about.slice(1)} is used in a project, so it can't be deleted.`)
+          setRowError(`${about[0].toUpperCase()}${about.slice(1)} is used in a project, so it can't be deleted.`)
         } else {
-          setDeleteError(`Couldn't delete ${about}. Try again.`)
+          setRowError(`Couldn't delete ${about}. Try again.`)
         }
         return
       }
@@ -336,11 +410,12 @@ function RecordingsSection({
       if (current.status !== 'ready') return current
       const index = current.items.findIndex((item) => item.id === rec.id)
       const neighbor = current.items[index + 1] ?? current.items[index - 1]
-      focusAfterDelete.current = neighbor ? { id: neighbor.id } : 'heading'
+      focusAfterChange.current = neighbor ? { id: neighbor.id } : 'heading'
       return { status: 'ready', items: current.items.filter((item) => item.id !== rec.id) }
     })
     done()
-    setDeleteNotice(`Deleted ${about}.`)
+    setNotice(`Deleted ${about}.`)
+    loadSpace()
   }
 
   // ---- render ----
@@ -350,16 +425,36 @@ function RecordingsSection({
       <h2 id="my-recordings-heading" ref={heading} tabIndex={-1}>
         Your recordings
       </h2>
+      {space && <p className="my-space">{formatSpaceUsed(space.usedBytes)}</p>}
       <p className="hint">
-        A recording you don't use in a project is deleted {UNUSED_RECORDING_HOURS} hours after you upload it.
+        Recordings you save stay until you delete them. Any other recording you don't use in a project is deleted{' '}
+        {UNUSED_RECORDING_HOURS} hours after you upload it, unless you keep it.
       </p>
-      {deleteError && (
+      <AudioPicker
+        id="my-save"
+        label="Save recordings"
+        hint="Audio files to keep here and use in any project later"
+        multiple
+        disabled={saving !== null}
+        onPick={(picked) => void handleSave(picked)}
+      />
+      {saving && (
+        <p role="status">
+          Saving {saving.name}… {saving.percent}%
+        </p>
+      )}
+      {saveError && (
         <p className="form-error" role="alert">
-          {deleteError}
+          {saveError}
+        </p>
+      )}
+      {rowError && (
+        <p className="form-error" role="alert">
+          {rowError}
         </p>
       )}
       <p role="status" className="hint">
-        {deleteNotice}
+        {notice}
       </p>
       <SectionBody list={list} reload={reload} loading="Loading your recordings…" empty="You have no recordings yet.">
         {(items) => (
@@ -371,12 +466,14 @@ function RecordingsSection({
               const state = phase === 'playing' || phase === 'loading' ? phase : 'idle'
               const button = PLAY_BUTTON[state]
               const removing = deleting.has(rec.id)
+              const keepingRow = keeping.has(rec.id)
               return (
                 <li key={rec.id} className="card my-recording">
                   <span className="my-recording-info">
                     {rec.name && <strong className="my-recording-name">{rec.name}</strong>}
                     <time dateTime={rec.createdAt}>{when}</time>
                     <span className="data muted">{formatDuration(rec.durationMs) ?? '—'}</span>
+                    {rec.saved && !rec.inProject && <span className="my-saved">Saved</span>}
                     {rec.deleteAfter && <DeleteAfter iso={rec.deleteAfter} now={openedAt} />}
                   </span>
                   <span className="my-recording-actions">
@@ -394,18 +491,42 @@ function RecordingsSection({
                       {button.text}
                     </button>
                     {rec.inProject ? (
-                      <span className="my-in-project">Used in a project</span>
+                      <span className="my-in-project">
+                        {rec.usedIn ? (
+                          <>
+                            Used in{' '}
+                            <Link to={`/projects/${encodeURIComponent(rec.usedIn.projectId)}?v=${rec.usedIn.version}`}>
+                              {rec.usedIn.projectTitle} v{rec.usedIn.version}
+                            </Link>
+                          </>
+                        ) : (
+                          'Used in a project'
+                        )}
+                      </span>
                     ) : (
-                      // Stays focusable while the request runs (aria-disabled, not disabled).
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => handleDelete(rec)}
-                        aria-disabled={removing}
-                        aria-label={`${removing ? 'Deleting' : 'Delete'} ${label}`}
-                      >
-                        {removing ? 'Deleting…' : 'Delete'}
-                      </button>
+                      <>
+                        {rec.deleteAfter && (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => void handleKeep(rec)}
+                            aria-disabled={keepingRow}
+                            aria-label={`${keepingRow ? 'Keeping' : 'Keep'} ${label}`}
+                          >
+                            {keepingRow ? 'Keeping…' : 'Keep'}
+                          </button>
+                        )}
+                        {/* Stays focusable while the request runs (aria-disabled, not disabled). */}
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => handleDelete(rec)}
+                          aria-disabled={removing}
+                          aria-label={`${removing ? 'Deleting' : 'Delete'} ${label}`}
+                        >
+                          {removing ? 'Deleting…' : 'Delete'}
+                        </button>
+                      </>
                     )}
                   </span>
                 </li>

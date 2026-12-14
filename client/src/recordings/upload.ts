@@ -4,6 +4,8 @@
 // Each step can be resumed: a failed confirm retries confirm alone. Stems,
 // a finished mix and MIDI or text files all go through one loop that uploads
 // a version's files in order and resumes at the first one not yet confirmed.
+// A saved recording picked in place of a file is already uploaded: the loop
+// passes its id through.
 import type { AttachmentKind, CreateUploadResponse, RecordingDto, Skill } from '@exquisite-chorus/shared'
 import { sniffFile, SNIFF_BYTES } from '@exquisite-chorus/shared/fileSniff'
 import { encodeOutline, outlineFromChannels } from '@exquisite-chorus/shared/outline'
@@ -80,16 +82,48 @@ export interface PickedAttachment {
  * can be pointed out before anything is sent, and its loudness outline when
  * the browser could decode it.
  */
-export interface PickedAudio {
-  file: File
+interface PickedAudioBase {
   kind: 'audio'
   contentType: string
   durationMs?: number
   outline?: string
 }
 
-/** A picked stem: an audio file and what it plays, with an optional name. */
-export interface PickedStem extends PickedAudio {
+export interface PickedUpload extends PickedAudioBase {
+  file: File
+  saved?: undefined
+}
+
+/** One of the musician's saved recordings, picked in place of a file: nothing to upload. */
+export interface PickedSaved extends PickedAudioBase {
+  saved: { id: string; name: string }
+  file?: undefined
+}
+
+/** Audio picked as a stem, an edit or a finished mix: a file to upload, or a saved recording. */
+export type PickedAudio = PickedUpload | PickedSaved
+
+/** Anything named by a picked file or a saved recording. */
+export type PickedNamed = { saved?: { name: string }; file?: { name: string } }
+
+/** The picked audio's file name: the file's, or the saved recording's. */
+export function pickedName(picked: PickedNamed): string {
+  return picked.saved?.name ?? picked.file?.name ?? ''
+}
+
+/** A saved recording as picked audio. */
+export function pickSaved(rec: Pick<RecordingDto, 'id' | 'name' | 'contentType' | 'durationMs' | 'outline'>): PickedSaved {
+  return {
+    saved: { id: rec.id, name: rec.name ?? 'Untitled recording' },
+    kind: 'audio',
+    contentType: rec.contentType,
+    ...(rec.durationMs === null ? {} : { durationMs: rec.durationMs }),
+    ...(rec.outline === null ? {} : { outline: rec.outline }),
+  }
+}
+
+/** A picked stem: audio and what it plays, with an optional name. */
+export type PickedStem = PickedAudio & {
   labels: Skill[]
   name?: string
 }
@@ -102,7 +136,7 @@ export type PickedFile = PickedAttachment | PickedAudio
  * be. Checks it like checkAudioFile, then measures its length and outline and
  * works out its upload type.
  */
-export async function pickAudio(file: File, deps: MeasureDeps = {}): Promise<PickedAudio | { error: string }> {
+export async function pickAudio(file: File, deps: MeasureDeps = {}): Promise<PickedUpload | { error: string }> {
   const problem = await checkAudioFile(file)
   if (problem) return { error: problem }
   const [{ durationMs, outline }, contentType] = await Promise.all([measureAudio(file, deps), uploadType(file)])
@@ -374,7 +408,7 @@ const isUnauthorized = (err: unknown) => err instanceof ApiError && err.status =
  * as audio. Rejects with a SaveError naming the step to resume.
  */
 async function uploadRecording(
-  take: Take & { name?: string; kind?: AttachmentKind; outline?: string },
+  take: Take & { name?: string; kind?: AttachmentKind; outline?: string; save?: boolean },
   from: SaveFrom,
   deps: PostDeps,
 ): Promise<RecordingDto> {
@@ -388,6 +422,7 @@ async function uploadRecording(
         contentType: take.contentType,
         size: take.blob.size,
         ...(take.name ? { name: take.name } : {}),
+        ...(take.save ? { save: true } : {}),
       })
       recordingId = target.recordingId
       deps.onProgress?.(0)
@@ -449,30 +484,38 @@ export interface AttachmentProgress {
 export interface AttachmentDeps {
   onProgress?: (progress: AttachmentProgress) => void
   XHR?: typeof XMLHttpRequest
+  /** Save the audio to keep, outside any project (My projects' "Save recordings"). */
+  save?: boolean
 }
 
 /**
  * Uploads and confirms the files one at a time, in order, and returns their
  * recording ids in the same order. Audio goes up with its own type and is
- * confirmed with its measured length and outline; MIDI and text go up as their kind. Rejects with an AttachmentUploadError
+ * confirmed with its measured length and outline; MIDI and text go up as their
+ * kind; a saved recording is already up, so only its id is passed through. With
+ * `save`, each file is saved to keep (audio only). Rejects with an AttachmentUploadError
  * whose `resume` skips the files already confirmed, and the failed file's
  * upload too once its bytes are in S3.
  */
 export async function uploadAttachments(
   files: readonly PickedFile[],
   from: AttachmentsFrom = NO_FILES_CONFIRMED,
-  { onProgress, XHR }: AttachmentDeps = {},
+  { onProgress, XHR, save }: AttachmentDeps = {},
 ): Promise<string[]> {
   const confirmed = [...from.confirmed]
   let next = from.next
   for (let index = confirmed.length; index < files.length; index++) {
     const item = files[index]
+    if (item.kind === 'audio' && item.saved) {
+      confirmed.push(item.saved.id)
+      continue
+    }
     // A file resumed at confirm sends no bytes; say which file it is all the same.
     if (next.step === 'confirm') onProgress?.({ index, count: files.length, percent: 100 })
     try {
       const take =
         item.kind === 'audio'
-          ? { blob: item.file, contentType: item.contentType, durationMs: item.durationMs, outline: item.outline, name: item.file.name }
+          ? { blob: item.file, contentType: item.contentType, durationMs: item.durationMs, outline: item.outline, name: item.file.name, save }
           : { blob: item.file, kind: item.kind, contentType: ATTACHMENT_CONTENT_TYPES[item.kind], name: item.file.name }
       const saved = await uploadRecording(take, next, {
         XHR,

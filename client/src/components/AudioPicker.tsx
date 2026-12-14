@@ -1,9 +1,12 @@
 // Picks audio files to upload: stems, an edited stem or a finished mix. Each
 // file is checked, measured and typed (see pickAudio) before it is handed to
-// the page; refused files are named with the reason. The page lists the
-// accepted files itself, since what it asks about each one differs.
+// the page; refused files are named with the reason. Inside a saved-recordings
+// provider it also offers "Choose from your recordings", which hands the page
+// saved recordings instead of files. The page lists the accepted files itself,
+// since what it asks about each one differs.
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { pickAudio, type PickedAudio } from '../recordings/upload.ts'
+import SavedChoice from './SavedChoice.tsx'
 import './attachmentPicker.css'
 
 interface Props {
@@ -69,6 +72,7 @@ export default function AudioPicker({ id, label, hint, multiple, disabled, onPic
           {hint}
         </span>
       )}
+      <SavedChoice inputId={id} multiple={multiple} disabled={disabled || reading} onPick={onPick} />
       {reading && <p role="status">Reading the {multiple ? 'files' : 'file'}…</p>}
       {notices.length > 0 && (
         <div className="form-error" role="alert">

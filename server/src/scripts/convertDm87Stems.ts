@@ -286,7 +286,7 @@ async function releasePremixes({ projectId, stems: converted, versions }: Dm87, 
   }
   const premixes = [...versions.values()].flatMap((v) => (v.premix ? [v.premix] : []))
   const kept = withPremix(versions.values())
-  await releaseForRemoval(premixes)
+  await releaseForRemoval(premixes, projectId)
   await Contribution.updateMany({ project: projectId, premix: { $exists: true } }, { $unset: { premix: 1 } }, { timestamps: false })
   log(`Released ${premixes.length} old mixes for removal (kept by ${kept}); the leftover sweep deletes them.`)
   return premixes.length

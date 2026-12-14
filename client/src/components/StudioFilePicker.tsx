@@ -6,7 +6,7 @@ import type { Skill } from '@exquisite-chorus/shared'
 import { EDIT_NEEDS_TAG } from '@exquisite-chorus/shared/messages'
 import { STUDIO_WORK } from '@exquisite-chorus/shared/stems'
 import { fileLine } from '../projects/stems.ts'
-import type { PickedAudio } from '../recordings/upload.ts'
+import { pickedName, type PickedAudio } from '../recordings/upload.ts'
 import AudioPicker from './AudioPicker.tsx'
 import SkillPicker from './SkillPicker.tsx'
 import './stems.css'
@@ -35,7 +35,7 @@ export default function StudioFilePicker({ id, pickLabel, emptyHint, tagsLegend,
         <>
           <div className="attachment-item">
             <span className="attachment-name">{fileLine(file)}</span>
-            <button type="button" className="btn" disabled={disabled} aria-label={`Remove ${file.file.name}`} onClick={() => onFile(null)}>
+            <button type="button" className="btn" disabled={disabled} aria-label={`Remove ${pickedName(file)}`} onClick={() => onFile(null)}>
               Remove
             </button>
           </div>

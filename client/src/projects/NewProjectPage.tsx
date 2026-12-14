@@ -5,7 +5,8 @@
 // the finished mix, then each MIDI or text file (presign → S3 → confirm, the
 // recordings flow), and then creates the project with them as version 1. A
 // failed step retries from where it stopped: a confirmed recording is never
-// uploaded twice.
+// uploaded twice. A stem or the finished mix may instead be one of the
+// musician's saved recordings, which is sent without uploading it again.
 //
 // Each step is its own history entry (?step=details, ?step=review), so browser
 // Back and Forward walk the steps. Typed details are kept for the tab (see
@@ -28,7 +29,9 @@ import { LEVEL_LABELS, NOT_STATED } from '../components/levels.ts'
 import SkillPicker from '../components/SkillPicker.tsx'
 import StemsPicker from '../components/StemsPicker.tsx'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
-import { isDailyLimit, SESSION_EXPIRED, type PickedAttachment, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
+import { isDailyLimit, pickedName, SESSION_EXPIRED, type PickedAttachment, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
+import SavedRecordingsProvider from '../recordings/SavedRecordingsProvider.tsx'
+import { savedIds } from '../recordings/savedRecordings.ts'
 import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { customTags, filledNotes, listText, withNote } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
@@ -201,7 +204,7 @@ export default function NewProjectPage() {
 
   // Stems whose length differs markedly from the longest: a sign they weren't
   // bounced from the first beat. Never blocks moving on.
-  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: stem.file.name, durationMs: stem.durationMs })))
+  const mismatched = lengthNotes(stems.files.map((stem) => ({ label: pickedName(stem), durationMs: stem.durationMs })))
 
   useEffect(() => {
     mounted.current = true
@@ -534,30 +537,32 @@ export default function NewProjectPage() {
         comes in later, so all the parts line up.
       </p>
       {repick && stems.files.length === 0 && <p role="status">{REPICK_NOTICE}</p>}
-      <StemsPicker id="np-stems" label="Stems" stems={stems.files} onChange={changeStems} disabled={busy} />
-      <LengthWarning
-        notes={mismatched}
-        action="go on"
-        className="np-notice"
-        dismissed={dismissedWarning}
-        onDismiss={setDismissedWarning}
-      />
-      <fieldset className="np-finished">
-        <legend className="attachment-picker-label">
-          Finished mix <span className="muted">(optional)</span>
-        </legend>
-        <p className="hint">A finished mix plays first; listeners can still switch to the stems.</p>
-        <StudioFilePicker
-          id="np-finished"
-          pickLabel="Choose a finished mix"
-          tagsLegend="What does it show?"
-          file={finished.files[0] ?? null}
-          onFile={changeFinished}
-          tags={finishedTags}
-          onTags={setFinishedTags}
-          disabled={busy}
+      <SavedRecordingsProvider taken={savedIds([...stems.files, ...finished.files])}>
+        <StemsPicker id="np-stems" label="Stems" stems={stems.files} onChange={changeStems} disabled={busy} />
+        <LengthWarning
+          notes={mismatched}
+          action="go on"
+          className="np-notice"
+          dismissed={dismissedWarning}
+          onDismiss={setDismissedWarning}
         />
-      </fieldset>
+        <fieldset className="np-finished">
+          <legend className="attachment-picker-label">
+            Finished mix <span className="muted">(optional)</span>
+          </legend>
+          <p className="hint">A finished mix plays first; listeners can still switch to the stems.</p>
+          <StudioFilePicker
+            id="np-finished"
+            pickLabel="Choose a finished mix"
+            tagsLegend="What does it show?"
+            file={finished.files[0] ?? null}
+            onFile={changeFinished}
+            tags={finishedTags}
+            onTags={setFinishedTags}
+            disabled={busy}
+          />
+        </fieldset>
+      </SavedRecordingsProvider>
       <AttachmentPicker
         id="np-files"
         label={

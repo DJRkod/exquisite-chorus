@@ -167,13 +167,15 @@ describe('My projects', () => {
 })
 
 describe('My projects recordings', () => {
-  it('says unused recordings are deleted after 48 hours, and when each one goes', async () => {
+  it('says saved recordings stay and others are deleted after 48 hours, and when each one goes', async () => {
     const DELETE_AFTER = '2099-11-16T12:00:00.000Z'
     page({}, [{ ...NEW, deleteAfter: DELETE_AFTER }, USED])
     await screen.findByRole('list', { name: 'Your recordings' })
 
     expect(
-      screen.getByText("A recording you don't use in a project is deleted 48 hours after you upload it."),
+      screen.getByText(
+        "Recordings you save stay until you delete them. Any other recording you don't use in a project is deleted 48 hours after you upload it, unless you keep it.",
+      ),
     ).toBeInTheDocument()
     const unused = rowFor('m1')
     expect(unused).toHaveTextContent(/Deleted after Nov 16, 2099.* unless you use it/)
@@ -461,6 +463,125 @@ describe('My projects recordings', () => {
     expect(within(rowFor('m1')).getByRole('button', { name: /^Play/ })).toBeEnabled()
     expect(within(rowFor('m3')).getByRole('button', { name: /^Pause/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('My projects saved recordings', () => {
+  const MB = 1024 * 1024
+  const S3 = 'https://bucket.s3.example.com/'
+  const space = (usedBytes: number) => envelope(200, 'OK', { usedBytes, limitBytes: 1000 * MB })
+  const LEFTOVER = { ...NEW, name: 'riff.wav', deleteAfter: '2099-11-16T12:00:00.000Z' }
+  const flac = (name: string, size?: number) => {
+    const file = new File(['fLaC-bytes'], name, { type: 'audio/flac' })
+    if (size !== undefined) Object.defineProperty(file, 'size', { value: size })
+    return file
+  }
+  /** Presigns rec1, rec2, … in turn and confirms each as a saved recording. */
+  function saves(): Routes {
+    let n = 0
+    const routes: Routes = {
+      'POST /api/recordings': () => {
+        n += 1
+        return envelope(201, 'Upload URL created', { recordingId: `rec${n}`, url: S3, fields: { key: `pending/u1/${n}` } })
+      },
+    }
+    for (const i of [1, 2]) routes[`POST /api/recordings/rec${i}/confirm`] = envelope(200, 'OK', { ...NEW, id: `rec${i}`, saved: true })
+    return routes
+  }
+  const bodies = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
+    calls(fetch, key).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+
+  it('shows the space used, and refuses a save past the limit with the server’s message, leaving the list as it was', async () => {
+    const { fetch } = page({
+      'GET /api/recordings/space': space(980 * MB),
+      'POST /api/recordings': envelope(409, 'Not enough room to save this: 980 MB of 1 GB used. Delete a saved recording to make room.'),
+    })
+    const user = userEvent.setup()
+    expect(await screen.findByText('980 MB of 1 GB used')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Save recordings'), flac('take.flac', 40 * MB))
+    expect(await screen.findByText(/Couldn't save take\.flac\. Not enough room to save this: 980 MB of 1 GB used/)).toBeInTheDocument()
+    expect(bodies(fetch, 'POST /api/recordings')).toEqual([expect.objectContaining({ size: 40 * MB, save: true })])
+    expect(calls(fetch, 'GET /api/recordings?mine=true')).toHaveLength(1)
+    expect(recordingRows()).toHaveLength(2)
+  })
+
+  it('saves two files, then lists them as saved and shows the space they use', async () => {
+    let saved = false
+    const { fetch } = page({
+      ...saves(),
+      'GET /api/recordings/space': () => space(saved ? 20 * MB : 0),
+      'GET /api/recordings?mine=true': () =>
+        envelope(200, 'OK', saved ? [{ ...NEW, name: 'a.flac', saved: true }, { ...MID, name: 'b.flac', saved: true }] : []),
+      'POST /api/recordings/rec2/confirm': () => {
+        saved = true
+        return envelope(200, 'OK', { ...NEW, id: 'rec2', saved: true })
+      },
+    })
+    const user = userEvent.setup()
+    await screen.findByText('0 MB of 1 GB used')
+    await user.upload(screen.getByLabelText('Save recordings'), [flac('a.flac'), flac('b.flac')])
+
+    expect(await screen.findByText('Saved 2 recordings.')).toBeInTheDocument()
+    expect(bodies(fetch, 'POST /api/recordings').map((b) => [b.name, b.save])).toEqual([['a.flac', true], ['b.flac', true]])
+    await screen.findByRole('list', { name: 'Your recordings' })
+    expect(recordingRows().map((row) => within(row).getByText('Saved')).length).toBe(2)
+    expect(await screen.findByText('20 MB of 1 GB used')).toBeInTheDocument()
+  })
+
+  it('refuses a MIDI file before uploading anything', async () => {
+    const { fetch } = page()
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const bytes = new Uint8Array([
+      ...[0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0],
+      ...[0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 12],
+      ...[0x00, 0x90, 0x3c, 0x40, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00],
+    ])
+    const midi = new File([bytes], 'riff.mid', { type: 'audio/midi' })
+    await user.upload(screen.getByLabelText('Save recordings'), midi)
+    expect(await screen.findByText(/riff\.mid: That’s a MIDI file/)).toBeInTheDocument()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+  })
+
+  it('keeps a leftover: the row turns Saved, loses its removal time, says so, and focus goes to its Play', async () => {
+    const { fetch } = page({
+      'POST /api/recordings/m1/keep': envelope(200, 'OK', { ...LEFTOVER, deleteAfter: undefined, saved: true }),
+    }, [LEFTOVER, MID])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const keep = within(rowFor('m1')).getByRole('button', { name: /^Keep your recording “riff\.wav” from Nov 14, 2026/ })
+    await user.click(keep)
+
+    expect(await screen.findByText(/^Kept your recording “riff\.wav”/)).toBeInTheDocument()
+    expect(rowFor('m1')).toHaveTextContent('Saved')
+    expect(rowFor('m1')).not.toHaveTextContent(/Deleted after/)
+    expect(within(rowFor('m1')).queryByRole('button', { name: /^Keep/ })).toBeNull()
+    expect(playButton(rowFor('m1'))).toHaveFocus()
+    expect(calls(fetch, 'POST /api/recordings/m1/keep')).toHaveLength(1)
+  })
+
+  it('leaves a leftover as it was when Keep is refused for space, with focus still on Keep', async () => {
+    page({
+      'POST /api/recordings/m1/keep': envelope(409, 'Not enough room to save this: 990 MB of 1 GB used. Delete a saved recording to make room.'),
+    }, [LEFTOVER, MID])
+    const user = userEvent.setup()
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const keep = within(rowFor('m1')).getByRole('button', { name: /^Keep/ })
+    await user.click(keep)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/990 MB of 1 GB used/)
+    expect(rowFor('m1')).toHaveTextContent(/Deleted after/)
+    expect(rowFor('m1')).not.toHaveTextContent('Saved')
+    expect(within(rowFor('m1')).getByRole('button', { name: /^Keep/ })).toHaveFocus()
+  })
+
+  it('names the version using a recording as a link, with no Delete or Keep', async () => {
+    page({}, [NEW, { ...USED, usedIn: { projectId: 'p7', projectTitle: 'Dm87', version: 3 } }])
+    await screen.findByRole('list', { name: 'Your recordings' })
+    const used = rowFor('m2')
+    expect(used).toHaveTextContent('Used in Dm87 v3')
+    expect(within(used).getByRole('link', { name: 'Dm87 v3' })).toHaveAttribute('href', '/projects/p7?v=3')
+    expect(within(used).queryByRole('button', { name: /^(Delete|Keep)/ })).toBeNull()
   })
 })
 

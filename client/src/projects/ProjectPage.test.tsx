@@ -1233,7 +1233,7 @@ describe('deleting the project from its original version', () => {
     page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null)]) })
     expect(await card()).toHaveAccessibleName('Open version: v1')
     await user.click(screen.getByRole('button', { name: 'Delete project' }))
-    expect(confirm.mock.calls[0][0]).toBe('Delete “Porch Song”? This deletes the whole project: its audio and files. This can’t be undone.')
+    expect(confirm.mock.calls[0][0]).toBe('Delete “Porch Song”? This deletes the whole project: its audio and files. Recordings anyone saved go back to them. This can’t be undone.')
   })
 
   it('sends nothing when the confirmation is cancelled', async () => {
@@ -1830,6 +1830,32 @@ describe('ProjectPage stems', () => {
     expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/finished-mix')).toEqual({ recordingId: 'rec1', tags: ['Mastering'] })
     expect(within(open).getByRole('button', { name: 'Replace finished mix' })).toBeInTheDocument()
     expect(within(open).getByRole('button', { name: 'Switch to stems' })).toBeInTheDocument()
+  })
+
+  it('lets the author choose one of their saved recordings as the finished mix, uploading nothing', async () => {
+    const user = userEvent.setup()
+    const saved = { id: 'b00000000000000000000009', ownerId: 'u-kai', name: 'master.flac', status: 'ready', contentType: 'audio/flac', size: 1024 * 1024, durationMs: 111_000, outline: null, inProject: false, saved: true, createdAt: '2026-12-01T12:00:00.000Z' }
+    const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+      'GET /api/recordings': envelope(200, 'OK', [saved]),
+      'PUT /api/projects/p1/contributions/2/finished-mix': envelope(200, 'Finished mix saved', {
+        ...V2,
+        finishedMix: { recordingId: saved.id, tags: ['Mastering'], contentType: 'audio/flac' },
+        skillsAdded: ['Bass', 'Mastering'],
+      }),
+    })
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Add a finished mix' }))
+    const editor = within(open).getByRole('group', { name: 'Finished mix for v2' })
+    await user.click(within(editor).getByRole('button', { name: 'Choose from your recordings' }))
+    await user.click(await within(editor).findByRole('radio', { name: /master\.flac/ }))
+    await user.click(within(editor).getByRole('button', { name: 'Add selected' }))
+    await user.click(within(editor).getByRole('checkbox', { name: 'Mastering' }))
+    await user.click(within(editor).getByRole('button', { name: 'Save finished mix' }))
+
+    expect(await within(open).findByText('Finished mix: Mastering')).toBeInTheDocument()
+    expect(FakeXHR.instances).toHaveLength(0)
+    expect(fetch.mock.calls.filter(([input, init]) => init?.method === 'POST' && String(input) === '/api/recordings')).toHaveLength(0)
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/finished-mix')).toEqual({ recordingId: saved.id, tags: ['Mastering'] })
   })
 
   it('lets the author replace the finished mix', async () => {

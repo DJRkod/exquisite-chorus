@@ -9,7 +9,7 @@ import { visibleText } from '@exquisite-chorus/shared/text'
 import { SKILLS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import type { SaveAllFile } from '../recordings/download.ts'
-import type { PickedAudio, PickedStem } from '../recordings/upload.ts'
+import { pickedName, type PickedAudio, type PickedNamed, type PickedStem } from '../recordings/upload.ts'
 import { audioExtension, formatDuration, listText } from './format.ts'
 
 /** What a stem may play: every part except studio work, which describes work on other stems. */
@@ -25,8 +25,8 @@ export function stemTitle(stem: Pick<StemDto, 'labels' | 'name'>): string {
 }
 
 /** A picked stem's name before it is sent: its parts (and name) once it has a part, else its file name. */
-export function newStemLabel(picked: { labels: readonly Skill[]; name?: string; file: { name: string } }): string {
-  return picked.labels.length > 0 ? stemTitle({ labels: [...picked.labels], name: picked.name?.trim() || null }) : picked.file.name
+export function newStemLabel(picked: Pick<PickedStem, 'labels' | 'name'> & PickedNamed): string {
+  return picked.labels.length > 0 ? stemTitle({ labels: [...picked.labels], name: picked.name?.trim() || null }) : pickedName(picked)
 }
 
 /** One edit in a credit, e.g. "mixed by Jo"; a tag that isn't studio work reads as "edited". */
@@ -64,7 +64,7 @@ export function stemBalance(stems: readonly StemDto[]): Record<string, TrackLeve
 
 /** A picked file and its length, e.g. "bass.wav · 1:51". */
 export function fileLine(picked: PickedAudio): string {
-  return [picked.file.name, formatDuration(picked.durationMs)].filter(Boolean).join(' · ')
+  return [pickedName(picked), formatDuration(picked.durationMs)].filter(Boolean).join(' · ')
 }
 
 /**

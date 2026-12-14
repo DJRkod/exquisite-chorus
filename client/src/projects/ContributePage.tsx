@@ -4,6 +4,8 @@
 // and MIDI or text files. The mixer previews the result at the base version's
 // balance, and the levels set there become the new version's balance. What
 // the version adds is worked out by the same shared rules the server uses.
+// Any audio may instead be one of the musician's saved recordings, which plays
+// in the mixer from storage and is sent without uploading it again.
 // The files upload in turn (presign → S3 → confirm, resumable): edits, new
 // stems, the finished mix, then MIDI and text files; then the version is
 // created with them. A failed send retries without re-uploading anything
@@ -36,6 +38,8 @@ import StemChoiceRow, { EDIT_NEEDS_FILE, type StemAction } from '../components/S
 import StemsPicker from '../components/StemsPicker.tsx'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
+import SavedRecordingsProvider from '../recordings/SavedRecordingsProvider.tsx'
+import { pickedBytes, savedIds } from '../recordings/savedRecordings.ts'
 import { isDailyLimit, SESSION_EXPIRED, type PickedAudio, type PickedStem } from '../recordings/upload.ts'
 import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 import { filledNotes } from './format.ts'
@@ -290,7 +294,7 @@ export default function ContributePage() {
       track: {
         id: edit.trackId,
         label: `${stemCredit(stem)} (your edit)`,
-        load: () => edit.file.arrayBuffer(),
+        load: pickedBytes(edit),
         outline: edit.outline,
         durationMs: edit.durationMs,
       },
@@ -298,14 +302,13 @@ export default function ContributePage() {
       durationMs: edit.durationMs,
     })
   })
-  // Picked files are read straight from memory: the CSP allows no fetch of a blob: URL.
   for (const picked of stems.files) {
     playing.push({
       // Named like the stem it will become once it has a part, so the mixer matches the version's stem list.
       track: {
         id: picked.trackId,
         label: newStemLabel(picked),
-        load: () => picked.file.arrayBuffer(),
+        load: pickedBytes(picked),
         outline: picked.outline,
         durationMs: picked.durationMs,
       },
@@ -486,159 +489,161 @@ export default function ContributePage() {
         comes in later, so all the parts line up.
       </p>
 
-      <div className="panel ct-form">
-        <section className="ct-field" aria-labelledby="ct-base-stems">
-          <h2 id="ct-base-stems" className="ct-label">
-            Stems in v{base}
-          </h2>
-          {baseStems.length === 0 && <p className="hint">v{base} plays no stems.</p>}
-          {baseStems.map((stem) => (
-            <StemChoiceRow
-              key={stem.recordingId}
-              stem={stem}
-              action={actionOf(stem)}
-              onAction={(action) => setAction(stem, action)}
-              edit={editOf(stem)}
-              onEdit={(edit) => setEdit(stem, edit)}
-              tags={tagsOf(stem)}
-              onTags={(tags) => setEditTags((cur) => ({ ...cur, [stem.recordingId]: tags }))}
-              disabled={busy}
-            />
-          ))}
-        </section>
+      <SavedRecordingsProvider taken={savedIds([...edits.files, ...stems.files, ...finished.files])}>
+        <div className="panel ct-form">
+          <section className="ct-field" aria-labelledby="ct-base-stems">
+            <h2 id="ct-base-stems" className="ct-label">
+              Stems in v{base}
+            </h2>
+            {baseStems.length === 0 && <p className="hint">v{base} plays no stems.</p>}
+            {baseStems.map((stem) => (
+              <StemChoiceRow
+                key={stem.recordingId}
+                stem={stem}
+                action={actionOf(stem)}
+                onAction={(action) => setAction(stem, action)}
+                edit={editOf(stem)}
+                onEdit={(edit) => setEdit(stem, edit)}
+                tags={tagsOf(stem)}
+                onTags={(tags) => setEditTags((cur) => ({ ...cur, [stem.recordingId]: tags }))}
+                disabled={busy}
+              />
+            ))}
+          </section>
 
-        <StemsPicker
-          id="ct-stems"
-          label="Add stems"
-          stems={stems.files}
-          onChange={(next) => {
-            // Stems already listed keep their track id; new ones get one.
-            stems.change(next.map((stem) => ('trackId' in stem ? (stem as Tracked<PickedStem>) : { ...stem, trackId: newTrackId() })))
-            changed()
-          }}
-          disabled={busy}
-        />
-
-        <LengthWarning notes={mismatched} action="send it" className="ct-notice" />
-
-        <Mixer
-          tracks={mixTracks}
-          playKey={`preview:${project.id}:${base}:${visit}`}
-          details={{
-            title: project.title,
-            name: `${project.title} preview over v${base}`,
-            detail: `Your preview over v${base}`,
-            href: projectUrl(base),
-          }}
-          balance={mixBalance}
-          onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}
-        >
-          <p className="hint">The levels you set here are saved with your version.</p>
-        </Mixer>
-
-        <fieldset className="ct-field">
-          <legend className="ct-label">
-            Finished mix <span className="muted">(optional)</span>
-          </legend>
-          {baseNode.finishedMix && (
-            <p className="hint">v{base}’s finished mix isn’t carried over, because your version changes the stems.</p>
-          )}
-          <StudioFilePicker
-            id="ct-finished"
-            pickLabel="Choose a finished mix"
-            tagsLegend="What does it show?"
-            file={finished.files[0] ?? null}
-            onFile={(file) => {
-              finished.change(file ? [file] : [])
+          <StemsPicker
+            id="ct-stems"
+            label="Add stems"
+            stems={stems.files}
+            onChange={(next) => {
+              // Stems already listed keep their track id; new ones get one.
+              stems.change(next.map((stem) => ('trackId' in stem ? (stem as Tracked<PickedStem>) : { ...stem, trackId: newTrackId() })))
               changed()
             }}
-            tags={finishedTags}
-            onTags={setFinishedTags}
             disabled={busy}
           />
-        </fieldset>
 
-        <AttachmentPicker
-          id="ct-files"
-          label={
-            <>
-              MIDI and text files <span className="muted">(optional)</span>
-            </>
-          }
-          files={files}
-          onChange={(next) => {
-            uploads.change(next)
-            changed()
-          }}
-          disabled={busy}
-        />
+          <LengthWarning notes={mismatched} action="send it" className="ct-notice" />
 
-        <p className="ct-added">Your version adds {added.length > 0 ? `${added.map(skillLabel).join(', ')}.` : 'nothing yet.'}</p>
+          <Mixer
+            tracks={mixTracks}
+            playKey={`preview:${project.id}:${base}:${visit}`}
+            details={{
+              title: project.title,
+              name: `${project.title} preview over v${base}`,
+              detail: `Your preview over v${base}`,
+              href: projectUrl(base),
+            }}
+            balance={mixBalance}
+            onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}
+          >
+            <p className="hint">The levels you set here are saved with your version.</p>
+          </Mixer>
 
-        <SkillPicker
-          id="ct-needs"
-          legend="Your version will need"
-          hint={`What v${base} needs, minus what your version adds. Add or remove anything.`}
-          value={newNeeds}
-          onChange={changeNeeds}
-          notes={newNotes}
-          onNotesChange={setNeedNotes}
-          disabled={busy}
-        />
-        {newNeeds.length === 0 && <p className="hint">Your version will need nothing more.</p>}
+          <fieldset className="ct-field">
+            <legend className="ct-label">
+              Finished mix <span className="muted">(optional)</span>
+            </legend>
+            {baseNode.finishedMix && (
+              <p className="hint">v{base}’s finished mix isn’t carried over, because your version changes the stems.</p>
+            )}
+            <StudioFilePicker
+              id="ct-finished"
+              pickLabel="Choose a finished mix"
+              tagsLegend="What does it show?"
+              file={finished.files[0] ?? null}
+              onFile={(file) => {
+                finished.change(file ? [file] : [])
+                changed()
+              }}
+              tags={finishedTags}
+              onTags={setFinishedTags}
+              disabled={busy}
+            />
+          </fieldset>
 
-        <LevelSliders id="ct-levels" value={madeWith} onChange={setMadeWith} disabled={busy} />
-
-        <div className="ct-field">
-          <label className="ct-label" htmlFor="ct-note">
-            {ownProject ? 'Note' : `Note to ${owner}`} <span className="muted">(optional)</span>
-          </label>
-          <textarea
-            id="ct-note"
-            rows={3}
-            placeholder="What you played, anything you changed in the mix"
-            value={note}
+          <AttachmentPicker
+            id="ct-files"
+            label={
+              <>
+                MIDI and text files <span className="muted">(optional)</span>
+              </>
+            }
+            files={files}
+            onChange={(next) => {
+              uploads.change(next)
+              changed()
+            }}
             disabled={busy}
-            onChange={(e) => setNote(limitText(e.target.value, note, NOTE_MAX))}
           />
-        </div>
 
-        <p role="status">
-          {send.phase === 'uploading' && uploadingText(send)}
-          {send.phase === 'sending' && `Sending your version${ownProject ? '' : ` to ${owner}`}…`}
-        </p>
-        {send.phase === 'error' && (
-          <div>
-            <p className="form-error" role="alert">
-              {send.message}
-            </p>
-            {send.sessionExpired && <ReauthForm label="Sign in and send" onSignedIn={handleSend} />}
+          <p className="ct-added">Your version adds {added.length > 0 ? `${added.map(skillLabel).join(', ')}.` : 'nothing yet.'}</p>
+
+          <SkillPicker
+            id="ct-needs"
+            legend="Your version will need"
+            hint={`What v${base} needs, minus what your version adds. Add or remove anything.`}
+            value={newNeeds}
+            onChange={changeNeeds}
+            notes={newNotes}
+            onNotesChange={setNeedNotes}
+            disabled={busy}
+          />
+          {newNeeds.length === 0 && <p className="hint">Your version will need nothing more.</p>}
+
+          <LevelSliders id="ct-levels" value={madeWith} onChange={setMadeWith} disabled={busy} />
+
+          <div className="ct-field">
+            <label className="ct-label" htmlFor="ct-note">
+              {ownProject ? 'Note' : `Note to ${owner}`} <span className="muted">(optional)</span>
+            </label>
+            <textarea
+              id="ct-note"
+              rows={3}
+              placeholder="What you played, anything you changed in the mix"
+              value={note}
+              disabled={busy}
+              onChange={(e) => setNote(limitText(e.target.value, note, NOTE_MAX))}
+            />
           </div>
-        )}
 
-        {send.phase === 'error' && !send.sessionExpired && send.retry ? (
-          <button type="button" className="btn primary" onClick={handleSend}>
-            Retry
-          </button>
-        ) : (
-          !(send.phase === 'error' && send.sessionExpired) && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={missing !== null || busy || send.phase === 'error'}
-              aria-describedby={missing ? 'ct-send-hint' : undefined}
-              onClick={handleSend}
-            >
-              Send{ownProject ? '' : ` to ${owner}`}
-            </button>
-          )
-        )}
-        {missing && (
-          <p className="hint" id="ct-send-hint">
-            {missing}
+          <p role="status">
+            {send.phase === 'uploading' && uploadingText(send)}
+            {send.phase === 'sending' && `Sending your version${ownProject ? '' : ` to ${owner}`}…`}
           </p>
-        )}
-      </div>
+          {send.phase === 'error' && (
+            <div>
+              <p className="form-error" role="alert">
+                {send.message}
+              </p>
+              {send.sessionExpired && <ReauthForm label="Sign in and send" onSignedIn={handleSend} />}
+            </div>
+          )}
+
+          {send.phase === 'error' && !send.sessionExpired && send.retry ? (
+            <button type="button" className="btn primary" onClick={handleSend}>
+              Retry
+            </button>
+          ) : (
+            !(send.phase === 'error' && send.sessionExpired) && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={missing !== null || busy || send.phase === 'error'}
+                aria-describedby={missing ? 'ct-send-hint' : undefined}
+                onClick={handleSend}
+              >
+                Send{ownProject ? '' : ` to ${owner}`}
+              </button>
+            )
+          )}
+          {missing && (
+            <p className="hint" id="ct-send-hint">
+              {missing}
+            </p>
+          )}
+        </div>
+      </SavedRecordingsProvider>
     </main>
   )
 }

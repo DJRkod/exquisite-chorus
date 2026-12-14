@@ -82,3 +82,42 @@
 .attachment-picker .form-error p {
   margin: 0;
 }
+
+/* "Choose from your recordings": saved recordings listed under the drop area. */
+.saved-choice {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.saved-choice-list {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.saved-choice-list fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.saved-choice-list fieldset > .btn {
+  justify-self: start;
+}
+
+.saved-choice-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  width: 100%;
+  cursor: pointer;
+}
+
+.saved-choice-list .form-error {
+  margin: 0 0 6px;
+}

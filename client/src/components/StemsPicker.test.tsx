@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { NOT_AUDIO, type PickedStem } from '../recordings/upload.ts'
+import { NOT_AUDIO, pickedName, type PickedStem } from '../recordings/upload.ts'
 import { installMedia } from '../test/fakeMedia.ts'
 import StemsPicker from './StemsPicker.tsx'
 
@@ -45,7 +45,7 @@ it('lists each picked file with its length, and asks what it plays without offer
   for (const studio of ['Production', 'Mixing', 'Mastering']) {
     expect(within(row).queryByRole('checkbox', { name: studio })).not.toBeInTheDocument()
   }
-  expect(latest().map((s) => [s.file.name, s.durationMs, s.labels])).toEqual([
+  expect(latest().map((s) => [pickedName(s), s.durationMs, s.labels])).toEqual([
     ['shaker.flac', 111000, []],
     ['organ.flac', 111000, []],
   ])
@@ -71,7 +71,7 @@ it('keeps an optional name, and removes a stem', async () => {
   expect(latest()[0].name).toBe('Shaker')
 
   await user.click(screen.getByRole('button', { name: 'Remove shaker.flac' }))
-  expect(latest().map((s) => s.file.name)).toEqual(['organ.flac'])
+  expect(latest().map((s) => pickedName(s))).toEqual(['organ.flac'])
   expect(screen.queryByText(/shaker\.flac/)).not.toBeInTheDocument()
 })
 
@@ -81,7 +81,7 @@ it('refuses a file that is not audio and keeps the rest', async () => {
   await user.upload(screen.getByLabelText('Choose stem files'), [new File(['x'], 'cover.png', { type: 'image/png' }), flac('bass.flac')])
   expect(await screen.findByText(`cover.png: ${NOT_AUDIO}`)).toBeInTheDocument()
   await screen.findByText('bass.flac · 1:51')
-  expect(latest().map((s) => s.file.name)).toEqual(['bass.flac'])
+  expect(latest().map((s) => pickedName(s))).toEqual(['bass.flac'])
 })
 
 it('locks picking, naming, labelling and removing while disabled', async () => {
@@ -93,4 +93,9 @@ it('locks picking, naming, labelling and removing while disabled', async () => {
   expect(screen.getByLabelText('Name for shaker.flac (optional)')).toBeDisabled()
   expect(screen.getByRole('checkbox', { name: 'Percussion' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Remove shaker.flac' })).toBeDisabled()
+})
+
+it('offers no saved recordings outside a page that provides them', () => {
+  render(<Harness />)
+  expect(screen.queryByRole('button', { name: 'Choose from your recordings' })).not.toBeInTheDocument()
 })

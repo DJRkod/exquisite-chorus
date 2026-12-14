@@ -51,15 +51,20 @@
   justify-content: space-between;
   gap: 10px;
 }
+/* The details take the spare width and wrap their own text, so the buttons
+   stay on the right; when the row is too narrow for both, the buttons move
+   below and still sit on the right. */
 .my-recording-info {
   display: grid;
   gap: 2px;
+  flex: 1 1 14rem;
   min-width: 0;
 }
 .my-recording-name {
   overflow-wrap: anywhere;
 }
 .my-recording-actions {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -72,6 +77,21 @@
 .my-in-project {
   font-size: 0.88rem;
   color: var(--muted);
+}
+/* A recording kept until its owner deletes it. */
+.my-saved {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--match-bg);
+  color: var(--match);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* The space saved recordings use, out of the limit. */
+.my-space {
+  margin: 0;
+  font-weight: 600;
 }
 
 /* The section title with its action beside it; the action wraps under the title on narrow screens. */
