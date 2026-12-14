@@ -97,8 +97,9 @@ describe('saveAll', () => {
 
   describe('where the browser can write a file as it downloads', () => {
     /** A picked file: what was written where, and whether it was kept. */
-    function fakeDisk({ refuse = false } = {}) {
-      const disk = { bytes: new Uint8Array(1 << 12), end: 0, closed: false, aborted: false, removed: false }
+    function fakeDisk({ refuse = false, existing = '' } = {}) {
+      const disk = { bytes: new Uint8Array(1 << 12), end: existing.length, closed: false, aborted: false, removed: false }
+      disk.bytes.set(new TextEncoder().encode(existing))
       const stream = {
         write: vi.fn(async ({ position, data }: { position: number; data: Uint8Array }) => {
           disk.bytes.set(data, position)
@@ -107,7 +108,11 @@ describe('saveAll', () => {
         close: vi.fn(async () => void (disk.closed = true)),
         abort: vi.fn(async () => void (disk.aborted = true)),
       }
-      const handle = { createWritable: async () => stream, remove: async () => void (disk.removed = true) }
+      const handle = {
+        getFile: async () => new Blob([disk.bytes.slice(0, disk.end)]),
+        createWritable: async () => stream,
+        remove: async () => void (disk.removed = true),
+      }
       const picker = vi.fn(async () => {
         if (refuse) throw new DOMException('The user aborted a request.', 'AbortError')
         return handle
@@ -151,6 +156,19 @@ describe('saveAll', () => {
       expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: false, cancelled: true })
       expect(fetch).not.toHaveBeenCalled()
       expect(click).not.toHaveBeenCalled()
+    })
+
+    it('never deletes a file the listener picked to replace, when cancelled', async () => {
+      const ctl = new AbortController()
+      const { disk } = fakeDisk({ existing: 'last week’s mixes' })
+      fakeApi({
+        [`GET ${BUCKET}/drums`]: () => {
+          setTimeout(() => ctl.abort(), 0)
+          return new Promise<Reply>(() => {})
+        },
+      })
+      expect(await saveAll(FILES, 'Dm87 v5.zip', { signal: ctl.signal })).toEqual({ ok: false, cancelled: true })
+      expect(disk).toMatchObject({ aborted: true, removed: false, closed: false })
     })
 
     it('throws away the half-written file when cancelled or when a file fails', async () => {

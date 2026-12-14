@@ -39,6 +39,7 @@ export type SaveAllResult = { ok: true } | { ok: false; failed: string } | { ok:
 
 /** The parts of the File System Access API this uses; only Chromium browsers on computers have it. */
 interface SaveFileHandle {
+  getFile(): Promise<Blob>
   createWritable(): Promise<SaveFileStream>
   /** Deletes the file; not in every browser that has the picker. */
   remove?(): Promise<void>
@@ -83,7 +84,8 @@ async function* bodyChunks(response: Response): AsyncGenerator<Uint8Array> {
       yield value
     }
   } finally {
-    reader.releaseLock()
+    // Stops the download when the zip stops early; nothing once it is done.
+    await reader.cancel().catch(() => {})
   }
 }
 
@@ -112,13 +114,18 @@ export async function saveAll(
       if (isAbort(err)) return { ok: false, cancelled: true }
     }
   }
+  // Only a file the picker made (still empty) may be deleted again: the
+  // listener can also pick a file they already have, which must survive a
+  // cancel untouched.
+  let pickerMadeIt = false
   let stream: SaveFileStream | null = null
   if (handle) {
     try {
+      pickerMadeIt = (await handle.getFile()).size === 0
       stream = await handle.createWritable()
     } catch {
       // Not allowed to write there after all: build it in memory instead.
-      await handle.remove?.().catch(() => {})
+      if (pickerMadeIt) await handle.remove?.().catch(() => {})
       handle = null
     }
   }
@@ -127,10 +134,11 @@ export async function saveAll(
 
   const discard = async () => {
     if (!stream) return
-    // Leaves no half-written file: the browser drops what was written, and
-    // the empty file the picker made goes too where it can.
+    // Leaves no half-written file: the browser drops what was written (a
+    // file picked to be replaced keeps its old contents), and the empty file
+    // the picker made goes too where it can.
     await stream.abort().catch(() => {})
-    await handle?.remove?.().catch(() => {})
+    if (pickerMadeIt) await handle?.remove?.().catch(() => {})
   }
   const cancelled = async (): Promise<SaveAllResult> => {
     await discard()
