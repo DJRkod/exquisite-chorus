@@ -11,9 +11,11 @@ import './index.css'
 import './motion/motion.css'
 import App from './App.tsx'
 import { preloadIcons } from './components/preloadIcons.ts'
+import { withViewTransitions } from './motion/viewTransitions.ts'
 
-// A data router, so a page can ask before the user leaves it (useBlocker).
-const router = createBrowserRouter([{ path: '*', element: <App /> }])
+// A data router, so a page can ask before the user leaves it (useBlocker),
+// and pages transition into each other.
+const router = withViewTransitions(createBrowserRouter([{ path: '*', element: <App /> }]))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

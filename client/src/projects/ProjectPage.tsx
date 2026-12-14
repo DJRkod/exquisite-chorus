@@ -6,7 +6,7 @@ import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
@@ -23,7 +23,7 @@ import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from '
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
-import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
+import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -73,6 +73,8 @@ export default function ProjectPage({
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  // The title a project card handed over, so the page heads with it while it loads.
+  const passedTitle = (useLocation().state as Partial<ProjectTitleState> | null)?.title
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
@@ -170,7 +172,19 @@ export default function ProjectPage({
     setLevels({ version: null, byTrack: {} })
   }
 
-  if (load.status === 'loading') return <Shell source={source}><p role="status">Loading project…</p></Shell>
+  if (load.status === 'loading')
+    return (
+      <Shell source={source}>
+        {typeof passedTitle === 'string' && (
+          <header className="pp-head">
+            <div className="pp-title-row">
+              <h1>{passedTitle}</h1>
+            </div>
+          </header>
+        )}
+        <p role="status">Loading project…</p>
+      </Shell>
+    )
   if (load.status === 'notFound')
     return (
       <Shell source={source}>

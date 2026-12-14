@@ -62,5 +62,8 @@ export interface ProjectSource {
   updateProject?: (input: UpdateProjectRequest) => Promise<ProjectDto>
 }
 
+/** Navigation state a project card hands the project page, so it can head with the title while the project loads. */
+export type ProjectTitleState = { title: string }
+
 /** Navigation state My projects receives after the project page deletes a project. */
 export type DeletedProjectState = { deletedProject: string }
