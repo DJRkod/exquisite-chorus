@@ -12,10 +12,9 @@ import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
-import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
+import HeldWaveform from './HeldWaveform.tsx'
 import { Icon, SkillIcon } from './Icon.tsx'
-import Waveform from './Waveform.tsx'
 import { longestMs } from './waveform.ts'
 import './mixer.css'
 
@@ -136,13 +135,15 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
                   Mute
                 </button>
                 {isOutline(track.outline) && track.durationMs && longest > 0 ? (
-                  <MixerLane
+                  <HeldWaveform
+                    className="mx-lane"
+                    // The lane's width is the track's share of the longest track.
+                    style={{ width: `${(track.durationMs / longest) * 100}%` }}
                     outline={track.outline}
                     durationMs={track.durationMs}
-                    share={track.durationMs / longest}
-                    label={track.label}
+                    name={`Position in ${track.label}`}
                     held={ours !== null}
-                    onSeek={seekTo}
+                    onSeek={(ms) => seekTo(ms / 1000)}
                   />
                 ) : null}
               </li>
@@ -160,33 +161,5 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
 
       {children}
     </section>
-  )
-}
-
-interface MixerLaneProps {
-  outline: string
-  durationMs: number
-  /** The track's length as a share of the longest track's, which sets the lane's width. */
-  share: number
-  label: string
-  /** Whether the player holds this mixer's mix, so the playhead follows playback. */
-  held: boolean
-  /** Moves or starts the mix at this time, in seconds. */
-  onSeek: (seconds: number) => void
-}
-
-/** One track's waveform lane. Its own component, so only the lanes redraw as the playhead moves. */
-function MixerLane({ outline, durationMs, share, label, held, onSeek }: MixerLaneProps) {
-  const position = usePlayerPosition(held)
-  return (
-    <div className="mx-lane" style={{ width: `${share * 100}%` }}>
-      <Waveform
-        outline={outline}
-        durationMs={durationMs}
-        positionMs={position * 1000}
-        name={`Position in ${label}`}
-        onSeek={(ms) => onSeek(ms / 1000)}
-      />
-    </div>
   )
 }

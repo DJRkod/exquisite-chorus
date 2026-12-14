@@ -9,13 +9,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
+import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
-import { gainOf, longestMs, mixOutline } from '../components/waveform.ts'
+import { longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
-import { bytesFromUrl, DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
+import { bytesFromUrl, DEFAULT_LEVEL, gainOf, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { saveAll, saveFromUrl } from '../recordings/download.ts'
 import { isAbort } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
@@ -23,7 +24,6 @@ import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
-import type { CardWaveformProps } from './CardWaveform.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -522,7 +522,7 @@ export default function ProjectPage({
 
   // The card draws what its Play plays: the stems with the mixer's tracks at
   // the levels the mixer shows, else the finished mix or a pre-stems mix.
-  let cardWaveform: CardWaveformProps | undefined
+  let cardWaveform: HeldWaveformProps | undefined
   if (openNode && !source.noAudio) {
     let outline: string | null | undefined
     let durationMs: number | null | undefined
