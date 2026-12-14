@@ -156,6 +156,7 @@ export function mixLength(buffers: readonly Pick<AudioBuffer, 'duration'>[]): nu
  * after the last one has ended. A track shorter than the offset stays silent,
  * and if every track is, `onEnded` fires straight away (after this returns).
  * `masterGain` scales every track on top of its own volume (see headroomGain).
+ * Its sources and gains are disconnected once it is stopped or has ended.
  */
 export function startTracks(
   ctx: AudioContext,
@@ -184,7 +185,16 @@ export function startTracks(
     sources.push(source)
   })
   let remaining = sources.length
+  let released = false
+  // Every pause, seek and new play makes a fresh set, so this one lets go of
+  // its nodes once it stops or ends rather than staying wired to the output.
+  const release = () => {
+    if (released) return
+    released = true
+    for (const node of [...sources, ...gains]) node.disconnect()
+  }
   const end = () => {
+    release()
     if (!stopped) onEnded?.()
   }
   for (const source of sources) {
@@ -225,6 +235,7 @@ export function startTracks(
           // Already stopped.
         }
       }
+      release()
     },
   }
 }

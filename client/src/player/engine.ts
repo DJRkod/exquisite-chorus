@@ -116,6 +116,9 @@ export function holds(state: PlayerState | null, key: string, trackIds?: readonl
   return state.trackIds.length === trackIds.length && state.trackIds.every((id, i) => id === trackIds[i])
 }
 
+/** How long a resume waits for a suspended context to run before landing paused, in ms. */
+export const RESUME_WAIT_MS = 2000
+
 /** How long levels must stay unchanged before the headroom is worked out again. */
 const SETTLE_MS = 300
 
@@ -144,6 +147,8 @@ export function createPlayerEngine(): PlayerEngine {
   let loading: AbortController | null = null
   // Pause was asked for while loading: land paused instead of playing.
   let holdPaused = false
+  // A paused mix waiting for its context to run again; aborting it keeps it paused.
+  let resuming: AbortController | null = null
   // Where a retried file carries on from.
   let fileAt = 0
   // The mix: its tracks, their decoded audio, the sources now playing, and
@@ -173,6 +178,8 @@ export function createPlayerEngine(): PlayerEngine {
   function halt() {
     loading?.abort()
     loading = null
+    resuming?.abort()
+    resuming = null
     holdPaused = false
     stopSources()
     if (settleTimer) clearTimeout(settleTimer)
@@ -260,6 +267,16 @@ export function createPlayerEngine(): PlayerEngine {
     )
     mix = started
     tracks.forEach((track, index) => applyLevel(started, index, levelOf(track.id)))
+  }
+
+  /** Starts the mix once a resumed context runs, or lands it paused if the context still doesn't. */
+  function resumed(ctl: AbortController, context: AudioContext) {
+    if (ctl.signal.aborted) return
+    ctl.abort()
+    resuming = null
+    const running = context === ctx && context.state === 'running'
+    if (running) startMixAt(offset)
+    patch({ phase: running ? 'playing' : 'paused' })
   }
 
   /** An interruption the engine didn't ask for (iOS suspends the context) shows as paused. */
@@ -364,6 +381,13 @@ export function createPlayerEngine(): PlayerEngine {
 
     pause() {
       if (!state) return
+      if (resuming) {
+        // Stays paused where it was; the context may still start later, silently.
+        resuming.abort()
+        resuming = null
+        patch({ phase: 'paused' })
+        return
+      }
       if (state.phase === 'loading') {
         holdPaused = true
         return
@@ -380,9 +404,22 @@ export function createPlayerEngine(): PlayerEngine {
     resume() {
       if (state?.phase !== 'paused') return
       if (state.kind === 'mix') {
-        if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {})
-        startMixAt(offset)
-        patch({ phase: 'playing' })
+        const context = ctx
+        if (!context || context.state === 'running') {
+          startMixAt(offset)
+          patch({ phase: 'playing' })
+          return
+        }
+        // iOS can leave the context suspended after resume(), so the mix
+        // waits for it to run before it starts and says it plays.
+        const ctl = new AbortController()
+        resuming = ctl
+        patch({ phase: 'loading' })
+        const done = () => resumed(ctl, context)
+        // iOS can also leave the promise pending; don't wait on it for ever.
+        const timer = setTimeout(done, RESUME_WAIT_MS)
+        ctl.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+        context.resume().then(done, done)
         return
       }
       const el = audio

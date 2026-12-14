@@ -3,7 +3,7 @@ import { ApiError } from '../api/client.ts'
 import { START_DELAY_S, type MixTrack } from '../recordings/mixer.ts'
 import { FakeAudioContext, fakeBuffer, installMedia } from '../test/fakeMedia.ts'
 import { formatClock } from './clock.ts'
-import { createPlayerEngine, type PlayerDetails, type PlayerEngine } from './engine.ts'
+import { createPlayerEngine, RESUME_WAIT_MS, type PlayerDetails, type PlayerEngine } from './engine.ts'
 
 /** A media element whose play, pause and time the test controls. */
 class FakeAudio extends EventTarget {
@@ -107,6 +107,22 @@ describe('player engine', () => {
         [100 + START_DELAY_S, 44],
       ])
       expect(engine.position()).toBeCloseTo(44)
+    })
+
+    it('keeps only the playing set of nodes connected through many pauses, resumes and seeks', async () => {
+      playMix()
+      await settle()
+      for (let i = 0; i < 20; i++) {
+        engine.pause()
+        engine.resume()
+        await settle()
+        engine.seek(i)
+      }
+      // Two tracks: one source and one gain each.
+      expect(ctx().sources.length).toBeGreaterThan(40)
+      expect(ctx().connectedNodes).toBe(4)
+      engine.close()
+      expect(ctx().connectedNodes).toBe(0)
     })
 
     it('reads position 0 before the shared start', async () => {
@@ -222,9 +238,96 @@ describe('player engine', () => {
       expect(engine.position()).toBeCloseTo(12)
 
       context.resume.mockClear()
+      const started = ctx().sources.length
       engine.resume()
       expect(context.resume).toHaveBeenCalled()
+      // Nothing starts, and nothing says Pause, until the context runs again.
+      expect(state()?.phase).toBe('loading')
+      expect(ctx().sources).toHaveLength(started)
+      await settle()
+      expect(state()?.phase).toBe('playing')
       expect(ctx().sources.at(-1)!.start.mock.calls[0][1]).toBeCloseTo(12)
+    })
+
+    describe('resuming a context the browser suspended', () => {
+      /** A mix playing 12 s in when iOS suspends its context. */
+      async function interrupted() {
+        playMix()
+        await settle()
+        const context = ctx() as FakeAudioContext & { onstatechange: (() => void) | null }
+        context.currentTime = 5 + START_DELAY_S + 12
+        context.state = 'interrupted'
+        context.onstatechange?.()
+        return { context, started: context.sources.length }
+      }
+
+      it('lands paused at the same position when the context stays suspended', async () => {
+        const { context, started } = await interrupted()
+        context.resume.mockImplementationOnce(async () => {})
+        engine.resume()
+        await settle()
+        expect(state()?.phase).toBe('paused')
+        expect(context.sources).toHaveLength(started)
+        expect(engine.position()).toBeCloseTo(12)
+      })
+
+      it('lands paused when the resume is refused', async () => {
+        const { context, started } = await interrupted()
+        context.resume.mockImplementationOnce(async () => {
+          throw new Error('not allowed')
+        })
+        engine.resume()
+        await settle()
+        expect(state()?.phase).toBe('paused')
+        expect(context.sources).toHaveLength(started)
+      })
+
+      it('lands paused when the resume never settles', async () => {
+        const { context, started } = await interrupted()
+        vi.useFakeTimers()
+        try {
+          context.resume.mockImplementationOnce(() => new Promise<void>(() => {}))
+          engine.resume()
+          expect(state()?.phase).toBe('loading')
+          vi.advanceTimersByTime(RESUME_WAIT_MS)
+          expect(state()?.phase).toBe('paused')
+          expect(context.sources).toHaveLength(started)
+          expect(engine.position()).toBeCloseTo(12)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('lands paused at once when paused during the wait, and the late resume changes nothing', async () => {
+        const { context, started } = await interrupted()
+        let run: () => void = () => {}
+        context.resume.mockImplementationOnce(() => new Promise<void>((resolve) => (run = () => {
+          context.state = 'running'
+          resolve()
+        })))
+        engine.resume()
+        engine.pause()
+        expect(state()?.phase).toBe('paused')
+        run()
+        await settle()
+        expect(state()?.phase).toBe('paused')
+        expect(context.sources).toHaveLength(started)
+      })
+
+      it('leaves nothing playing when closed during the wait', async () => {
+        const { context, started } = await interrupted()
+        let run: () => void = () => {}
+        context.resume.mockImplementationOnce(() => new Promise<void>((resolve) => (run = () => {
+          context.state = 'running'
+          resolve()
+        })))
+        engine.resume()
+        engine.close()
+        run()
+        await settle()
+        expect(state()).toBeNull()
+        expect(context.sources).toHaveLength(started)
+      })
     })
   })
 
