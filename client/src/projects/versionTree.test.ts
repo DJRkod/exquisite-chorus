@@ -198,10 +198,12 @@ describe('versionElements on a stems version', () => {
 describe('allNeeds', () => {
   it('lists every version’s needs in vocabulary order, with the lowest version’s description', () => {
     const versions = [
-      v(2, { needs: ['Keys', 'Other Strings'], needNotes: { 'Other Strings': 'viola' } }),
-      v(1, { needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': 'cello' } }),
+      v(2, { needs: ['Keys', 'Other Strings'], needNotes: { 'Other Strings': ['viola'] } }),
+      v(1, { needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': ['cello'] } }),
     ]
-    expect(allNeeds(versions)).toEqual({ needs: ['Drums', 'Keys', 'Other Strings'], needNotes: { 'Other Strings': 'cello' } })
+    expect(allNeeds(versions)).toEqual({ needs: ['Drums', 'Keys', 'Other Strings'], needNotes: { 'Other Strings': ['cello'] } })
+    const listed = [v(3, { needs: ['Other Strings'], needNotes: { 'Other Strings': ['harp'] } }), v(1, { needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola', 'cello'] } })]
+    expect(allNeeds(listed).needNotes).toEqual({ 'Other Strings': ['viola', 'cello'] })
   })
 
   it('is empty when no version needs anything', () => {

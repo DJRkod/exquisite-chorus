@@ -155,21 +155,24 @@ describe('Feed', () => {
     expect(bass).not.toHaveTextContent('(you play this)')
   })
 
-  it('shows a need with its description, and your own described skill in the matched line', async () => {
-    const strings = project('p4', 'String Thing', 'Kai', { needs: ['Other Strings'], needNotes: { 'Other Strings': 'viola' } })
+  it('shows a chip per need description, and each of your own descriptions in the matched line', async () => {
+    const strings = project('p4', 'String Thing', 'Kai', { needs: ['Other Strings'], needNotes: { 'Other Strings': ['viola', 'contrabass'] } })
     renderApp('/', {
-      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }),
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': ['cello', 'harp'] } }),
       [MATCHED]: envelope(200, 'OK', [strings]),
     })
 
     const needs = within(await screen.findByRole('article', { name: 'String Thing' })).getByRole('list', { name: 'Needs' })
-    expect(within(needs).getByRole('listitem')).toHaveTextContent('Other strings · viola (you play this)')
-    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other strings (cello)')
+    expect(within(needs).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual([
+      '✓Other strings · viola (you play this)',
+      '✓Other strings · contrabass (you play this)',
+    ])
+    expect(screen.getByText(/Matched to what you play:/)).toHaveTextContent('Other strings (cello) and Other strings (harp)')
   })
 
   it('shows a beatboxer that a Vocals need fits them', async () => {
     renderApp('/', {
-      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other voice'], skillNotes: { 'Other voice': 'beatbox' } }),
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Other voice'], skillNotes: { 'Other voice': ['beatbox'] } }),
       [MATCHED]: envelope(200, 'OK', [project('p5', 'Hook', 'Kai', { needs: ['Vocals'] })]),
     })
     const needs = within(await screen.findByRole('article', { name: 'Hook' })).getByRole('list', { name: 'Needs' })
@@ -200,7 +203,7 @@ describe('Feed', () => {
       'GET /api/auth/me': envelope(200, 'OK', {
         ...ADA,
         skills: ['Vocals', 'Samples', 'Other instrument'],
-        skillNotes: { 'Other instrument': 'Kazoo' },
+        skillNotes: { 'Other instrument': ['Kazoo'] },
       }),
       [MATCHED]: envelope(200, 'OK', []),
     })

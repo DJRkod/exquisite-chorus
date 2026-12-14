@@ -129,15 +129,15 @@ function stemElements(node: VersionNode, stems: readonly StemDto[]): MixPart[] {
 
 /**
  * Everything any version still needs, in vocabulary order, each Other entry
- * described as the lowest-numbered version describes it.
+ * described by the whole list of the lowest-numbered version that describes it.
  */
 export function allNeeds(versions: readonly VersionNode[]): { needs: Skill[]; needNotes: SkillNotes } {
   const ascending = [...versions].sort((a, b) => a.version - b.version)
   const needs = SKILLS.filter((skill) => ascending.some((v) => v.needs?.includes(skill)))
   const needNotes: SkillNotes = {}
   for (const v of ascending) {
-    for (const [entry, note] of Object.entries(v.needNotes ?? {}) as [Skill, string][]) {
-      if (needs.includes(entry)) needNotes[entry] ??= note
+    for (const [entry, notes] of Object.entries(v.needNotes ?? {}) as [Skill, readonly string[]][]) {
+      if (needs.includes(entry)) needNotes[entry] ??= notes
     }
   }
   return { needs, needNotes }

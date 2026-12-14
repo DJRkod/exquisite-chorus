@@ -86,7 +86,7 @@ describe('ProjectPage', () => {
         genres: ['Other'],
         genreNote: 'Shoegaze',
         needs: ['Other Woodwinds', 'Bass'],
-        needNotes: { 'Other Woodwinds': 'oboe' },
+        needNotes: { 'Other Woodwinds': ['oboe'] },
       }),
     })
     await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
@@ -267,7 +267,7 @@ describe('ProjectPage version needs', () => {
     ver(2, 1, { contributorId: 'u-riley', contributorDisplayName: 'Riley Chen', skillsAdded: ['Bass'], needs: ['Drums'], needNotes: {} }),
     ver(3, 2, {
       contributorId: 'u-riley', contributorDisplayName: 'Riley Chen', skillsAdded: ['Keys'],
-      needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': 'cello' },
+      needs: ['Drums', 'Other Strings'], needNotes: { 'Other Strings': ['cello'] },
     }),
   ]
   const needsPage = (route: string, user: unknown, routes: Routes = {}) =>

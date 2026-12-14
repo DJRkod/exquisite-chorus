@@ -33,7 +33,7 @@ import { isDailyLimit, pickedName, SESSION_EXPIRED, type PickedAttachment, type 
 import SavedRecordingsProvider from '../recordings/SavedRecordingsProvider.tsx'
 import { savedIds } from '../recordings/savedRecordings.ts'
 import { uploadLists, useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
-import { customTags, filledNotes, listText, withNote } from './format.ts'
+import { customTags, describedSkills, filledNotes, listText } from './format.ts'
 import ProjectDetailsFields from './ProjectDetailsFields.tsx'
 import {
   EMPTY_PROJECT_DETAILS,
@@ -418,7 +418,7 @@ export default function NewProjectPage() {
       ['Key', key],
       ['Genres', customTags(details.genres, details.genreNote).join(', ') || null],
       ['Moods', customTags(details.moods, details.moodNote).join(', ') || null],
-      ['Needs', details.needs.map((need) => withNote(need, visibleText(details.needNotes[need] ?? ''))).join(', ')],
+      ['Needs', describedSkills(details.needs, filledNotes(details.needNotes)).join(', ')],
       ['Note to contributors', visibleText(details.description) || null],
       ...LEVEL_FIELDS.map((field): [string, ReactNode, string] => [
         LEVEL_LABELS[field],

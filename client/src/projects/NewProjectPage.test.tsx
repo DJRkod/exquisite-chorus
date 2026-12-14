@@ -267,7 +267,7 @@ describe('Start a project', () => {
     expect(sentBody(fetch, 'POST /api/projects')).toEqual({
       title: 'Wall of Sound',
       needs: ['Other Woodwinds'],
-      needNotes: { 'Other Woodwinds': 'oboe' },
+      needNotes: { 'Other Woodwinds': ['oboe'] },
       stems: [{ recordingId: 'rec1', labels: ['Guitar'] }],
       genres: ['Rock', 'Other'],
       genreNote: 'Shoegaze',

@@ -1,4 +1,4 @@
-import type { AttachmentDto, ProjectDto, RecordingDto, SkillNotes } from '@exquisite-chorus/shared'
+import type { AttachmentDto, ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
@@ -48,12 +48,31 @@ export function withNote(name: string, note: string | null | undefined, form: 'c
   return form === 'chip' ? `${label} · ${note}` : `${label} (${note})`
 }
 
-/** Descriptions with blank ones dropped and the rest trimmed, ready to send. */
+/**
+ * Skills as shown, one label per description (see withNote): "Other strings
+ * (viola)" and "Other strings (contrabass)" for one entry with two, and the
+ * bare label for a skill with none.
+ */
+export function describedSkills(skills: readonly Skill[], notes: SkillNotes | undefined, form: 'chip' | 'plain' = 'chip'): string[] {
+  return skills.flatMap((skill) => {
+    const list = notes?.[skill] ?? []
+    return list.length ? list.map((note) => withNote(skill, note, form)) : [withNote(skill, null, form)]
+  })
+}
+
+/**
+ * Descriptions ready to send: trimmed, blank ones dropped, a repeat under one
+ * entry (ignoring case) kept once, and an entry left with none dropped.
+ */
 export function filledNotes(notes: SkillNotes): SkillNotes {
   return Object.fromEntries(
-    Object.entries(notes).flatMap(([entry, text]) => {
-      const shown = visibleText(text ?? '')
-      return shown ? [[entry, shown]] : []
+    Object.entries(notes).flatMap(([entry, list]) => {
+      const kept: string[] = []
+      for (const text of list ?? []) {
+        const shown = visibleText(text)
+        if (shown && !kept.some((k) => k.toLowerCase() === shown.toLowerCase())) kept.push(shown)
+      }
+      return kept.length ? [[entry, kept]] : []
     }),
   ) as SkillNotes
 }
