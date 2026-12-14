@@ -355,10 +355,15 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
     const user = req.user!
     // A sent set replaces every description; otherwise kept entries keep theirs.
     const notes = sent ?? keptNotes(user.skillNotes, skills)
-    user.skills = skills
-    user.set('skillNotes', notes)
-    await user.save()
-    respond<PublicUser>(res, 200, 'Skills updated', toPublicUser(user))
+    // One update rather than user.save(): saving a loaded account that still
+    // holds a single-string description would lose it (see notes.ts).
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id },
+      Object.keys(notes).length ? { $set: { skills, skillNotes: notes } } : { $set: { skills }, $unset: { skillNotes: 1 } },
+      { returnDocument: 'after', runValidators: true },
+    ).select('-passwordHash -emailConfirmation')
+    if (!updated) throw new HttpError(401, NOT_SIGNED_IN)
+    respond<PublicUser>(res, 200, 'Skills updated', toPublicUser(updated))
   })
 
   return router

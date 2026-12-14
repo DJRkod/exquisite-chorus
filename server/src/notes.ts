@@ -1,14 +1,38 @@
 // Typed descriptions ("cello", "Shoegaze") on Other skills, needs, genres and
 // moods. They are labels only: matching never reads them. Skill and need
-// descriptions are stored as a Map keyed by entry, so this module is the one
-// place that validates them on the way in and flattens them on the way out.
+// descriptions are stored as a Map from entry to a short list, so this module
+// is the one place that validates them on the way in and flattens them on the
+// way out.
+//
+// Entries saved before an entry could carry several descriptions hold a single
+// string. plainNotes reads one as a one-item list, and no route saves a loaded
+// document with doc.save(): Mongoose wraps such a string in memory but marks
+// the Map's wildcard path as changed, so the save would lose it. Every write
+// stores lists, so ordinary saves convert old documents with no script to run.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
-import { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX } from '@exquisite-chorus/shared/vocabulary'
+import { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX, SKILL_NOTES_PER_ENTRY } from '@exquisite-chorus/shared/vocabulary'
 import { HttpError, isRecord } from './http.js'
+import { textLimit } from './text.js'
 
 /** The stored shape: a Mongoose Map on a document, a plain object from `.lean()`. */
-export type StoredNotes = Map<string, string> | Record<string, string> | null | undefined
+export type StoredNotes =
+  | Map<string, readonly string[] | string>
+  | Record<string, readonly string[] | string>
+  | null
+  | undefined
+
+/** The schema type of a skillNotes or needNotes field. */
+export const NOTES_SCHEMA = {
+  type: Map,
+  of: {
+    type: [{ type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) }],
+    validate: {
+      validator: (list: unknown) => !Array.isArray(list) || list.length <= SKILL_NOTES_PER_ENTRY,
+      message: `At most ${SKILL_NOTES_PER_ENTRY} descriptions per entry`,
+    },
+  },
+}
 
 function noteText(raw: unknown, label: string): string {
   const text = typeof raw === 'string' ? visibleText(raw) : ''
@@ -20,7 +44,8 @@ function noteText(raw: unknown, label: string): string {
 
 /**
  * Descriptions for the chosen Other entries, or undefined when the field was
- * not sent. Empty descriptions are dropped rather than stored.
+ * not sent. Each entry takes a list; empty descriptions are dropped, repeats
+ * (ignoring case) are kept once, and an entry left with none is omitted.
  */
 export function parseSkillNotes(raw: unknown, chosen: readonly Skill[], label: string): SkillNotes | undefined {
   if (raw === undefined) return undefined
@@ -30,8 +55,16 @@ export function parseSkillNotes(raw: unknown, chosen: readonly Skill[], label: s
     if (!(OTHER_SKILLS as readonly string[]).includes(entry) || !chosen.includes(entry as Skill)) {
       throw new HttpError(400, `${label} can only describe Other entries you chose`)
     }
-    const text = noteText(value, label)
-    if (text) notes[entry as Skill] = text
+    if (!Array.isArray(value)) throw new HttpError(400, `${label} must list each entry's descriptions`)
+    const list: string[] = []
+    for (const item of value) {
+      const text = noteText(item, label)
+      if (text && !list.some((kept) => kept.toLowerCase() === text.toLowerCase())) list.push(text)
+    }
+    if (list.length > SKILL_NOTES_PER_ENTRY) {
+      throw new HttpError(400, `${label} can hold at most ${SKILL_NOTES_PER_ENTRY} descriptions per entry`)
+    }
+    if (list.length) notes[entry as Skill] = list
   }
   return notes
 }
@@ -48,11 +81,11 @@ export function checkTagNote(note: string | null | undefined, tags: readonly str
   if (note && !tags.includes(OTHER)) throw new HttpError(400, `Choose Other among the ${name} to describe it`)
 }
 
-/** Plain descriptions from either stored shape. */
+/** Plain description lists from either stored shape; a legacy single string reads as a one-item list. */
 export function plainNotes(stored: StoredNotes): SkillNotes {
   if (!stored) return {}
   const entries = stored instanceof Map ? [...stored.entries()] : Object.entries(stored)
-  return Object.fromEntries(entries) as SkillNotes
+  return Object.fromEntries(entries.map(([entry, value]) => [entry, typeof value === 'string' ? [value] : [...value]])) as SkillNotes
 }
 
 /** The descriptions whose entries are still chosen. */

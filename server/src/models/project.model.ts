@@ -8,7 +8,7 @@
 import type { ProjectDto, ProjectStatus, Skill } from '@exquisite-chorus/shared'
 import { GENRES, MOODS, MUSICAL_KEYS, SKILL_NOTE_MAX, SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose'
-import { plainNotes, type StoredNotes } from '../notes.js'
+import { NOTES_SCHEMA, plainNotes, type StoredNotes } from '../notes.js'
 import { textLimit } from '../text.js'
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = ['open', 'closed']
@@ -80,7 +80,7 @@ const projectSchema = new Schema<ProjectFields>(
     mood: { type: String, enum: [...MOODS] },
     genreNote: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) },
     moodNote: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) },
-    needNotes: { type: Map, of: { type: String, trim: true, validate: textLimit(SKILL_NOTE_MAX) } },
+    needNotes: NOTES_SCHEMA,
     // Empty once no version needs anything; new projects still need one (routes).
     needs: { type: [String], enum: [...SKILLS], required: true },
     needsRevision: { type: Number, default: 0 },
