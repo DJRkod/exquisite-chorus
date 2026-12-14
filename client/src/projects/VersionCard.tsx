@@ -40,6 +40,8 @@ export interface VersionCardProps {
   message: string | null
   onTogglePlay: () => void
   onDownload: () => void
+  /** Stops a running "Download all". */
+  onCancelDownload?: () => void
   /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
   recordingUrl: (recordingId: string) => Promise<string>
   /** The waveform of what Play plays; absent when it has no outline or no audio. */
@@ -206,6 +208,11 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               >
                 {downloadText}
               </button>
+              {props.downloading && isStems && props.onCancelDownload && (
+                <button type="button" className="btn" onClick={props.onCancelDownload}>
+                  Cancel download
+                </button>
+              )}
             </>
           )}
           {/* The original is the owner's own track, so there is nothing to

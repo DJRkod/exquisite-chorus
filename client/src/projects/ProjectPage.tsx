@@ -85,6 +85,8 @@ export default function ProjectPage({
   const focusOpenCard = useRef(false)
   const [downloading, setDownloading] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState<{ index: number; count: number } | null>(null)
+  // Cancels the Download all that is running.
+  const downloadAbort = useRef<AbortController | null>(null)
   // Whether the listener chose a version's stems or its finished mix, for a version with both.
   const [listenChoice, setListenChoice] = useState<{ version: number; stems: boolean } | null>(null)
   const [levels, setLevels] = useState<Levels>({ version: null, byTrack: {} })
@@ -450,13 +452,18 @@ export default function ProjectPage({
     setDownloading(true)
     setDownloadProgress(null)
     setMessage(null)
+    const ctl = new AbortController()
+    downloadAbort.current = ctl
     const result = await saveAll(downloadFiles(node, source.recordingUrl), `${project.title} v${node.version}.zip`, {
       onProgress: (progress) => mounted.current && setDownloadProgress(progress),
+      signal: ctl.signal,
     })
+    if (downloadAbort.current === ctl) downloadAbort.current = null
     if (!mounted.current) return
     setDownloading(false)
     setDownloadProgress(null)
-    if (!result.ok) {
+    if ('cancelled' in result) setAnnounce('Download cancelled.')
+    else if (!result.ok) {
       const text = `Couldn’t download ${result.failed}, so nothing was saved. Try again.`
       setMessage({ version: node.version, text })
       setAnnounce(text)
@@ -650,6 +657,7 @@ export default function ProjectPage({
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
+              onCancelDownload={() => downloadAbort.current?.abort()}
               recordingUrl={source.recordingUrl}
               waveform={cardWaveform}
               noAudio={source.noAudio}

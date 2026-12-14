@@ -1877,6 +1877,27 @@ describe('ProjectPage stems', () => {
     expect(within(open).getByRole('button', { name: 'Download all' })).toBeEnabled()
   })
 
+  it('cancels a running Download all, saving nothing and showing no error', async () => {
+    const user = userEvent.setup()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { fetch } = stemsPage('/projects/p1?v=3', RILEY, {
+      'GET https://s3/sbm': () => new Promise<Reply>(() => {}),
+    })
+    const open = await card()
+    expect(within(open).queryByRole('button', { name: 'Cancel download' })).not.toBeInTheDocument()
+    await user.click(within(open).getByRole('button', { name: 'Download all' }))
+    expect(await within(open).findByRole('button', { name: 'Downloading 2 of 4…' })).toBeDisabled()
+    await user.click(within(open).getByRole('button', { name: 'Cancel download' }))
+
+    expect(await within(open).findByRole('button', { name: 'Download all' })).toBeEnabled()
+    expect(within(open).queryByRole('button', { name: 'Cancel download' })).not.toBeInTheDocument()
+    expect(screen.getByText('Download cancelled.')).toBeInTheDocument()
+    expect(within(open).queryByText(/Couldn’t download/)).not.toBeInTheDocument()
+    expect(click).not.toHaveBeenCalled()
+    // Nothing after the cancelled file was fetched.
+    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('https://s3/fm3')
+  })
+
   it('shows a stems version with no stems as having no audio', async () => {
     stemsPage('/projects/p1?v=2', RILEY, {
       'GET /api/projects/p1/contributions': envelope(200, 'OK', [V1, { ...V2, stems: [] }]),

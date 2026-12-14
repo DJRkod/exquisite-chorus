@@ -1,7 +1,7 @@
 // Saving files to the listener's computer: one file from its signed URL, or
 // every file of a version as one zip.
-import { bytesFromUrl } from './mixer.ts'
-import { zipBlob } from './zip.ts'
+import { isAbort } from './playback.ts'
+import { MemorySink, ZipWriter, type ZipSink } from './zip.ts'
 
 /** Saves bytes already in memory under `fileName`. */
 function saveBlob(blob: Blob, fileName: string): void {
@@ -35,27 +35,130 @@ export interface SaveAllFile {
   getUrl: () => Promise<string>
 }
 
-export type SaveAllResult = { ok: true } | { ok: false; failed: string }
+export type SaveAllResult = { ok: true } | { ok: false; failed: string } | { ok: false; cancelled: true }
+
+/** The parts of the File System Access API this uses; only Chromium browsers on computers have it. */
+interface SaveFileHandle {
+  createWritable(): Promise<SaveFileStream>
+  /** Deletes the file; not in every browser that has the picker. */
+  remove?(): Promise<void>
+}
+interface SaveFileStream {
+  write(chunk: { type: 'write'; position: number; data: Uint8Array }): Promise<void>
+  close(): Promise<void>
+  abort(): Promise<void>
+}
+type SaveFilePicker = (options: {
+  suggestedName: string
+  types: { description: string; accept: Record<string, string[]> }[]
+}) => Promise<SaveFileHandle>
+
+/**
+ * Asks where to save `zipName` when the browser can write a file as it
+ * downloads; null when it can't, and the zip is built in memory instead.
+ * It must run inside the click, before anything is awaited.
+ */
+function pickFile(zipName: string): Promise<SaveFileHandle> | null {
+  const picker = (window as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
+  if (typeof picker !== 'function') return null
+  return picker.call(window, { suggestedName: zipName, types: [{ description: 'Zip archive', accept: { 'application/zip': ['.zip'] } }] })
+}
+
+/** A sink that writes the zip to the file the listener picked as it downloads. */
+function fileSink(stream: SaveFileStream): ZipSink {
+  return { write: (position, data) => stream.write({ type: 'write', position, data }) }
+}
+
+/** A response's bytes as they arrive. */
+async function* bodyChunks(response: Response): AsyncGenerator<Uint8Array> {
+  if (!response.body) {
+    yield new Uint8Array(await response.arrayBuffer())
+    return
+  }
+  const reader = response.body.getReader()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      yield value
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
 
 /**
  * Fetches each file in turn and saves them all as one zip named `zipName`.
- * If a file can't be fetched nothing is saved and the result names that file:
- * opening a tab per file instead would flood the browser with tabs.
+ * Where the browser allows it (Chrome and Edge on a computer) the listener
+ * picks where it goes and each file is written there as it downloads, so the
+ * zip is never held in memory; elsewhere it is built in memory and saved as a
+ * download. If a file can't be fetched nothing is saved and the result names
+ * that file: opening a tab per file instead would flood the browser with
+ * tabs. Aborting `signal`, or closing the picker, cancels it and saves
+ * nothing. Call it straight from a click, so the picker may open.
  */
 export async function saveAll(
   files: readonly SaveAllFile[],
   zipName: string,
-  { onProgress }: { onProgress?: (progress: { index: number; count: number }) => void } = {},
+  { onProgress, signal }: { onProgress?: (progress: { index: number; count: number }) => void; signal?: AbortSignal } = {},
 ): Promise<SaveAllResult> {
-  const entries = []
+  const picking = pickFile(zipName)
+  let handle: SaveFileHandle | null = null
+  if (picking) {
+    try {
+      handle = await picking
+    } catch (err) {
+      // Closing the picker is a cancel; any other refusal falls back to memory.
+      if (isAbort(err)) return { ok: false, cancelled: true }
+    }
+  }
+  let stream: SaveFileStream | null = null
+  if (handle) {
+    try {
+      stream = await handle.createWritable()
+    } catch {
+      // Not allowed to write there after all: build it in memory instead.
+      await handle.remove?.().catch(() => {})
+      handle = null
+    }
+  }
+  const memory = stream ? null : new MemorySink()
+  const zip = new ZipWriter(stream ? fileSink(stream) : memory!)
+
+  const discard = async () => {
+    if (!stream) return
+    // Leaves no half-written file: the browser drops what was written, and
+    // the empty file the picker made goes too where it can.
+    await stream.abort().catch(() => {})
+    await handle?.remove?.().catch(() => {})
+  }
+  const cancelled = async (): Promise<SaveAllResult> => {
+    await discard()
+    return { ok: false, cancelled: true }
+  }
+
   for (const [index, file] of files.entries()) {
+    if (signal?.aborted) return cancelled()
     onProgress?.({ index, count: files.length })
     try {
-      entries.push({ name: file.name, data: new Uint8Array(await bytesFromUrl(file.getUrl)()) })
+      const response = await fetch(await file.getUrl(), { signal })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      await zip.add(file.name, bodyChunks(response))
     } catch {
+      if (signal?.aborted) return cancelled()
+      await discard()
       return { ok: false, failed: file.name }
     }
   }
-  saveBlob(zipBlob(entries), zipName)
+  if (signal?.aborted) return cancelled()
+  try {
+    await zip.finish()
+    if (stream) await stream.close()
+  } catch {
+    // The disk refused the end of the file (full, or taken away).
+    await discard()
+    return { ok: false, failed: zipName }
+  }
+  if (memory) saveBlob(memory.blob(), zipName)
   return { ok: true }
 }

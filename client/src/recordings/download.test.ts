@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi } from '../test/fakeApi.ts'
+import { fakeApi, type Reply } from '../test/fakeApi.ts'
 import { installMedia } from '../test/fakeMedia.ts'
 import { readZip } from '../test/readZip.ts'
 import { saveAll } from './download.ts'
@@ -73,5 +73,106 @@ describe('saveAll', () => {
 
     expect(await saveAll(files, 'Dm87 v5.zip')).toEqual({ ok: false, failed: '02 Bass - Kai.flac' })
     expect(click).not.toHaveBeenCalled()
+  })
+
+  describe('with a cancel', () => {
+    it('stops fetching, saves nothing and says it was cancelled', async () => {
+      const ctl = new AbortController()
+      const { fetch } = fakeApi({
+        [`GET ${BUCKET}/drums`]: { status: 200, body: 'DRUMS' },
+        // The bass never arrives; the listener cancels while it downloads.
+        [`GET ${BUCKET}/bass`]: () => {
+          setTimeout(() => ctl.abort(), 0)
+          return new Promise<Reply>(() => {})
+        },
+      })
+
+      expect(await saveAll(FILES, 'Dm87 v5.zip', { signal: ctl.signal })).toEqual({ ok: false, cancelled: true })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(click).not.toHaveBeenCalled()
+      expect(open).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('where the browser can write a file as it downloads', () => {
+    /** A picked file: what was written where, and whether it was kept. */
+    function fakeDisk({ refuse = false } = {}) {
+      const disk = { bytes: new Uint8Array(1 << 12), end: 0, closed: false, aborted: false, removed: false }
+      const stream = {
+        write: vi.fn(async ({ position, data }: { position: number; data: Uint8Array }) => {
+          disk.bytes.set(data, position)
+          disk.end = Math.max(disk.end, position + data.length)
+        }),
+        close: vi.fn(async () => void (disk.closed = true)),
+        abort: vi.fn(async () => void (disk.aborted = true)),
+      }
+      const handle = { createWritable: async () => stream, remove: async () => void (disk.removed = true) }
+      const picker = vi.fn(async () => {
+        if (refuse) throw new DOMException('The user aborted a request.', 'AbortError')
+        return handle
+      })
+      vi.stubGlobal('showSaveFilePicker', picker)
+      return { disk, picker }
+    }
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('asks where to save before anything is awaited, and writes the zip there as it downloads', async () => {
+      const { disk, picker } = fakeDisk()
+      const { fetch } = fakeApi({
+        [`GET ${BUCKET}/drums`]: { status: 200, body: 'DRUMS' },
+        [`GET ${BUCKET}/bass`]: { status: 200, body: 'BASS' },
+        [`GET ${BUCKET}/lyrics`]: { status: 200, body: 'la la' },
+      })
+
+      const saving = saveAll(FILES, 'Dm87 v5.zip')
+      // Still inside the click: the picker has opened, nothing is fetched yet.
+      expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: 'Dm87 v5.zip' }))
+      expect(fetch).not.toHaveBeenCalled()
+      expect(await saving).toEqual({ ok: true })
+
+      expect(disk.closed).toBe(true)
+      const entries = await readZip(new Blob([disk.bytes.slice(0, disk.end)]))
+      expect(entries.map((e) => [e.name, new TextDecoder().decode(e.data)])).toEqual([
+        ['01 Drums - Sam.wav', '"DRUMS"'],
+        ['02 Bass - Kai.flac', '"BASS"'],
+        ['Lyrics.txt', '"la la"'],
+      ])
+      // Nothing went through memory to an anchor.
+      expect(click).not.toHaveBeenCalled()
+      expect(media.createObjectURL).not.toHaveBeenCalled()
+    })
+
+    it('treats closing the picker as a cancel and fetches nothing', async () => {
+      fakeDisk({ refuse: true })
+      const { fetch } = fakeApi()
+      expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: false, cancelled: true })
+      expect(fetch).not.toHaveBeenCalled()
+      expect(click).not.toHaveBeenCalled()
+    })
+
+    it('throws away the half-written file when cancelled or when a file fails', async () => {
+      const ctl = new AbortController()
+      const cancelledDisk = fakeDisk().disk
+      fakeApi({
+        [`GET ${BUCKET}/drums`]: { status: 200, body: 'DRUMS' },
+        [`GET ${BUCKET}/bass`]: () => {
+          setTimeout(() => ctl.abort(), 0)
+          return new Promise<Reply>(() => {})
+        },
+      })
+      expect(await saveAll(FILES, 'Dm87 v5.zip', { signal: ctl.signal })).toEqual({ ok: false, cancelled: true })
+      expect(cancelledDisk).toMatchObject({ aborted: true, removed: true, closed: false })
+
+      const failedDisk = fakeDisk().disk
+      fakeApi({
+        [`GET ${BUCKET}/drums`]: { status: 200, body: 'DRUMS' },
+        [`GET ${BUCKET}/bass`]: { status: 403, body: 'Request has expired' },
+      })
+      expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: false, failed: '02 Bass - Kai.flac' })
+      expect(failedDisk).toMatchObject({ aborted: true, removed: true, closed: false })
+    })
   })
 })
