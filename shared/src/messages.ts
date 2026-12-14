@@ -17,6 +17,10 @@ export const CONFIRM_LINK_EXPIRED = 'This link has expired. Get a new one below.
 /** 409 for a confirmation link that was already used; the client links to sign-in. */
 export const CONFIRM_LINK_USED = 'This email is already confirmed.'
 
+/** 503 from sign-up and resend once the day's (or month's) confirmation emails are used up. */
+export const MAIL_QUOTA_REACHED =
+  'We’ve sent all the confirmation emails we can for today. Please try again tomorrow.'
+
 /** 200 from every resend the rate limits let through, so it never reveals whether an address exists. */
 export const CONFIRMATION_RESENT = 'If that address is waiting for confirmation, a new link is on its way.'
 

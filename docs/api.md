@@ -54,6 +54,7 @@ An account must confirm its email address before it can be used. The messages be
 - **Sign-up** creates the account unconfirmed, emails a link to `<APP_URL>/confirm-email?token=<token>`, and answers 201 `CHECK_YOUR_EMAIL` with `{ email }`. It does not sign in. Signing up with the address of an unconfirmed account replaces that account (only the new link works); a confirmed address gets 409 `An account with that email already exists`. If the email can't be sent, the account still exists and the answer is still 201, so the person can ask for a new link. Sign-up is limited to 30 attempts per 15 minutes per IP.
 - **Confirm** (`POST /api/auth/confirm-email` with `{ token, password }`): the right password confirms the account and signs in (200, `PublicUser`, new session cookie). A wrong password, an unknown or replaced token, or a malformed body gets 400 `CONFIRM_LINK_INVALID`; a link already used 409 `CONFIRM_LINK_USED`; a link more than 24 hours old 410 `CONFIRM_LINK_EXPIRED`. Opening the link only shows the page; nothing is confirmed until the password is sent. Wrong attempts are limited to 10 per link and 30 per IP in 15 minutes (429).
 - **Resend** (`POST /api/auth/resend-confirmation` with `{ email }`, or `{ token }` from an earlier link) sends a new link to the account's own address, and earlier links stop working. It answers 200 `CONFIRMATION_RESENT` whether or not anything was sent, so it never reveals whether an address has an account. An account gets at most one email a minute, whether asked for by sign-up or resend. One IP causes at most 20 confirmation emails per 15 minutes across sign-up and resend together; past that, both still answer as usual but send nothing. It is limited to 5 per 15 minutes per IP and address (or link) and 20 per 15 minutes per IP (429). A body with neither field gets 400.
+- **Email allowance**: the app sends at most 100 confirmation emails per UTC day and 3,000 per UTC month (Resend's free plan), counted in the `mailcounts` collection. Once either is used up, sign-up and resend answer 503 `MAIL_QUOTA_REACHED` before changing anything, so no account is created and existing links keep working. The checks never reveal whether an address has an account.
 - **Login** to an unconfirmed account answers 403 `EMAIL_NOT_CONFIRMED` whether or not the password was right. An unknown address or a wrong password for a confirmed account still gets 401. A session never belongs to an unconfirmed account, and musician search and saving friends leave unconfirmed accounts out.
 
 Accounts created before email confirmation existed count as confirmed.
@@ -261,6 +262,7 @@ Versions saved before versions had needs have none stored. Reads derive them (ve
 | 415 | Send JSON for API writes |
 | 422 | Recording upload rejected |
 | 429 | Wait before retrying signup, login, confirm-email or resend-confirmation, or show the daily-limit message (see Daily limits) |
+| 503 | Sign-up or resend while the day's confirmation emails are used up: show the message and try again tomorrow |
 | 500 | Show a generic server error; do not expose internals |
 | 503 | Audio storage not configured |
 

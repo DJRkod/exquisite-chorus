@@ -5,6 +5,7 @@ import {
   CONFIRM_LINK_USED,
   CONFIRMATION_RESENT,
   EMAIL_NOT_CONFIRMED,
+  MAIL_QUOTA_REACHED,
 } from '@exquisite-chorus/shared/messages'
 import bcrypt from 'bcryptjs'
 import { Router } from 'express'
@@ -19,6 +20,7 @@ import { loadConfig } from '../src/config.js'
 import { respond } from '../src/http.js'
 import { confirmationEmail } from '../src/mail/confirmationEmail.js'
 import type { Mailer, MailMessage } from '../src/mail/mailer.js'
+import { DAILY_MAIL_LIMIT, MailCount } from '../src/mail/quota.js'
 
 const APP_ORIGIN = 'http://localhost:5173'
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN })
@@ -455,6 +457,44 @@ describe('POST /api/auth/resend-confirmation', () => {
     }
     const res = await request(app).post('/api/auth/resend-confirmation').send({ email: 'user20@example.com' })
     expect(res.status).toBe(429)
+  })
+})
+
+describe('daily email allowance', () => {
+  /** Uses up today's confirmation emails. */
+  async function spendToday() {
+    const day = new Date().toISOString().slice(0, 10)
+    await MailCount.create({ _id: `day:${day}`, count: DAILY_MAIL_LIMIT, expiresAt: new Date(Date.now() + 86_400_000) })
+  }
+
+  it('counts each confirmation email it sends', async () => {
+    await request(makeApp()).post('/api/auth/signup').send(alice).expect(201)
+    const day = await MailCount.findById(`day:${new Date().toISOString().slice(0, 10)}`).lean()
+    expect(day?.count).toBe(1)
+  })
+
+  it('refuses sign-up with 503 once today’s emails are used up, and creates no account', async () => {
+    await spendToday()
+    const res = await request(makeApp()).post('/api/auth/signup').send(alice)
+    expect(res.status).toBe(503)
+    expect(res.body).toEqual({ message: MAIL_QUOTA_REACHED, data: null })
+    expect(sent).toHaveLength(0)
+    expect(await User.countDocuments({ email: alice.email })).toBe(0)
+  })
+
+  it('refuses a resend with 503 once today’s emails are used up, and keeps the existing link', async () => {
+    const app = makeApp()
+    await request(app).post('/api/auth/signup').send(alice).expect(201)
+    const first = lastToken()
+    await ageLink(alice.email, 2 * MINUTE)
+    await MailCount.deleteMany({})
+    await spendToday()
+
+    const res = await request(app).post('/api/auth/resend-confirmation').send({ email: alice.email })
+    expect(res.status).toBe(503)
+    expect(res.body.message).toBe(MAIL_QUOTA_REACHED)
+    expect(sent).toHaveLength(1)
+    await request(app).post('/api/auth/confirm-email').send({ token: first, password: alice.password }).expect(200)
   })
 })
 
