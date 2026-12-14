@@ -1,4 +1,4 @@
-import type { FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { EditStemsRequest, FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
@@ -8,6 +8,7 @@ import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
 import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
 import { stemCredit } from './stems.ts'
+import StemsEditor from './StemsEditor.tsx'
 import type { VersionNode } from './types.ts'
 import VersionAttachments from './VersionAttachments.tsx'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
@@ -32,6 +33,8 @@ export interface VersionCardProps {
   listening?: 'finishedMix' | 'stems'
   /** Present when the version has both a finished mix and stems: switches between them. */
   onSwitchListening?: () => void
+  /** Present only for the version's author: relabels, replaces or adds its own stems. */
+  onSaveStems?: (input: EditStemsRequest) => Promise<void>
   /** Present only for the author of a stems version: attaches or replaces its finished mix. */
   onSaveFinishedMix?: (input: FinishedMixRequest) => Promise<void>
   /** Present only for the author of a stems version with a finished mix. */
@@ -71,22 +74,20 @@ export interface VersionCardProps {
 
 /**
  * The open version in full: details, its stems and finished mix, its MIDI and
- * text files, Play and Download, and the owner's Approve. A version made
- * before stems plays and downloads its one mix; a stems version plays its
- * finished mix or its stems and downloads everything as one zip. A version
- * without audio has no Play or Download, and says what it carries instead.
+ * text files, Play and Download all, and the owner's Approve. It plays its
+ * finished mix or its stems (a version made before stems plays its full mix as
+ * one) and downloads everything as one zip. A version without audio has no
+ * Play or Download, and says what it carries instead.
  */
 const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
   const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
   const v = `v${node.version}`
   const stems = node.stems ?? []
   const finishedMix = node.finishedMix ?? null
-  // A version made before stems has no stem list; its audio is its one mix.
-  const isStems = node.stems !== undefined
-  const noRecording = props.noAudio || (isStems ? stems.length === 0 && !finishedMix : node.recordingId === null)
+  const noRecording = props.noAudio || (stems.length === 0 && !finishedMix)
   const attachments = node.attachments ?? []
   const progress = props.downloadProgress
-  let downloadText = isStems ? 'Download all' : 'Download'
+  let downloadText = 'Download all'
   if (props.downloading) downloadText = progress ? `Downloading ${progress.index + 1} of ${progress.count}…` : 'Downloading…'
   const meta = [
     timeAgo(node.createdAt),
@@ -156,6 +157,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </ul>
         </div>
       )}
+      {props.onSaveStems && <StemsEditor key={`stems-${node.version}`} version={node.version} stems={stems} onSave={props.onSaveStems} />}
       {(finishedMix || props.onSaveFinishedMix) && (
         <FinishedMixEditor
           key={`finished-${node.version}`}
@@ -208,7 +210,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               >
                 {downloadText}
               </button>
-              {props.downloading && isStems && props.onCancelDownload && (
+              {props.downloading && props.onCancelDownload && (
                 <button type="button" className="btn" onClick={props.onCancelDownload}>
                   Cancel download
                 </button>

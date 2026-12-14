@@ -32,7 +32,9 @@ const V1 = {
   contributorDisplayName: 'Ada Lovelace',
   version: 1,
   note: null,
-  recordingId: 'r1',
+  recordingId: null,
+  stems: [],
+  finishedMix: { recordingId: 'r1', tags: ['Mixing'] },
   createdAt: '2026-11-01T00:00:00.000Z',
   parentVersion: null,
 }
