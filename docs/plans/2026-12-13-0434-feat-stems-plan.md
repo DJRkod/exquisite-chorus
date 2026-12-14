@@ -55,7 +55,7 @@ The launch plan rejected "single stems as versions" because a version should sou
 - **Stem labels replace "What did you add?".** A version's added parts come from its stems, which also removes the pre-selection confusion in #93. Governs R7, R8. (session-settled: user-approved — chosen over keeping both pickers and free-text names only.)
 - **An edited stem keeps its label and original credit, and is tagged with what the editor did.** Option A of the sketch: "Bass — Kai, mixed by Jo". Governs R6, R7, R16. (session-settled: user-approved — chosen over a version-level process picker and treating edits as new stems, which lost the player's credit.)
 - **A finished mix, when present, is what plays first.** Governs R14. (session-settled: user-directed — chosen over always playing stems and letting the author pick.)
-- **Old full-mix projects stay mix-only.** Governs R18. (session-settled: user-directed — chosen over converting every old mix into one stem and over starting fresh.)
+- **Old full-mix projects stay mix-only.** *Superseded 2026-12-14 by `docs/plans/2026-12-14-1530-feat-open-mix-only-projects-plan.md`: old projects now take new versions, each old version playing its full mix as one stem.* Governs R18. (session-settled: user-directed — chosen over converting every old mix into one stem and over starting fresh.)
 - **Dm87 is converted in place, keeping its versions and history, including the guitar solo and the grader's branch.** Governs R19, R20. (session-settled: user-directed — chosen over rebuilding Dm87 as a new project and over leaving it mix-only.)
 - **Every new version uploads at least one file.** A version that only rebalances or leaves stems out cannot be sent; in-app balance refines your own version. Governs R21. (session-settled: user-directed — chosen over allowing file-less versions tagged with a studio part.)
 - **Only a version's author sets its balance and its finished mix.** Mastering someone else's version means sending a new version of that project that keeps every stem and adds a finished mix. Governs R11, R13. (session-settled: user-approved — confirmed in the scoping summary after raburt3 checked the mastering case.)
@@ -97,7 +97,7 @@ The launch plan rejected "single stems as versions" because a version should sou
 
 **Old projects and the demo**
 
-- R18. Projects created before stems keep their full-mix versions viewable, playable, downloadable, closable and deletable, but take no new versions.
+- R18. *Superseded 2026-12-14 by `docs/plans/2026-12-14-1530-feat-open-mix-only-projects-plan.md`, which opens old projects (each old version plays its full mix as one stem).* Projects created before stems keep their full-mix versions viewable, playable, downloadable, closable and deletable, but take no new versions.
 - R19. Dm87 is converted in place into a stems project: v1 (CS) becomes separate Drums and 303 stems, v2 (409) the Bass stem, v4 (RAB) the isolated guitar solo stem built on v2, and v5 (UIUC Web) its 12-second bass as a stem over v1's kept Drums and 303, with its MIDI file unchanged.
 - R20. After the Dm87 conversion, every version keeps its number, author, note, approval and parent; v1, v2 and v4 played as stems at their saved balance keep the same balance between parts as their old mixes (overall loudness may differ), and any of them that fails that check keeps its old mix as its finished mix. v5 is exempt, because it now plays over v1's stems.
 
@@ -131,7 +131,7 @@ The launch plan rejected "single stems as versions" because a version should sou
 - AE3. **Covers R3.** Given a version's stems are 1:51 long, when a sender adds a 12-second stem, then they see a warning about the length mismatch and can still send it.
 - AE4. **Covers R8, R13, R14.** Given Jo's v4 has no finished mix, when Lee masters it, Lee sends v5 on v4 keeping every stem and attaches a finished mix tagged Mastering; v5 lists "added Mastering", v4 still has no finished mix, and playing v5 starts the finished mix.
 - AE5. **Covers R17.** Given every stem a version plays is FLAC but its finished mix is an MP3, when the Exquisite conditions are checked, then the version is not Exquisite.
-- AE6. **Covers R18.** Given a project created before stems, when a contributor opens it, then they can play and download its versions but cannot send a new one.
+- AE6. *Superseded with R18.* **Covers R18.** Given a project created before stems, when a contributor opens it, then they can play and download its versions but cannot send a new one.
 - AE7. **Covers R19, R20.** Given Dm87 after conversion, when a listener plays v4, then they hear Drums, 303, Bass and the guitar solo together, sounding as the old v4 mix did, and v4 still shows RAB, "Added a little guitar solo." and parent v2.
 - AE8. **Covers R21.** Given Jo opens the contribute page on v3, when Jo leaves out the Vocals stem and changes levels but uploads nothing, then Send is unavailable with a message that a version needs at least one file.
 
