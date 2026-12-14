@@ -310,3 +310,42 @@
     animation: ripple 0.7s 0.1s ease-out;
   }
 }
+
+/* ---- version tree ---- */
+
+@keyframes vt-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vt-dot-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The first time a project opens in a visit, its tree grows in version
+     order: each branch draws from its parent (paths carry pathLength 1),
+     then its dot pops in. --d is each one's delay. */
+  .vt-grow .vt-branch {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1;
+    animation: vt-draw 0.5s var(--d, 0s) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .vt-grow ~ .vt-dot i {
+    animation: vt-dot-in 0.32s var(--d, 0s) cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+
+  .vt-grow .vt-leader {
+    animation: vt-fade-in 0.3s var(--d, 0s) backwards;
+  }
+}

@@ -27,6 +27,23 @@ function renderTree(open = 6, onSelect = vi.fn()) {
   return onSelect
 }
 
+/** The tree with v6 open and the given extra props; returns the render result. */
+function renderWith(extra: Partial<Parameters<typeof VersionTree>[0]>) {
+  return render(
+    <VersionTree
+      tree={tree}
+      layout={layout}
+      open={6}
+      lineage={lineage(tree, 6)}
+      ownerName="Maya Okafor"
+      onSelect={vi.fn()}
+      card={<p>the card</p>}
+      wide={false}
+      {...extra}
+    />,
+  )
+}
+
 const dot = (name: RegExp) => screen.getByRole('button', { name })
 
 describe('VersionTree', () => {
@@ -259,5 +276,51 @@ describe('VersionCard', () => {
     renderCard({ node: { ...NODE, needs: [] } })
     expect(screen.getByText('Needs nothing right now')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit needs' })).not.toBeInTheDocument()
+  })
+})
+
+describe('VersionTree growing and replaying', () => {
+  it('grows the first time a project is shown in a visit, in version order, and not the next time', () => {
+    const first = renderWith({ growKey: 'grow-once' })
+    const svg = first.container.querySelector('.vt-svg')!
+    expect(svg).toHaveClass('vt-grow')
+    const delayOf = (version: number) =>
+      parseFloat(dot(new RegExp(`^v${version} by `)).style.getPropertyValue('--d'))
+    expect(delayOf(1)).toBeLessThan(delayOf(2))
+    expect(delayOf(2)).toBeLessThan(delayOf(10))
+    first.unmount()
+    const again = renderWith({ growKey: 'grow-once' })
+    expect(again.container.querySelector('.vt-svg')).not.toHaveClass('vt-grow')
+  })
+
+  it('shows the tree fully drawn when the system asks for reduced motion', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce'),
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    try {
+      const { container } = renderWith({ growKey: 'grow-reduced' })
+      expect(container.querySelector('.vt-svg')).not.toHaveClass('vt-grow')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('offers Replay history, and while replaying lights the playing version and offers to stop', async () => {
+    const onReplay = vi.fn()
+    const view = renderWith({ onReplay })
+    await userEvent.click(screen.getByRole('button', { name: 'Replay history' }))
+    expect(onReplay).toHaveBeenCalledTimes(1)
+    view.unmount()
+    renderWith({ onReplay, replaying: 3 })
+    expect(screen.getByRole('button', { name: 'Stop replay' })).toBeInTheDocument()
+    expect(dot(/^v3 by /)).toHaveClass('replay')
+    expect(dot(/^v2 by /)).not.toHaveClass('replay')
+  })
+
+  it('has no Replay control without audio to replay', () => {
+    renderTree()
+    expect(screen.queryByRole('button', { name: 'Replay history' })).not.toBeInTheDocument()
   })
 })

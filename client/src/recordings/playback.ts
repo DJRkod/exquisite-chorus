@@ -94,7 +94,7 @@ export function isUnlockClip(audio: Pick<HTMLAudioElement, 'src'>): boolean {
  * synchronously within the gesture unlocks the element for the real play()
  * that follows the await. Call this before any await in a click handler.
  */
-function unlockForGesture(audio: Playable): void {
+export function unlockForGesture(audio: Playable): void {
   if (unlocked.has(audio) || typeof URL.createObjectURL !== 'function') return
   unlocked.add(audio)
   const url = silentWavUrl()

@@ -22,6 +22,7 @@ import { isAbort } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
+import { startReplay, type ReplayStep } from './replayHistory.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
 import VersionCard from './VersionCard.tsx'
@@ -103,6 +104,10 @@ export default function ProjectPage({
   const editButton = useRef<HTMLButtonElement>(null)
   // Set when the edit form closes, so focus goes back to Edit project.
   const refocusEdit = useRef(false)
+  // Replay history: the version whose snippet plays, and how to stop the replay.
+  const [replaying, setReplaying] = useState<number | null>(null)
+  const stopReplay = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopReplay.current?.(), [])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -404,6 +409,49 @@ export default function ProjectPage({
     })
   }
 
+  /** What Replay history plays of a version: what its Play plays first, from the start; null without audio. */
+  function replayStep(node: VersionNode): ReplayStep | null {
+    const { version } = node
+    if (source.noAudio) return null
+    if (node.finishedMix || node.recordingId) return { version, key: versionKey(version, 'mix'), play: () => playOne(node) }
+    if (!node.stems?.length) return null
+    const stems = node.stems
+    const key = versionKey(version, 'stems')
+    return {
+      version,
+      key,
+      play: () =>
+        engine.playMix({
+          key,
+          details: playerDetails(node, 'stems'),
+          tracks: stemTracks(node, source.recordingUrl),
+          levels: stemBalance(stems),
+        }),
+    }
+  }
+
+  const replaySteps = tree.nodes
+    .map(replayStep)
+    .filter((step) => step !== null)
+    .sort((a, b) => a.version - b.version)
+
+  function toggleReplay() {
+    if (stopReplay.current) {
+      stopReplay.current()
+      engine.pause()
+      return
+    }
+    // Only the first snippet starts inside this click; later ones need the audio unlocked now.
+    engine.unlock()
+    let stop = () => {}
+    stopReplay.current = () => stop()
+    stop = startReplay(engine, replaySteps, (version) => {
+      setReplaying(version)
+      if (version === null) stopReplay.current = null
+      else setAnnounce(`Replaying v${version}.`)
+    })
+  }
+
   /** Moves between the finished mix and the stems, carrying on playing if something was. */
   function switchListening(node: VersionNode) {
     const wasPlaying = cardPlayState === 'playing' || cardPlayState === 'loading'
@@ -653,6 +701,9 @@ export default function ProjectPage({
           ownerName={ownerName}
           onSelect={select}
           wide={wide}
+          growKey={project.id}
+          replaying={replaying}
+          onReplay={replaySteps.length > 0 ? toggleReplay : undefined}
           card={
             <VersionCard
               node={openNode}
