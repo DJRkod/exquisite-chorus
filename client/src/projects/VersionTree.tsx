@@ -72,7 +72,9 @@ export default function VersionTree({
   const rootV = tree.root!.version
   const onLineage = useMemo(() => new Set(lineage), [lineage])
   const reduceMotion = useReducedMotion()
-  const [grow] = useState(() => growKey !== undefined && !reduceMotion && !grown.has(growKey))
+  const [grow, setGrow] = useState(() => growKey !== undefined && !reduceMotion && !grown.has(growKey))
+  // The tree grows once: coming back from List view draws it at once.
+  if (grow && listView) setGrow(false)
   useEffect(() => {
     if (growKey !== undefined) grown.add(growKey)
   }, [growKey])

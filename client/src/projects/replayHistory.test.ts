@@ -124,4 +124,25 @@ describe('startReplay', () => {
     expect(replay.lit).toEqual([1, null])
     expect(replay.listeners.size).toBe(0)
   })
+
+  it('moves on when a version shorter than the snippet ends by itself', () => {
+    const replay = setup([1, 2])
+    // v1 lasts 2 s: it plays to its end, and the player lands paused.
+    Object.assign(replay.engine.getSnapshot()!, { length: 2 })
+    replay.phase('playing')
+    vi.advanceTimersByTime(2_000)
+    replay.phase('paused')
+    expect(replay.played).toEqual([1, 2])
+    expect(replay.lit.at(-1)).toBe(2)
+  })
+
+  it('still stops when the listener pauses a short version before its end', () => {
+    const replay = setup([1, 2])
+    Object.assign(replay.engine.getSnapshot()!, { length: 2 })
+    replay.phase('playing')
+    vi.advanceTimersByTime(1_000)
+    replay.phase('paused')
+    expect(replay.played).toEqual([1])
+    expect(replay.lit.at(-1)).toBeNull()
+  })
 })

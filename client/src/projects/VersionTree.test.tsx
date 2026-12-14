@@ -293,6 +293,15 @@ describe('VersionTree growing and replaying', () => {
     expect(again.container.querySelector('.vt-svg')).not.toHaveClass('vt-grow')
   })
 
+  it('does not grow again when the listener comes back from List view', async () => {
+    const { container } = renderWith({ growKey: 'grow-list-toggle' })
+    expect(container.querySelector('.vt-svg')).toHaveClass('vt-grow')
+    const toggle = screen.getByRole('button', { name: 'List view' })
+    await userEvent.click(toggle)
+    await userEvent.click(toggle)
+    expect(container.querySelector('.vt-svg')).not.toHaveClass('vt-grow')
+  })
+
   it('shows the tree fully drawn when the system asks for reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('reduce'),
