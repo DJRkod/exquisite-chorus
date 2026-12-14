@@ -1233,7 +1233,7 @@ describe('deleting the project from its original version', () => {
     page('/projects/p1', { 'GET /api/projects/p1/contributions': envelope(200, 'OK', [ver(1, null)]) })
     expect(await card()).toHaveAccessibleName('Open version: v1')
     await user.click(screen.getByRole('button', { name: 'Delete project' }))
-    expect(confirm.mock.calls[0][0]).toBe('Delete “Porch Song”? This deletes the whole project: its audio and files. This can’t be undone.')
+    expect(confirm.mock.calls[0][0]).toBe('Delete “Porch Song”? This deletes the whole project: its audio and files. Recordings anyone saved go back to them. This can’t be undone.')
   })
 
   it('sends nothing when the confirmation is cancelled', async () => {

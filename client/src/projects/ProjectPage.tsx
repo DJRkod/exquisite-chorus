@@ -303,7 +303,7 @@ export default function ProjectPage({
   async function deleteVersion(node: VersionNode) {
     const version = node.version
     const approval = node.approved ? ` ${ownerName ?? 'The project’s owner'} approved it.` : ''
-    if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too. This can’t be undone.`)) return
+    if (!window.confirm(`Delete v${version}?${approval} Its audio and any attached files are deleted too, except recordings you saved, which go back to Your recordings. This can’t be undone.`)) return
     closeIfPlaying(version)
     setDeleting(version)
     setMessage(null)
@@ -344,7 +344,7 @@ export default function ProjectPage({
     const what = added
       ? `the original and the ${added} ${added === 1 ? 'version' : 'versions'} added to it, with all their audio and files`
       : 'its audio and files'
-    if (!window.confirm(`Delete “${project.title}”? This deletes the whole project: ${what}. This can’t be undone.`)) return
+    if (!window.confirm(`Delete “${project.title}”? This deletes the whole project: ${what}. Recordings anyone saved go back to them. This can’t be undone.`)) return
     closeIfPlaying()
     setDeleting(root)
     setMessage(null)
