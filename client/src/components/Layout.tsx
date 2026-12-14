@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import MusicMotion from '../motion/MusicMotion.tsx'
 import PlayerBar from '../player/PlayerBar.tsx'
 import PlayerProvider from '../player/PlayerProvider.tsx'
 import { usePlayer } from '../player/usePlayer.ts'
@@ -45,6 +46,7 @@ function Shell() {
 
   return (
     <>
+      <MusicMotion />
       <a className="skip-link" href={`#${MAIN_ID}`} onClick={skipToContent}>
         Skip to content
       </a>

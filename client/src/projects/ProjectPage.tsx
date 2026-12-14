@@ -232,6 +232,7 @@ export default function ProjectPage({
       name: `${project.title} v${node.version}`,
       detail: `v${node.version} · ${what} · ${who(node)}`,
       href: `/projects/${encodeURIComponent(project.id)}?v=${node.version}`,
+      bpm: project.bpm,
     }
   }
 

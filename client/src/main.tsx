@@ -8,6 +8,7 @@ import '@fontsource/dm-mono/400.css'
 import '@fontsource/dm-mono/500.css'
 // The shared look loads before any page stylesheet, so pages can build on it.
 import './index.css'
+import './motion/motion.css'
 import App from './App.tsx'
 import { preloadIcons } from './components/preloadIcons.ts'
 

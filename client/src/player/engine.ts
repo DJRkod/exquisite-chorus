@@ -32,6 +32,8 @@ export interface PlayerDetails {
   detail: string
   /** Where the title links back to. */
   href: string
+  /** The project's tempo, which the page pulses to while it plays; none for a recording. */
+  bpm?: number | null
 }
 
 export type PlayerPhase = 'loading' | 'playing' | 'paused' | 'error'

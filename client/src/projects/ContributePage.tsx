@@ -548,6 +548,7 @@ export default function ContributePage() {
               name: `${project.title} preview over v${base}`,
               detail: `Your preview over v${base}`,
               href: projectUrl(base),
+              bpm: project.bpm,
             }}
             balance={mixBalance}
             onLevelChange={(trackId, level) => setLevels((cur) => ({ ...cur, [trackId]: level }))}

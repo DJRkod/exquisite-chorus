@@ -1,0 +1,20 @@
+/* The app's motion: what moves, glows or pulses, and how. Every animation
+   and transition here sits behind prefers-reduced-motion: no-preference, so
+   with reduced motion on the app looks as it did before any of it. Script
+   that animates checks the same setting (reducedMotion.ts). */
+
+/* ---- music ---- */
+
+/* A faint glow rising from the bottom of the window that brightens with the
+   loudness of what plays (--wash, written by MusicMotion; 0 at rest). */
+.music-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    1100px 520px at 50% 115%,
+    color-mix(in srgb, var(--wave-to) calc(var(--wash, 0) * 22%), transparent),
+    transparent 70%
+  );
+}

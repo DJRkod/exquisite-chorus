@@ -30,7 +30,7 @@ function barLevels(levels: Uint8Array, width: number): number[] {
 }
 
 /** An outline level back to peak amplitude (0-1) from its dB scale; silence stays 0. */
-function amplitude(level: number): number {
+export function amplitude(level: number): number {
   return level === 0 ? 0 : 10 ** (((level / 255 - 1) * -OUTLINE_FLOOR_DB) / 20)
 }
 
