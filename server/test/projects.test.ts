@@ -261,6 +261,31 @@ describe('original audio attachment', () => {
     expect(await Project.countDocuments()).toBe(1)
   })
 
+  it('gives a version made before stems its mix’s length and outline, and a stems version neither', async () => {
+    const agent = await signedIn()
+    const user = await User.findOne({ email: alice.email }).orFail()
+    const outline = 'A'.repeat(344)
+    const withOutline = await Recording.create({ owner: user._id, status: 'ready', pendingKey: `pending/${randomUUID()}`, key: `audio/${randomUUID()}`, contentType: 'audio/wav', durationMs: 111_000, outline })
+    const without = await recordingFor(alice.email)
+    const now = new Date()
+    const { insertedId } = await Project.collection.insertOne({
+      owner: user._id, title: 'Old mix', needs: [], status: 'open', stems: false, currentVersion: 2, createdAt: now, updatedAt: now,
+    })
+    await Contribution.collection.insertMany([
+      { project: insertedId, contributor: user._id, version: 1, parentVersion: null, skillsAdded: [], recording: withOutline._id, createdAt: now, updatedAt: now },
+      { project: insertedId, contributor: user._id, version: 2, parentVersion: 1, skillsAdded: [], recording: without._id, createdAt: now, updatedAt: now },
+    ])
+    const list = (await agent.get(`/api/projects/${insertedId}/contributions`).expect(200)).body.data
+    const byVersion = (n: number) => list.find((v: { version: number }) => v.version === n)
+    expect(byVersion(1)).toMatchObject({ recordingId: withOutline.id, recordingDurationMs: 111_000, recordingOutline: outline })
+    expect(byVersion(2)).toMatchObject({ recordingId: without.id, recordingDurationMs: null, recordingOutline: null })
+
+    const stemsProject = await agent.post('/api/projects').send(await withStems(agent, validProject)).expect(201)
+    const [original] = (await agent.get(`/api/projects/${stemsProject.body.data.id}/contributions`).expect(200)).body.data
+    expect(original).not.toHaveProperty('recordingOutline')
+    expect(original).not.toHaveProperty('recordingDurationMs')
+  })
+
   it('rejects malformed, missing, foreign and unconfirmed recordings', async () => {
     const agent = await signedIn()
     await signedIn(bob)

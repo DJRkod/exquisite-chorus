@@ -291,6 +291,7 @@ function RecordingsSection({
         },
         url: () => fetchPlaybackUrl(rec.id),
         durationMs: rec.durationMs,
+        outline: rec.outline,
       })
     }
   }

@@ -3,16 +3,19 @@
 import type { FinishedMixRequest, ProjectDto, RecordingDto, Skill, SkillNotes, StemLevel } from '@exquisite-chorus/shared'
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
+import { isOutline } from '@exquisite-chorus/shared/outline'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
+import { gainOf, longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
+import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
-import { bytesFromUrl, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
+import { bytesFromUrl, DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { saveAll, saveFromUrl } from '../recordings/download.ts'
 import { isAbort } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
@@ -20,6 +23,7 @@ import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
+import type { CardWaveformProps } from './CardWaveform.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -368,8 +372,8 @@ export default function ProjectPage({
   const choice = listenChoice?.version === open ? listenChoice.stems : null
   const playsStems = openStems.length > 0 && (!openNode?.finishedMix || (choice ?? holds(player, stemsKey)))
 
-  /** Plays the finished mix, or the one mix of a version made before stems. */
-  function playOne(node: VersionNode) {
+  /** Plays the finished mix, or the one mix of a version made before stems, `at` seconds in when given. */
+  function playOne(node: VersionNode, at?: number) {
     const recordingId = node.finishedMix?.recordingId ?? node.recordingId
     if (!recordingId) return
     setMessage(null)
@@ -377,7 +381,9 @@ export default function ProjectPage({
       key: versionKey(node.version, 'mix'),
       details: playerDetails(node, node.finishedMix ? 'finished mix' : 'mix'),
       url: () => source.recordingUrl(recordingId),
-      durationMs: node.finishedMix?.durationMs,
+      durationMs: node.finishedMix ? node.finishedMix.durationMs : node.recordingDurationMs,
+      outline: node.finishedMix ? node.finishedMix.outline : node.recordingOutline,
+      at,
     })
   }
 
@@ -468,7 +474,13 @@ export default function ProjectPage({
   if (openTrack) mixTracks.push(openTrack)
   for (const rec of offered) {
     if (!ticked.has(rec.id)) continue
-    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+    mixTracks.push({
+      id: `rec:${rec.id}`,
+      label: recordingLabel(rec),
+      load: bytesFromUrl(() => source.recordingUrl(rec.id)),
+      outline: rec.outline,
+      durationMs: rec.durationMs,
+    })
   }
   const openHasAudio = openTrack !== null || openStems.length > 0
   const mixTrackIds = mixTracks.map((track) => track.id)
@@ -480,19 +492,23 @@ export default function ProjectPage({
   const heldPhase = held?.phase ?? null
   const cardPlayState = heldPhase === 'playing' || heldPhase === 'loading' ? heldPhase : 'idle'
 
-  function togglePlay(node: VersionNode) {
-    if (heldPhase === 'playing') engine.pause()
-    else if (heldPhase === 'paused') engine.resume()
-    else if (heldPhase === 'loading') return
-    else if (playsStems) mixerRef.current?.play()
-    else playOne(node)
+  /** Starts what the open version's Play plays, `at` seconds in when given. */
+  function startOpen(node: VersionNode, at?: number) {
+    if (playsStems) mixerRef.current?.play(at)
+    else playOne(node, at)
   }
+
+  const togglePlay = (node: VersionNode) => togglePlayback(engine, heldPhase, () => startOpen(node))
   const showMixer = openNode !== null && (openHasAudio || mine !== null)
 
   // Only the version's author saves its balance; anyone else's changes stay with them.
   const canSaveBalance = !!source.saveBalance && openStems.length > 0 && source.viewerId === openNode?.contributorId
   // While the player plays these stems, the levels heard are the player's,
-  // even those set on an earlier visit.
+  // even those set on an earlier visit. The page keeps a copy, as the mixer's
+  // sliders do, so closing the bar leaves Save balance matching the sliders.
+  if (playsStems && held && (levels.version !== open || levels.byTrack !== held.levels)) {
+    setLevels({ version: open, byTrack: held.levels })
+  }
   const changedLevels = playsStems && held ? held.levels : levels.version === open ? levels.byTrack : {}
   const levelOf = (stem: (typeof openStems)[number]): TrackLevel =>
     changedLevels[stemTrackId(stem.recordingId)] ?? { volume: stem.volume, muted: stem.muted }
@@ -503,6 +519,38 @@ export default function ProjectPage({
   const savingBalance = balanceSave?.version === open && balanceSave.phase === 'saving'
   const balanceError = balanceSave?.version === open && balanceSave.phase === 'error' ? balanceSave.message : null
   const canEditFinishedMix = !!openNode?.stems && !!source.setFinishedMix && source.viewerId === openNode.contributorId
+
+  // The card draws what its Play plays: the stems with the mixer's tracks at
+  // the levels the mixer shows, else the finished mix or a pre-stems mix.
+  let cardWaveform: CardWaveformProps | undefined
+  if (openNode && !source.noAudio) {
+    let outline: string | null | undefined
+    let durationMs: number | null | undefined
+    if (playsStems) {
+      const saved = stemBalance(openStems)
+      const shown = (id: string) => changedLevels[id] ?? saved[id] ?? DEFAULT_LEVEL
+      durationMs = longestMs(mixTracks)
+      outline = mixOutline(
+        mixTracks.map((track) => ({ ...track, gain: gainOf(shown(track.id)) })),
+        durationMs,
+      )
+    } else if (openNode.finishedMix) {
+      ;({ outline, durationMs } = openNode.finishedMix)
+    } else {
+      outline = openNode.recordingOutline
+      durationMs = openNode.recordingDurationMs
+    }
+    if (isOutline(outline) && durationMs && durationMs > 0) {
+      const node = openNode
+      cardWaveform = {
+        outline,
+        durationMs,
+        name: `Position in ${project.title} v${node.version}`,
+        held: cardHeld,
+        onSeek: (ms) => seekOrStart(engine, heldPhase, ms / 1000, (at) => startOpen(node, at)),
+      }
+    }
+  }
 
   function tick(id: string) {
     setTicked((cur) => {
@@ -603,6 +651,7 @@ export default function ProjectPage({
               onTogglePlay={() => togglePlay(openNode)}
               onDownload={() => void download(openNode)}
               recordingUrl={source.recordingUrl}
+              waveform={cardWaveform}
               noAudio={source.noAudio}
               onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
               onToggleApprove={() => void toggleApprove(openNode)}
@@ -627,11 +676,8 @@ export default function ProjectPage({
             playKey={stemsKey}
             details={playerDetails(openNode, openStems.length > 0 ? 'stems' : 'mixer')}
             balance={stemBalance(openStems)}
-            onLevelChange={
-              canSaveBalance
-                ? (id, level) =>
-                    setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
-                : undefined
+            onLevelChange={(id, level) =>
+              setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
             }
           >
             {!openHasAudio && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}

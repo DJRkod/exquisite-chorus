@@ -91,8 +91,8 @@ export function createOutlineAccumulator(): OutlineAccumulator {
   }
 }
 
-/** A peak amplitude (0-1) as a byte on the outline's dB scale. */
-function toLevel(peak: number): number {
+/** A peak amplitude (0-1) as a byte on the outline's dB scale; louder than 1 stays 255. */
+export function toLevel(peak: number): number {
   if (!(peak > 0)) return 0
   const db = 20 * Math.log10(peak)
   const level = Math.round(((db - OUTLINE_FLOOR_DB) / -OUTLINE_FLOOR_DB) * 255)

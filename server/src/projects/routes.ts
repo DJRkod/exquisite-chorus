@@ -396,16 +396,19 @@ async function attachmentsByVersion(versions: Pick<ContributionFields, 'attachme
     })
 }
 
-type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix'>
+type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix' | 'recording'>
 
 /**
  * Each version's stems and finished mix with names and file details filled
- * in, from one query for the files and one for the people. Empty for a
- * version made before stems.
+ * in, from one query for the files and one for the people. A version made
+ * before stems gets its one mix's length and outline instead.
  */
-async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix'>> {
+async function stemsByVersion(
+  versions: StemSource[],
+): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix' | 'recordingDurationMs' | 'recordingOutline'>> {
   const stems = versions.flatMap((version) => version.stems ?? [])
-  const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))])
+  const mixes = versions.flatMap((v) => (!v.stems && v.recording ? [v.recording] : []))
+  const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : [])), ...mixes])
   const personIds = distinctIds(stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)]))
   const [recs, people] = await Promise.all([
     fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1, outline: 1 }).lean() : [],
@@ -416,7 +419,11 @@ async function stemsByVersion(versions: StemSource[]): Promise<(version: StemSou
   const names = new Map(people.map((user) => [String(user._id), user.displayName]))
   const file = (id: Types.ObjectId) => files.get(String(id)) ?? noFile
   return (version) => {
-    if (!version.stems) return {}
+    if (!version.stems) {
+      if (!version.recording) return {}
+      const { durationMs, outline } = file(version.recording)
+      return { recordingDurationMs: durationMs, recordingOutline: outline }
+    }
     return {
       stems: version.stems.map((stored): StemDto => {
         const entry = toStemEntry(stored)

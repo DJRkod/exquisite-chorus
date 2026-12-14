@@ -1,5 +1,6 @@
 /* The mixer panel: Play/Stop beside the heading, then one row per track with
-   its name, a volume slider and a mute button. Rows stack on phones. */
+   its name, a volume slider and a mute button, and under them the track's
+   waveform lane. Rows stack on phones. */
 .mixer {
   display: grid;
   gap: 12px;
@@ -46,6 +47,13 @@
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--sunken);
+}
+
+/* A lane spans the row; its width is the track's share of the longest, so
+   lanes line up in time. A very short track keeps a tappable lane. */
+.mx-lane {
+  grid-column: 1 / -1;
+  min-width: 44px;
 }
 
 .mx-label {

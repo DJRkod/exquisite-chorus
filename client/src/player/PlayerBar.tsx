@@ -1,34 +1,41 @@
 // The player bar, docked at the bottom of every signed-in page while
 // something is in the player: play/pause, what plays with a link back to
-// where it started, a seek line, the time, and Close.
-import { useEffect, useState } from 'react'
+// where it started, the waveform of what plays (or a seek line when it has
+// no outline), the time, and Close.
+import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
+import Waveform from '../components/Waveform.tsx'
+import { gainOf, mixOutline } from '../components/waveform.ts'
+import { DEFAULT_LEVEL } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
+import type { PlayerState } from './engine.ts'
 import SeekLine from './SeekLine.tsx'
 import { usePlayer } from './usePlayer.ts'
+import { usePlayerPosition } from './usePlayerPosition.ts'
 import './playerBar.css'
 
-/** How often the position is read while playing. */
-const TICK_MS = 250
+/** The outline of everything that plays, at its current levels, or null when one is missing. */
+function heldOutline(state: PlayerState | null): string | null {
+  if (!state) return null
+  const parts = state.parts.map((part, i) => {
+    const level = state.kind === 'mix' ? (state.levels[state.trackIds[i]] ?? DEFAULT_LEVEL) : DEFAULT_LEVEL
+    return { ...part, gain: gainOf(level) }
+  })
+  return mixOutline(parts, state.length !== null ? state.length * 1000 : null)
+}
 
 /** Set on <html> while the bar shows, so pages leave room for it at the bottom. */
 const ROOM_CLASS = 'has-player'
 
 export default function PlayerBar() {
   const { state, engine } = usePlayer()
-  // The position lives in the engine. The bar shows whole seconds, so it
-  // re-renders only when the whole second it shows changes.
-  const [, setSecond] = useState(0)
-  const showPosition = () => setSecond(Math.floor(engine.position()))
+  const position = usePlayerPosition()
   const phase = state?.phase
-
-  useEffect(() => {
-    if (phase !== 'playing') return
-    const timer = setInterval(() => setSecond(Math.floor(engine.position())), TICK_MS)
-    return () => clearInterval(timer)
-  }, [phase, engine])
+  const length = state?.length ?? null
+  // The state changes with what plays, its levels and phase, not as the position moves.
+  const outline = useMemo(() => heldOutline(state), [state])
 
   const showing = state !== null
   useEffect(() => {
@@ -39,10 +46,10 @@ export default function PlayerBar() {
   }, [showing])
 
   if (!state) return null
-  const { details, length } = state
+  const { details } = state
   const loading = phase === 'loading'
   const playing = phase === 'playing'
-  const position = engine.position()
+  const seekable = phase === 'playing' || phase === 'paused'
   let time = formatClock(position)
   if (loading) time = 'Loading…'
   else if (length !== null) time = `${formatClock(position)} / ${formatClock(length)}`
@@ -82,18 +89,29 @@ export default function PlayerBar() {
           <span className="pb-detail">{details.detail}</span>
         )}
       </div>
-      <div className="pb-seek">
-        <SeekLine
-          position={position}
-          length={length}
-          label={details.name}
-          disabled={phase !== 'playing' && phase !== 'paused'}
-          onSeek={(seconds) => {
-            engine.seek(seconds)
-            showPosition()
-          }}
-        />
-      </div>
+      {outline ? (
+        <div className="pb-seek pb-wave">
+          <Waveform
+            outline={outline}
+            durationMs={seekable && length !== null ? length * 1000 : null}
+            positionMs={position * 1000}
+            name={`Position in ${details.name}`}
+            onSeek={(ms) => engine.seek(ms / 1000)}
+            showQuietLabel={false}
+            compact
+          />
+        </div>
+      ) : (
+        <div className="pb-seek">
+          <SeekLine
+            position={position}
+            length={length}
+            label={details.name}
+            disabled={!seekable}
+            onSeek={(seconds) => engine.seek(seconds)}
+          />
+        </div>
+      )}
       <span className="pb-time data">{time}</span>
       <button type="button" className="pb-close" onClick={close} aria-label="Close player">
         <span aria-hidden="true">✕</span>

@@ -2,6 +2,7 @@ import type { FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/sh
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import CardWaveform, { type CardWaveformProps } from './CardWaveform.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
@@ -41,6 +42,8 @@ export interface VersionCardProps {
   onDownload: () => void
   /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
   recordingUrl: (recordingId: string) => Promise<string>
+  /** The waveform of what Play plays; absent when it has no outline or no audio. */
+  waveform?: CardWaveformProps
   /** True when no audio stands behind the version (the demo), so nothing offers to play or download it. */
   noAudio?: boolean
   /** Absent when this project cannot take a new part (the demo). */
@@ -169,6 +172,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
       />
       {node.note && <p className="vc-note">{node.note}</p>}
       <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
+      {props.waveform && !noRecording && <CardWaveform {...props.waveform} />}
 
       <div className="vc-actions">
         {props.onAddPart && (

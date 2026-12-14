@@ -579,6 +579,11 @@
   gap: 8px;
 }
 
+/* The waveform of what Play plays, just above the actions. */
+.vc-wave {
+  min-width: 0;
+}
+
 /* A version's MIDI and text files: a row with the file's kind, name and
    Download, then its piano roll or lyrics. min-width: 0 lets the piano roll
    scroll inside the card instead of widening the page. */

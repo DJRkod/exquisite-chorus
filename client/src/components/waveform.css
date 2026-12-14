@@ -29,6 +29,10 @@
   touch-action: manipulation;
 }
 
+.waveform-compact .waveform-lane {
+  height: 36px;
+}
+
 .waveform-lane[aria-disabled='true'] {
   cursor: default;
 }

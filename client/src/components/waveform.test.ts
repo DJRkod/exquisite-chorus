@@ -1,5 +1,6 @@
+import { decodeOutline, encodeOutline } from '@exquisite-chorus/shared/outline'
 import { describe, expect, it } from 'vitest'
-import { barHeights, playheadX, quietUntilMs, seekTime } from './waveform.ts'
+import { barHeights, mixOutline, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 
 /** 256 levels: silence for the first `silentPoints`, then `level`. */
 function lateStart(silentPoints: number, level = 200): Uint8Array {
@@ -71,5 +72,64 @@ describe('seekTime', () => {
     expect(seekTime(0.75, 111_000)).toBe(83_250)
     expect(seekTime(-0.2, 111_000)).toBe(0)
     expect(seekTime(1.3, 111_000)).toBe(111_000)
+  })
+})
+
+describe('mixOutline', () => {
+  const flat = (level: number) => encodeOutline(new Uint8Array(256).fill(level))
+  const levels = (outline: string | null) => Array.from(decodeOutline(outline)!)
+
+  it('gives one audible part’s outline back unchanged', () => {
+    const solo = encodeOutline(lateStart(128))
+    expect(mixOutline([{ outline: solo, durationMs: 111_000, gain: 0.5 }])).toBe(solo)
+  })
+
+  it('makes two parts together at least as loud as the louder one at every point', () => {
+    const mixed = levels(mixOutline([
+      { outline: flat(200), durationMs: 60_000, gain: 1 },
+      { outline: flat(150), durationMs: 60_000, gain: 1 },
+    ]))
+    expect(mixed.every((level) => level >= 200)).toBe(true)
+  })
+
+  it('leaves a muted part out, so the shape is the other part’s', () => {
+    const late = encodeOutline(lateStart(128))
+    const mixed = levels(mixOutline([
+      { outline: flat(250), durationMs: 60_000, gain: 0 },
+      { outline: late, durationMs: 60_000, gain: 1 },
+    ]))
+    expect(mixed.slice(0, 128).every((level) => level === 0)).toBe(true)
+    expect(mixed.slice(128).every((level) => level === 200)).toBe(true)
+  })
+
+  it('keeps a part silent for its first half quiet there, under the parts that play', () => {
+    const mixed = levels(mixOutline([
+      { outline: flat(100), durationMs: 60_000, gain: 1 },
+      { outline: encodeOutline(lateStart(128, 220)), durationMs: 60_000, gain: 1 },
+    ]))
+    expect(mixed[10]).toBe(100)
+    expect(mixed[200]).toBeGreaterThanOrEqual(220)
+  })
+
+  it('lays parts on one time axis, so a part half as long is silent for the second half', () => {
+    const mixed = levels(mixOutline([
+      { outline: flat(0), durationMs: 120_000, gain: 1 },
+      { outline: flat(200), durationMs: 60_000, gain: 1 },
+    ]))
+    expect(mixed.slice(0, 128).every((level) => level === 200)).toBe(true)
+    expect(mixed.slice(128).every((level) => level === 0)).toBe(true)
+  })
+
+  it('gives nothing without parts, or when an audible part has no outline or length', () => {
+    expect(mixOutline([])).toBeNull()
+    expect(mixOutline([{ outline: flat(200), durationMs: 60_000, gain: 1 }, { outline: null, durationMs: 60_000, gain: 1 }])).toBeNull()
+    expect(mixOutline([{ outline: flat(200), durationMs: 60_000, gain: 1 }, { outline: flat(200), durationMs: null, gain: 1 }])).toBeNull()
+    expect(mixOutline([{ outline: 'not an outline', durationMs: 60_000, gain: 1 }])).toBeNull()
+  })
+
+  it('ignores a muted part that has no outline', () => {
+    const solo = flat(180)
+    const mixed = mixOutline([{ outline: solo, durationMs: 60_000, gain: 1 }, { outline: null, durationMs: null, gain: 0 }])
+    expect(levels(mixed).every((level) => level === 180)).toBe(true)
   })
 })

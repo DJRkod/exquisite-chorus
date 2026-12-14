@@ -101,6 +101,10 @@ export interface ContributionDto {
    * versions that carry only MIDI or text files, and on older note-only versions.
    */
   recordingId: string | null
+  /** Only on a project's version list, for a version made before stems: its mix's length in ms, or null. */
+  recordingDurationMs?: number | null
+  /** Only on a project's version list, for a version made before stems: its mix's loudness outline, or null. */
+  recordingOutline?: string | null
   /**
    * Every stem this version plays, in order: kept from the version it built
    * on, edited, or new. Absent on versions made before stems.

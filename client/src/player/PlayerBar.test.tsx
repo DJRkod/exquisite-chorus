@@ -1,9 +1,11 @@
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MixTrack } from '../recordings/mixer.ts'
 import { installMedia } from '../test/fakeMedia.ts'
 import { playerAudio, renderWithPlayer } from '../test/renderWithPlayer.tsx'
-import type { FileRequest } from './engine.ts'
+import type { FileRequest, MixRequest } from './engine.ts'
 import { usePlayer } from './usePlayer.ts'
 
 const REQUEST: FileRequest = {
@@ -12,16 +14,31 @@ const REQUEST: FileRequest = {
   url: async () => 'https://s3/v2.flac',
 }
 
-/** A page with a button that hands `request` to the player. */
-function Page({ request = REQUEST }: { request?: FileRequest }) {
+/** A page with a button that hands `request` to the player, and one that mutes the mix's first track. */
+function Page({ request = REQUEST, mix }: { request?: FileRequest; mix?: MixRequest }) {
   const { engine } = usePlayer()
   return (
     <main>
-      <button type="button" onClick={() => engine.playFile(request)}>
+      <button type="button" onClick={() => (mix ? engine.playMix(mix) : engine.playFile(request))}>
         Start
       </button>
+      {mix && (
+        <button type="button" onClick={() => engine.setLevel(mix.tracks[0].id, { volume: 1, muted: true })}>
+          Mute first
+        </button>
+      )}
     </main>
   )
+}
+
+/** 256 levels: silent for the first `silent` points, then `level`. */
+const outline = (silent = 0, level = 200) => encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => (i < silent ? 0 : level)))
+
+/** Puts every element at x 100-500 on screen, so a click's clientX maps to a fraction of the lane. */
+function laneAt(left: number, width: number) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left, width, right: left + width, top: 0, bottom: 36, height: 36, x: left, y: 0, toJSON: () => ({}),
+  })
 }
 
 const bar = () => screen.getByRole('region', { name: 'Player' })
@@ -149,5 +166,75 @@ describe('PlayerBar', () => {
     expect(screen.getByRole('slider', { name: 'Position in Dm87 v2' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Close player' })).toHaveFocus()
+  })
+
+  describe('with an outline, a waveform in place of the seek line', () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    it('draws the file’s waveform as the position slider', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<Page request={{ ...REQUEST, outline: outline() }} />)
+      await start(user)
+      expect(bar().querySelector('input[type="range"]')).toBeNull()
+      expect(bar().querySelector('.waveform-compact')).toBeInTheDocument()
+      playerAudio().currentTime = 44
+      const slider = within(bar()).getByRole('slider', { name: 'Position in Dm87 v2' })
+      await waitFor(() => expect(slider).toHaveAttribute('aria-valuetext', '0:44 of 1:51'))
+    })
+
+    it('seeks where the lane is clicked, and 5 s on with ArrowRight', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<Page request={{ ...REQUEST, outline: outline() }} />)
+      await start(user)
+      laneAt(100, 400)
+      const slider = within(bar()).getByRole('slider', { name: 'Position in Dm87 v2' })
+      fireEvent.click(slider, { clientX: 300 })
+      expect(playerAudio().currentTime).toBeCloseTo(55.5)
+      fireEvent.keyDown(slider, { key: 'ArrowRight' })
+      expect(playerAudio().currentTime).toBeCloseTo(60.5)
+    })
+
+    it('is disabled while loading', async () => {
+      let release: (url: string) => void = () => {}
+      const url = () => new Promise<string>((resolve) => (release = resolve))
+      const user = userEvent.setup()
+      renderWithPlayer(<Page request={{ ...REQUEST, url, outline: outline() }} />)
+      await user.click(screen.getByRole('button', { name: 'Start' }))
+      const slider = within(bar()).getByRole('slider', { name: 'Position in Dm87 v2' })
+      expect(slider).toHaveAttribute('aria-disabled', 'true')
+      await act(async () => release('https://s3/v2.flac'))
+    })
+
+    it('draws a mix of stems as one waveform, reshaped when a stem is muted', async () => {
+      const bytes = async () => new ArrayBuffer(8)
+      const loud: MixTrack = { id: 'drums', label: 'Drums', load: bytes, outline: outline(0, 250), durationMs: 120_000 }
+      const late: MixTrack = { id: 'solo', label: 'Guitar solo', load: bytes, outline: outline(128), durationMs: 120_000 }
+      const mix: MixRequest = { ...REQUEST, tracks: [loud, late], levels: {} }
+      const user = userEvent.setup()
+      renderWithPlayer(<Page mix={mix} />)
+      await start(user)
+      const heights = () => [...bar().querySelectorAll('.waveform rect')].map((r) => Number(r.getAttribute('height')))
+      // Drums play throughout, so every bar has height.
+      expect(heights().length).toBeGreaterThan(100)
+      await user.click(screen.getByRole('button', { name: 'Mute first' }))
+      // Only the solo is left: nothing in its silent first half.
+      await waitFor(() => expect(heights().length).toBeLessThan(100))
+    })
+
+    it('keeps the seek line for a mix with a stem that has no outline', async () => {
+      const bytes = async () => new ArrayBuffer(8)
+      const mix: MixRequest = {
+        ...REQUEST,
+        tracks: [
+          { id: 'a', label: 'A', load: bytes, outline: outline(), durationMs: 120_000 },
+          { id: 'b', label: 'B', load: bytes },
+        ],
+        levels: {},
+      }
+      const user = userEvent.setup()
+      renderWithPlayer(<Page mix={mix} />)
+      await start(user)
+      expect(bar().querySelector('input[type="range"]')).toBeInTheDocument()
+    })
   })
 })
