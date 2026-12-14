@@ -391,4 +391,47 @@ describe('letting go of a saved recording', () => {
     await kai.agent.delete(`${path}/2`).expect(204)
     expect(await stored(bass)).toMatchObject({ status: 'ready', saved: true, project: new Types.ObjectId(other.id) })
   })
+
+  it('never pulls a returned file out of another version of the same project before a failed delete was retried', async () => {
+    const ana = await signedIn('Ana')
+    const kai = await signedIn('Kai')
+    const drums = await readyFile(ana.agent)
+    const { path, id } = await project(ana.agent, drums)
+    const bass = await savedFile(kai.agent)
+    await sendVersion(kai.agent, path, [drums], [bass]).expect(201)
+
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(Contribution, 'deleteOne').mockRejectedValueOnce(new Error('database down'))
+    expect((await kai.agent.delete(`${path}/2`)).status).toBe(500)
+
+    // Sent again as a new version on v1 of the same project, then the failed delete is retried.
+    await kai.agent.post(path).send({
+      baseStems: [{ recordingId: drums, action: 'keep' }],
+      newStems: [{ recordingId: bass, labels: ['Bass'] }],
+      baseVersion: 1,
+    }).expect(201)
+    await kai.agent.delete(`${path}/2`).expect(204)
+    expect(await stored(bass)).toMatchObject({ status: 'ready', saved: true, project: new Types.ObjectId(id) })
+    expect(deletedKeys()).not.toContain((await stored(bass))!.key)
+  })
+
+  it('never marks a saved file deleting when a send of the same project claims it between returning and marking', async () => {
+    const ana = await signedIn('Ana')
+    const drums = await readyFile(ana.agent)
+    const { path, id } = await project(ana.agent, drums)
+    const bass = await savedFile(ana.agent)
+    await sendVersion(ana.agent, path, [drums], [bass]).expect(201)
+    const projectId = new Types.ObjectId(id)
+    // The second updateMany (the deleting mark) runs only after the file is claimed again.
+    const original = Recording.updateMany.bind(Recording)
+    vi.spyOn(Recording, 'updateMany')
+      .mockImplementationOnce(((...args: Parameters<typeof original>) => original(...args)) as unknown as typeof Recording.updateMany)
+      .mockImplementationOnce(((...args: Parameters<typeof original>) =>
+        Recording.collection.updateOne({ _id: new Types.ObjectId(bass) }, { $set: { project: projectId } })
+          .then(() => original(...args))) as unknown as typeof Recording.updateMany)
+
+    await ana.agent.delete(`${path}/2`).expect(204)
+    expect(await stored(bass)).toMatchObject({ status: 'ready', saved: true, project: projectId })
+    expect(deletedKeys()).not.toContain((await stored(bass))!.key)
+  })
 })

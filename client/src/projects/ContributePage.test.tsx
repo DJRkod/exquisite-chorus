@@ -809,6 +809,15 @@ describe('Contribute with saved recordings', () => {
     expect(within(stemsGroup()).queryByRole('button', { name: 'Choose from your recordings' })).not.toBeInTheDocument()
   })
 
+  it('moves focus to the file picker when the last saved recording is added, not to nothing', async () => {
+    page(routes)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await choose(user, stemsGroup(), 'riff.flac', 'hum.flac')
+    expect(within(stemsGroup()).queryByRole('button', { name: 'Choose from your recordings' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Choose stem files')).toHaveFocus()
+  })
+
   it('says when the list is loading, and offers Retry when it fails', async () => {
     let fail = true
     const { fetch } = page({

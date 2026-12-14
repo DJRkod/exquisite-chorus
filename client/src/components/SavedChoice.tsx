@@ -7,6 +7,8 @@ import { useSavedRecordings } from '../recordings/savedRecordings.ts'
 import { pickSaved, type PickedAudio } from '../recordings/upload.ts'
 
 interface Props {
+  /** The picker's file input, where focus goes once nothing is left to offer. */
+  inputId: string
   /** Several may be chosen where the picker takes several files; otherwise one. */
   multiple?: boolean
   disabled?: boolean
@@ -19,7 +21,7 @@ interface Props {
  * files), and "Add selected". Hidden outside a provider, and once the list has
  * loaded with nothing to offer.
  */
-export default function SavedChoice({ multiple, disabled, onPick }: Props) {
+export default function SavedChoice({ inputId, multiple, disabled, onPick }: Props) {
   const saved = useSavedRecordings()
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<string[]>([])
@@ -40,7 +42,9 @@ export default function SavedChoice({ multiple, disabled, onPick }: Props) {
     const picked = state.recordings.filter((rec) => chosen.includes(rec.id)).map(pickSaved)
     setChosen([])
     setOpen(false)
-    toggle.current?.focus()
+    // Taking every offered recording hides this control, so focus goes to the file input instead.
+    if (picked.length === state.recordings.length) document.getElementById(inputId)?.focus()
+    else toggle.current?.focus()
     if (picked.length > 0) onPick(picked)
   }
 

@@ -72,7 +72,7 @@ export default function AudioPicker({ id, label, hint, multiple, disabled, onPic
           {hint}
         </span>
       )}
-      <SavedChoice multiple={multiple} disabled={disabled || reading} onPick={onPick} />
+      <SavedChoice inputId={id} multiple={multiple} disabled={disabled || reading} onPick={onPick} />
       {reading && <p role="status">Reading the {multiple ? 'files' : 'file'}…</p>}
       {notices.length > 0 && (
         <div className="form-error" role="alert">

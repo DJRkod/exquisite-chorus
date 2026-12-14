@@ -517,19 +517,54 @@ function distinctIds(ids: Types.ObjectId[]): Types.ObjectId[] {
  * `project`. A file its owner had saved goes back to their saved recordings,
  * ready, even past the saved-recordings limit; every other file is marked
  * `deleting`, due for the leftover sweep at once, so a version gone before its
- * files are removed never leaves them claimed. Both steps require the file to
- * still be held by `project`, so a delete retried after a partial failure
- * never pulls a returned file back out of a project that has claimed it since.
+ * files are removed never leaves them claimed. A delete retried after a partial
+ * failure must never take back a returned file that has been claimed again
+ * since: both steps require the file to still be held by `project`, files
+ * another version of `project` (other than `leaving`) plays are left alone,
+ * and the deleting mark never touches a saved file.
  */
-export async function releaseForRemoval(files: Types.ObjectId[], project: Types.ObjectId): Promise<void> {
+export async function releaseForRemoval(
+  files: Types.ObjectId[],
+  project: Types.ObjectId,
+  leaving?: Types.ObjectId,
+): Promise<void> {
+  const releasing = leaving ? await notPlayedElsewhere(files, project, leaving) : files
   await Recording.updateMany(
-    { _id: { $in: files }, project, saved: true, status: 'ready' },
+    { _id: { $in: releasing }, project, saved: true, status: 'ready' },
     { $unset: { project: 1, sweepAt: 1 } },
   )
   await Recording.updateMany(
-    { _id: { $in: files }, project, status: { $in: ['ready', 'deleting'] } },
+    { _id: { $in: releasing }, project, saved: { $ne: true }, status: { $in: ['ready', 'deleting'] } },
     { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
   )
+}
+
+/** The files no version of `project` other than `leaving` uses. */
+async function notPlayedElsewhere(files: Types.ObjectId[], project: Types.ObjectId, leaving: Types.ObjectId): Promise<Types.ObjectId[]> {
+  const others = await Contribution.find(
+    {
+      project,
+      _id: { $ne: leaving },
+      $or: [
+        { recording: { $in: files } },
+        { premix: { $in: files } },
+        { 'stems.recording': { $in: files } },
+        { 'finishedMix.recording': { $in: files } },
+        { attachments: { $in: files } },
+      ],
+    },
+    FILE_FIELDS,
+  ).lean()
+  const used = new Set(
+    others.flatMap((version) => [
+      version.recording,
+      version.premix,
+      ...(version.stems ?? []).map((stem) => stem.recording),
+      version.finishedMix?.recording,
+      ...(version.attachments ?? []),
+    ]).filter((file) => file !== undefined).map(String),
+  )
+  return files.filter((file) => !used.has(String(file)))
 }
 
 /** Removes released files from storage now; a failure is logged where it happens, and the sweep retries it. */
@@ -1176,7 +1211,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
 
     // Files first; from here a failure leaves the mark, and deleting again finishes the job.
     const files = versionFiles(marked)
-    await releaseForRemoval(files, id)
+    await releaseForRemoval(files, id, target._id)
     await Contribution.deleteOne({ _id: target._id })
     await refreshNeedsSummary(id)
     await removeReleased(storage, files)
