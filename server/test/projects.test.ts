@@ -182,23 +182,30 @@ describe('GET /api/projects', () => {
         wanted('Woodwinds wanted', 'Woodwinds'),
         wanted('Saxophone wanted', 'Saxophone'),
         wanted('Percussion wanted', 'Percussion'),
+        wanted('Xylophone wanted', 'Xylophone'),
         wanted('Guitar wanted', 'Guitar'),
         { ...wanted('Closed woodwinds', 'Woodwinds'), status: 'closed' },
       )
     })
 
-    it('shows a family request to someone who plays a member', async () => {
-      expect(await feedFor(['Saxophone'])).toEqual(['Saxophone wanted', 'Woodwinds wanted'])
+    it('does not show a family request to someone who plays a member', async () => {
+      expect(await feedFor(['Saxophone'])).toEqual(['Saxophone wanted'])
+      expect(await feedFor(['Xylophone'])).toEqual(['Xylophone wanted'])
     })
 
     it('shows a member request to someone who plays the family, but not to a sibling', async () => {
       expect(await feedFor(['Woodwinds'])).toEqual(['Saxophone wanted', 'Woodwinds wanted'])
-      expect(await feedFor(['Clarinet'])).toEqual(['Woodwinds wanted'])
+      expect(await feedFor(['Percussion'])).toEqual(['Percussion wanted', 'Xylophone wanted'])
+      expect(await feedFor(['Clarinet'])).toEqual([])
     })
 
-    it('links Drums with Percussion and Electric guitar with Guitar', async () => {
-      expect(await feedFor(['Drums'])).toEqual(['Percussion wanted'])
-      expect(await feedFor(['Electric guitar'])).toEqual(['Guitar wanted'])
+    it('does not show a Percussion request to a drummer, or a Guitar request to an electric guitarist', async () => {
+      expect(await feedFor(['Drums'])).toEqual([])
+      expect(await feedFor(['Electric guitar'])).toEqual([])
+    })
+
+    it('shows a family request to someone who plays its Other entry', async () => {
+      expect(await feedFor(['Other Percussion'])).toEqual(['Percussion wanted'])
     })
 
     it('does not show a Guitar request to a Banjo player', async () => {
@@ -528,6 +535,14 @@ describe('project tag filters', () => {
     await Project.create({ owner: other._id, title: 'Sax', needs: ['Saxophone'] }, { owner: other._id, title: 'Clarinet', needs: ['Clarinet'] }, { owner: other._id, title: 'Violin', needs: ['Violin'] })
     const res = await agent.get('/api/projects?need=Woodwinds').expect(200)
     expect(res.body.data.map((p: {title: string}) => p.title).sort()).toEqual(['Clarinet', 'Sax'])
+  })
+
+  it('does not match a requested instrument to projects that need only its family', async () => {
+    const agent = await signedIn()
+    const other = await User.create({ email: 'percussion@example.com', displayName: 'Other', passwordHash: 'unused' })
+    await Project.create({ owner: other._id, title: 'Percussion', needs: ['Percussion'] }, { owner: other._id, title: 'Drums', needs: ['Drums'] })
+    const res = await agent.get('/api/projects?need=Drums').expect(200)
+    expect(res.body.data.map((p: {title: string}) => p.title)).toEqual(['Drums'])
   })
 
   it('combines a family filter with the matched feed', async () => {

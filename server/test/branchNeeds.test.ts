@@ -287,11 +287,20 @@ describe('the matched feed', () => {
     expect(await matchedFeed(drummer)).toMatchObject([{ id, matchedVersions: [1, 2] }])
   })
 
-  it('matches a version through instrument families', async () => {
+  it('matches a version that needs an instrument to a player of its family', async () => {
+    const { agent: owner } = await signedIn()
+    const id = await startProject(owner, ['Xylophone'])
+    const { agent: percussionist } = await signedIn(['Percussion'])
+    expect(await matchedFeed(percussionist)).toMatchObject([{ id, matchedVersions: [1] }])
+  })
+
+  it('does not match a version that needs a family to a player of one of its instruments', async () => {
     const { agent: owner } = await signedIn()
     const id = await startProject(owner, ['Woodwinds'])
     const { agent: sax } = await signedIn(['Saxophone'])
-    expect(await matchedFeed(sax)).toMatchObject([{ id, matchedVersions: [1] }])
+    expect(await matchedFeed(sax)).toEqual([])
+    const all = (await sax.get('/api/projects').expect(200)).body.data as { id: string; matchedVersions?: number[] }[]
+    expect(all.find((p) => p.id === id)?.matchedVersions).toEqual([])
   })
 
   it('leaves out a version that is not yet published', async () => {

@@ -142,7 +142,7 @@ describe('Feed', () => {
     expect(within(drums).queryByText('✓')).not.toBeInTheDocument()
   })
 
-  it('marks a family need for someone who plays one of its instruments', async () => {
+  it('does not mark a family need for someone who plays one of its instruments', async () => {
     const reed = project('p3', 'Reed Section', 'Kai', { needs: ['Woodwinds', 'Bass'] })
     renderApp('/', {
       'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Saxophone'] }),
@@ -151,8 +151,23 @@ describe('Feed', () => {
 
     const needs = within(await screen.findByRole('article', { name: 'Reed Section' })).getByRole('list', { name: 'Needs' })
     const [woodwinds, bass] = within(needs).getAllByRole('listitem')
-    expect(woodwinds).toHaveTextContent('Woodwinds (you play this)')
+    expect(woodwinds).toHaveTextContent('Woodwinds')
+    expect(woodwinds).not.toHaveTextContent('(you play this)')
     expect(bass).not.toHaveTextContent('(you play this)')
+  })
+
+  it('marks an instrument need, first, for someone who plays its family', async () => {
+    const reed = project('p3', 'Reed Section', 'Kai', { needs: ['Bass', 'Saxophone'] })
+    renderApp('/', {
+      'GET /api/auth/me': envelope(200, 'OK', { ...ADA, skills: ['Woodwinds'] }),
+      [MATCHED]: envelope(200, 'OK', [reed]),
+    })
+
+    const needs = within(await screen.findByRole('article', { name: 'Reed Section' })).getByRole('list', { name: 'Needs' })
+    expect(within(needs).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '✓Saxophone (you play this)',
+      'Bass',
+    ])
   })
 
   it('shows a chip per need description, and each of your own descriptions in the matched line', async () => {
