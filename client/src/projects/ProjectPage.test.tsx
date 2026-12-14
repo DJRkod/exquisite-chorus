@@ -5,6 +5,7 @@ import { envelope, sentBody, type Reply, type Routes } from '../test/fakeApi.ts'
 import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
 import { renderApp } from '../test/renderApp.tsx'
 import { BUILT_ON_VERSION, EDIT_NEEDS_TAG, MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { FakeXHR } from '../test/fakeMedia.ts'
 import { readZip } from '../test/readZip.ts'
 
@@ -1407,6 +1408,64 @@ describe('ProjectPage stems', () => {
     expect(within(panel).getByRole('button', { name: 'Play mix' })).toBeEnabled()
   })
 
+  describe('the open version’s waveform', () => {
+    /** 256 levels: silent for the first `silent` points, then loud. */
+    const outline = (silent = 0) => encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => (i < silent ? 0 : 200)))
+    const wave = (open: HTMLElement) => within(open).queryByRole('slider', { name: /^Position in Porch Song v/ })
+    const bars = (open: HTMLElement) => open.querySelectorAll('.waveform rect').length
+    /** Puts every lane at x 100-500 on screen, so a click's clientX maps to a fraction of it. */
+    function laneAt(left: number, width: number) {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        left, width, right: left + width, top: 0, bottom: 36, height: 36, x: left, y: 0, toJSON: () => ({}),
+      })
+    }
+    /** v2 with every stem given an outline: the guitar plays throughout, the others only in the second half. */
+    const v2WithOutlines = ver(2, 1, {
+      ...V2,
+      stems: V2_STEMS.map((s) => ({ ...s, outline: outline(s.recordingId === 'sg' ? 0 : 128) })),
+    })
+    const withOutlines = (versions: unknown[]): Routes => ({ 'GET /api/projects/p1/contributions': envelope(200, 'OK', versions) })
+
+    it('draws the stems the card plays, and starts them from where it is clicked', async () => {
+      stemsPage('/projects/p1?v=2', RILEY, withOutlines([V1, v2WithOutlines, V3]))
+      const open = await card()
+      expect(wave(open)).toHaveAccessibleName('Position in Porch Song v2')
+      laneAt(100, 400)
+      fireEvent.click(wave(open)!, { clientX: 300 })
+      expect(await within(open).findByRole('button', { name: 'Pause v2' })).toBeInTheDocument()
+      expect(ctx().sources.map((s) => s.start.mock.calls[0][1])).toEqual([1.5, 1.5, 1.5])
+
+      // While they play, a click moves the bar there.
+      fireEvent.click(wave(open)!, { clientX: 200 })
+      expect(ctx().sources.slice(3).map((s) => s.start.mock.calls[0][1])).toEqual([0.75, 0.75, 0.75])
+    })
+
+    it('draws the finished mix the card plays, and starts it from where it is clicked', async () => {
+      const v3 = ver(3, 2, { ...V3, finishedMix: { ...FINISHED, outline: outline() } })
+      stemsPage('/projects/p1?v=3', RILEY, withOutlines([V1, V2, v3]))
+      const open = await card()
+      laneAt(100, 400)
+      fireEvent.click(wave(open)!, { clientX: 300 })
+      expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+      await waitFor(() => expect(document.querySelector('audio')!.currentTime).toBe(1.5))
+    })
+
+    it('shows no waveform when what the card plays has no outline', async () => {
+      stemsPage('/projects/p1?v=2')
+      expect(wave(await card())).not.toBeInTheDocument()
+    })
+
+    it('redraws when a listener mutes a stem in the mixer, before anything plays', async () => {
+      const user = userEvent.setup()
+      stemsPage('/projects/p1?v=2', RILEY, withOutlines([V1, v2WithOutlines, V3]))
+      const open = await card()
+      const before = bars(open)
+      await user.click(within(await mixer()).getByRole('button', { name: 'Mute Guitar — Maya' }))
+      // Only the stems that start halfway are left.
+      expect(bars(open)).toBeLessThan(before)
+    })
+  })
+
   describe('in the player bar', () => {
     const bar = () => screen.getByRole('region', { name: 'Player' })
     const gains = () => ctx().gains.map((g) => g.gain.value)
@@ -1512,6 +1571,32 @@ describe('ProjectPage stems', () => {
       await browseAndReturn(user)
 
       const save = within(await mixer()).getByRole('button', { name: 'Save balance' })
+      expect(save).toBeEnabled()
+      await user.click(save)
+      expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/balance')).toEqual({
+        balance: [
+          { recordingId: 'sg', volume: 1, muted: false },
+          { recordingId: 'sv', volume: 0.5, muted: false },
+          { recordingId: 'sb', volume: 0.4, muted: false },
+        ],
+      })
+    })
+
+    it('keeps Save balance for the levels the sliders show after the bar is closed on a return', async () => {
+      const user = userEvent.setup()
+      const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+        'PUT /api/projects/p1/contributions/2/balance': envelope(200, 'Balance saved', V2),
+      })
+      await user.click(within(await card()).getByRole('button', { name: 'Play v2' }))
+      await within(await mixer()).findByRole('button', { name: 'Pause mix' })
+      fireEvent.change(within(await mixer()).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+
+      await browseAndReturn(user)
+      await user.click(within(bar()).getByRole('button', { name: 'Close player' }))
+
+      const panel = await mixer()
+      expect(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' })).toHaveValue('40')
+      const save = within(panel).getByRole('button', { name: 'Save balance' })
       expect(save).toBeEnabled()
       await user.click(save)
       expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/balance')).toEqual({

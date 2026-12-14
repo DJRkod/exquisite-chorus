@@ -4,6 +4,8 @@ import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import Waveform from '../components/Waveform.tsx'
+import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
 import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
 import { stemCredit } from './stems.ts'
@@ -13,6 +15,28 @@ import VersionNeedsEditor from './VersionNeedsEditor.tsx'
 import type { MixPart } from './versionTree.ts'
 
 export type PlayState = 'idle' | 'loading' | 'playing'
+
+/** The waveform of what the card's Play plays. */
+export interface CardWaveformProps {
+  outline: string
+  durationMs: number
+  /** What the slider is named, e.g. "Position in Porch Song v2". */
+  name: string
+  /** Whether the player holds what the card plays, so its playhead follows playback. */
+  held: boolean
+  /** Moves or starts playback at this time, in ms. */
+  onSeek: (ms: number) => void
+}
+
+/** Its own component, so only the waveform redraws as the position moves. */
+function CardWaveform({ outline, durationMs, name, held, onSeek }: CardWaveformProps) {
+  const position = usePlayerPosition(held)
+  return (
+    <div className="vc-wave">
+      <Waveform outline={outline} durationMs={durationMs} positionMs={position * 1000} name={name} onSeek={onSeek} showQuietLabel={false} compact />
+    </div>
+  )
+}
 
 export interface VersionCardProps {
   node: VersionNode
@@ -41,6 +65,8 @@ export interface VersionCardProps {
   onDownload: () => void
   /** A URL to fetch a recording's bytes from, for the version's MIDI and text files. */
   recordingUrl: (recordingId: string) => Promise<string>
+  /** The waveform of what Play plays; absent when it has no outline or no audio. */
+  waveform?: CardWaveformProps
   /** True when no audio stands behind the version (the demo), so nothing offers to play or download it. */
   noAudio?: boolean
   /** Absent when this project cannot take a new part (the demo). */
@@ -169,6 +195,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
       />
       {node.note && <p className="vc-note">{node.note}</p>}
       <VersionAttachments attachments={attachments} recordingUrl={props.recordingUrl} />
+      {props.waveform && !noRecording && <CardWaveform {...props.waveform} />}
 
       <div className="vc-actions">
         {props.onAddPart && (

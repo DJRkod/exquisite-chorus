@@ -43,8 +43,8 @@ function levelOf(amp: number): number {
 
 /** One file that plays in a mix: its outline, its length, and how loud it plays (0 when muted). */
 export interface MixPart {
-  outline: string | null | undefined
-  durationMs: number | null | undefined
+  outline?: string | null
+  durationMs?: number | null
   gain: number
 }
 
