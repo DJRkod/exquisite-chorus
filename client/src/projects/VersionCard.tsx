@@ -32,9 +32,15 @@ export interface VersionCardProps {
   listening?: 'finishedMix' | 'stems'
   /** Present when the version has both a finished mix and stems: switches between them. */
   onSwitchListening?: () => void
-  /** Present only for the author of a stems version: attaches or replaces its finished mix. */
+  /** Present only for the version's author: opens Edit stems, which the page shows below the tree. */
+  onEditStems?: () => void
+  /** True while Edit stems is open for this version. */
+  editingStems?: boolean
+  /** The Edit stems button, which gets focus back when the editor closes. */
+  editStemsRef?: React.Ref<HTMLButtonElement>
+  /** Present only for the version's author: attaches or replaces its finished mix. */
   onSaveFinishedMix?: (input: FinishedMixRequest) => Promise<void>
-  /** Present only for the author of a stems version with a finished mix. */
+  /** Present only for the version's author, when it has a finished mix. */
   onRemoveFinishedMix?: () => Promise<void>
   /** A result or error to show on the card, e.g. "Couldn't approve v3." */
   message: string | null
@@ -71,22 +77,20 @@ export interface VersionCardProps {
 
 /**
  * The open version in full: details, its stems and finished mix, its MIDI and
- * text files, Play and Download, and the owner's Approve. A version made
- * before stems plays and downloads its one mix; a stems version plays its
- * finished mix or its stems and downloads everything as one zip. A version
- * without audio has no Play or Download, and says what it carries instead.
+ * text files, Play and Download all, and the owner's Approve. It plays its
+ * finished mix or its stems (a version made before stems plays its full mix as
+ * one) and downloads everything as one zip. A version without audio has no
+ * Play or Download, and says what it carries instead.
  */
 const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCard(props, ref) {
   const { node, isRoot, parentVersion, childCount, ownerName, isOwner, playState } = props
   const v = `v${node.version}`
   const stems = node.stems ?? []
   const finishedMix = node.finishedMix ?? null
-  // A version made before stems has no stem list; its audio is its one mix.
-  const isStems = node.stems !== undefined
-  const noRecording = props.noAudio || (isStems ? stems.length === 0 && !finishedMix : node.recordingId === null)
+  const noRecording = props.noAudio || (stems.length === 0 && !finishedMix)
   const attachments = node.attachments ?? []
   const progress = props.downloadProgress
-  let downloadText = isStems ? 'Download all' : 'Download'
+  let downloadText = 'Download all'
   if (props.downloading) downloadText = progress ? `Downloading ${progress.index + 1} of ${progress.count}…` : 'Downloading…'
   const meta = [
     timeAgo(node.createdAt),
@@ -156,6 +160,21 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </ul>
         </div>
       )}
+      {props.onEditStems && (
+        <div className="vc-row">
+          <button
+            ref={props.editStemsRef}
+            type="button"
+            className="btn"
+            aria-expanded={props.editingStems ?? false}
+            aria-controls={props.editingStems ? `stems-editor-${node.version}` : undefined}
+            onClick={props.onEditStems}
+          >
+            Edit stems
+          </button>
+          {props.editingStems && <p className="vc-hint">Editing the stems of {v} below.</p>}
+        </div>
+      )}
       {(finishedMix || props.onSaveFinishedMix) && (
         <FinishedMixEditor
           key={`finished-${node.version}`}
@@ -208,7 +227,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
               >
                 {downloadText}
               </button>
-              {props.downloading && isStems && props.onCancelDownload && (
+              {props.downloading && props.onCancelDownload && (
                 <button type="button" className="btn" onClick={props.onCancelDownload}>
                   Cancel download
                 </button>

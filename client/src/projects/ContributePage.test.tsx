@@ -2,7 +2,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import {
   BASE_VERSION_DELETED,
   EDIT_NEEDS_TAG,
-  MIX_ONLY_PROJECT,
   NEEDS_A_FILE,
   STEM_NEEDS_PART,
 } from '@exquisite-chorus/shared/messages'
@@ -693,16 +692,6 @@ describe('Contribute: when no version can be sent', () => {
   })
   afterEach(() => media.restore())
 
-  it('explains a project made before stems instead of showing the form', async () => {
-    const { fetch } = page({ 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, stems: undefined }) })
-    expect(await screen.findByRole('heading', { level: 1, name: 'This project takes no new versions' })).toBeInTheDocument()
-    expect(screen.getByText(MIX_ONLY_PROJECT)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Copper Wire' })).toHaveAttribute('href', '/projects/p1?v=3')
-    expect(screen.queryByLabelText('Choose stem files')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument()
-    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
-  })
-
   it('says the project is closed instead of showing the form', async () => {
     page({ 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, status: 'closed' }) })
     expect(await screen.findByRole('heading', { level: 1, name: 'This project is closed' })).toBeInTheDocument()
@@ -866,5 +855,23 @@ describe('Contribute with saved recordings', () => {
     await user.click(within(stemsGroup()).getByRole('button', { name: 'Retry' }))
     expect(await within(stemsGroup()).findByRole('checkbox', { name: /riff\.flac/ })).toBeInTheDocument()
     expect(calls(fetch, 'GET /api/recordings')).toHaveLength(2)
+  })
+})
+
+describe('Contribute on a project made before stems', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia()
+  })
+  afterEach(() => media.restore())
+
+  it('shows the form, with the base version’s full mix as a stem to keep, leave out or replace', async () => {
+    const mix = { ...stem('a00000000000000000000009', 'Guitar', 'Ana', 3), name: 'Full mix', fromMix: true }
+    page({ 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, stems: undefined }), ...withBase({ recordingId: mix.recordingId, stems: [mix] }) })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Build on v3' })).toBeInTheDocument()
+    const row = screen.getByRole('group', { name: 'Full mix (Guitar) — Ana' })
+    expect(within(row).getByRole('radio', { name: 'Keep' })).toBeChecked()
+    expect(within(row).getByRole('radio', { name: 'Replace with an edit' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Choose stem files')).toBeInTheDocument()
   })
 })

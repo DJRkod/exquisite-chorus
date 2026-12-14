@@ -1,22 +1,22 @@
 // /api/projects: create and browse musical projects and retrieve details.
 // Every route requires a signed-in user. Recordings are uploaded and confirmed
 // through /api/recordings before they can be attached to a version.
-import type { AttachmentDto, AttachmentKind, BaseStemChoice, ContributionDto, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
+import type { AttachmentDto, AttachmentKind, BaseStemChoice, ContributionDto, StemEditChoice, ContributionLevels, FinishedMixRequest, MyContributionDto, CreateContributionRequest, CreateProjectRequest, NewStem, ProjectDto, Skill, StemDto, StemEntry, StemLevel, TagOptionsDto, UpdateProjectRequest } from '@exquisite-chorus/shared'
 import { hasExquisiteTags, isExquisite, isLosslessType } from '@exquisite-chorus/shared/exquisite'
 import {
   BASE_VERSION_DELETED,
   BUILT_ON_VERSION,
   EDIT_NEEDS_TAG,
   INVALID_PROJECT_ID,
-  MIX_ONLY_PROJECT,
   NEEDS_A_FILE,
+  REPLACE_NEEDS_FILE,
   SENT_AT_SAME_MOMENT,
   STEM_NEEDS_PART,
   STEM_STUDIO_LABEL,
   STEMS_OUT_OF_DATE,
 } from '@exquisite-chorus/shared/messages'
 import { PART_FOR_KIND } from '@exquisite-chorus/shared/recordings'
-import { addedParts, applyBalance, countedParts, isOwnStem, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
+import { addedParts, applyBalance, countedParts, isOwnStem, planStemEdit, planStems, stemsLossless, uploadsAFile, type StemPlanError } from '@exquisite-chorus/shared/stems'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { GENRES, LEVEL_FIELDS, LEVEL_SCALES, MOODS, MUSICAL_KEYS, OTHER, SKILLS, matchingSkills, remainingDescribedNeeds } from '@exquisite-chorus/shared/vocabulary'
 import { Router } from 'express'
@@ -29,6 +29,7 @@ import {
   Contribution,
   NOTE_MAX,
   ORIGINAL_TRACK_NOTE,
+  playedStems,
   STEM_NAME_MAX,
   toContributionDto,
   toStemEntry,
@@ -191,6 +192,22 @@ function parseBaseStems(value: unknown): BaseStemChoice[] | undefined {
   })
 }
 
+/** What the author does with each of their version's own stems in Edit stems. */
+function parseStemEdits(value: unknown): StemEditChoice[] {
+  const malformed = () => new HttpError(400, 'stems must say, for each of the version’s own stems, whether to keep it with its parts or replace it with files')
+  if (!Array.isArray(value)) throw malformed()
+  return value.map((choice: unknown): StemEditChoice => {
+    if (!isRecord(choice) || !isRecordingId(choice.recordingId)) throw malformed()
+    const recordingId = choice.recordingId.toLowerCase()
+    if (choice.action === 'keep') {
+      const name = optionalText(choice, 'name', STEM_NAME_MAX)
+      return { recordingId, action: 'keep', labels: parseParts(choice.labels, 'Stem parts'), ...(name ? { name } : {}) }
+    }
+    if (choice.action !== 'replace' || !Array.isArray(choice.with)) throw malformed()
+    return { recordingId, action: 'replace', with: parseNewStems(choice.with, 'with') }
+  })
+}
+
 /** Stem levels: a volume from 0 to 1 and whether it is muted, for stems named by recording id. */
 function parseBalance(value: unknown): StemLevel[] {
   if (value === undefined) return []
@@ -239,6 +256,7 @@ const STEM_PLAN_MESSAGES: Record<StemPlanError, string> = {
   'stem-needs-part': STEM_NEEDS_PART,
   'studio-label': STEM_STUDIO_LABEL,
   'edit-needs-tag': EDIT_NEEDS_TAG,
+  'replace-needs-file': REPLACE_NEEDS_FILE,
 }
 
 /** What a version will store and claim, worked out from its send before anything is claimed. */
@@ -399,19 +417,18 @@ async function attachmentsByVersion(versions: Pick<ContributionFields, 'attachme
     })
 }
 
-type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix' | 'recording'>
+type StemSource = Pick<ContributionFields, 'stems' | 'finishedMix' | 'recording' | 'contributor' | 'version' | 'skillsAdded'>
 
 /**
  * Each version's stems and finished mix with names and file details filled
  * in, from one query for the files and one for the people. A version made
- * before stems gets its one mix's length and outline instead.
+ * before stems lists its full mix as its one stem.
  */
 async function stemsByVersion(
   versions: StemSource[],
-): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix' | 'recordingDurationMs' | 'recordingOutline'>> {
-  const stems = versions.flatMap((version) => version.stems ?? [])
-  const mixes = versions.flatMap((v) => (!v.stems && v.recording ? [v.recording] : []))
-  const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : [])), ...mixes])
+): Promise<(version: StemSource) => Pick<ContributionDto, 'stems' | 'finishedMix'>> {
+  const stems = versions.flatMap(playedStems)
+  const fileIds = distinctIds([...stems.map((stem) => stem.recording), ...versions.flatMap((v) => (v.finishedMix ? [v.finishedMix.recording] : []))])
   const personIds = distinctIds(stems.flatMap((stem) => [stem.player, ...stem.edits.map((edit) => edit.editor)]))
   const [recs, people] = await Promise.all([
     fileIds.length ? Recording.find({ _id: { $in: fileIds } }, { contentType: 1, durationMs: 1, outline: 1 }).lean() : [],
@@ -422,13 +439,8 @@ async function stemsByVersion(
   const names = new Map(people.map((user) => [String(user._id), user.displayName]))
   const file = (id: Types.ObjectId) => files.get(String(id)) ?? noFile
   return (version) => {
-    if (!version.stems) {
-      if (!version.recording) return {}
-      const { durationMs, outline } = file(version.recording)
-      return { recordingDurationMs: durationMs, recordingOutline: outline }
-    }
     return {
-      stems: version.stems.map((stored): StemDto => {
+      stems: playedStems(version).map((stored): StemDto => {
         const entry = toStemEntry(stored)
         return {
           ...entry,
@@ -508,6 +520,16 @@ function versionFiles(version: FileSource): Types.ObjectId[] {
     version.finishedMix?.recording,
     ...(version.attachments ?? []),
   ].filter((file) => file !== undefined)
+}
+
+/** Every file a version holds or plays: what it uploaded and every stem it kept. */
+function referencedFiles(version: FileSource): Types.ObjectId[] {
+  return [...versionFiles(version), ...(version.stems ?? []).map((stem) => stem.recording)]
+}
+
+/** The stems a version kept from earlier versions. */
+function keptFiles(version: Pick<FileSource, 'version' | 'stems'>): Types.ObjectId[] {
+  return (version.stems ?? []).filter((stem) => stem.addedIn !== version.version).map((stem) => stem.recording)
 }
 
 /** Each id once. */
@@ -642,9 +664,12 @@ async function setVersionApproval(id: Types.ObjectId, version: number, owner: Ty
  */
 async function checkBase(id: Types.ObjectId, version: number, currentVersion: number): Promise<StemEntry[]> {
   if (version > currentVersion) throw new HttpError(404, 'Base version not found')
-  const base = await Contribution.findOne({ project: id, version }, { removing: 1, stems: 1 }).lean()
+  const base = await Contribution.findOne(
+    { project: id, version },
+    { removing: 1, stems: 1, recording: 1, contributor: 1, version: 1, skillsAdded: 1 },
+  ).lean()
   if (!base || base.removing) throw new HttpError(409, BASE_VERSION_DELETED)
-  return (base.stems ?? []).map(toStemEntry)
+  return playedStems(base).map(toStemEntry)
 }
 
 /**
@@ -660,39 +685,96 @@ async function isBuiltOn(id: Types.ObjectId, version: number): Promise<boolean> 
   return child !== null
 }
 
-/** 409 for a balance or finished mix on a version made before stems. */
-const MIX_ONLY_VERSION = 'This version was made before stems, so it has no stems to balance or finish.'
-
 /**
- * A published stems version for its author to change: 404 when there is no
- * such version, 403 for anyone but its author, 409 for a version made before
- * stems. `what` finishes "Only the author of this version can change its …".
+ * A published version for its author to change, with the stems it plays now
+ * (a version made before stems plays its full mix as one): 404 when there is
+ * no such version, 403 for anyone but its author. `what` finishes "Only the
+ * author of this version can change its …". `unchanged` matches the version
+ * only while it plays exactly these stems and no delete of it has begun, so a
+ * write built on this read never undoes another change, attaches files a
+ * delete has already listed, or brings back a file an edit let go.
+ * `storeStems` is what a write that leaves the stems alone also sets, so a
+ * version made before stems stores them (and gives up its separate mix field)
+ * on its author's first change.
  */
-async function ownStemsVersion(id: Types.ObjectId, version: number, author: Types.ObjectId, what: string) {
+async function ownVersion(id: Types.ObjectId, version: number, author: Types.ObjectId, what: string) {
   const project = await Project.findById(id, { currentVersion: 1 }).lean()
   if (!project) throw new HttpError(404, 'Project not found')
   const existing = version <= project.currentVersion
-    ? await Contribution.findOne({ project: id, version }, { contributor: 1, version: 1, stems: 1, attachments: 1 }).lean()
+    ? await Contribution.findOne(
+      { project: id, version },
+      { contributor: 1, version: 1, stems: 1, recording: 1, skillsAdded: 1, attachments: 1, finishedMix: 1 },
+    ).lean()
     : null
   if (!existing) throw new HttpError(404, 'Version not found')
   if (!existing.contributor.equals(author)) throw new HttpError(403, `Only the author of this version can change its ${what}`)
-  if (!existing.stems) throw new HttpError(409, MIX_ONLY_VERSION)
-  return { ...existing, stems: existing.stems }
+  const stems = playedStems(existing)
+  const unchanged: QueryFilter<ContributionFields> = existing.stems
+    ? {
+      _id: existing._id,
+      removing: { $ne: true },
+      ...Object.fromEntries(stems.map((stem, i) => [`stems.${i}.recording`, stem.recording])),
+      [`stems.${stems.length}`]: { $exists: false },
+    }
+    : { _id: existing._id, removing: { $ne: true }, stems: { $exists: false }, recording: existing.recording ?? { $exists: false } }
+  const storeStems = existing.stems ? {} : { stems }
+  return { existing, stems: stems.map(toStemEntry), unchanged, storeStems }
 }
 
-/** A version's added parts with `finishedMix` as its finished mix (or none). */
+/**
+ * Why a conditional write to a version matched nothing: 404 when it is gone
+ * or being deleted, else 409 because it changed since it was read.
+ */
+async function refusedWrite(versionId: Types.ObjectId): Promise<HttpError> {
+  const still = await Contribution.exists({ _id: versionId, removing: { $ne: true } })
+  return still ? new HttpError(409, STEMS_OUT_OF_DATE) : new HttpError(404, 'Version not found')
+}
+
+/** The part each of a version's MIDI and text files stands for. */
+async function attachmentPartsOf(version: Pick<ContributionFields, 'attachments'>): Promise<Skill[]> {
+  const attachments = version.attachments ?? []
+  return attachments.length ? partsOfKinds((await Recording.find({ _id: { $in: attachments } }, { kind: 1 }).lean()).map((rec) => rec.kind ?? 'audio')) : []
+}
+
+/**
+ * A version's added parts after its author changes its stems or finished mix:
+ * what it adds now, plus any part it listed that its old stems and finished
+ * mix never explained (such as Mixing on a version made before stems), so a
+ * change never drops a part it did not touch.
+ */
+function changedParts(
+  listed: readonly Skill[],
+  before: Parameters<typeof addedParts>[0],
+  after: Parameters<typeof addedParts>[0],
+): Skill[] {
+  const explained = addedParts(before)
+  const parts = addedParts(after)
+  return [...parts, ...listed.filter((part) => !explained.includes(part) && !parts.includes(part))]
+}
+
+/** Each part in `after` beyond its count in `before`: what a change newly adds, for filling needs. */
+function newlyCounted(after: readonly Skill[], before: readonly Skill[]): Skill[] {
+  const left = [...before]
+  return after.filter((part) => {
+    const i = left.indexOf(part)
+    if (i === -1) return true
+    left.splice(i, 1)
+    return false
+  })
+}
+
+/** A version's added parts with `finishedMix` as its finished mix (or none), its stems unchanged. */
 async function partsWithFinishedMix(
-  version: Pick<ContributionFields, 'version' | 'attachments'> & { stems: NonNullable<ContributionFields['stems']> },
+  existing: Pick<ContributionFields, 'version' | 'attachments' | 'skillsAdded' | 'finishedMix'>,
+  stems: StemEntry[],
   finishedMix: FinishedMixRequest | null,
 ): Promise<Skill[]> {
-  const attachments = version.attachments ?? []
-  const kinds = attachments.length ? (await Recording.find({ _id: { $in: attachments } }, { kind: 1 }).lean()).map((rec) => rec.kind ?? 'audio') : []
-  return addedParts({
-    stems: version.stems.map(toStemEntry),
-    version: version.version,
-    finishedMixTags: finishedMix?.tags ?? null,
-    attachmentParts: partsOfKinds(kinds),
-  })
+  const base = { stems, version: existing.version, attachmentParts: await attachmentPartsOf(existing) }
+  return changedParts(
+    existing.skillsAdded ?? [],
+    { ...base, finishedMixTags: existing.finishedMix?.tags ?? null },
+    { ...base, finishedMixTags: finishedMix?.tags ?? null },
+  )
 }
 
 /** Stored descriptions only when there are some, so a version without any holds no empty map. */
@@ -909,7 +991,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
       { project: id, version: { $lte: closed.currentVersion } },
       FILE_FIELDS,
     ).lean()
-    const files = distinctIds(versions.flatMap(versionFiles))
+    // Every file any version holds or plays, including a stem its own version replaced that a later one still plays.
+    const files = distinctIds(versions.flatMap(referencedFiles))
     await releaseForRemoval(files, id)
     await Contribution.deleteMany({ project: id })
     await Project.deleteOne({ _id: id })
@@ -978,7 +1061,6 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const project = await Project.findById(id).lean()
     if (!project) throw new HttpError(404, 'Project not found')
     if (project.status !== 'open') throw new HttpError(409, 'This project is closed')
-    if (!project.stems) throw new HttpError(409, MIX_ONLY_PROJECT)
     // A page from before stems sends one recordingId instead.
     if (!input.baseStems) throw new HttpError(400, STEMS_OUT_OF_DATE)
     // A contribution can branch from any published version of this project.
@@ -1032,9 +1114,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
         throw err
       }
       saved = true
-      // Checked again now that this version is saved: a delete of the base
-      // that started meanwhile either sees this version or is seen here.
-      await checkBase(id, parentVersion, project.currentVersion)
+      // Checked again now that this version is saved: a delete or Edit stems
+      // of the base that started meanwhile either sees this version or is
+      // seen here, so this version never keeps a stem the base let go.
+      const baseNow = await checkBase(id, parentVersion, project.currentVersion)
+      if (baseNow.map((stem) => stem.recordingId).join() !== base.map((stem) => stem.recordingId).join()) {
+        throw new HttpError(409, STEMS_OUT_OF_DATE)
+      }
       const updated = await Project.updateOne(
         { _id: id, status: 'open', currentVersion: project.currentVersion },
         { $inc: { currentVersion: 1 } },
@@ -1048,6 +1134,17 @@ export function projectsRouter(storage: Storage | null = null): Router {
       if (saved) await Contribution.deleteOne({ _id: contribution._id })
       await releaseClaimed(claimed, id)
       await releaseDaily(usage)
+      if (saved) {
+        // A stem kept from a base whose author edited it away meanwhile is now
+        // played by nobody. Last, and never in place of the send's own error.
+        const kept = keptFiles(contribution)
+        try {
+          await releaseForRemoval(kept, id, contribution._id)
+          await removeReleased(storage, kept)
+        } catch (releaseErr) {
+          console.error('Could not release the stems a rolled-back version kept.', releaseErr)
+        }
+      }
       throw err
     }
     await refreshNeedsSummary(id)
@@ -1106,21 +1203,71 @@ export function projectsRouter(storage: Storage | null = null): Router {
     await removeReleased(storage, old)
   }
 
+  // A version's stems belong to its author, like its needs: they can relabel
+  // or replace the stems it uploaded and add more, on closed projects too.
+  // Only this version changes; versions built on it keep what they play. A
+  // replaced file goes once no version plays it.
+  router.put('/projects/:id/contributions/:version/stems', async (req, res) => {
+    const id = projectId(req.params.id)
+    const version = versionNumber(req.params.version)
+    const choices = parseStemEdits(field(req.body, 'stems'))
+    const newStems = parseNewStems(field(req.body, 'newStems'), 'newStems')
+    const author = req.user!._id
+    const { existing, stems: current, unchanged } = await ownVersion(id, version, author, 'stems')
+    const plan = planStemEdit({ current, choices, newStems, author: String(author), version })
+    if (!plan.ok) throw new HttpError(400, STEM_PLAN_MESSAGES[plan.error])
+
+    // Store the needs versions derive before this version's added parts
+    // change. What the edit newly adds fills this version's needs; a part it
+    // removed brings none back.
+    const [attachmentParts, derivedNeeds] = await Promise.all([attachmentPartsOf(existing), materializeVersionNeeds(id)])
+    const needsBefore = derivedNeeds.get(version)!
+    const base = { version, finishedMixTags: existing.finishedMix?.tags ?? null, attachmentParts }
+    const skillsAdded = changedParts(existing.skillsAdded ?? [], { ...base, stems: current }, { ...base, stems: plan.stems })
+    const needs = remainingDescribedNeeds(needsBefore, newlyCounted(countedParts({ ...base, stems: plan.stems }), countedParts({ ...base, stems: current })))
+    const had = new Set(current.map((stem) => stem.recordingId))
+    const added = plan.stems.filter((stem) => !had.has(stem.recordingId)).map((stem) => stem.recordingId)
+
+    const claimed: Types.ObjectId[] = []
+    let updated
+    try {
+      await claimFiles({ audioIds: added, attachmentIds: [] }, author, id, claimed)
+      updated = await Contribution.findOneAndUpdate(
+        unchanged,
+        {
+          $set: { stems: plan.stems.map(toStoredStem), skillsAdded, needs: needs.needs, ...notesField(needs) },
+          $unset: { recording: 1, ...(Object.keys(needs.needNotes).length ? {} : { needNotes: 1 }) },
+        },
+        { returnDocument: 'after', runValidators: true },
+      )
+      if (!updated) throw await refusedWrite(existing._id)
+    } catch (err) {
+      await releaseClaimed(claimed, id)
+      throw err
+    }
+    // Only files the version no longer plays; planStemEdit already refuses reusing one.
+    const replaced = plan.replaced.filter((recordingId) => !plan.stems.some((stem) => stem.recordingId === recordingId)).map((recordingId) => new Types.ObjectId(recordingId))
+    await releaseForRemoval(replaced, id, existing._id)
+    await removeReleased(storage, replaced)
+    await refreshNeedsSummary(id)
+    respond<ContributionDto>(res, 200, 'Stems saved', { ...(await withStems(updated, req.user!.displayName)), needs: needs.needs, needNotes: needs.needNotes })
+  })
+
   // A version's balance belongs to its author, like its needs: the levels its
   // stems play at for every listener. Works on closed projects too.
   router.put('/projects/:id/contributions/:version/balance', async (req, res) => {
     const id = projectId(req.params.id)
     const version = versionNumber(req.params.version)
     const levels = parseBalance(field(req.body, 'balance'))
-    const existing = await ownStemsVersion(id, version, req.user!._id, 'balance')
-    const balanced = applyBalance(existing.stems.map(toStemEntry), levels)
+    const { existing, stems, unchanged } = await ownVersion(id, version, req.user!._id, 'balance')
+    const balanced = applyBalance(stems, levels)
     if (!balanced.ok) throw new HttpError(400, STEMS_OUT_OF_DATE)
     const updated = await Contribution.findOneAndUpdate(
-      { _id: existing._id },
-      { $set: { stems: balanced.stems.map(toStoredStem) } },
+      unchanged,
+      { $set: { stems: balanced.stems.map(toStoredStem) }, $unset: { recording: 1 } },
       { returnDocument: 'after', runValidators: true },
     )
-    if (!updated) throw new HttpError(404, 'Version not found')
+    if (!updated) throw await refusedWrite(existing._id)
     respond<ContributionDto>(res, 200, 'Balance saved', await withStems(updated, req.user!.displayName))
   })
 
@@ -1134,8 +1281,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const version = versionNumber(req.params.version)
     const finishedMix = parseFinishedMix(req.body ?? null)!
     const author = req.user!._id
-    const existing = await ownStemsVersion(id, version, author, 'finished mix')
-    const skillsAdded = await partsWithFinishedMix(existing, finishedMix)
+    const { existing, stems, unchanged, storeStems } = await ownVersion(id, version, author, 'finished mix')
+    const skillsAdded = await partsWithFinishedMix(existing, stems, finishedMix)
     // Store the needs versions derive before this version's added parts change.
     await materializeVersionNeeds(id)
     const claimed: Types.ObjectId[] = []
@@ -1143,33 +1290,33 @@ export function projectsRouter(storage: Storage | null = null): Router {
     try {
       claimed.push(await claimRecording(finishedMix.recordingId, author, id, 'audio'))
       before = await Contribution.findOneAndUpdate(
-        { _id: existing._id, removing: { $ne: true } },
-        { $set: { finishedMix: { recording: claimed[0], tags: finishedMix.tags }, skillsAdded } },
+        unchanged,
+        { $set: { ...storeStems, finishedMix: { recording: claimed[0], tags: finishedMix.tags }, skillsAdded }, $unset: { recording: 1 } },
         { returnDocument: 'before', runValidators: true },
       )
-      if (!before) throw new HttpError(404, 'Version not found')
+      if (!before) throw await refusedWrite(existing._id)
     } catch (err) {
       await releaseClaimed(claimed, id)
       throw err
     }
     await releaseOldFinishedMix(before, id)
-    const updated = { ...before.toObject(), skillsAdded, finishedMix: { recording: claimed[0], tags: finishedMix.tags } }
+    const updated = { ...before.toObject(), ...storeStems, recording: undefined, skillsAdded, finishedMix: { recording: claimed[0], tags: finishedMix.tags } }
     respond<ContributionDto>(res, 200, 'Finished mix saved', await withStems(updated, req.user!.displayName))
   })
 
   router.delete('/projects/:id/contributions/:version/finished-mix', async (req, res) => {
     const id = projectId(req.params.id)
     const version = versionNumber(req.params.version)
-    const existing = await ownStemsVersion(id, version, req.user!._id, 'finished mix')
-    const skillsAdded = await partsWithFinishedMix(existing, null)
+    const { existing, stems, unchanged } = await ownVersion(id, version, req.user!._id, 'finished mix')
+    const skillsAdded = await partsWithFinishedMix(existing, stems, null)
     // Store the needs versions derive before this version's added parts change.
     await materializeVersionNeeds(id)
     const before = await Contribution.findOneAndUpdate(
-      { _id: existing._id },
+      unchanged,
       { $set: { skillsAdded }, $unset: { finishedMix: 1 } },
       { returnDocument: 'before', runValidators: true },
     )
-    if (!before) throw new HttpError(404, 'Version not found')
+    if (!before) throw await refusedWrite(existing._id)
     await releaseOldFinishedMix(before, id)
     const updated = { ...before.toObject(), skillsAdded, finishedMix: undefined }
     respond<ContributionDto>(res, 200, 'Finished mix removed', await withStems(updated, req.user!.displayName))
@@ -1215,12 +1362,17 @@ export function projectsRouter(storage: Storage | null = null): Router {
       throw new HttpError(409, BUILT_ON_VERSION)
     }
 
-    // Files first; from here a failure leaves the mark, and deleting again finishes the job.
+    // Its own files first; from here a failure leaves the mark, and deleting
+    // again finishes the job. The stems it only kept go after the document,
+    // once no version plays them (their own version may have replaced them
+    // with Edit stems): an edit racing this delete then sees one or the other.
     const files = versionFiles(marked)
     await releaseForRemoval(files, id, target._id)
     await Contribution.deleteOne({ _id: target._id })
+    const kept = keptFiles(marked)
+    await releaseForRemoval(kept, id, target._id)
     await refreshNeedsSummary(id)
-    await removeReleased(storage, files)
+    await removeReleased(storage, [...files, ...kept])
     res.status(204).end()
   })
 

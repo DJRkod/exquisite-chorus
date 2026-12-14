@@ -9,6 +9,9 @@ import {
   applyBalance,
   countedParts,
   lengthWarnings,
+  MIX_STEM_NAME,
+  mixStemLabels,
+  planStemEdit,
   planStems,
   stemsLossless,
   uploadsAFile,
@@ -239,5 +242,113 @@ describe('studio work', () => {
   it('names parts that are all in the Studio group', () => {
     for (const part of STUDIO_WORK) expect(SKILL_CATEGORIES.Studio).toContain(part)
     expect([...STUDIO_WORK].sort()).toEqual(['Mastering', 'Mixing', 'Production'])
+  })
+})
+
+describe('the stem a version made before stems plays', () => {
+  it('is labelled with the parts the version lists, leaving out studio work', () => {
+    expect(mixStemLabels(['Bass', 'Mixing'])).toEqual(['Bass'])
+    expect(mixStemLabels(['Guitar', 'Vocals'])).toEqual(['Guitar', 'Vocals'])
+  })
+
+  it('is Other instrument when the version lists no parts it plays', () => {
+    expect(mixStemLabels([])).toEqual(['Other instrument'])
+    expect(mixStemLabels(['Production'])).toEqual(['Other instrument'])
+  })
+
+  it('is named as the full mix', () => {
+    expect(MIX_STEM_NAME).toBe('Full mix')
+  })
+})
+
+describe('editing a version’s stems', () => {
+  // v3 by jo plays kai's bass kept from v2, jo's own mix, and jo's edit of ana's guitar.
+  const current = [
+    stem('bass', { addedIn: 2 }),
+    stem('mix', { addedIn: 3, playerId: 'jo', labels: ['Other instrument'], name: 'Full mix', volume: 0.8, fromMix: true }),
+    stem('gtr-edit', { addedIn: 3, playerId: 'ana', labels: ['Guitar'], edits: [{ editorId: 'jo', tags: ['Mixing'] }], replaces: 'gtr' }),
+  ]
+  const keepAll = [
+    { recordingId: 'mix', action: 'keep' as const, labels: ['Other instrument' as const], name: 'Full mix' },
+    { recordingId: 'gtr-edit', action: 'keep' as const, labels: ['Guitar' as const] },
+  ]
+  const edit = (over: Partial<Parameters<typeof planStemEdit>[0]> = {}) =>
+    planStemEdit({ current, choices: keepAll, newStems: [], author: 'jo', version: 3, ...over })
+
+  it('relabels a stem, keeping its file, player and level', () => {
+    const result = edit({ choices: [{ ...keepAll[0], labels: ['Guitar'], name: undefined }, keepAll[1]] })
+    expect(result).toEqual({
+      ok: true,
+      replaced: [],
+      stems: [current[0], { ...current[1], labels: ['Guitar'], name: null }, current[2]],
+    })
+  })
+
+  it('replaces a stem with several files in its place, each the author’s own take at its level', () => {
+    const result = edit({
+      choices: [
+        { recordingId: 'mix', action: 'replace', with: [{ recordingId: 'g', labels: ['Guitar'] }, { recordingId: 'd', labels: ['Drums'], name: 'Kit' }] },
+        keepAll[1],
+      ],
+    })
+    expect(result).toMatchObject({ ok: true, replaced: ['mix'] })
+    if (!result.ok) return
+    expect(result.stems.map((s) => s.recordingId)).toEqual(['bass', 'g', 'd', 'gtr-edit'])
+    // A file replacing the full mix is an ordinary stem.
+    expect(result.stems[1]).toEqual({
+      recordingId: 'g', labels: ['Guitar'], name: null, playerId: 'jo', addedIn: 3, edits: [], replaces: null, volume: 0.8, muted: false,
+    })
+    expect(result.stems[2]).toMatchObject({ name: 'Kit', playerId: 'jo', volume: 0.8 })
+  })
+
+  it('keeps the player and edit chain when one file replaces an edit', () => {
+    const result = edit({ choices: [keepAll[0], { recordingId: 'gtr-edit', action: 'replace', with: [{ recordingId: 'gtr2', labels: ['Guitar'] }] }] })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.stems[2]).toEqual({ ...current[2], recordingId: 'gtr2' })
+  })
+
+  it('credits the author when several files replace an edit, so their parts count', () => {
+    const result = edit({
+      choices: [keepAll[0], { recordingId: 'gtr-edit', action: 'replace', with: [{ recordingId: 'a', labels: ['Guitar'] }, { recordingId: 'b', labels: ['Drums'] }] }],
+    })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.stems.slice(2)).toMatchObject([{ playerId: 'jo', edits: [], replaces: null }, { playerId: 'jo', edits: [], replaces: null }])
+    expect(addedParts({ stems: result.stems, version: 3, finishedMixTags: null, attachmentParts: [] })).toEqual(['Other instrument', 'Guitar', 'Drums'])
+  })
+
+  it('adds new stems at full volume, credited to the author', () => {
+    const result = edit({ newStems: [{ recordingId: 'shaker', labels: ['Percussion'], name: 'Shaker' }] })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.stems[3]).toEqual({
+      recordingId: 'shaker', labels: ['Percussion'], name: 'Shaker', playerId: 'jo', addedIn: 3, edits: [], replaces: null, volume: 1, muted: false,
+    })
+  })
+
+  it('leaves stems kept from earlier versions alone and refuses to name them', () => {
+    expect(edit({ choices: [...keepAll, { recordingId: 'bass', action: 'keep', labels: ['Bass'] }] })).toEqual({ ok: false, error: 'unknown-base-stem' })
+  })
+
+  it('refuses a request that misses one of the version’s own stems', () => {
+    expect(edit({ choices: [keepAll[0]] })).toEqual({ ok: false, error: 'base-stem-missing' })
+  })
+
+  it('refuses a stem with no part, a studio label, or a replacement with no file', () => {
+    expect(edit({ choices: [{ ...keepAll[0], labels: [] }, keepAll[1]] })).toEqual({ ok: false, error: 'stem-needs-part' })
+    expect(edit({ choices: [{ ...keepAll[0], labels: ['Mixing'] }, keepAll[1]] })).toEqual({ ok: false, error: 'studio-label' })
+    expect(edit({ choices: [{ recordingId: 'mix', action: 'replace', with: [] }, keepAll[1]] })).toEqual({ ok: false, error: 'replace-needs-file' })
+    expect(edit({ choices: [{ recordingId: 'mix', action: 'replace', with: [{ recordingId: 'g', labels: ['Mastering'] }] }, keepAll[1]] }))
+      .toEqual({ ok: false, error: 'studio-label' })
+  })
+
+  it('refuses the same file twice', () => {
+    expect(edit({ newStems: [{ recordingId: 'mix', labels: ['Bass'] }] })).toEqual({ ok: false, error: 'duplicate-stem' })
+  })
+
+  it('refuses a replacement or new stem that reuses a file the version already plays', () => {
+    const replace = (recordingId: string, by: string) => ({ recordingId, action: 'replace' as const, with: [{ recordingId: by, labels: ['Bass' as const] }] })
+    expect(edit({ choices: [replace('mix', 'mix'), keepAll[1]] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'gtr-edit'), replace('gtr-edit', 'mix')] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'new'), keepAll[1]], newStems: [{ recordingId: 'mix', labels: ['Bass'] }] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'bass'), keepAll[1]] })).toEqual({ ok: false, error: 'duplicate-stem' })
   })
 })

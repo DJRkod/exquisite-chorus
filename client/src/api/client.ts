@@ -10,6 +10,7 @@ import type {
   CreateContributionRequest,
   CreateUploadRequest,
   CreateProjectRequest,
+  EditStemsRequest,
   CreateUploadResponse,
   DailyAllowanceDto,
   FinishedMixRequest,
@@ -173,6 +174,9 @@ export const setVersionNeeds = (id: string, version: number, input: UpdateVersio
 /** Saves the level of every stem a version plays; only that version's author may. */
 export const saveBalance = (id: string, version: number, balance: StemLevel[]) =>
   request<VersionNode>('PUT', `${projectPath(id)}/contributions/${version}/balance`, { balance } satisfies UpdateBalanceRequest)
+/** Relabels, replaces or adds a version's own stems; only that version's author may. */
+export const editStems = (id: string, version: number, input: EditStemsRequest) =>
+  request<VersionNode>('PUT', `${projectPath(id)}/contributions/${version}/stems`, input)
 /** Attaches or replaces a version's finished mix, a confirmed recording of the author's; only that version's author may. */
 export const setFinishedMix = (id: string, version: number, input: FinishedMixRequest) =>
   request<VersionNode>('PUT', `${projectPath(id)}/contributions/${version}/finished-mix`, input)

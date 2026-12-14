@@ -1,8 +1,7 @@
 // A project: its header, tags and needs, and the version tree. The data comes
 // through a ProjectSource, so the same page serves the real API and the demo.
-import type { FinishedMixRequest, ProjectDto, RecordingDto, Skill, SkillNotes, StemLevel } from '@exquisite-chorus/shared'
+import type { EditStemsRequest, FinishedMixRequest, ProjectDto, RecordingDto, Skill, SkillNotes, StemLevel } from '@exquisite-chorus/shared'
 import { isExquisite } from '@exquisite-chorus/shared/exquisite'
-import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -18,14 +17,15 @@ import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, DEFAULT_LEVEL, gainOf, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
-import { saveAll, saveFromUrl } from '../recordings/download.ts'
+import { saveAll } from '../recordings/download.ts'
 import { isAbort } from '../recordings/playback.ts'
-import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
+import { filledNotes, projectTagList, recordingLabel, who } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { startReplay, type ReplayStep } from './replayHistory.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
+import StemsEditor from './StemsEditor.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -94,6 +94,10 @@ export default function ProjectPage({
   // Set when the edit form closes, so focus goes back to Edit project.
   const refocusEdit = useRef(false)
   const [replaying, setReplaying] = useState<number | null>(null)
+  // The version whose Edit stems is open below the tree, and its card's button, which gets focus back on close.
+  const [editingStems, setEditingStems] = useState<number | null>(null)
+  const editStemsButton = useRef<HTMLButtonElement>(null)
+  const refocusEditStems = useRef(false)
   const stopReplay = useRef<(() => void) | null>(null)
   useEffect(() => () => stopReplay.current?.(), [])
 
@@ -125,6 +129,12 @@ export default function ProjectPage({
       live = false
     }
   }, [source, canMixMine])
+
+  useEffect(() => {
+    if (editingStems !== null || !refocusEditStems.current) return
+    refocusEditStems.current = false
+    editStemsButton.current?.focus()
+  }, [editingStems])
 
   useEffect(() => {
     if (editing || !refocusEdit.current) return
@@ -163,6 +173,7 @@ export default function ProjectPage({
   if (open !== levelsOpen) {
     setLevelsOpen(open)
     setLevels({ version: null, byTrack: {} })
+    setEditingStems(null)
   }
 
   if (load.status === 'loading')
@@ -382,17 +393,17 @@ export default function ProjectPage({
   const choice = listenChoice?.version === open ? listenChoice.stems : null
   const playsStems = openStems.length > 0 && (!openNode?.finishedMix || (choice ?? holds(player, stemsKey)))
 
-  /** Plays the finished mix, or the one mix of a version made before stems, `at` seconds in when given. */
+  /** Plays the version's finished mix, `at` seconds in when given. */
   function playOne(node: VersionNode, at?: number) {
-    const recordingId = node.finishedMix?.recordingId ?? node.recordingId
-    if (!recordingId) return
+    const mix = node.finishedMix
+    if (!mix) return
     setMessage(null)
     engine.playFile({
       key: versionKey(node.version, 'mix'),
-      details: playerDetails(node, node.finishedMix ? 'finished mix' : 'mix'),
-      url: () => source.recordingUrl(recordingId),
-      durationMs: node.finishedMix ? node.finishedMix.durationMs : node.recordingDurationMs,
-      outline: node.finishedMix ? node.finishedMix.outline : node.recordingOutline,
+      details: playerDetails(node, 'finished mix'),
+      url: () => source.recordingUrl(mix.recordingId),
+      durationMs: mix.durationMs,
+      outline: mix.outline,
       at,
     })
   }
@@ -401,7 +412,7 @@ export default function ProjectPage({
   function replayStep(node: VersionNode): ReplayStep | null {
     const { version } = node
     if (source.noAudio) return null
-    if (node.finishedMix || node.recordingId) return { version, key: versionKey(version, 'mix'), play: () => playOne(node) }
+    if (node.finishedMix) return { version, key: versionKey(version, 'mix'), play: () => playOne(node) }
     if (!node.stems?.length) return null
     const stems = node.stems
     const key = versionKey(version, 'stems')
@@ -471,31 +482,25 @@ export default function ProjectPage({
     setAnnounce(`Saved the finished mix of v${version}.`)
   }
 
+  // Throws on failure so the editor keeps the picked files and shows why.
+  async function saveStems(version: number, input: EditStemsRequest) {
+    const saved = await source.saveStems!(version, input)
+    // What was playing may be a stem this edit replaced.
+    closeIfPlaying(version)
+    patchVersion(version, saved)
+    setAnnounce(`Saved the stems of v${version}.`)
+  }
+
+  function closeStemsEditor() {
+    refocusEditStems.current = true
+    setEditingStems(null)
+  }
+
   async function removeFinishedMix(version: number) {
     const saved = await source.removeFinishedMix!(version)
     closeIfPlaying(version)
     patchVersion(version, saved)
     setAnnounce(`Removed the finished mix of v${version}.`)
-  }
-
-  async function download(node: VersionNode) {
-    if (node.stems) {
-      await downloadAll(node)
-      return
-    }
-    if (!node.recordingId) return
-    setDownloading(true)
-    setMessage(null)
-    let url: string
-    try {
-      url = await source.recordingUrl(node.recordingId)
-    } catch {
-      setDownloading(false)
-      setMessage({ version: node.version, text: `Couldn't download v${node.version}.` })
-      return
-    }
-    await saveFromUrl(url, `${project.title} v${node.version}`)
-    setDownloading(false)
   }
 
   /** Saves every stem the version plays, its finished mix and its MIDI and text files as one zip. */
@@ -522,14 +527,11 @@ export default function ProjectPage({
   }
 
 
-  // The mixer: the open version first (its stems at their saved balance, or
-  // the one mix of a version made before stems), then the viewer's recordings
-  // they ticked. Recordings already used in a version (this one's included)
+  // The mixer: the open version's stems at their saved balance, then the
+  // viewer's recordings they ticked. Recordings already used in a version
   // aren't offered: they play from the tree.
-  const offered = mine?.status === 'ready' ? mine.list.filter((r) => !r.inProject && r.id !== openNode?.recordingId) : []
-  const openTrack = openNode && !openNode.stems ? versionTrack(openNode, source.recordingUrl) : null
+  const offered = mine?.status === 'ready' ? mine.list.filter((r) => !r.inProject) : []
   const mixTracks: MixTrack[] = openNode ? stemTracks(openNode, source.recordingUrl) : []
-  if (openTrack) mixTracks.push(openTrack)
   for (const rec of offered) {
     if (!ticked.has(rec.id)) continue
     mixTracks.push({
@@ -540,7 +542,7 @@ export default function ProjectPage({
       durationMs: rec.durationMs,
     })
   }
-  const openHasAudio = openTrack !== null || openStems.length > 0
+  const openHasAudio = openStems.length > 0
   const mixTrackIds = mixTracks.map((track) => track.id)
 
   // The open version's Play follows the player: what it plays now (its stems
@@ -576,10 +578,11 @@ export default function ProjectPage({
   })
   const savingBalance = balanceSave?.version === open && balanceSave.phase === 'saving'
   const balanceError = balanceSave?.version === open && balanceSave.phase === 'error' ? balanceSave.message : null
-  const canEditFinishedMix = !!openNode?.stems && !!source.setFinishedMix && source.viewerId === openNode.contributorId
+  const isAuthor = openNode !== null && source.viewerId === openNode.contributorId
+  const canEditFinishedMix = isAuthor && !!source.setFinishedMix
 
   // The card draws what its Play plays: the stems with the mixer's tracks at
-  // the levels the mixer shows, else the finished mix or a pre-stems mix.
+  // the levels the mixer shows, else the finished mix.
   let cardWaveform: HeldWaveformProps | undefined
   if (openNode && !source.noAudio) {
     let outline: string | null | undefined
@@ -594,9 +597,6 @@ export default function ProjectPage({
       )
     } else if (openNode.finishedMix) {
       ;({ outline, durationMs } = openNode.finishedMix)
-    } else {
-      outline = openNode.recordingOutline
-      durationMs = openNode.recordingDurationMs
     }
     if (isOutline(outline) && durationMs && durationMs > 0) {
       const node = openNode
@@ -619,8 +619,8 @@ export default function ProjectPage({
     })
   }
 
-  // A closed project takes no more contributions, and nor does one made before stems.
-  const contributeUrl = project.status === 'open' && project.stems ? source.contributeUrl : undefined
+  // A closed project takes no more contributions.
+  const contributeUrl = project.status === 'open' ? source.contributeUrl : undefined
   const tags = projectTagList(project)
   // Everything any version needs, from the loaded versions so a saved edit
   // shows at once; the project's own list when the versions carry none.
@@ -628,7 +628,7 @@ export default function ProjectPage({
   // Every need one of your skills fits: a Saxophone need counts for a Woodwinds
   // player, and a Woodwinds need for an Other woodwinds player, not a saxophonist.
   const played = matchingSkills(viewerSkills)
-  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
+  const canEditNeeds = isAuthor && !!source.setVersionNeeds
   // A later version is its author's to delete; the original is the project
   // itself, so only the owner can delete it, and with it the whole project.
   const openIsRoot = open !== null && open === tree.root?.version
@@ -647,7 +647,6 @@ export default function ProjectPage({
         </div>
         {ownerName && <p className="pp-owner">by {ownerName}</p>}
         {project.status === 'closed' && <p className="pp-owner">Closed to new parts.</p>}
-        {!project.stems && <p className="pp-owner">{MIX_ONLY_PROJECT}</p>}
         {updateProject && editing ? (
           <EditProjectForm project={project} save={updateProject} onSaved={closeEdit} onCancel={() => closeEdit()} />
         ) : (
@@ -707,11 +706,14 @@ export default function ProjectPage({
               downloadProgress={downloadProgress}
               listening={playsStems ? 'stems' : 'finishedMix'}
               onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
+              onEditStems={isAuthor && source.saveStems ? () => setEditingStems(open) : undefined}
+              editingStems={editingStems === open}
+              editStemsRef={editStemsButton}
               onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
               onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
               message={message?.version === open ? message.text : null}
               onTogglePlay={() => togglePlay(openNode)}
-              onDownload={() => void download(openNode)}
+              onDownload={() => void downloadAll(openNode)}
               onCancelDownload={() => downloadAbort.current?.abort()}
               recordingUrl={source.recordingUrl}
               waveform={cardWaveform}
@@ -728,6 +730,16 @@ export default function ProjectPage({
         />
       ) : (
         <p className="pp-empty">No versions yet.</p>
+      )}
+
+      {openNode && editingStems === open && isAuthor && source.saveStems && (
+        <StemsEditor
+          key={openNode.version}
+          version={openNode.version}
+          stems={openNode.stems ?? []}
+          onSave={(input) => saveStems(openNode.version, input)}
+          onClose={closeStemsEditor}
+        />
       )}
 
       {showMixer && (

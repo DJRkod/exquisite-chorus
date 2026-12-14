@@ -13,7 +13,6 @@
 import type { BaseStemChoice, ContributionLevels, ProjectDto, Skill, SkillNotes, StemDto, StemLevel } from '@exquisite-chorus/shared'
 import {
   EDIT_NEEDS_TAG,
-  MIX_ONLY_PROJECT,
   NEEDS_A_FILE,
   SENT_AT_SAME_MOMENT,
   STEM_NEEDS_PART,
@@ -218,14 +217,12 @@ export default function ContributePage() {
   const projectUrl = (v: number) => `/projects/${encodeURIComponent(project.id)}?v=${v}`
 
   // The server still refuses a send if the project closes while this page is
-  // open. A project made before stems keeps its versions but takes no new
-  // ones, so nothing is uploaded only to be refused.
-  if (project.status !== 'open' || !project.stems) {
-    const closed = project.status !== 'open'
+  // open; a closed one shows why at once, so nothing is uploaded only to be refused.
+  if (project.status !== 'open') {
     return (
       <main className="contribute">
-        <h1>{closed ? 'This project is closed' : 'This project takes no new versions'}</h1>
-        <p>{closed ? `${project.title} isn’t taking new versions anymore.` : MIX_ONLY_PROJECT}</p>
+        <h1>This project is closed</h1>
+        <p>{project.title} isn’t taking new versions anymore.</p>
         <Link className="btn" to={projectUrl(base)}>
           Back to {project.title}
         </Link>

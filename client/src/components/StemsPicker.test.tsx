@@ -99,3 +99,23 @@ it('offers no saved recordings outside a page that provides them', () => {
   render(<Harness />)
   expect(screen.queryByRole('button', { name: 'Choose from your recordings' })).not.toBeInTheDocument()
 })
+
+it('nudges toward separate stems for a stem with several parts or named as a mix, blocking nothing', async () => {
+  const user = userEvent.setup()
+  render(<Harness />)
+  await pick(user, flac('band.flac'))
+  const row = () => screen.getByRole('group', { name: 'What does band.flac play?' })
+  const hint = /Separate stems let others mix and replace each part/
+  await user.click(within(row()).getByRole('checkbox', { name: 'Guitar' }))
+  expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  await user.click(within(row()).getByRole('checkbox', { name: 'Bass' }))
+  await user.click(within(row()).getByRole('checkbox', { name: 'Drums' }))
+  expect(screen.getByText(hint)).toBeInTheDocument()
+  expect(latest()[0].labels).toEqual(['Guitar', 'Bass', 'Drums'])
+
+  await user.click(within(row()).getByRole('checkbox', { name: 'Bass' }))
+  await user.click(within(row()).getByRole('checkbox', { name: 'Drums' }))
+  expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  await user.type(screen.getByLabelText(/^Name for band\.flac/), 'Full mix')
+  expect(screen.getByText(hint)).toBeInTheDocument()
+})

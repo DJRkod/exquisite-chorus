@@ -2,7 +2,7 @@
 // incomplete or inconsistent (no parent links yet, repeated version numbers),
 // so this repairs it first: every parent has a lower version number than its
 // child, which rules out cycles, and every version ends up under one root.
-import type { Skill, SkillNotes, StemDto } from '@exquisite-chorus/shared'
+import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import type { VersionNode } from './types.ts'
 
@@ -95,30 +95,23 @@ export interface MixPart {
 }
 
 /**
- * What is in a version's mix. A stems version lists what the stems it plays
- * carry, then the work on its edits and finished mix, so a stem it left out
- * is gone and the original lists its parts. A version made before stems
- * lists every part added along its line, oldest first, each once; the
- * original's own parts are not itemised there, so it lists none.
+ * What is in a version's mix: each stem's parts and the work on its edits,
+ * then the finished mix's work, then what the version added (a MIDI or Lyrics
+ * part has no stem), so a stem it left out is gone and the original lists its
+ * parts. A full mix (the one stem of a version made before stems, wherever it
+ * is kept) also holds every part the versions before it added, oldest first:
+ * read from those versions, not from the one that made the mix, whose parts
+ * change if its author later edits its stems.
  */
 export function versionElements(tree: VersionTree, version: number): MixPart[] {
   const node = tree.get(version)
-  if (node?.stems) return stemElements(node, node.stems)
-  const line = lineage(tree, version).reverse().slice(1)
-  const own = new Set(tree.get(version)?.skillsAdded ?? [])
-  const seen = new Set<Skill>()
-  for (const v of line) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
-  return [...seen].map((skill) => ({ skill, own: own.has(skill) }))
-}
-
-/**
- * Each stem's parts and the work on its edits, then the finished mix's work,
- * then what the version added (a MIDI or Lyrics part has no stem).
- */
-function stemElements(node: VersionNode, stems: readonly StemDto[]): MixPart[] {
+  if (!node) return []
   const own = new Set(node.skillsAdded ?? [])
   const seen = new Set<Skill>()
-  for (const stem of stems) {
+  for (const stem of node.stems ?? []) {
+    if (stem.fromMix) {
+      for (const v of lineage(tree, stem.addedIn).slice(1).reverse()) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
+    }
     for (const label of stem.labels) seen.add(label)
     for (const edit of stem.edits) for (const tag of edit.tags) seen.add(tag)
   }

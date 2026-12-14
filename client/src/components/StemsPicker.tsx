@@ -2,12 +2,14 @@
 // and, if you like, give it a name. Studio work (Production, Mixing,
 // Mastering) describes work on other stems, so it is never offered as what a
 // stem plays. A stem with no part says so on its row; the page keeps Send
-// unavailable until every stem has one. The page uploads the stems.
+// unavailable until every stem has one. A stem that plays several parts, or
+// is named as a mix, gets a nudge toward separate stems but is never refused.
+// The page uploads the stems.
 import { STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
 import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { limitText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { fileLine, STEM_PARTS } from '../projects/stems.ts'
+import { fileLine, looksLikeMix, SEPARATE_STEMS_HINT, STEM_PARTS } from '../projects/stems.ts'
 import { pickedName, type PickedStem } from '../recordings/upload.ts'
 import AudioPicker from './AudioPicker.tsx'
 import SkillPicker from './SkillPicker.tsx'
@@ -89,6 +91,7 @@ export default function StemsPicker({ id, label, stems, onChange, disabled }: Pr
                 error={stem.labels.length === 0 ? STEM_NEEDS_PART : null}
                 disabled={disabled}
               />
+              {looksLikeMix(stem) && <p className="hint">{SEPARATE_STEMS_HINT}</p>}
             </li>
           ))}
         </ul>

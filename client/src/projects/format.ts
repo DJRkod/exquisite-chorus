@@ -1,7 +1,6 @@
 import type { AttachmentDto, ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { distinctTexts, visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER, skillLabel } from '@exquisite-chorus/shared/vocabulary'
-import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
 
 const HOUR = 3_600_000
@@ -105,19 +104,6 @@ export function projectTags(project: ProjectDto): string | null {
 }
 
 export const who = (node: VersionNode) => node.contributorDisplayName ?? 'Someone'
-
-/** A version as a mixer track, or null when it has no recording to play. */
-export function versionTrack(node: VersionNode, recordingUrl: (recordingId: string) => Promise<string>): MixTrack | null {
-  const { recordingId } = node
-  if (!recordingId) return null
-  return {
-    id: `version:${node.version}`,
-    label: `v${node.version} · ${who(node)}`,
-    load: bytesFromUrl(() => recordingUrl(recordingId)),
-    outline: node.recordingOutline ?? null,
-    durationMs: node.recordingDurationMs ?? null,
-  }
-}
 
 const EXTENSIONS: Readonly<Record<string, string>> = {
   'audio/wav': '.wav',

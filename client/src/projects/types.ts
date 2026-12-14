@@ -4,6 +4,7 @@
 // with no parent is treated as built on the one numbered below it.
 import type {
   ContributionDto,
+  EditStemsRequest,
   FinishedMixRequest,
   ProjectDto,
   RecordingDto,
@@ -44,6 +45,8 @@ export interface ProjectSource {
   setVersionNeeds?: (version: number, needs: Skill[], needNotes: SkillNotes) => Promise<ContributionDto>
   /** Saves the author's levels for a version's stems and returns the version; absent when the source cannot (the demo). */
   saveBalance?: (version: number, balance: StemLevel[]) => Promise<VersionNode>
+  /** Saves the author's changes to their version's stems and returns the version; absent when the source cannot (the demo). */
+  saveStems?: (version: number, input: EditStemsRequest) => Promise<VersionNode>
   /** Attaches or replaces the author's finished mix and returns the version; absent when the source cannot (the demo). */
   setFinishedMix?: (version: number, input: FinishedMixRequest) => Promise<VersionNode>
   /** Removes the author's finished mix and returns the version; absent when the source cannot (the demo). */

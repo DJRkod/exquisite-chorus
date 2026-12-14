@@ -15,6 +15,15 @@ import { audioExtension, formatDuration, listText } from './format.ts'
 /** What a stem may play: every part except studio work, which describes work on other stems. */
 export const STEM_PARTS: readonly Skill[] = SKILLS.filter((skill) => !isStudioWork(skill))
 
+/** The nudge toward separate stems, shown under a stem that looks like a whole mix. */
+export const SEPARATE_STEMS_HINT =
+  'One file with several parts? Separate stems let others mix and replace each part. You can add them later with Edit stems.'
+
+/** Whether a stem being sent or edited looks like a whole mix: it plays several parts, or is named as a mix. */
+export function looksLikeMix(stem: { labels: readonly Skill[]; name?: string | null }): boolean {
+  return stem.labels.length > 1 || /\bmix\b/i.test(stem.name ?? '')
+}
+
 /** What each kind of studio work did to a stem, as a verb for its credit. */
 const DONE: Readonly<Record<string, string>> = { Production: 'produced', Mixing: 'mixed', Mastering: 'mastered' }
 

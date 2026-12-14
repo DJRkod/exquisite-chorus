@@ -36,10 +36,6 @@ export const BUILT_ON_VERSION = 'Someone has built on this version, so it can’
 /** 409 when a version is sent on one its author deleted; the client offers no Retry. */
 export const BASE_VERSION_DELETED = 'The version you built on was deleted. Go back and choose another version to build on.'
 
-/** 409 when a version is sent to a project made before stems. */
-export const MIX_ONLY_PROJECT =
-  'This project was made before stems, so it can’t take new versions. You can still play and download its versions.'
-
 /** 400 when a send doesn't match the stems the base version plays, usually from a page left open across a change. */
 export const STEMS_OUT_OF_DATE = 'This page is out of date. Reload it and send again.'
 
@@ -51,6 +47,9 @@ export const STEM_NEEDS_PART = 'Pick what each stem plays.'
 
 /** 400 when a stem is labelled Production, Mixing or Mastering. */
 export const STEM_STUDIO_LABEL = 'Production, Mixing and Mastering describe work on other stems. Pick what this stem plays.'
+
+/** 400 when Edit stems replaces a stem without choosing any file for it. */
+export const REPLACE_NEEDS_FILE = 'Choose at least one file to replace this stem with.'
 
 /** 400 when an edited stem or a finished mix doesn't say what was done. */
 export const EDIT_NEEDS_TAG = 'Say what you did, for example Mixing or Mastering.'

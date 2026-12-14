@@ -112,32 +112,58 @@ describe('lineage and descendants', () => {
   })
 })
 
-describe('what is in a version’s mix', () => {
-  const tree = buildTree([
-    v(1, { skillsAdded: ['Guitar'] }),
-    v(2, { parentVersion: 1, skillsAdded: ['Bass'] }),
-    v(3, { parentVersion: 2, skillsAdded: ['Drums', 'Bass'] }),
-    v(4, { parentVersion: 1, skillsAdded: ['Keys'] }),
-  ])
+describe('what is in a full mix', () => {
+  // Versions made before stems: each plays its full mix as one stem, labelled with what it added.
+  const old = (version: number, skillsAdded: StemDto['labels'], parentVersion: number | null) =>
+    v(version, {
+      parentVersion,
+      skillsAdded,
+      stems: [{
+        recordingId: `r${version}`, labels: skillsAdded.length ? skillsAdded : ['Other instrument'], name: 'Full mix', fromMix: true,
+        playerId: 'u1', addedIn: version, edits: [], replaces: null, volume: 1, muted: false,
+      }],
+    })
+  const tree = buildTree([old(1, ['Guitar'], null), old(2, ['Bass'], 1), old(3, ['Drums', 'Bass'], 2), old(4, ['Keys'], 1)])
 
   it('lists every part added along the line, oldest first, marking the version’s own', () => {
     expect(versionElements(tree, 3)).toEqual([
+      { skill: 'Guitar', own: false },
       { skill: 'Bass', own: true },
       { skill: 'Drums', own: true },
     ])
-    expect(versionElements(tree, 2)).toEqual([{ skill: 'Bass', own: true }])
+    expect(versionElements(tree, 2)).toEqual([{ skill: 'Guitar', own: false }, { skill: 'Bass', own: true }])
   })
 
-  it('leaves out other branches and the original’s parts', () => {
-    expect(versionElements(tree, 4)).toEqual([{ skill: 'Keys', own: true }])
-    expect(versionElements(tree, 1)).toEqual([])
+  it('leaves out other branches', () => {
+    expect(versionElements(tree, 4)).toEqual([{ skill: 'Guitar', own: false }, { skill: 'Keys', own: true }])
   })
 
-  it('marks parts inherited from older versions as not the version’s own', () => {
-    const longer = buildTree([v(1), v(2, { skillsAdded: ['Bass'] }), v(3, { skillsAdded: ['Drums'] })])
-    expect(versionElements(longer, 3)).toEqual([
+  it('lists Other instrument for an original that lists no parts', () => {
+    expect(versionElements(buildTree([old(1, [], null)]), 1)).toEqual([{ skill: 'Other instrument', own: false }])
+  })
+
+  it('keeps listing what a kept full mix held after its own version is edited', () => {
+    const edited = v(1, { skillsAdded: ['Drums', 'Synth'], stems: [{ recordingId: 'd', labels: ['Drums'], name: null, playerId: 'u1', addedIn: 1, edits: [], replaces: null, volume: 1, muted: false }] })
+    const child = v(2, { parentVersion: 1, skillsAdded: ['Bass'], stems: [old(1, [], null).stems![0], { recordingId: 'b', labels: ['Bass'], name: null, playerId: 'u2', addedIn: 2, edits: [], replaces: null, volume: 1, muted: false }] })
+    expect(versionElements(buildTree([edited, child]), 2)).toEqual([
+      { skill: 'Other instrument', own: false },
+      { skill: 'Bass', own: true },
+    ])
+  })
+
+  it('treats a stem someone named Full mix like any other stem', () => {
+    const named = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [{ recordingId: 'k5', labels: ['Keys'], name: 'Full mix', playerId: 'u1', addedIn: 5, edits: [], replaces: null, volume: 1, muted: false }] })
+    expect(versionElements(buildTree([...tree.nodes, named]), 5)).toEqual([{ skill: 'Keys', own: true }])
+  })
+
+  it('still lists the line in a version that keeps the full mix', () => {
+    const kept = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [tree.get(3)!.stems![0], { ...tree.get(4)!.stems![0], recordingId: 'k5', labels: ['Keys'], name: null, addedIn: 5, fromMix: undefined }] })
+    const withChild = buildTree([...tree.nodes, kept])
+    expect(versionElements(withChild, 5)).toEqual([
+      { skill: 'Guitar', own: false },
       { skill: 'Bass', own: false },
-      { skill: 'Drums', own: true },
+      { skill: 'Drums', own: false },
+      { skill: 'Keys', own: true },
     ])
   })
 })

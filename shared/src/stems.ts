@@ -42,6 +42,12 @@ export interface StemEntry {
   /** 0 to 1. */
   volume: number
   muted: boolean
+  /**
+   * True on the one stem of a version made before stems: its full mix, which
+   * holds every part added along its line. Kept wherever the stem is kept or
+   * relabelled; absent on every other stem, whatever it is named.
+   */
+  fromMix?: true
 }
 
 /** What the sender does with one stem the base version plays. */
@@ -69,6 +75,7 @@ export type StemPlanError =
   | 'stem-needs-part'
   | 'studio-label'
   | 'edit-needs-tag'
+  | 'replace-needs-file'
 
 export interface StemPlanInput {
   base: readonly StemEntry[]
@@ -114,24 +121,124 @@ export function planStems({ base, choices, newStems, sender, version }: StemPlan
     }
   }
   for (const added of newStems) {
-    if (added.labels.length === 0) return { ok: false, error: 'stem-needs-part' }
-    if (added.labels.some(isStudioWork)) return { ok: false, error: 'studio-label' }
-    stems.push({
-      recordingId: added.recordingId,
-      labels: [...added.labels],
-      name: added.name ?? null,
-      playerId: sender,
-      addedIn: version,
-      edits: [],
-      replaces: null,
-      volume: 1,
-      muted: false,
-    })
+    const error = labelError(added.labels)
+    if (error) return { ok: false, error }
+    stems.push(newStemEntry(added, sender, version))
   }
 
   const ids = stems.map((s) => s.recordingId)
   if (new Set(ids).size !== ids.length) return { ok: false, error: 'duplicate-stem' }
   return { ok: true, stems }
+}
+
+/** The part a stem plays when nothing more is known about it. */
+const OTHER_INSTRUMENT: Skill = 'Other instrument'
+
+/** What a version made before stems calls its one stem, its full mix: every part is in it. */
+export const MIX_STEM_NAME = 'Full mix'
+
+/**
+ * What the one stem of a version made before stems plays: the parts the
+ * version lists, leaving out studio work, or Other instrument when none remain.
+ */
+export function mixStemLabels(skillsAdded: readonly Skill[]): Skill[] {
+  const labels = skillsAdded.filter((part) => !isStudioWork(part))
+  return labels.length > 0 ? [...labels] : [OTHER_INSTRUMENT]
+}
+
+/** What the author does with one of their version's own stems when editing its stems. */
+export type StemEditChoice =
+  | { recordingId: string; action: 'keep'; labels: Skill[]; name?: string }
+  | { recordingId: string; action: 'replace'; with: NewStem[] }
+
+export interface StemEditInput {
+  /** Every stem the version plays now. */
+  current: readonly StemEntry[]
+  /** Exactly one choice for every stem the version itself uploaded; stems it kept from earlier versions are not named. */
+  choices: readonly StemEditChoice[]
+  newStems: readonly NewStem[]
+  /** The version's author. */
+  author: string
+  version: number
+}
+
+export type StemEditPlan = { ok: true; stems: StemEntry[]; replaced: string[] } | { ok: false; error: StemPlanError }
+
+function labelError(labels: readonly Skill[]): StemPlanError | null {
+  if (labels.length === 0) return 'stem-needs-part'
+  return labels.some(isStudioWork) ? 'studio-label' : null
+}
+
+/** A stem `player` uploads in `version`: an original take, at the given level. */
+function newStemEntry(added: NewStem, player: string, version: number, volume = 1, muted = false): StemEntry {
+  return {
+    recordingId: added.recordingId,
+    labels: [...added.labels],
+    name: added.name ?? null,
+    playerId: player,
+    addedIn: version,
+    edits: [],
+    replaces: null,
+    volume,
+    muted,
+  }
+}
+
+/**
+ * A version's stems after its author edits them: each of its own stems
+ * relabelled or replaced in place by one or more files, then new stems.
+ * Stems it kept from earlier versions belong to those versions and stay as
+ * they are. A replacement plays at the replaced stem's level and is the
+ * author's own take, except one file replacing an edit, which is a new copy of
+ * that edit and keeps its player and edit chain.
+ */
+export function planStemEdit({ current, choices, newStems, author, version }: StemEditInput): StemEditPlan {
+  const own = new Set(current.filter((s) => isOwnStem(s, version)).map((s) => s.recordingId))
+  const chosen = new Map<string, StemEditChoice>()
+  for (const choice of choices) {
+    if (!own.has(choice.recordingId)) return { ok: false, error: 'unknown-base-stem' }
+    if (chosen.has(choice.recordingId)) return { ok: false, error: 'duplicate-stem' }
+    chosen.set(choice.recordingId, choice)
+  }
+  if (chosen.size !== own.size) return { ok: false, error: 'base-stem-missing' }
+  // Every file an edit brings in is new to the version: reusing one it plays
+  // (replacing a stem with itself, swapping two) would let that file go while
+  // the version still plays it.
+  const playing = new Set(current.map((s) => s.recordingId))
+  const incoming = [...choices.flatMap((c) => (c.action === 'replace' ? c.with : [])), ...newStems]
+  if (incoming.some((added) => playing.has(added.recordingId))) return { ok: false, error: 'duplicate-stem' }
+
+  const stems: StemEntry[] = []
+  const replaced: string[] = []
+  for (const entry of current) {
+    const choice = chosen.get(entry.recordingId)
+    if (!choice) stems.push(entry)
+    else if (choice.action === 'keep') {
+      const error = labelError(choice.labels)
+      if (error) return { ok: false, error }
+      stems.push({ ...entry, labels: [...choice.labels], name: choice.name ?? null })
+    } else {
+      if (choice.with.length === 0) return { ok: false, error: 'replace-needs-file' }
+      for (const added of choice.with) {
+        const error = labelError(added.labels)
+        if (error) return { ok: false, error }
+      }
+      replaced.push(entry.recordingId)
+      if (choice.with.length === 1 && entry.edits.length > 0) {
+        const [copy] = choice.with
+        stems.push({ ...entry, recordingId: copy.recordingId, labels: [...copy.labels], name: copy.name ?? null })
+      } else stems.push(...choice.with.map((added) => newStemEntry(added, author, version, entry.volume, entry.muted)))
+    }
+  }
+  for (const added of newStems) {
+    const error = labelError(added.labels)
+    if (error) return { ok: false, error }
+    stems.push(newStemEntry(added, author, version))
+  }
+
+  const ids = stems.map((s) => s.recordingId)
+  if (new Set(ids).size !== ids.length) return { ok: false, error: 'duplicate-stem' }
+  return { ok: true, stems, replaced }
 }
 
 /** Whether this stem was uploaded by `version` (a new stem or an edit), not kept from an earlier one. */
