@@ -11,6 +11,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import Skeleton from '../components/Skeleton.tsx'
 import { useTitleMorph } from '../motion/useTitleMorph.ts'
 import { describedSkills, listText, projectTags, timeAgo } from '../projects/format.ts'
 import NeedChips from '../projects/NeedChips.tsx'
@@ -218,7 +219,7 @@ export default function FeedPage() {
       </div>
 
       <div className="feed-results" id="feed-results" role="tabpanel" aria-labelledby={`feed-tab-${view}`}>
-        {load.status === 'loading' && <p role="status">Loading projects…</p>}
+        {load.status === 'loading' && <Skeleton label="Loading projects…" />}
         {load.status === 'error' && (
           <div className="panel">
             <p role="alert">Couldn't load projects. {load.message}</p>

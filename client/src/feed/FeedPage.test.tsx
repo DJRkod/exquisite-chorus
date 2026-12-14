@@ -422,3 +422,13 @@ describe('Opening a project from the feed', () => {
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
 })
+
+it('shows placeholder cards while the projects load, then the projects', async () => {
+  let answer: (reply: Reply) => void = () => {}
+  const { container } = feed({ [MATCHED]: () => new Promise<Reply>((resolve) => (answer = resolve)) })
+  expect(await screen.findByText('Loading projects…')).toHaveAttribute('role', 'status')
+  expect(container.querySelectorAll('.skeleton-card').length).toBeGreaterThan(0)
+  act(() => answer(envelope(200, 'OK', [PORCH])))
+  expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+  expect(container.querySelector('.skeleton-card')).toBeNull()
+})

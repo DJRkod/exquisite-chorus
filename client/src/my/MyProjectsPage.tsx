@@ -22,6 +22,7 @@ import {
 import { errorMessage } from '../auth/errorMessage.ts'
 import AudioPicker from '../components/AudioPicker.tsx'
 import { SkillIcon } from '../components/Icon.tsx'
+import Skeleton from '../components/Skeleton.tsx'
 import { useTitleMorph } from '../motion/useTitleMorph.ts'
 import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
@@ -120,7 +121,7 @@ function SectionBody<T>({
   empty: ReactNode
   children: (items: T[]) => ReactNode
 }) {
-  if (list.status === 'loading') return <p role="status">{loading}</p>
+  if (list.status === 'loading') return <Skeleton label={loading} count={2} />
   if (list.status === 'error') {
     return (
       <div>

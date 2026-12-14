@@ -1,0 +1,21 @@
+/* Placeholder cards a loading list shows in place of its cards. */
+.skeleton-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skeleton-line {
+  position: relative;
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+
+.skeleton-title {
+  height: 18px;
+}
