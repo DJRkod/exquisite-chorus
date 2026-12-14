@@ -1,21 +1,28 @@
 // The mixer: plays a version together with other tracks, in sync, with a
-// volume slider and a mute button per track. It saves nothing itself: a page
+// volume slider, a mute button and a waveform lane per track. It saves nothing itself: a page
 // can start it from a saved balance and hear about each change, so a version's
 // author can save their levels while everyone else adjusts only for themselves.
 // Both the project page and the contribute page use this one component and
 // feed it their own tracks. The mix plays in the player bar, so it carries on
 // after the page is left; while the bar plays this mixer's mix, level changes
-// reach it live.
+// reach it live. Lanes share one time axis, so a stem that comes in late
+// shows where; clicking one moves the whole mix there.
+import { isOutline } from '@exquisite-chorus/shared/outline'
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
+import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { Icon, SkillIcon } from './Icon.tsx'
+import Waveform from './Waveform.tsx'
 import './mixer.css'
 
 export interface MixerHandle {
-  /** Starts the tracks as Play mix does; call it inside a click so Safari allows the audio. */
-  play(): void
+  /**
+   * Starts the tracks as Play mix does, `at` seconds in when given; call it
+   * inside a click so Safari allows the audio.
+   */
+  play(at?: number): void
 }
 
 export interface MixerProps {
@@ -40,6 +47,7 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   const trackIds = tracks.map((t) => t.id)
   // The player holds this mixer's mix, with these very tracks.
   const ours = holds(state, playKey, trackIds) ? state : null
+  const position = usePlayerPosition(ours !== null)
   // Volume and mute by track id as the listener changed them, kept for the
   // visit; on coming back while the mix plays, the levels it plays at.
   const [settings, setSettings] = useState<Record<string, TrackLevel>>(() => (ours ? { ...ours.levels } : {}))
@@ -65,10 +73,16 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
     if (ours) engine.setLevel(id, next)
   }
 
-  function play() {
+  function play(at?: number) {
     if (tracks.length === 0) return
     const levels = Object.fromEntries(tracks.map((track) => [track.id, levelIn(track.id)]))
-    engine.playMix({ key: playKey, details, tracks, levels })
+    engine.playMix({ key: playKey, details, tracks, levels, at })
+  }
+
+  /** Moves this mix to `seconds` when the bar holds it, else starts it from there. */
+  function seekTo(seconds: number) {
+    if (ours?.phase === 'playing' || ours?.phase === 'paused') engine.seek(seconds)
+    else if (ours?.phase !== 'loading') play(seconds)
   }
 
   function toggle() {
@@ -82,6 +96,8 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   const playing = ours?.phase === 'playing'
   const loading = ours?.phase === 'loading'
   const turnedDown = ours?.turnedDown ?? null
+  // The longest track sets the lanes' shared time axis.
+  const longestMs = Math.max(0, ...tracks.map((track) => track.durationMs ?? 0))
 
   return (
     <section className="mixer" aria-labelledby={headingId}>
@@ -127,6 +143,17 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
                 >
                   Mute
                 </button>
+                {isOutline(track.outline) && track.durationMs && longestMs > 0 ? (
+                  <div className="mx-lane" style={{ width: `${(track.durationMs / longestMs) * 100}%` }}>
+                    <Waveform
+                      outline={track.outline}
+                      durationMs={track.durationMs}
+                      positionMs={position * 1000}
+                      name={`Position in ${track.label}`}
+                      onSeek={(ms) => seekTo(ms / 1000)}
+                    />
+                  </div>
+                ) : null}
               </li>
             )
           })}

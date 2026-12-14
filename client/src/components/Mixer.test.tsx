@@ -1,7 +1,8 @@
+import { encodeOutline } from '@exquisite-chorus/shared/outline'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlayerDetails } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import type { MixTrack } from '../recordings/mixer.ts'
@@ -365,5 +366,74 @@ describe('Mixer', () => {
     await startPlaying(user)
     expect(gains()).toEqual([1, 1])
     expect(screen.queryByText(/Turned down/)).not.toBeInTheDocument()
+  })
+
+  describe('waveform lanes', () => {
+    /** 256 levels: silent for the first `silent` points, then loud. */
+    const outline = (silent = 0) => encodeOutline(Uint8Array.from({ length: 256 }, (_, i) => (i < silent ? 0 : 200)))
+    const DRUMS: MixTrack = { id: 'drums', label: 'Dm87 1 Drums', load: bytes, outline: outline(), durationMs: 2_000 }
+    const SOLO: MixTrack = { id: 'solo', label: 'Dm87 4 Guitar solo', load: bytes, outline: outline(104), durationMs: 111_000 }
+    const lane = (label: string) => screen.queryByRole('slider', { name: `Position in ${label}` })
+    const offsets = () => ctx().sources.map((s) => s.start.mock.calls[0][1])
+
+    /** Puts every lane at x 100-500 on screen, so a click's clientX maps to a fraction of it. */
+    function laneAt(left: number, width: number) {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        left, width, right: left + width, top: 0, bottom: 56, height: 56, x: left, y: 0, toJSON: () => ({}),
+      })
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('gives a track with an outline its lane, and a track without one none', () => {
+      renderWithPlayer(<TestMixer tracks={[V1, DRUMS]} />)
+      expect(lane('Dm87 1 Drums')).toBeInTheDocument()
+      expect(lane('v1 · Sam Adeyemi')).not.toBeInTheDocument()
+    })
+
+    it('lays the lanes on one time axis: a track half as long gets half the width', () => {
+      const half: MixTrack = { ...DRUMS, id: 'half', label: 'Half', durationMs: 1_000 }
+      renderWithPlayer(<TestMixer tracks={[DRUMS, half]} />)
+      expect(lane('Dm87 1 Drums')!.closest('.mx-lane')).toHaveStyle({ width: '100%' })
+      expect(lane('Half')!.closest('.mx-lane')).toHaveStyle({ width: '50%' })
+    })
+
+    it('says when a stem stays quiet until late', () => {
+      renderWithPlayer(<TestMixer tracks={[SOLO]} />)
+      expect(screen.getByText('quiet until 0:45')).toBeInTheDocument()
+    })
+
+    it('starts the mix from where a lane is clicked when nothing plays', async () => {
+      laneAt(100, 400)
+      renderWithPlayer(<TestMixer tracks={[DRUMS, BASS]} />)
+      fireEvent.click(lane('Dm87 1 Drums')!, { clientX: 300 })
+      await screen.findByRole('button', { name: 'Pause mix' })
+      expect(offsets()).toEqual([1, 1])
+    })
+
+    it('moves the whole playing mix when a lane is clicked, without loading the tracks again', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer tracks={[DRUMS, BASS]} />)
+      await startPlaying(user)
+      const decoded = ctx().decodeAudioData.mock.calls.length
+      laneAt(100, 400)
+      fireEvent.click(lane('Dm87 1 Drums')!, { clientX: 200 })
+      expect(offsets()).toEqual([0, 0, 0.5, 0.5])
+      expect(ctx().decodeAudioData.mock.calls.length).toBe(decoded)
+      fireEvent.keyDown(lane('Dm87 1 Drums')!, { key: 'Home' })
+      expect(offsets().slice(4)).toEqual([0, 0])
+    })
+
+    it('ignores a click on a lane while the tracks load', async () => {
+      let release: (data: ArrayBuffer) => void = () => {}
+      const slow: MixTrack = { ...BASS, load: () => new Promise((resolve) => (release = resolve)) }
+      const user = userEvent.setup()
+      laneAt(100, 400)
+      renderWithPlayer(<TestMixer tracks={[DRUMS, slow]} />)
+      await user.click(play())
+      fireEvent.click(lane('Dm87 1 Drums')!, { clientX: 300 })
+      await act(async () => release(new ArrayBuffer(8)))
+      await screen.findByRole('button', { name: 'Pause mix' })
+      expect(offsets()).toEqual([0, 0])
+    })
   })
 })
