@@ -14,7 +14,6 @@ function isHealthCheck(method: string, path: string): boolean {
   return READS.has(method) && path === '/api/health'
 }
 
-/** The Host header as `URL.host` writes it: lower case, default port dropped. */
 function normalizedHost(header: string | undefined, protocol: string): string | undefined {
   if (!header) return undefined
   try {
@@ -36,7 +35,7 @@ export function canonicalHost(canonicalOrigin: string | undefined): RequestHandl
 
     // An absolute-form target (GET http://x/ HTTP/1.1) must not leave the site.
     const target = req.originalUrl.startsWith('/') ? req.originalUrl : '/'
-    // 301 for page loads; 308 keeps the method and body for everything else.
-    res.redirect(READS.has(req.method) ? 301 : 308, canonical.origin + target)
+    const status = READS.has(req.method) ? 301 : 308
+    res.redirect(status, canonical.origin + target)
   }
 }

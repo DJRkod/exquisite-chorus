@@ -94,8 +94,6 @@ function parseCanonicalOrigin(raw: string | undefined, appOrigins: string[]): st
   } catch {
     url = undefined
   }
-  // Only an origin: a path, query or fragment would be dropped from every
-  // redirect without anyone noticing.
   if (
     !url ||
     (url.protocol !== 'http:' && url.protocol !== 'https:') ||
@@ -107,7 +105,6 @@ function parseCanonicalOrigin(raw: string | undefined, appOrigins: string[]): st
   ) {
     throw new Error(`CANONICAL_ORIGIN must be an http or https origin with no path, like https://example.com (got "${raw}")`)
   }
-  // Redirecting to an origin the CSRF check rejects would break every form.
   if (!appOrigins.includes(url.origin)) {
     throw new Error(`CANONICAL_ORIGIN (${url.origin}) must also be listed in APP_ORIGIN`)
   }

@@ -4,7 +4,7 @@
 #
 # It pings the onrender.com address on purpose: the health check is never
 # redirected to the custom domain, so this URL reaches the same service before
-# and after the domain move and needs no setting. No secrets, no checkout.
+# and after the domain move and needs no setting.
 #
 # GitHub runs schedules only from the default branch, may delay or skip runs
 # when busy, and turns schedules off after 60 days without repository activity.
@@ -13,7 +13,7 @@ name: Keep the site awake
 
 on:
   schedule:
-    # Minutes 2, 7, 12, ... 57: every 5 minutes, off the busy top of the hour.
+    # Every 5 minutes, off the busy top of the hour.
     - cron: '2-59/5 * * * *'
   workflow_dispatch:
 
