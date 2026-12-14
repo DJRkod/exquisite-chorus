@@ -34,6 +34,11 @@
   font-size: 1.05rem;
 }
 
+/* The hero waveform is a picture, not a control. */
+.welcome-hero .waveform-lane {
+  cursor: default;
+}
+
 .welcome-instruments {
   display: flex;
   flex-wrap: wrap;

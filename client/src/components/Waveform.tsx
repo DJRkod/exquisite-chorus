@@ -42,6 +42,8 @@ interface Props {
   compact?: boolean
   /** Whether what this draws is playing now, so the lane can flare when its part comes in. */
   playing?: boolean
+  /** Only a picture, as on the welcome page: no slider, and nothing to click or focus. */
+  decorative?: boolean
 }
 
 /** The lane's height and its tallest bar, in px, regular and compact. */
@@ -103,6 +105,7 @@ export default function Waveform({
   showQuietLabel = true,
   compact = false,
   playing = false,
+  decorative = false,
 }: Props) {
   const { lane: laneH, maxBar: maxBarH } = SIZES[compact ? 'compact' : 'regular']
   const lane = useRef<HTMLDivElement>(null)
@@ -160,6 +163,19 @@ export default function Waveform({
     if (duration) onSeek(clamp(target[event.key], 0, duration))
   }
 
+  const slider = {
+    role: 'slider',
+    tabIndex: 0,
+    'aria-label': name,
+    'aria-valuemin': 0,
+    'aria-valuemax': duration ? Math.round(duration / 1000) : 0,
+    'aria-valuenow': Math.round(position / 1000),
+    'aria-valuetext': duration ? `${formatDuration(position)} of ${formatDuration(duration)}` : undefined,
+    'aria-disabled': duration ? undefined : true,
+    onClick: handleClick,
+    onKeyDown: handleKey,
+  }
+
   const played: ReactElement[] = []
   const unplayed: ReactElement[] = []
   bars.forEach((h, i) => {
@@ -176,20 +192,7 @@ export default function Waveform({
           <span className="waveform-quiet">quiet until {formatDuration(quietUntil)}</span>
         </div>
       )}
-      <div
-        ref={laneRef}
-        className="waveform-lane"
-        role="slider"
-        tabIndex={0}
-        aria-label={name}
-        aria-valuemin={0}
-        aria-valuemax={duration ? Math.round(duration / 1000) : 0}
-        aria-valuenow={Math.round(position / 1000)}
-        aria-valuetext={duration ? `${formatDuration(position)} of ${formatDuration(duration)}` : undefined}
-        aria-disabled={duration ? undefined : true}
-        onClick={handleClick}
-        onKeyDown={handleKey}
-      >
+      <div ref={laneRef} className="waveform-lane" {...(decorative ? {} : slider)}>
         <svg viewBox={`0 0 ${width} ${laneH}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={Math.max(x, 1)} y2={0}>
