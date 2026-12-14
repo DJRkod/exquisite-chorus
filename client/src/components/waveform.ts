@@ -3,7 +3,8 @@
 // where the playhead sits, what time a click asks for, and when a recording's
 // first sound comes late enough to point out, and how several files that
 // play together combine into one outline.
-import { decodeOutline, encodeOutline, OUTLINE_FLOOR_DB, OUTLINE_POINTS } from '@exquisite-chorus/shared/outline'
+import { decodeOutline, encodeOutline, OUTLINE_FLOOR_DB, OUTLINE_POINTS, toLevel } from '@exquisite-chorus/shared/outline'
+import type { TrackLevel } from '../recordings/mixer.ts'
 
 /** Bars sit this far apart, centre to centre, until there is one per outline point. */
 const BAR_PITCH = 4
@@ -34,12 +35,12 @@ function amplitude(level: number): number {
   return level === 0 ? 0 : 10 ** (((level / 255 - 1) * -OUTLINE_FLOOR_DB) / 20)
 }
 
-/** A peak amplitude (0-1 or above) back to an outline level, as the outline measures it. */
-function levelOf(amp: number): number {
-  if (!(amp > 0)) return 0
-  const level = Math.round(((20 * Math.log10(amp) - OUTLINE_FLOOR_DB) / -OUTLINE_FLOOR_DB) * 255)
-  return Math.min(255, Math.max(0, level))
-}
+/** How loud a track plays at a level: 0 when muted, else its volume. */
+export const gainOf = (level: TrackLevel): number => (level.muted ? 0 : level.volume)
+
+/** The longest of these lengths in ms, 0 when none is known: the time axis files that play together share. */
+export const longestMs = (parts: readonly { durationMs?: number | null }[]): number =>
+  Math.max(0, ...parts.map((part) => part.durationMs ?? 0))
 
 /** One file that plays in a mix: its outline, its length, and how loud it plays (0 when muted). */
 export interface MixPart {
@@ -64,7 +65,7 @@ export function mixOutline(parts: readonly MixPart[], lengthMs?: number | null):
   if (decoded.some((levels) => levels === null)) return null
   if (parts.length === 1) return audible.length ? (parts[0].outline as string) : encodeOutline(new Uint8Array(OUTLINE_POINTS))
   if (audible.some((part) => !part.durationMs || part.durationMs <= 0)) return null
-  const length = lengthMs && lengthMs > 0 ? lengthMs : Math.max(0, ...parts.map((part) => part.durationMs ?? 0))
+  const length = lengthMs && lengthMs > 0 ? lengthMs : longestMs(parts)
   if (length <= 0) return null
   const mixed = new Uint8Array(OUTLINE_POINTS)
   for (let i = 0; i < OUTLINE_POINTS; i++) {
@@ -81,7 +82,7 @@ export function mixOutline(parts: readonly MixPart[], lengthMs?: number | null):
       for (let j = first; j < last; j++) peak = Math.max(peak, amplitude(levels[j]))
       sum += part.gain * peak
     })
-    mixed[i] = levelOf(sum)
+    mixed[i] = toLevel(sum)
   }
   return encodeOutline(mixed)
 }

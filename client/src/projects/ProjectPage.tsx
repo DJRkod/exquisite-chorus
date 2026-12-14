@@ -10,7 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
-import { mixOutline } from '../components/waveform.ts'
+import { gainOf, longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
@@ -528,9 +528,9 @@ export default function ProjectPage({
     if (playsStems) {
       const saved = stemBalance(openStems)
       const shown = (id: string) => changedLevels[id] ?? saved[id] ?? DEFAULT_LEVEL
-      durationMs = Math.max(0, ...mixTracks.map((track) => track.durationMs ?? 0))
+      durationMs = longestMs(mixTracks)
       outline = mixOutline(
-        mixTracks.map((track) => ({ ...track, gain: shown(track.id).muted ? 0 : shown(track.id).volume })),
+        mixTracks.map((track) => ({ ...track, gain: gainOf(shown(track.id)) })),
         durationMs,
       )
     } else if (openNode.finishedMix) {

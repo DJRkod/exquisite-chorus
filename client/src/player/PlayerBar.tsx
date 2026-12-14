@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
 import Waveform from '../components/Waveform.tsx'
-import { mixOutline } from '../components/waveform.ts'
+import { gainOf, mixOutline } from '../components/waveform.ts'
 import { DEFAULT_LEVEL } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
 import type { PlayerState } from './engine.ts'
@@ -21,7 +21,7 @@ function heldOutline(state: PlayerState | null): string | null {
   if (!state) return null
   const parts = state.parts.map((part, i) => {
     const level = state.kind === 'mix' ? (state.levels[state.trackIds[i]] ?? DEFAULT_LEVEL) : DEFAULT_LEVEL
-    return { ...part, gain: level.muted ? 0 : level.volume }
+    return { ...part, gain: gainOf(level) }
   })
   return mixOutline(parts, state.length !== null ? state.length * 1000 : null)
 }

@@ -15,6 +15,7 @@ import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import { Icon, SkillIcon } from './Icon.tsx'
 import Waveform from './Waveform.tsx'
+import { longestMs } from './waveform.ts'
 import './mixer.css'
 
 export interface MixerHandle {
@@ -47,7 +48,6 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   const trackIds = tracks.map((t) => t.id)
   // The player holds this mixer's mix, with these very tracks.
   const ours = holds(state, playKey, trackIds) ? state : null
-  const position = usePlayerPosition(ours !== null)
   // Volume and mute by track id as the listener changed them, kept for the
   // visit; on coming back while the mix plays, the levels it plays at.
   const [settings, setSettings] = useState<Record<string, TrackLevel>>(() => (ours ? { ...ours.levels } : {}))
@@ -96,8 +96,7 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   const playing = ours?.phase === 'playing'
   const loading = ours?.phase === 'loading'
   const turnedDown = ours?.turnedDown ?? null
-  // The longest track sets the lanes' shared time axis.
-  const longestMs = Math.max(0, ...tracks.map((track) => track.durationMs ?? 0))
+  const longest = longestMs(tracks)
 
   return (
     <section className="mixer" aria-labelledby={headingId}>
@@ -143,16 +142,15 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
                 >
                   Mute
                 </button>
-                {isOutline(track.outline) && track.durationMs && longestMs > 0 ? (
-                  <div className="mx-lane" style={{ width: `${(track.durationMs / longestMs) * 100}%` }}>
-                    <Waveform
-                      outline={track.outline}
-                      durationMs={track.durationMs}
-                      positionMs={position * 1000}
-                      name={`Position in ${track.label}`}
-                      onSeek={(ms) => seekTo(ms / 1000)}
-                    />
-                  </div>
+                {isOutline(track.outline) && track.durationMs && longest > 0 ? (
+                  <MixerLane
+                    outline={track.outline}
+                    durationMs={track.durationMs}
+                    share={track.durationMs / longest}
+                    label={track.label}
+                    held={ours !== null}
+                    onSeek={seekTo}
+                  />
                 ) : null}
               </li>
             )
@@ -169,5 +167,33 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
 
       {children}
     </section>
+  )
+}
+
+interface MixerLaneProps {
+  outline: string
+  durationMs: number
+  /** The track's length as a share of the longest track's, which sets the lane's width. */
+  share: number
+  label: string
+  /** Whether the player holds this mixer's mix, so the playhead follows playback. */
+  held: boolean
+  /** Moves or starts the mix at this time, in seconds. */
+  onSeek: (seconds: number) => void
+}
+
+/** One track's waveform lane. Its own component, so only the lanes redraw as the playhead moves. */
+function MixerLane({ outline, durationMs, share, label, held, onSeek }: MixerLaneProps) {
+  const position = usePlayerPosition(held)
+  return (
+    <div className="mx-lane" style={{ width: `${share * 100}%` }}>
+      <Waveform
+        outline={outline}
+        durationMs={durationMs}
+        positionMs={position * 1000}
+        name={`Position in ${label}`}
+        onSeek={(ms) => onSeek(ms / 1000)}
+      />
+    </div>
   )
 }
