@@ -1212,12 +1212,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
     const plan = planStemEdit({ current, choices, newStems, author: String(author), version })
     if (!plan.ok) throw new HttpError(400, STEM_PLAN_MESSAGES[plan.error])
 
-    const base = { version, finishedMixTags: existing.finishedMix?.tags ?? null, attachmentParts: await attachmentPartsOf(existing) }
-    const skillsAdded = changedParts(existing.skillsAdded ?? [], { ...base, stems: current }, { ...base, stems: plan.stems })
     // Store the needs versions derive before this version's added parts
     // change. What the edit newly adds fills this version's needs; a part it
     // removed brings none back.
-    const needsBefore = (await materializeVersionNeeds(id)).get(version)!
+    const [attachmentParts, derivedNeeds] = await Promise.all([attachmentPartsOf(existing), materializeVersionNeeds(id)])
+    const needsBefore = derivedNeeds.get(version)!
+    const base = { version, finishedMixTags: existing.finishedMix?.tags ?? null, attachmentParts }
+    const skillsAdded = changedParts(existing.skillsAdded ?? [], { ...base, stems: current }, { ...base, stems: plan.stems })
     const needs = remainingDescribedNeeds(needsBefore, newlyCounted(countedParts({ ...base, stems: plan.stems }), countedParts({ ...base, stems: current })))
     const had = new Set(current.map((stem) => stem.recordingId))
     const added = plan.stems.filter((stem) => !had.has(stem.recordingId)).map((stem) => stem.recordingId)

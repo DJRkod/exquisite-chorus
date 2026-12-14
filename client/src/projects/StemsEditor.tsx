@@ -7,6 +7,7 @@
 // page keys this by version, so picked files never outlive their version.
 import type { EditStemsRequest, Skill, StemDto, StemEditChoice } from '@exquisite-chorus/shared'
 import { REPLACE_NEEDS_FILE, STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
+import { isOwnStem } from '@exquisite-chorus/shared/stems'
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../auth/errorMessage.ts'
@@ -43,8 +44,8 @@ const draftOf = (stem: StemDto): Draft => ({ labels: [...stem.labels], name: ste
 
 export default function StemsEditor({ version, stems, onSave }: Props) {
   const v = `v${version}`
-  const own = stems.filter((stem) => stem.addedIn === version)
-  const kept = stems.filter((stem) => stem.addedIn !== version)
+  const own = stems.filter((stem) => isOwnStem(stem, version))
+  const kept = stems.filter((stem) => !isOwnStem(stem, version))
   const [editing, setEditing] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const replacements = useAttachmentUploads<Replacement>()
@@ -115,7 +116,7 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
 
   // What the version will play, for the length check.
   const playing = stems.flatMap((stem) => {
-    if (!draft(stem).replace || stem.addedIn !== version) return [{ label: stemCredit(stem), durationMs: stem.durationMs }]
+    if (!draft(stem).replace || !isOwnStem(stem, version)) return [{ label: stemCredit(stem), durationMs: stem.durationMs }]
     return replacing(stem).map((file) => ({ label: newStemLabel(file), durationMs: file.durationMs }))
   })
   const mismatched = lengthNotes([...playing, ...added.files.map((file) => ({ label: newStemLabel(file), durationMs: file.durationMs }))])

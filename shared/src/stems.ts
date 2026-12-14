@@ -115,19 +115,9 @@ export function planStems({ base, choices, newStems, sender, version }: StemPlan
     }
   }
   for (const added of newStems) {
-    if (added.labels.length === 0) return { ok: false, error: 'stem-needs-part' }
-    if (added.labels.some(isStudioWork)) return { ok: false, error: 'studio-label' }
-    stems.push({
-      recordingId: added.recordingId,
-      labels: [...added.labels],
-      name: added.name ?? null,
-      playerId: sender,
-      addedIn: version,
-      edits: [],
-      replaces: null,
-      volume: 1,
-      muted: false,
-    })
+    const error = labelError(added.labels)
+    if (error) return { ok: false, error }
+    stems.push(newStemEntry(added, sender, version))
   }
 
   const ids = stems.map((s) => s.recordingId)
@@ -173,6 +163,21 @@ function labelError(labels: readonly Skill[]): StemPlanError | null {
   return labels.some(isStudioWork) ? 'studio-label' : null
 }
 
+/** A stem `player` uploads in `version`: an original take, at the given level. */
+function newStemEntry(added: NewStem, player: string, version: number, volume = 1, muted = false): StemEntry {
+  return {
+    recordingId: added.recordingId,
+    labels: [...added.labels],
+    name: added.name ?? null,
+    playerId: player,
+    addedIn: version,
+    edits: [],
+    replaces: null,
+    volume,
+    muted,
+  }
+}
+
 /**
  * A version's stems after its author edits them: each of its own stems
  * relabelled or replaced in place by one or more files, then new stems.
@@ -191,17 +196,6 @@ export function planStemEdit({ current, choices, newStems, author, version }: St
   }
   if (chosen.size !== own.size) return { ok: false, error: 'base-stem-missing' }
 
-  const take = (added: NewStem, volume: number, muted: boolean): StemEntry => ({
-    recordingId: added.recordingId,
-    labels: [...added.labels],
-    name: added.name ?? null,
-    playerId: author,
-    addedIn: version,
-    edits: [],
-    replaces: null,
-    volume,
-    muted,
-  })
   const stems: StemEntry[] = []
   const replaced: string[] = []
   for (const entry of current) {
@@ -221,13 +215,13 @@ export function planStemEdit({ current, choices, newStems, author, version }: St
       if (choice.with.length === 1 && entry.edits.length > 0) {
         const [copy] = choice.with
         stems.push({ ...entry, recordingId: copy.recordingId, labels: [...copy.labels], name: copy.name ?? null })
-      } else stems.push(...choice.with.map((added) => take(added, entry.volume, entry.muted)))
+      } else stems.push(...choice.with.map((added) => newStemEntry(added, author, version, entry.volume, entry.muted)))
     }
   }
   for (const added of newStems) {
     const error = labelError(added.labels)
     if (error) return { ok: false, error }
-    stems.push(take(added, 1, false))
+    stems.push(newStemEntry(added, author, version))
   }
 
   const ids = stems.map((s) => s.recordingId)
