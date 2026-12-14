@@ -134,9 +134,11 @@ export async function saveAll(
 
   const discard = async () => {
     if (!stream) return
-    // Leaves no half-written file: the browser drops what was written (a
-    // file picked to be replaced keeps its old contents), and the empty file
-    // the picker made goes too where it can.
+    // Leaves no half-written file: the browser drops what was written, and
+    // the empty file the picker made goes too where it can. A file picked to
+    // be replaced that still had content when picked is left in place (if
+    // the browser already emptied it when it was picked, it reads as one the
+    // picker made).
     await stream.abort().catch(() => {})
     if (pickerMadeIt) await handle?.remove?.().catch(() => {})
   }

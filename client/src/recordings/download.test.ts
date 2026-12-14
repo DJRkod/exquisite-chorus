@@ -97,7 +97,13 @@ describe('saveAll', () => {
 
   describe('where the browser can write a file as it downloads', () => {
     /** A picked file: what was written where, and whether it was kept. */
-    function fakeDisk({ refuse = false, existing = '' } = {}) {
+    function fakeDisk({
+      refuse = false,
+      existing = '',
+      pickerError = null as Error | null,
+      writableError = null as Error | null,
+      closeError = null as Error | null,
+    } = {}) {
       const disk = { bytes: new Uint8Array(1 << 12), end: existing.length, closed: false, aborted: false, removed: false }
       disk.bytes.set(new TextEncoder().encode(existing))
       const stream = {
@@ -105,16 +111,23 @@ describe('saveAll', () => {
           disk.bytes.set(data, position)
           disk.end = Math.max(disk.end, position + data.length)
         }),
-        close: vi.fn(async () => void (disk.closed = true)),
+        close: vi.fn(async () => {
+          if (closeError) throw closeError
+          disk.closed = true
+        }),
         abort: vi.fn(async () => void (disk.aborted = true)),
       }
       const handle = {
         getFile: async () => new Blob([disk.bytes.slice(0, disk.end)]),
-        createWritable: async () => stream,
+        createWritable: async () => {
+          if (writableError) throw writableError
+          return stream
+        },
         remove: async () => void (disk.removed = true),
       }
       const picker = vi.fn(async () => {
         if (refuse) throw new DOMException('The user aborted a request.', 'AbortError')
+        if (pickerError) throw pickerError
         return handle
       })
       vi.stubGlobal('showSaveFilePicker', picker)
@@ -155,6 +168,41 @@ describe('saveAll', () => {
       const { fetch } = fakeApi()
       expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: false, cancelled: true })
       expect(fetch).not.toHaveBeenCalled()
+      expect(click).not.toHaveBeenCalled()
+    })
+
+    const ALL_FILES = {
+      [`GET ${BUCKET}/drums`]: { status: 200, body: 'DRUMS' },
+      [`GET ${BUCKET}/bass`]: { status: 200, body: 'BASS' },
+      [`GET ${BUCKET}/lyrics`]: { status: 200, body: 'la la' },
+    }
+    const savedThroughAnchor = async () => {
+      expect(click).toHaveBeenCalledTimes(1)
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('Dm87 v5.zip')
+      const entries = await readZip((media.createObjectURL.mock.calls[0] as unknown[])[0] as Blob)
+      expect(entries.map((e) => e.name)).toEqual(['01 Drums - Sam.wav', '02 Bass - Kai.flac', 'Lyrics.txt'])
+    }
+
+    it('builds the zip in memory when the picker fails for another reason than closing it', async () => {
+      fakeDisk({ pickerError: new DOMException('Not allowed', 'SecurityError') })
+      fakeApi(ALL_FILES)
+      expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: true })
+      await savedThroughAnchor()
+    })
+
+    it('builds the zip in memory when the picked file can’t be written, removing the empty file the picker made', async () => {
+      const { disk } = fakeDisk({ writableError: new DOMException('Not allowed', 'NotAllowedError') })
+      fakeApi(ALL_FILES)
+      expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: true })
+      expect(disk.removed).toBe(true)
+      await savedThroughAnchor()
+    })
+
+    it('names the zip and throws the file away when the disk refuses its end', async () => {
+      const { disk } = fakeDisk({ closeError: new DOMException('Disk full', 'QuotaExceededError') })
+      fakeApi(ALL_FILES)
+      expect(await saveAll(FILES, 'Dm87 v5.zip')).toEqual({ ok: false, failed: 'Dm87 v5.zip' })
+      expect(disk).toMatchObject({ aborted: true, removed: true, closed: false })
       expect(click).not.toHaveBeenCalled()
     })
 

@@ -98,6 +98,15 @@ describe('ZipWriter', () => {
   })
 })
 
+describe('ZipWriter limits', () => {
+  it('refuses a file that would take the archive past the 4 GiB a zip can address', async () => {
+    const zip = new ZipWriter(new MemorySink(), WHEN)
+    // Only its length is read before the refusal.
+    const huge = { length: 2 ** 32 } as Uint8Array
+    await expect(zip.add('huge.wav', [huge])).rejects.toThrow('too large for a zip file')
+  })
+})
+
 describe('safeFileName', () => {
   it('replaces reserved and control characters', () => {
     expect(safeFileName('a:b*c?d"e<f>g|h\u0000i\u001fj\u007f.wav')).toBe('a_b_c_d_e_f_g_h_i_j_.wav')

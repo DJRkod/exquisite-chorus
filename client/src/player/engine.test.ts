@@ -314,6 +314,24 @@ describe('player engine', () => {
         expect(context.sources).toHaveLength(started)
       })
 
+      it('lets a new play during the wait take over, and the late resume changes nothing', async () => {
+        const { context } = await interrupted()
+        let run: () => void = () => {}
+        context.resume.mockImplementationOnce(() => new Promise<void>((resolve) => (run = () => {
+          context.state = 'running'
+          resolve()
+        })))
+        engine.resume()
+        playFile()
+        await settle()
+        expect(state()).toMatchObject({ kind: 'file', phase: 'playing' })
+        const sources = context.sources.length
+        run()
+        await settle()
+        expect(state()).toMatchObject({ kind: 'file', phase: 'playing' })
+        expect(context.sources).toHaveLength(sources)
+      })
+
       it('leaves nothing playing when closed during the wait', async () => {
         const { context, started } = await interrupted()
         let run: () => void = () => {}
