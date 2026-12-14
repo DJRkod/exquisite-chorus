@@ -377,7 +377,8 @@ export default function ProjectPage({
       key: versionKey(node.version, 'mix'),
       details: playerDetails(node, node.finishedMix ? 'finished mix' : 'mix'),
       url: () => source.recordingUrl(recordingId),
-      durationMs: node.finishedMix?.durationMs,
+      durationMs: node.finishedMix ? node.finishedMix.durationMs : node.recordingDurationMs,
+      outline: node.finishedMix ? node.finishedMix.outline : node.recordingOutline,
     })
   }
 
@@ -468,7 +469,13 @@ export default function ProjectPage({
   if (openTrack) mixTracks.push(openTrack)
   for (const rec of offered) {
     if (!ticked.has(rec.id)) continue
-    mixTracks.push({ id: `rec:${rec.id}`, label: recordingLabel(rec), load: bytesFromUrl(() => source.recordingUrl(rec.id)) })
+    mixTracks.push({
+      id: `rec:${rec.id}`,
+      label: recordingLabel(rec),
+      load: bytesFromUrl(() => source.recordingUrl(rec.id)),
+      outline: rec.outline,
+      durationMs: rec.durationMs,
+    })
   }
   const openHasAudio = openTrack !== null || openStems.length > 0
   const mixTrackIds = mixTracks.map((track) => track.id)

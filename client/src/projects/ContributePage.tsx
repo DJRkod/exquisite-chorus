@@ -287,7 +287,13 @@ export default function ContributePage() {
       return
     }
     playing.push({
-      track: { id: edit.trackId, label: `${stemCredit(stem)} (your edit)`, load: () => edit.file.arrayBuffer() },
+      track: {
+        id: edit.trackId,
+        label: `${stemCredit(stem)} (your edit)`,
+        load: () => edit.file.arrayBuffer(),
+        outline: edit.outline,
+        durationMs: edit.durationMs,
+      },
       level: levelOf(edit.trackId, stemTrackId(stem.recordingId)),
       durationMs: edit.durationMs,
     })
@@ -296,7 +302,13 @@ export default function ContributePage() {
   for (const picked of stems.files) {
     playing.push({
       // Named like the stem it will become once it has a part, so the mixer matches the version's stem list.
-      track: { id: picked.trackId, label: newStemLabel(picked), load: () => picked.file.arrayBuffer() },
+      track: {
+        id: picked.trackId,
+        label: newStemLabel(picked),
+        load: () => picked.file.arrayBuffer(),
+        outline: picked.outline,
+        durationMs: picked.durationMs,
+      },
       level: levelOf(picked.trackId),
       durationMs: picked.durationMs,
     })

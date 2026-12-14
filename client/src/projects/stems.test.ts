@@ -63,6 +63,12 @@ describe('stemTracks', () => {
     fetch.mockRestore()
   })
 
+  it('gives each track its stem’s outline and length, for its waveform', () => {
+    const [bass, drums] = stemTracks({ stems: [stem({ outline: 'A'.repeat(344), durationMs: 111_000 }), stem({ recordingId: 'r-drums' })] }, async () => '')
+    expect(bass).toMatchObject({ outline: 'A'.repeat(344), durationMs: 111_000 })
+    expect(drums).toMatchObject({ outline: null, durationMs: null })
+  })
+
   it('makes no tracks for a version without stems', () => {
     expect(stemTracks({}, async () => '')).toEqual([])
   })

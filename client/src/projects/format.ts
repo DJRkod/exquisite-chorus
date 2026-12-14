@@ -99,6 +99,8 @@ export function versionTrack(node: VersionNode, recordingUrl: (recordingId: stri
     id: `version:${node.version}`,
     label: `v${node.version} · ${who(node)}`,
     load: bytesFromUrl(() => recordingUrl(recordingId)),
+    outline: node.recordingOutline ?? null,
+    durationMs: node.recordingDurationMs ?? null,
   }
 }
 

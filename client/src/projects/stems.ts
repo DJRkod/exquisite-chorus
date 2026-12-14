@@ -43,7 +43,7 @@ export function stemCredit(stem: StemDto): string {
 /** The mixer track id of a saved stem. */
 export const stemTrackId = (recordingId: string) => `stem:${recordingId}`
 
-/** Every stem a version plays as mixer tracks, in order, each loaded through its playback URL. */
+/** Every stem a version plays as mixer tracks, in order, each loaded through its playback URL and carrying its outline. */
 export function stemTracks(
   node: { stems?: readonly StemDto[] },
   recordingUrl: (recordingId: string) => Promise<string>,
@@ -52,6 +52,8 @@ export function stemTracks(
     id: stemTrackId(stem.recordingId),
     label: stemCredit(stem),
     load: bytesFromUrl(() => recordingUrl(stem.recordingId)),
+    outline: stem.outline ?? null,
+    durationMs: stem.durationMs ?? null,
   }))
 }
 
