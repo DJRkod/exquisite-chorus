@@ -142,6 +142,15 @@ describe('what is in a full mix', () => {
     expect(versionElements(buildTree([old(1, [], null)]), 1)).toEqual([{ skill: 'Other instrument', own: false }])
   })
 
+  it('keeps listing what a kept full mix held after its own version is edited', () => {
+    const edited = v(1, { skillsAdded: ['Drums', 'Synth'], stems: [{ recordingId: 'd', labels: ['Drums'], name: null, playerId: 'u1', addedIn: 1, edits: [], replaces: null, volume: 1, muted: false }] })
+    const child = v(2, { parentVersion: 1, skillsAdded: ['Bass'], stems: [old(1, [], null).stems![0], { recordingId: 'b', labels: ['Bass'], name: null, playerId: 'u2', addedIn: 2, edits: [], replaces: null, volume: 1, muted: false }] })
+    expect(versionElements(buildTree([edited, child]), 2)).toEqual([
+      { skill: 'Other instrument', own: false },
+      { skill: 'Bass', own: true },
+    ])
+  })
+
   it('still lists the line in a version that keeps the full mix', () => {
     const kept = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [tree.get(3)!.stems![0], { ...tree.get(4)!.stems![0], recordingId: 'k5', labels: ['Keys'], name: null, addedIn: 5 }] })
     const withChild = buildTree([...tree.nodes, kept])

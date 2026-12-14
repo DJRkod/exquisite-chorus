@@ -100,7 +100,9 @@ export interface MixPart {
  * then the finished mix's work, then what the version added (a MIDI or Lyrics
  * part has no stem), so a stem it left out is gone and the original lists its
  * parts. A full mix (the one stem of a version made before stems, wherever it
- * is kept) holds every part added along that version's line, oldest first.
+ * is kept) also holds every part the versions before it added, oldest first:
+ * read from those versions, not from the one that made the mix, whose parts
+ * change if its author later edits its stems.
  */
 export function versionElements(tree: VersionTree, version: number): MixPart[] {
   const node = tree.get(version)
@@ -109,7 +111,7 @@ export function versionElements(tree: VersionTree, version: number): MixPart[] {
   const seen = new Set<Skill>()
   for (const stem of node.stems ?? []) {
     if (stem.name === MIX_STEM_NAME) {
-      for (const v of lineage(tree, stem.addedIn).reverse()) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
+      for (const v of lineage(tree, stem.addedIn).slice(1).reverse()) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
     }
     for (const label of stem.labels) seen.add(label)
     for (const edit of stem.edits) for (const tag of edit.tags) seen.add(tag)
