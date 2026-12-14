@@ -3,7 +3,6 @@
 // so this repairs it first: every parent has a lower version number than its
 // child, which rules out cycles, and every version ends up under one root.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { MIX_STEM_NAME } from '@exquisite-chorus/shared/stems'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
 import type { VersionNode } from './types.ts'
 
@@ -110,7 +109,7 @@ export function versionElements(tree: VersionTree, version: number): MixPart[] {
   const own = new Set(node.skillsAdded ?? [])
   const seen = new Set<Skill>()
   for (const stem of node.stems ?? []) {
-    if (stem.name === MIX_STEM_NAME) {
+    if (stem.fromMix) {
       for (const v of lineage(tree, stem.addedIn).slice(1).reverse()) for (const skill of tree.get(v)!.skillsAdded ?? []) seen.add(skill)
     }
     for (const label of stem.labels) seen.add(label)

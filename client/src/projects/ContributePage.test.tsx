@@ -866,7 +866,7 @@ describe('Contribute on a project made before stems', () => {
   afterEach(() => media.restore())
 
   it('shows the form, with the base version’s full mix as a stem to keep, leave out or replace', async () => {
-    const mix = { ...stem('a00000000000000000000009', 'Guitar', 'Ana', 3), name: 'Full mix' }
+    const mix = { ...stem('a00000000000000000000009', 'Guitar', 'Ana', 3), name: 'Full mix', fromMix: true }
     page({ 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, stems: undefined }), ...withBase({ recordingId: mix.recordingId, stems: [mix] }) })
     expect(await screen.findByRole('heading', { level: 1, name: 'Build on v3' })).toBeInTheDocument()
     const row = screen.getByRole('group', { name: 'Full mix (Guitar) — Ana' })

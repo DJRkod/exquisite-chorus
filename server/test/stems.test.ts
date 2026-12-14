@@ -265,7 +265,7 @@ describe('editing a version’s stems', () => {
   // v3 by jo plays kai's bass kept from v2, jo's own mix, and jo's edit of ana's guitar.
   const current = [
     stem('bass', { addedIn: 2 }),
-    stem('mix', { addedIn: 3, playerId: 'jo', labels: ['Other instrument'], name: 'Full mix', volume: 0.8 }),
+    stem('mix', { addedIn: 3, playerId: 'jo', labels: ['Other instrument'], name: 'Full mix', volume: 0.8, fromMix: true }),
     stem('gtr-edit', { addedIn: 3, playerId: 'ana', labels: ['Guitar'], edits: [{ editorId: 'jo', tags: ['Mixing'] }], replaces: 'gtr' }),
   ]
   const keepAll = [
@@ -294,6 +294,7 @@ describe('editing a version’s stems', () => {
     expect(result).toMatchObject({ ok: true, replaced: ['mix'] })
     if (!result.ok) return
     expect(result.stems.map((s) => s.recordingId)).toEqual(['bass', 'g', 'd', 'gtr-edit'])
+    // A file replacing the full mix is an ordinary stem.
     expect(result.stems[1]).toEqual({
       recordingId: 'g', labels: ['Guitar'], name: null, playerId: 'jo', addedIn: 3, edits: [], replaces: null, volume: 0.8, muted: false,
     })

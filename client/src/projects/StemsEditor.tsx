@@ -1,10 +1,13 @@
-// Edit stems on a version's card, for its author: relabel or rename each stem
-// the version uploaded, replace one with one or more separate stem files, and
-// add stems. Stems it kept from earlier versions belong to those versions and
-// are listed without controls. Only this version changes; versions built on it
-// keep playing what they played. Files upload through the same resumable loop
-// as a send (replacements, then new stems); the page then saves the edit. The
-// page keys this by version, so picked files never outlive their version.
+// Edit stems, for a version's author: relabel or rename each stem the version
+// uploaded, replace one with one or more separate stem files, and add stems.
+// Stems it kept from earlier versions belong to those versions and are listed
+// without controls. Only this version changes; versions built on it keep
+// playing what they played. The project page opens it full width below the
+// version tree, so each stem's part picker has room; it takes focus when it
+// opens, and the page returns focus to the version's Edit stems button when it
+// closes. Files upload through the same resumable loop as a send
+// (replacements, then new stems); the page then saves the edit. The page keys
+// this by version, so picked files never outlive their version.
 import type { EditStemsRequest, Skill, StemDto, StemEditChoice } from '@exquisite-chorus/shared'
 import { REPLACE_NEEDS_FILE, STEM_NEEDS_PART } from '@exquisite-chorus/shared/messages'
 import { isOwnStem } from '@exquisite-chorus/shared/stems'
@@ -26,6 +29,8 @@ interface Props {
   stems: readonly StemDto[]
   /** Saves the edit once its files are uploaded; resolves once stored, throws to keep the form open. */
   onSave: (input: EditStemsRequest) => Promise<void>
+  /** Closes the editor, after a save or on Cancel. */
+  onClose: () => void
 }
 
 /** A picked file that replaces one of the version's stems. */
@@ -42,19 +47,16 @@ type Phase = { step: 'idle' } | { step: 'uploading'; text: string } | { step: 's
 
 const draftOf = (stem: StemDto): Draft => ({ labels: [...stem.labels], name: stem.name ?? '', replace: false })
 
-export default function StemsEditor({ version, stems, onSave }: Props) {
+export default function StemsEditor({ version, stems, onSave, onClose }: Props) {
   const v = `v${version}`
   const own = stems.filter((stem) => isOwnStem(stem, version))
   const kept = stems.filter((stem) => !isOwnStem(stem, version))
-  const [editing, setEditing] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const replacements = useAttachmentUploads<Replacement>()
   const added = useAttachmentUploads<PickedStem>()
   const [phase, setPhase] = useState<Phase>({ step: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const legend = useRef<HTMLLegendElement>(null)
-  const openButton = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
   const mounted = useRef(true)
   // Set before the first await of a save, so a second click before `busy` re-renders can't send the edit twice.
   const saving = useRef(false)
@@ -67,12 +69,10 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
     }
   }, [])
 
-  // Opening the form moves focus into it; closing it returns focus to the button that opened it.
+  // Opening the editor moves focus into it.
   useEffect(() => {
-    if (editing && !wasEditing.current) legend.current?.focus()
-    if (!editing && wasEditing.current) openButton.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
+    legend.current?.focus()
+  }, [])
 
   const draft = (stem: StemDto) => drafts[stem.recordingId] ?? draftOf(stem)
   const replacing = (stem: StemDto) => replacements.files.filter((file) => file.replaces === stem.recordingId)
@@ -93,13 +93,6 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
     if (!replace) setReplacing(stem, [])
   }
 
-  function close() {
-    setEditing(false)
-    setDrafts({})
-    replacements.change([])
-    added.change([])
-    setError(null)
-  }
 
   const changed =
     added.files.length > 0 ||
@@ -160,7 +153,7 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
     setPhase({ step: 'saving' })
     try {
       await onSave({ stems: choices, ...(added.files.length > 0 ? { newStems: added.files.map((file, i) => newStemRequest(file, ids.stem[i])) } : {}) })
-      if (mounted.current) close()
+      if (mounted.current) onClose()
     } catch (err) {
       // Keep the picked files and labels so the author can retry; confirmed uploads are not repeated.
       if (mounted.current) setError(`Couldn’t save the stems of ${v}. ${errorMessage(err)}`)
@@ -169,18 +162,8 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
     }
   }
 
-  if (!editing) {
-    return (
-      <div className="vc-row">
-        <button ref={openButton} type="button" className="btn" onClick={() => setEditing(true)}>
-          Edit stems
-        </button>
-      </div>
-    )
-  }
-
   return (
-    <fieldset className="vc-finished-editor vc-stems-editor" disabled={busy}>
+    <fieldset id={`stems-editor-${version}`} className="panel pp-stems-editor" disabled={busy}>
       <legend ref={legend} tabIndex={-1}>
         Edit the stems of {v}
       </legend>
@@ -273,7 +256,7 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
         >
           Save stems
         </button>
-        <button type="button" className="btn" onClick={close}>
+        <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
       </div>

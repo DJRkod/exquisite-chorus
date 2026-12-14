@@ -555,28 +555,24 @@
 
 /* The editor sits in a 300px card whose height sets the tree pane's, so its
    skill tiles are compact: three to a row, with a smaller icon and name. */
-.vc-needs-editor .skill-choices.tiles,
-.vc-stems-editor .skill-choices.tiles {
+.vc-needs-editor .skill-choices.tiles {
   grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 6px;
 }
 
-.vc-needs-editor .tiles > .skill-tile,
-.vc-stems-editor .tiles > .skill-tile {
+.vc-needs-editor .tiles > .skill-tile {
   gap: 6px;
   min-height: 78px;
   padding: 24px 4px 8px;
   font-size: 0.8rem;
 }
 
-.vc-needs-editor .tiles > .skill-tile > .icon,
-.vc-stems-editor .tiles > .skill-tile > .icon {
+.vc-needs-editor .tiles > .skill-tile > .icon {
   width: 28px;
   height: 28px;
 }
 
-.vc-needs-editor .skill-tile .skill-name,
-.vc-stems-editor .skill-tile .skill-name {
+.vc-needs-editor .skill-tile .skill-name {
   hyphens: auto;
 }
 
@@ -702,4 +698,23 @@
 .pp-mixer {
   max-width: 640px;
   margin-top: 16px;
+}
+
+/* Edit stems opens below the tree at the contribute form's width, so each
+   stem's part picker has room instead of the card's narrow column. */
+.pp-stems-editor {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: var(--page);
+  margin: 16px 0 0;
+}
+
+.pp-stems-editor > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
 }

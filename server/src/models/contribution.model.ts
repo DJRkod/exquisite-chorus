@@ -42,6 +42,8 @@ export interface StoredStem {
   replaces?: Types.ObjectId
   volume: number
   muted: boolean
+  /** True on a version's full mix from before stems (see StemEntry); absent otherwise. */
+  fromMix?: boolean
 }
 
 /** A version's finished mix: one rendered file and the work it shows. */
@@ -116,6 +118,7 @@ const stemSchema = new Schema<StoredStem>(
     replaces: { type: Schema.Types.ObjectId, ref: 'Recording' },
     volume: { type: Number, required: true, min: 0, max: 1 },
     muted: { type: Boolean, required: true },
+    fromMix: { type: Boolean },
   },
   { _id: false },
 )
@@ -210,6 +213,7 @@ export function playedStems(
     edits: [],
     volume: 1,
     muted: false,
+    fromMix: true,
   }]
 }
 
@@ -225,6 +229,7 @@ export function toStemEntry(stem: StoredStem): StemEntry {
     replaces: stem.replaces ? String(stem.replaces) : null,
     volume: stem.volume,
     muted: stem.muted,
+    ...(stem.fromMix ? { fromMix: true as const } : {}),
   }
 }
 
@@ -240,6 +245,7 @@ export function toStoredStem(stem: StemEntry): StoredStem {
     ...(stem.replaces ? { replaces: new Types.ObjectId(stem.replaces) } : {}),
     volume: stem.volume,
     muted: stem.muted,
+    ...(stem.fromMix ? { fromMix: true } : {}),
   }
 }
 

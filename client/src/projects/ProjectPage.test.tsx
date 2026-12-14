@@ -52,7 +52,7 @@ function withFullMix(node: ReturnType<typeof ver>, recordingId: string, labels =
     recordingId,
     finishedMix: null,
     stems: [{
-      recordingId, labels, name: 'Full mix', playerId: node.contributorId, playerDisplayName: node.contributorDisplayName,
+      recordingId, labels, name: 'Full mix', fromMix: true, playerId: node.contributorId, playerDisplayName: node.contributorDisplayName,
       addedIn: node.version, edits: [], replaces: null, volume: 1, muted: false,
     }],
   }
@@ -269,6 +269,7 @@ describe('ProjectPage on a project made before stems', () => {
     recordingId: `r${version}`,
     labels: added[version].length ? added[version] : ['Other instrument'],
     name: 'Full mix',
+    fromMix: true,
     playerId: `u${version}`,
     playerDisplayName: `Player ${version}`,
     addedIn: version,
@@ -1990,6 +1991,10 @@ describe('ProjectPage stems', () => {
       await user.click(within(open).getByRole('button', { name: 'Edit stems' }))
       const form = await editor()
       expect(within(form).getByText('Edit the stems of v2')).toHaveFocus()
+      // It opens below the tree, not inside the narrow card, which says it is open.
+      expect(open).not.toContainElement(form)
+      expect(within(open).getByText('Editing the stems of v2 below.')).toBeInTheDocument()
+      expect(within(open).getByRole('button', { name: 'Edit stems' })).toHaveAttribute('aria-expanded', 'true')
       expect(within(form).getByText('Guitar — Maya')).toBeInTheDocument()
       expect(within(form).queryByRole('group', { name: 'Guitar — Maya' })).not.toBeInTheDocument()
       const save = within(form).getByRole('button', { name: 'Save stems' })
@@ -2080,6 +2085,8 @@ describe('ProjectPage stems', () => {
       expect(within(await bassRow()).getByRole('checkbox', { name: 'Electric guitar' })).toBeChecked()
       await user.click(within(form).getByRole('button', { name: 'Cancel' }))
       expect(within(open).getByRole('button', { name: 'Edit stems' })).toHaveFocus()
+      expect(screen.queryByRole('group', { name: 'Edit the stems of v2' })).not.toBeInTheDocument()
+      expect(within(open).queryByText('Editing the stems of v2 below.')).not.toBeInTheDocument()
     })
   })
 })

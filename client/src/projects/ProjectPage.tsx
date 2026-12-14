@@ -25,6 +25,7 @@ import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { startReplay, type ReplayStep } from './replayHistory.ts'
 import { layoutTree } from './treeLayout.ts'
 import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
+import StemsEditor from './StemsEditor.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -93,6 +94,10 @@ export default function ProjectPage({
   // Set when the edit form closes, so focus goes back to Edit project.
   const refocusEdit = useRef(false)
   const [replaying, setReplaying] = useState<number | null>(null)
+  // The version whose Edit stems is open below the tree, and its card's button, which gets focus back on close.
+  const [editingStems, setEditingStems] = useState<number | null>(null)
+  const editStemsButton = useRef<HTMLButtonElement>(null)
+  const refocusEditStems = useRef(false)
   const stopReplay = useRef<(() => void) | null>(null)
   useEffect(() => () => stopReplay.current?.(), [])
 
@@ -124,6 +129,12 @@ export default function ProjectPage({
       live = false
     }
   }, [source, canMixMine])
+
+  useEffect(() => {
+    if (editingStems !== null || !refocusEditStems.current) return
+    refocusEditStems.current = false
+    editStemsButton.current?.focus()
+  }, [editingStems])
 
   useEffect(() => {
     if (editing || !refocusEdit.current) return
@@ -162,6 +173,7 @@ export default function ProjectPage({
   if (open !== levelsOpen) {
     setLevelsOpen(open)
     setLevels({ version: null, byTrack: {} })
+    setEditingStems(null)
   }
 
   if (load.status === 'loading')
@@ -479,6 +491,11 @@ export default function ProjectPage({
     setAnnounce(`Saved the stems of v${version}.`)
   }
 
+  function closeStemsEditor() {
+    refocusEditStems.current = true
+    setEditingStems(null)
+  }
+
   async function removeFinishedMix(version: number) {
     const saved = await source.removeFinishedMix!(version)
     closeIfPlaying(version)
@@ -689,7 +706,9 @@ export default function ProjectPage({
               downloadProgress={downloadProgress}
               listening={playsStems ? 'stems' : 'finishedMix'}
               onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
-              onSaveStems={isAuthor && source.saveStems ? (input) => saveStems(open, input) : undefined}
+              onEditStems={isAuthor && source.saveStems ? () => setEditingStems(open) : undefined}
+              editingStems={editingStems === open}
+              editStemsRef={editStemsButton}
               onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
               onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
               message={message?.version === open ? message.text : null}
@@ -711,6 +730,16 @@ export default function ProjectPage({
         />
       ) : (
         <p className="pp-empty">No versions yet.</p>
+      )}
+
+      {openNode && editingStems === open && isAuthor && source.saveStems && (
+        <StemsEditor
+          key={openNode.version}
+          version={openNode.version}
+          stems={openNode.stems ?? []}
+          onSave={(input) => saveStems(openNode.version, input)}
+          onClose={closeStemsEditor}
+        />
       )}
 
       {showMixer && (

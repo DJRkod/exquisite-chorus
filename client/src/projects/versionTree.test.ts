@@ -119,7 +119,7 @@ describe('what is in a full mix', () => {
       parentVersion,
       skillsAdded,
       stems: [{
-        recordingId: `r${version}`, labels: skillsAdded.length ? skillsAdded : ['Other instrument'], name: 'Full mix',
+        recordingId: `r${version}`, labels: skillsAdded.length ? skillsAdded : ['Other instrument'], name: 'Full mix', fromMix: true,
         playerId: 'u1', addedIn: version, edits: [], replaces: null, volume: 1, muted: false,
       }],
     })
@@ -151,8 +151,13 @@ describe('what is in a full mix', () => {
     ])
   })
 
+  it('treats a stem someone named Full mix like any other stem', () => {
+    const named = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [{ recordingId: 'k5', labels: ['Keys'], name: 'Full mix', playerId: 'u1', addedIn: 5, edits: [], replaces: null, volume: 1, muted: false }] })
+    expect(versionElements(buildTree([...tree.nodes, named]), 5)).toEqual([{ skill: 'Keys', own: true }])
+  })
+
   it('still lists the line in a version that keeps the full mix', () => {
-    const kept = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [tree.get(3)!.stems![0], { ...tree.get(4)!.stems![0], recordingId: 'k5', labels: ['Keys'], name: null, addedIn: 5 }] })
+    const kept = v(5, { parentVersion: 3, skillsAdded: ['Keys'], stems: [tree.get(3)!.stems![0], { ...tree.get(4)!.stems![0], recordingId: 'k5', labels: ['Keys'], name: null, addedIn: 5, fromMix: undefined }] })
     const withChild = buildTree([...tree.nodes, kept])
     expect(versionElements(withChild, 5)).toEqual([
       { skill: 'Guitar', own: false },

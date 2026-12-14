@@ -106,12 +106,12 @@ describe('an old version reads as one stem', () => {
     const { id, path } = await oldProject(ana.id, [{ contributor: ana.id, mix, skillsAdded: ['Guitar'] }])
 
     const v1 = (await versionsOf(kai.agent, path)).get(1)!
-    expect(v1.stems).toMatchObject([{ recordingId: mix, labels: ['Guitar'], name: 'Full mix', playerId: ana.id, playerDisplayName: 'Ana', addedIn: 1, edits: [], volume: 1, muted: false }])
+    expect(v1.stems).toMatchObject([{ recordingId: mix, labels: ['Guitar'], name: 'Full mix', fromMix: true, playerId: ana.id, playerDisplayName: 'Ana', addedIn: 1, edits: [], volume: 1, muted: false }])
 
     const bass = await readyFile(kai.agent)
     await kai.agent.post(path).send({ baseStems: [keep(mix)], newStems: [{ recordingId: bass, labels: ['Bass'] }] }).expect(201)
     const v2 = (await versionsOf(kai.agent, path)).get(2)!
-    expect(v2.stems.map((s) => [s.recordingId, s.addedIn])).toEqual([[mix, 1], [bass, 2]])
+    expect(v2.stems.map((s) => [s.recordingId, s.addedIn, s.fromMix])).toEqual([[mix, 1, true], [bass, 2, undefined]])
     expect(v2.skillsAdded).toEqual(['Bass'])
     expect(v2.needs).toEqual([])
 
@@ -157,13 +157,25 @@ describe('Edit stems', () => {
     const mix = await readyFile(ana.agent)
     const { id, path } = await oldProject(ana.id, [{ contributor: ana.id, mix }])
     const res = await ana.agent.put(`${path}/1/stems`).send({ stems: [{ recordingId: mix, action: 'keep', labels: ['Guitar'] }] }).expect(200)
-    expect(res.body.data.stems).toMatchObject([{ recordingId: mix, labels: ['Guitar'], name: null, playerDisplayName: 'Ana' }])
+    expect(res.body.data.stems).toMatchObject([{ recordingId: mix, labels: ['Guitar'], name: null, playerDisplayName: 'Ana', fromMix: true }])
     expect(res.body.data.skillsAdded).toEqual(['Guitar'])
     expect(res.body.data.recordingId).toBeNull()
     const doc = await stored(id, 1)
     expect(doc?.recording).toBeUndefined()
-    expect(doc?.stems?.map((s) => String(s.recording))).toEqual([mix])
+    expect(doc?.stems?.map((s) => [String(s.recording), s.fromMix])).toEqual([[mix, true]])
     expect(String(await projectOf(mix))).toBe(id)
+  })
+
+  it('marks only the old mix as a full mix, not a stem someone names Full mix', async () => {
+    const ana = await signedIn('Ana')
+    const mix = await readyFile(ana.agent)
+    const { path } = await oldProject(ana.id, [{ contributor: ana.id, mix }])
+    const named = await readyFile(ana.agent)
+    const res = await ana.agent.put(`${path}/1/stems`).send({
+      stems: [{ recordingId: mix, action: 'keep', labels: ['Guitar'] }],
+      newStems: [{ recordingId: named, labels: ['Bass'], name: 'Full mix' }],
+    }).expect(200)
+    expect(res.body.data.stems.map((s: StemDto) => [s.name, s.fromMix])).toEqual([[null, true], ['Full mix', undefined]])
   })
 
   it('replaces a mix with separate stems in that version only; later versions start from them', async () => {

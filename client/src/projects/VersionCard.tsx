@@ -1,4 +1,4 @@
-import type { EditStemsRequest, FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
+import type { FinishedMixRequest, Skill, SkillNotes } from '@exquisite-chorus/shared'
 import { LEVEL_FIELDS, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { forwardRef } from 'react'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
@@ -8,7 +8,6 @@ import { LEVEL_LABELS, levelText } from '../components/levels.ts'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
 import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
 import { stemCredit } from './stems.ts'
-import StemsEditor from './StemsEditor.tsx'
 import type { VersionNode } from './types.ts'
 import VersionAttachments from './VersionAttachments.tsx'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
@@ -33,8 +32,12 @@ export interface VersionCardProps {
   listening?: 'finishedMix' | 'stems'
   /** Present when the version has both a finished mix and stems: switches between them. */
   onSwitchListening?: () => void
-  /** Present only for the version's author: relabels, replaces or adds its own stems. */
-  onSaveStems?: (input: EditStemsRequest) => Promise<void>
+  /** Present only for the version's author: opens Edit stems, which the page shows below the tree. */
+  onEditStems?: () => void
+  /** True while Edit stems is open for this version. */
+  editingStems?: boolean
+  /** The Edit stems button, which gets focus back when the editor closes. */
+  editStemsRef?: React.Ref<HTMLButtonElement>
   /** Present only for the version's author: attaches or replaces its finished mix. */
   onSaveFinishedMix?: (input: FinishedMixRequest) => Promise<void>
   /** Present only for the version's author, when it has a finished mix. */
@@ -157,7 +160,21 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           </ul>
         </div>
       )}
-      {props.onSaveStems && <StemsEditor key={`stems-${node.version}`} version={node.version} stems={stems} onSave={props.onSaveStems} />}
+      {props.onEditStems && (
+        <div className="vc-row">
+          <button
+            ref={props.editStemsRef}
+            type="button"
+            className="btn"
+            aria-expanded={props.editingStems ?? false}
+            aria-controls={props.editingStems ? `stems-editor-${node.version}` : undefined}
+            onClick={props.onEditStems}
+          >
+            Edit stems
+          </button>
+          {props.editingStems && <p className="vc-hint">Editing the stems of {v} below.</p>}
+        </div>
+      )}
       {(finishedMix || props.onSaveFinishedMix) && (
         <FinishedMixEditor
           key={`finished-${node.version}`}

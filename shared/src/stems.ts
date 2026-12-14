@@ -42,6 +42,12 @@ export interface StemEntry {
   /** 0 to 1. */
   volume: number
   muted: boolean
+  /**
+   * True on the one stem of a version made before stems: its full mix, which
+   * holds every part added along its line. Kept wherever the stem is kept or
+   * relabelled; absent on every other stem, whatever it is named.
+   */
+  fromMix?: true
 }
 
 /** What the sender does with one stem the base version plays. */
