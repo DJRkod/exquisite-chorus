@@ -5,7 +5,7 @@
 
 // Bump the version whenever the saved shape changes, so an old draft is
 // dropped instead of half-restored.
-const VERSION = 1
+const VERSION = 2
 
 // The user's id is part of the key, so a draft never shows to someone else
 // who signs in on the same tab.
@@ -16,17 +16,19 @@ type Shape = Record<string, unknown>
 const isRecord = (value: unknown): value is Shape =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const isStringList = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
 /**
  * The value, cut down to the template's fields, when every field has the
- * template's kind: string lists for lists, string maps for maps, and the same
- * type otherwise. Anything else gives null.
+ * template's kind: string lists for lists, maps of strings or string lists
+ * for maps, and the same type otherwise. Anything else gives null.
  */
 function matching<T extends object>(template: T, value: unknown): T | null {
   if (!isRecord(value)) return null
   const fits = Object.entries(template).every(([key, expected]) => {
     const found = value[key]
-    if (Array.isArray(expected)) return Array.isArray(found) && found.every((item) => typeof item === 'string')
-    if (isRecord(expected)) return isRecord(found) && Object.values(found).every((item) => typeof item === 'string')
+    if (Array.isArray(expected)) return isStringList(found)
+    if (isRecord(expected)) return isRecord(found) && Object.values(found).every((item) => typeof item === 'string' || isStringList(item))
     return typeof found === typeof expected
   })
   if (!fits) return null

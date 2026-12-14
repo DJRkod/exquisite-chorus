@@ -51,6 +51,12 @@ describe('the New Project draft', () => {
     expect(readDraft('u1', EMPTY)).toBeNull()
   })
 
+  it('restores descriptions saved as lists', () => {
+    const described = { ...DRAFT, notes: { 'Other Strings': ['viola', 'contrabass'] } }
+    saveDraft('u1', described)
+    expect(readDraft('u1', EMPTY)).toEqual(described)
+  })
+
   it('drops fields the form no longer has', () => {
     window.sessionStorage.setItem(savedKey('u1'), JSON.stringify({ ...DRAFT, retired: 'x' }))
     expect(readDraft('u1', EMPTY)).toEqual(DRAFT)

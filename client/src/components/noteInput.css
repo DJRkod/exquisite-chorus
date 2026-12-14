@@ -21,3 +21,22 @@
   margin: 0;
   font-size: 0.8rem;
 }
+
+/* Several descriptions under one Other entry: one row per box, each filled
+   box with its Remove button beside it. */
+.note-list-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.note-list-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 28rem;
+}
+
+.note-list-row input {
+  flex: 1;
+  min-width: 0;
+}

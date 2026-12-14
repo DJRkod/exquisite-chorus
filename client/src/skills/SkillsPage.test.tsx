@@ -68,7 +68,7 @@ describe('Edit skills', () => {
   })
 
   it('shows a saved description, and clearing it sends an empty set', async () => {
-    const cellist = { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': 'cello' } }
+    const cellist = { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': ['cello'] } }
     const { fetch } = page({
       'GET /api/auth/me': envelope(200, 'OK', cellist),
       'PATCH /api/auth/me': envelope(200, 'Skills updated', { ...cellist, skillNotes: {} }),
@@ -84,6 +84,22 @@ describe('Edit skills', () => {
     expect(sentBody(fetch, 'PATCH /api/auth/me')).toEqual({ skills: ['Other Strings'], skillNotes: {} })
   })
 
+  it('shows a saved description with an empty box under it, and sends a second one with it', async () => {
+    const cellist = { ...ADA, skills: ['Other Strings'], skillNotes: { 'Other Strings': ['cello'] } }
+    const { fetch } = page({
+      'GET /api/auth/me': envelope(200, 'OK', cellist),
+      'PATCH /api/auth/me': envelope(200, 'Skills updated', { ...cellist, skillNotes: { 'Other Strings': ['cello', 'viola'] } }),
+    })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('textbox', { name: 'Describe Other strings' })).toHaveValue('cello')
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings, 2 of 5' }), 'viola')
+    await user.click(screen.getByRole('button', { name: 'Save skills' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Skills saved.')
+    expect(sentBody(fetch, 'PATCH /api/auth/me')).toEqual({ skills: ['Other Strings'], skillNotes: { 'Other Strings': ['cello', 'viola'] } })
+  })
+
   it('sends a typed description with its skill', async () => {
     const { fetch } = page({ 'PATCH /api/auth/me': envelope(200, 'Skills updated', ADA) })
     const user = userEvent.setup()
@@ -93,7 +109,7 @@ describe('Edit skills', () => {
     await user.click(screen.getByRole('button', { name: 'Save skills' }))
 
     await screen.findByRole('status')
-    expect(sentBody(fetch, 'PATCH /api/auth/me')).toEqual({ skills: ['Vocals', 'Other voice', 'Bass'], skillNotes: { 'Other voice': 'beatbox' } })
+    expect(sentBody(fetch, 'PATCH /api/auth/me')).toEqual({ skills: ['Vocals', 'Other voice', 'Bass'], skillNotes: { 'Other voice': ['beatbox'] } })
   })
 
   it('shows the server message when saving fails', async () => {
