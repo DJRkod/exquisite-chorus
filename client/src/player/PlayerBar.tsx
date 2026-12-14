@@ -4,7 +4,7 @@
 // no outline), the time, and Close. It slides up the first time something
 // plays in a visit, and its top edge brightens with the loudness of what
 // plays (--loud, see motion/beatTargets.ts).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -43,15 +43,11 @@ export default function PlayerBar() {
   const showing = state !== null
   // The bar slides up only the first time it appears in a visit (the bar
   // lives as long as the signed-in layout), not after every Close.
-  const arrived = useRef(false)
-  const [arriving, setArriving] = useState(false)
-  useLayoutEffect(() => {
-    if (!showing) setArriving(false)
-    else if (!arrived.current) {
-      arrived.current = true
-      setArriving(true)
-    }
-  }, [showing])
+  const [arrival, setArrival] = useState({ showing: false, arriving: false, shownBefore: false })
+  if (arrival.showing !== showing) {
+    setArrival({ showing, arriving: showing && !arrival.shownBefore, shownBefore: arrival.shownBefore || showing })
+  }
+  const { arriving } = arrival
   useEffect(() => {
     if (!showing) return
     const root = document.documentElement
