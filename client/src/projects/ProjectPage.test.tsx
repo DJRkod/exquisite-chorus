@@ -1380,6 +1380,25 @@ describe('ProjectPage stems', () => {
     expect(calls(fetch, 'GET /api/recordings/fm3/playback-url')).toHaveLength(2)
   })
 
+  it('ignores the silent unlock clip ending while the finished mix’s link loads', async () => {
+    const user = userEvent.setup()
+    let answer: (reply: Reply) => void = () => {}
+    stemsPage('/projects/p1?v=3', RILEY, {
+      'GET /api/recordings/fm3/playback-url': () => new Promise<Reply>((resolve) => (answer = resolve)),
+    })
+    const open = await card()
+    await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+    const audio = document.querySelector('audio')!
+    expect(audio.src).toMatch(/^blob:/)
+    act(() => {
+      audio.dispatchEvent(new Event('ended'))
+    })
+    expect(within(open).getByRole('button', { name: 'Loading…' })).toBeInTheDocument()
+    answer(envelope(200, 'OK', { url: 'https://s3/fm3', expiresAt: 'x' }))
+    expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
+    expect(audio.src).toBe('https://s3/fm3')
+  })
+
   it('switches by keyboard, and Play then plays the stems', async () => {
     const user = userEvent.setup()
     stemsPage('/projects/p1?v=3')
@@ -1448,6 +1467,23 @@ describe('ProjectPage stems', () => {
       fireEvent.click(wave(open)!, { clientX: 300 })
       expect(await within(open).findByRole('button', { name: 'Pause v3' })).toBeInTheDocument()
       await waitFor(() => expect(document.querySelector('audio')!.currentTime).toBe(1.5))
+    })
+
+    it('moves a paused finished mix to where it is clicked, and keeps it paused', async () => {
+      const user = userEvent.setup()
+      const v3 = ver(3, 2, { ...V3, finishedMix: { ...FINISHED, outline: outline() } })
+      stemsPage('/projects/p1?v=3', RILEY, withOutlines([V1, V2, v3]))
+      const open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Play v3' }))
+      await user.click(await within(open).findByRole('button', { name: 'Pause v3' }))
+      expect(await within(open).findByRole('button', { name: 'Play v3' })).toBeEnabled()
+      media.play.mockClear()
+
+      laneAt(100, 400)
+      fireEvent.click(wave(open)!, { clientX: 200 })
+      await waitFor(() => expect(document.querySelector('audio')!.currentTime).toBe(0.75))
+      expect(within(open).getByRole('button', { name: 'Play v3' })).toBeEnabled()
+      expect(media.play).not.toHaveBeenCalled()
     })
 
     it('shows no waveform when what the card plays has no outline', async () => {
