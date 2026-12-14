@@ -335,6 +335,9 @@ pages, and Squarespace's
    | `APP_ORIGIN` | `https://exquisitechorus.com,https://exquisite-chorus.onrender.com` |
    | `APP_URL` | `https://exquisitechorus.com` |
 
+   Edit them here rather than re-running `scripts/deploy_render.py`: that script rewrites the
+   whole variable list and does not know the mail settings or `CANONICAL_ORIGIN`.
+
    `APP_ORIGIN` lists every address the app's pages may send changes from, separated by commas.
    It keeps the old one for now, so anyone still using the onrender.com address can save their
    work until step 7. `APP_URL` is the address in confirmation-email links.
@@ -383,10 +386,14 @@ Only after every box in step 6 is ticked.
 
 1. Render → **Environment** → **Add Environment Variable**: key `CANONICAL_ORIGIN`, value
    `https://exquisitechorus.com`. Save and deploy as in step 4, and wait for **Live**.
-2. Open an old link, such as
+2. Right away, open https://exquisitechorus.com in a private window. It must load normally. If the
+   browser says the page redirected too many times, delete `CANONICAL_ORIGIN` at once and deploy
+   (see Undo below): Render is not passing the address through as expected, and the redirect
+   must stay off until that is understood.
+3. Open an old link, such as
    `https://exquisite-chorus.onrender.com/` or a project link someone shared. It lands on the
    same page at `https://exquisitechorus.com`.
-3. Open https://exquisite-chorus.onrender.com/api/health. It still answers `OK` with no
+4. Open https://exquisite-chorus.onrender.com/api/health. It still answers `OK` with no
    redirect, on purpose (Render's health check and the keep-awake ping use it).
 
 What the redirect does: any request for a host name other than `exquisitechorus.com` gets a
@@ -455,10 +462,16 @@ curl -s -o /dev/null -D - -H 'Content-Type: application/json' -H 'X-Forwarded-Fo
 
 Each line looks like `RateLimit: "..."; r=9; t=900`, where `r` is the attempts left.
 
-- **Right:** `r` counts down 9, 8, 7, 6 across all four requests. Nothing to change. Note the
-  date and the result under "Results" in section 8.
-- **Too low:** `r` jumps around or stays at 9 on the first three. Fewer proxies are trusted than
-  are really there. Use the diagnostic below.
+Then, within the next few minutes, send the same request once more (the first `curl` line, without
+the made-up header) **from a different network**, such as a laptop on a phone hotspot. A
+different network is a different visitor, so it should get its own count.
+
+- **Right:** `r` counts down 9, 8, 7, 6 across the first four requests, and the request from the
+  other network shows `r=9`. Nothing to change. Note the date and the result under "Results" in
+  section 8.
+- **Too low:** `r` jumps around or stays at 9 on the first three, or the other network continues
+  the same count (`r=5`). Either way the app is counting a proxy, not the visitor. Use the
+  diagnostic below.
 - **Too high:** the fourth request (with the made-up header) shows `r=9` again. A visitor can
   reset the limit. Use the diagnostic below.
 
