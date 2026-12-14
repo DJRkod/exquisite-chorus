@@ -10,6 +10,7 @@ import {
   measureDuration,
   NOT_AUDIO,
   pickAudio,
+  pickSaved,
   postToS3,
   SESSION_EXPIRED,
   TOO_LARGE,
@@ -559,4 +560,38 @@ describe('pickAudio', () => {
 
 afterEach(() => {
   FakeXHR.statuses = []
+})
+
+describe('saved recordings and saving', () => {
+  const flacFile = () => new File(['fLaC-bytes'], 'shaker.flac', { type: 'audio/flac' })
+  const upload = { file: flacFile(), kind: 'audio' as const, contentType: 'audio/flac' }
+  const saved = pickSaved({ id: 's1', name: 'riff.flac', contentType: 'audio/flac', durationMs: 111_000, outline: null })
+
+  function api() {
+    return fakeApi({
+      'POST /api/recordings': envelope(201, 'Upload URL created', { recordingId: 'r1', ...TARGET }),
+      'POST /api/recordings/r1/confirm': envelope(200, 'OK', READY),
+    })
+  }
+  const created = (fetch: ReturnType<typeof fakeApi>['fetch']) =>
+    fetch.mock.calls.filter(([input]) => String(input) === '/api/recordings').map(([, init]) => JSON.parse(String(init?.body)))
+
+  it('uploads only the picked file, passing the saved recording through, and returns both ids in order', async () => {
+    const { fetch } = api()
+    expect(await uploadAttachments([saved, upload], undefined, { XHR })).toEqual(['s1', 'r1'])
+    expect(created(fetch)).toEqual([expect.objectContaining({ name: 'shaker.flac' })])
+    expect(FakeXHR.instances).toHaveLength(1)
+  })
+
+  it('uploads nothing for a list of saved recordings only', async () => {
+    const { fetch } = api()
+    expect(await uploadAttachments([saved], undefined, { XHR })).toEqual(['s1'])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks the server to save each file when saving', async () => {
+    const { fetch } = api()
+    await uploadAttachments([upload], undefined, { XHR, save: true })
+    expect(created(fetch)).toEqual([expect.objectContaining({ save: true, name: 'shaker.flac' })])
+  })
 })

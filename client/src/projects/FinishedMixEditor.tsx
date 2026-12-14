@@ -2,11 +2,14 @@
 // controls to attach one, replace it or remove it. The file uploads through
 // the same resumable loop as a send's files; the page then attaches it. The
 // page keys this by version, so a picked file never outlives its version.
+// While the form is open it offers the author's saved recordings too.
 import type { FinishedMixDto, FinishedMixRequest, Skill } from '@exquisite-chorus/shared'
 import { skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../auth/errorMessage.ts'
 import StudioFilePicker from '../components/StudioFilePicker.tsx'
+import SavedRecordingsProvider from '../recordings/SavedRecordingsProvider.tsx'
+import { savedIds } from '../recordings/savedRecordings.ts'
 import type { PickedAudio } from '../recordings/upload.ts'
 import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
 
@@ -107,17 +110,19 @@ export default function FinishedMixEditor({ version, finishedMix, onSave, onRemo
           <legend ref={legend} tabIndex={-1}>
             Finished mix for {v}
           </legend>
-          <StudioFilePicker
-            id={`vc-finished-${version}`}
-            pickLabel="Choose a finished mix"
-            emptyHint={`It plays first when someone plays ${v}; they can still switch to the stems.`}
-            tagsLegend="What does it show?"
-            file={file}
-            onFile={(picked) => upload.change(picked ? [picked] : [])}
-            tags={tags}
-            onTags={setTags}
-            disabled={busy}
-          />
+          <SavedRecordingsProvider taken={savedIds(upload.files)}>
+            <StudioFilePicker
+              id={`vc-finished-${version}`}
+              pickLabel="Choose a finished mix"
+              emptyHint={`It plays first when someone plays ${v}; they can still switch to the stems.`}
+              tagsLegend="What does it show?"
+              file={file}
+              onFile={(picked) => upload.change(picked ? [picked] : [])}
+              tags={tags}
+              onTags={setTags}
+              disabled={busy}
+            />
+          </SavedRecordingsProvider>
           <div className="vc-row">
             <button
               type="button"

@@ -8,7 +8,7 @@ import { MAX_UPLOAD_MB } from '@exquisite-chorus/shared/recordings'
 import { limitText } from '@exquisite-chorus/shared/text'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { fileLine, STEM_PARTS } from '../projects/stems.ts'
-import type { PickedStem } from '../recordings/upload.ts'
+import { pickedName, type PickedStem } from '../recordings/upload.ts'
 import AudioPicker from './AudioPicker.tsx'
 import SkillPicker from './SkillPicker.tsx'
 import './attachmentPicker.css'
@@ -35,8 +35,8 @@ export default function StemsPicker({ id, label, stems, onChange, disabled }: Pr
     current.current = stems
   }, [stems])
 
-  function update(index: number, change: Partial<PickedStem>) {
-    onChange(stems.map((stem, i) => (i === index ? { ...stem, ...change } : stem)))
+  function update(index: number, change: Partial<Pick<PickedStem, 'labels' | 'name'>>) {
+    onChange(stems.map((stem, i) => (i === index ? ({ ...stem, ...change } as PickedStem) : stem)))
   }
 
   return (
@@ -63,14 +63,14 @@ export default function StemsPicker({ id, label, stems, onChange, disabled }: Pr
                   type="button"
                   className="btn"
                   disabled={disabled}
-                  aria-label={`Remove ${stem.file.name}`}
+                  aria-label={`Remove ${pickedName(stem)}`}
                   onClick={() => onChange(stems.filter((_, i) => i !== index))}
                 >
                   Remove
                 </button>
               </div>
               <label className="stem-name" htmlFor={`${id}-name-${index}`}>
-                Name for {stem.file.name} <span className="muted">(optional)</span>
+                Name for {pickedName(stem)} <span className="muted">(optional)</span>
               </label>
               <input
                 id={`${id}-name-${index}`}
@@ -82,7 +82,7 @@ export default function StemsPicker({ id, label, stems, onChange, disabled }: Pr
               />
               <SkillPicker
                 id={`${id}-parts-${index}`}
-                legend={`What does ${stem.file.name} play?`}
+                legend={`What does ${pickedName(stem)} play?`}
                 skills={STEM_PARTS}
                 value={stem.labels}
                 onChange={(labels) => update(index, { labels })}

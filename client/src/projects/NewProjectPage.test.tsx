@@ -322,6 +322,27 @@ describe('Start a project', () => {
     expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
   })
 
+  it('publishes one of your saved recordings as a first stem, without uploading it', async () => {
+    const saved = { id: 'b00000000000000000000009', ownerId: 'u1', name: 'porch take.flac', status: 'ready', contentType: 'audio/flac', size: 1024 * 1024, durationMs: 3200, outline: null, inProject: false, saved: true, createdAt: '2026-12-01T12:00:00.000Z' }
+    const { fetch } = page({ 'GET /api/recordings': envelope(200, 'OK', [saved]) })
+    const user = userEvent.setup()
+    const stems = await screen.findByRole('group', { name: 'Stems' })
+    await user.click(within(stems).getByRole('button', { name: 'Choose from your recordings' }))
+    await user.click(await within(stems).findByRole('checkbox', { name: /porch take\.flac/ }))
+    await user.click(within(stems).getByRole('button', { name: 'Add selected' }))
+    await user.click(within(await partsOf('porch take.flac')).getByRole('checkbox', { name: 'Guitar' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Describe it' })
+    await user.type(screen.getByLabelText('Title'), 'Night Bus')
+    await user.click(screen.getByRole('checkbox', { name: 'Keys' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Publish project' }))
+
+    await screen.findByRole('heading', { name: 'Your project is published' })
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect(sentBody(fetch, 'POST /api/projects')).toEqual({ title: 'Night Bus', needs: ['Keys'], stems: [{ recordingId: saved.id, labels: ['Guitar'] }] })
+  })
+
   it('publishes two labelled stems as version 1, in the order picked', async () => {
     const { fetch } = page(numberedUploads(2))
     const user = userEvent.setup()

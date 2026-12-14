@@ -685,3 +685,143 @@ describe('Contribute: when no version can be sent', () => {
     expect(screen.queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument()
   })
 })
+
+describe('Contribute with saved recordings', () => {
+  let media: ReturnType<typeof installMedia>
+  beforeEach(() => {
+    media = installMedia({ durationSeconds: 111 })
+  })
+  afterEach(() => media.restore())
+
+  const RIFF = 'b00000000000000000000001'
+  const HUM = 'b00000000000000000000002'
+  const mine = (id: string, name: string, extra: object = {}) => ({
+    id,
+    ownerId: 'u-jo',
+    name,
+    status: 'ready',
+    contentType: 'audio/flac',
+    size: 2 * 1024 * 1024,
+    durationMs: 111_000,
+    outline: null,
+    inProject: false,
+    saved: true,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    ...extra,
+  })
+  const SAVED = [
+    mine(RIFF, 'riff.flac'),
+    mine(HUM, 'hum.flac'),
+    // A leftover and one a version uses are never offered.
+    mine('b00000000000000000000003', 'leftover.flac', { saved: undefined, deleteAfter: '2099-01-01T00:00:00.000Z' }),
+    mine('b00000000000000000000004', 'sent.flac', { inProject: true }),
+  ]
+  const routes: Routes = { 'GET /api/recordings': envelope(200, 'OK', SAVED) }
+  for (const id of [GUITAR, VOCALS, BASS, DRUMS, RIFF, HUM]) {
+    routes[`GET /api/recordings/${id}/playback-url`] = envelope(200, 'OK', { url: `https://s3/${id}`, expiresAt: 'x' })
+    routes[`GET https://s3/${id}`] = { status: 200, body: 'stem' }
+  }
+
+  /** Opens "Choose from your recordings" in `scope`, ticks `names`, and adds them. */
+  async function choose(user: User, scope: HTMLElement, ...names: string[]) {
+    await user.click(within(scope).getByRole('button', { name: 'Choose from your recordings' }))
+    const list = within(scope).getByRole('group', { name: 'Your saved recordings' })
+    for (const name of names) await user.click(within(list).getByRole(scope === stemsGroup() ? 'checkbox' : 'radio', { name: new RegExp(name) }))
+    await user.click(within(list).getByRole('button', { name: 'Add selected' }))
+  }
+  const stemsGroup = () => screen.getByRole('group', { name: 'Add stems' })
+  const finishedGroup = () => screen.getByRole('group', { name: /Finished mix/ })
+
+  it('offers only saved recordings no version uses, each with its length and size', async () => {
+    page(routes)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await user.click(within(stemsGroup()).getByRole('button', { name: 'Choose from your recordings' }))
+    const list = within(stemsGroup()).getByRole('group', { name: 'Your saved recordings' })
+    expect(within(list).getAllByRole('checkbox').map((c) => c.closest('label')!.textContent)).toEqual(['riff.flac1:51 · 2 MB', 'hum.flac1:51 · 2 MB'])
+  })
+
+  it('plays a chosen saved recording over the base version from storage, without uploading, and Remove takes it out', async () => {
+    const { fetch } = page(routes)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await choose(user, stemsGroup(), 'riff.flac')
+    expect(screen.getByText('riff.flac · 1:51')).toBeInTheDocument()
+    expect(mixerSliders().at(-1)).toBe('Volume for riff.flac')
+
+    await user.click(within(screen.getByRole('region', { name: 'Mixer' })).getByRole('button', { name: 'Play mix' }))
+    await screen.findByRole('button', { name: 'Pause mix' })
+    expect(FakeAudioContext.instances[0].sources).toHaveLength(5)
+    expect(calls(fetch, `GET /api/recordings/${RIFF}/playback-url`)).toHaveLength(1)
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Remove riff.flac' }))
+    expect(mixerSliders()).not.toContain('Volume for riff.flac')
+  })
+
+  it('sends a saved stem by its recording id with its balance, uploading nothing', async () => {
+    const { fetch } = page(routes)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await choose(user, stemsGroup(), 'riff.flac', 'hum.flac')
+    for (const name of ['riff.flac', 'hum.flac']) {
+      await user.click(within(screen.getByRole('group', { name: `What does ${name} play?` })).getByRole('checkbox', { name: 'Percussion' }))
+    }
+    await user.click(send())
+    await sentHeading()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect(sentBody(fetch, 'POST /api/projects/p1/contributions')).toMatchObject({
+      newStems: [{ recordingId: RIFF, labels: ['Percussion'] }, { recordingId: HUM, labels: ['Percussion'] }],
+      balance: expect.arrayContaining([{ recordingId: RIFF, volume: 1, muted: false }]),
+    })
+  })
+
+  it('sends a saved recording as the edit of a base stem, with its tags', async () => {
+    const { fetch } = page(routes)
+    const user = userEvent.setup()
+    const bass = await row('Bass — Kai')
+    await user.click(within(bass).getByRole('radio', { name: 'Replace with an edit' }))
+    await choose(user, bass, 'hum.flac')
+    await user.click(within(within(bass).getByRole('group', { name: 'What did you do?' })).getByRole('checkbox', { name: 'Mixing' }))
+    await user.click(send())
+    await sentHeading()
+    expect(calls(fetch, 'POST /api/recordings')).toHaveLength(0)
+    expect((sentBody(fetch, 'POST /api/projects/p1/contributions') as { baseStems: unknown[] }).baseStems[2]).toEqual({
+      recordingId: BASS,
+      action: 'replace',
+      with: HUM,
+      tags: ['Mixing'],
+    })
+  })
+
+  it('offers one choice for the finished mix, and never a recording already picked on the page', async () => {
+    page(routes)
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await choose(user, stemsGroup(), 'riff.flac')
+    await user.click(within(finishedGroup()).getByRole('button', { name: 'Choose from your recordings' }))
+    const list = within(finishedGroup()).getByRole('group', { name: 'Your saved recordings' })
+    expect(within(list).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['hum.flac1:51 · 2 MB'])
+    await user.click(within(list).getByRole('radio', { name: /hum\.flac/ }))
+    await user.click(within(list).getByRole('button', { name: 'Add selected' }))
+    expect(within(finishedGroup()).getByText('hum.flac · 1:51')).toBeInTheDocument()
+    // Both saved recordings are picked now, so Add stems offers none.
+    expect(within(stemsGroup()).queryByRole('button', { name: 'Choose from your recordings' })).not.toBeInTheDocument()
+  })
+
+  it('says when the list is loading, and offers Retry when it fails', async () => {
+    let fail = true
+    const { fetch } = page({
+      ...routes,
+      'GET /api/recordings': () => (fail ? envelope(500, 'Something went wrong') : envelope(200, 'OK', SAVED)),
+    })
+    const user = userEvent.setup()
+    await row('Bass — Kai')
+    await user.click(within(stemsGroup()).getByRole('button', { name: 'Choose from your recordings' }))
+    expect(within(stemsGroup()).getByRole('alert')).toHaveTextContent('Couldn’t load your recordings.')
+    fail = false
+    await user.click(within(stemsGroup()).getByRole('button', { name: 'Retry' }))
+    expect(await within(stemsGroup()).findByRole('checkbox', { name: /riff\.flac/ })).toBeInTheDocument()
+    expect(calls(fetch, 'GET /api/recordings')).toHaveLength(2)
+  })
+})

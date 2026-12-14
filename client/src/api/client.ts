@@ -19,6 +19,7 @@ import type {
   ProjectDto,
   PublicUser,
   RecordingDto,
+  RecordingSpaceDto,
   ResendConfirmationRequest,
   SignInRequest,
   SignUpRequest,
@@ -132,6 +133,10 @@ export const confirmUpload = (id: string, input: ConfirmUploadRequest) =>
   request<RecordingDto>('POST', `${recordingPath(id)}/confirm`, input)
 export const getPlaybackUrl = (id: string) => request<PlaybackUrlResponse>('GET', `${recordingPath(id)}/playback-url`)
 export const deleteRecording = (id: string) => request<void>('DELETE', recordingPath(id))
+/** Saves a leftover recording to keep. */
+export const keepRecording = (id: string) => request<RecordingDto>('POST', `${recordingPath(id)}/keep`)
+/** The bytes the caller's saved recordings use, and the limit. */
+export const getRecordingSpace = () => request<RecordingSpaceDto>('GET', '/api/recordings/space')
 /** New projects and versions the caller may still publish today; uses none. */
 export const getPublishAllowance = () => request<DailyAllowanceDto>('GET', '/api/limits/publish')
 

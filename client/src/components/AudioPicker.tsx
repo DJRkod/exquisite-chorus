@@ -1,9 +1,14 @@
 // Picks audio files to upload: stems, an edited stem or a finished mix. Each
 // file is checked, measured and typed (see pickAudio) before it is handed to
-// the page; refused files are named with the reason. The page lists the
-// accepted files itself, since what it asks about each one differs.
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { pickAudio, type PickedAudio } from '../recordings/upload.ts'
+// the page; refused files are named with the reason. Inside a saved-recordings
+// provider it also offers "Choose from your recordings", which hands the page
+// saved recordings instead of files. The page lists the accepted files itself,
+// since what it asks about each one differs.
+import { formatSpace } from '@exquisite-chorus/shared/recordings'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { formatDuration } from '../projects/format.ts'
+import { useSavedRecordings } from '../recordings/savedRecordings.ts'
+import { pickAudio, pickSaved, type PickedAudio } from '../recordings/upload.ts'
 import './attachmentPicker.css'
 
 interface Props {
@@ -69,6 +74,7 @@ export default function AudioPicker({ id, label, hint, multiple, disabled, onPic
           {hint}
         </span>
       )}
+      <SavedChoice multiple={multiple} disabled={disabled || reading} onPick={onPick} />
       {reading && <p role="status">Reading the {multiple ? 'files' : 'file'}…</p>}
       {notices.length > 0 && (
         <div className="form-error" role="alert">
@@ -77,6 +83,91 @@ export default function AudioPicker({ id, label, hint, multiple, disabled, onPic
               {name}: {message}
             </p>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * "Choose from your recordings": an inline list of the saved recordings the
+ * page hasn't picked, one choice each (several where the picker takes several
+ * files), and "Add selected". Hidden outside a provider, and once the list has
+ * loaded with nothing to offer.
+ */
+function SavedChoice({ multiple, disabled, onPick }: Pick<Props, 'multiple' | 'disabled' | 'onPick'>) {
+  const saved = useSavedRecordings()
+  const [open, setOpen] = useState(false)
+  const [chosen, setChosen] = useState<string[]>([])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const listId = useId()
+  if (!saved) return null
+  const { state, retry } = saved
+  if (state.status === 'ready' && state.recordings.length === 0) return null
+
+  function add() {
+    if (state.status !== 'ready') return
+    const picked = state.recordings.filter((rec) => chosen.includes(rec.id)).map(pickSaved)
+    setChosen([])
+    setOpen(false)
+    toggle.current?.focus()
+    if (picked.length > 0) onPick(picked)
+  }
+
+  return (
+    <div className="saved-choice">
+      <button
+        ref={toggle}
+        type="button"
+        className="btn link"
+        aria-expanded={open}
+        aria-controls={listId}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Choose from your recordings
+      </button>
+      {open && (
+        <div id={listId} className="saved-choice-list">
+          {state.status === 'loading' && <p role="status">Loading your recordings…</p>}
+          {state.status === 'error' && (
+            <div role="alert">
+              <p className="form-error">Couldn’t load your recordings. {state.message}</p>
+              <button type="button" className="btn" onClick={retry}>
+                Retry
+              </button>
+            </div>
+          )}
+          {state.status === 'ready' && (
+            <fieldset disabled={disabled}>
+              <legend className="visually-hidden">Your saved recordings</legend>
+              <ul className="attachment-list">
+                {state.recordings.map((rec) => (
+                  <li key={rec.id} className="attachment-item">
+                    <label className="saved-choice-item">
+                      <input
+                        type={multiple ? 'checkbox' : 'radio'}
+                        name={`${listId}-choice`}
+                        checked={chosen.includes(rec.id)}
+                        onChange={(e) =>
+                          setChosen((cur) =>
+                            multiple ? (e.target.checked ? [...cur, rec.id] : cur.filter((id) => id !== rec.id)) : [rec.id],
+                          )
+                        }
+                      />
+                      <span className="attachment-name">{rec.name ?? 'Untitled recording'}</span>
+                      <span className="muted">
+                        {[formatDuration(rec.durationMs), rec.size === null ? null : formatSpace(rec.size)].filter(Boolean).join(' · ')}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="btn" disabled={chosen.length === 0} onClick={add}>
+                Add selected
+              </button>
+            </fieldset>
+          )}
         </div>
       )}
     </div>
