@@ -35,9 +35,9 @@ export interface VersionCardProps {
   onSwitchListening?: () => void
   /** Present only for the version's author: relabels, replaces or adds its own stems. */
   onSaveStems?: (input: EditStemsRequest) => Promise<void>
-  /** Present only for the author of a stems version: attaches or replaces its finished mix. */
+  /** Present only for the version's author: attaches or replaces its finished mix. */
   onSaveFinishedMix?: (input: FinishedMixRequest) => Promise<void>
-  /** Present only for the author of a stems version with a finished mix. */
+  /** Present only for the version's author, when it has a finished mix. */
   onRemoveFinishedMix?: () => Promise<void>
   /** A result or error to show on the card, e.g. "Couldn't approve v3." */
   message: string | null

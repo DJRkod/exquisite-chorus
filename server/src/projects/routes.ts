@@ -1131,15 +1131,20 @@ export function projectsRouter(storage: Storage | null = null): Router {
         throw new HttpError(409, closed ? 'This project is closed' : SENT_AT_SAME_MOMENT)
       }
     } catch (err) {
-      if (saved) {
-        await Contribution.deleteOne({ _id: contribution._id })
-        // A stem kept from a base whose author edited it away meanwhile is now played by nobody.
-        const kept = keptFiles(contribution)
-        await releaseForRemoval(kept, id, contribution._id)
-        await removeReleased(storage, kept)
-      }
+      if (saved) await Contribution.deleteOne({ _id: contribution._id })
       await releaseClaimed(claimed, id)
       await releaseDaily(usage)
+      if (saved) {
+        // A stem kept from a base whose author edited it away meanwhile is now
+        // played by nobody. Last, and never in place of the send's own error.
+        const kept = keptFiles(contribution)
+        try {
+          await releaseForRemoval(kept, id, contribution._id)
+          await removeReleased(storage, kept)
+        } catch (releaseErr) {
+          console.error('Could not release the stems a rolled-back version kept.', releaseErr)
+        }
+      }
       throw err
     }
     await refreshNeedsSummary(id)
@@ -1240,7 +1245,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
       await releaseClaimed(claimed, id)
       throw err
     }
-    const replaced = plan.replaced.map((recordingId) => new Types.ObjectId(recordingId))
+    // Only files the version no longer plays; planStemEdit already refuses reusing one.
+    const replaced = plan.replaced.filter((recordingId) => !plan.stems.some((stem) => stem.recordingId === recordingId)).map((recordingId) => new Types.ObjectId(recordingId))
     await releaseForRemoval(replaced, id, existing._id)
     await removeReleased(storage, replaced)
     await refreshNeedsSummary(id)

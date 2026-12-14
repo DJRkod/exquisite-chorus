@@ -342,4 +342,12 @@ describe('editing a version’s stems', () => {
   it('refuses the same file twice', () => {
     expect(edit({ newStems: [{ recordingId: 'mix', labels: ['Bass'] }] })).toEqual({ ok: false, error: 'duplicate-stem' })
   })
+
+  it('refuses a replacement or new stem that reuses a file the version already plays', () => {
+    const replace = (recordingId: string, by: string) => ({ recordingId, action: 'replace' as const, with: [{ recordingId: by, labels: ['Bass' as const] }] })
+    expect(edit({ choices: [replace('mix', 'mix'), keepAll[1]] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'gtr-edit'), replace('gtr-edit', 'mix')] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'new'), keepAll[1]], newStems: [{ recordingId: 'mix', labels: ['Bass'] }] })).toEqual({ ok: false, error: 'duplicate-stem' })
+    expect(edit({ choices: [replace('mix', 'bass'), keepAll[1]] })).toEqual({ ok: false, error: 'duplicate-stem' })
+  })
 })

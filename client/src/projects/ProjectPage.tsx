@@ -611,7 +611,7 @@ export default function ProjectPage({
   // Every need one of your skills fits: a Saxophone need counts for a Woodwinds
   // player, and a Woodwinds need for an Other woodwinds player, not a saxophonist.
   const played = matchingSkills(viewerSkills)
-  const canEditNeeds = !!source.setVersionNeeds && openNode !== null && source.viewerId === openNode.contributorId
+  const canEditNeeds = isAuthor && !!source.setVersionNeeds
   // A later version is its author's to delete; the original is the project
   // itself, so only the owner can delete it, and with it the whole project.
   const openIsRoot = open !== null && open === tree.root?.version

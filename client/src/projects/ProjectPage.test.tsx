@@ -2032,6 +2032,42 @@ describe('ProjectPage stems', () => {
       })
     })
 
+    it('pairs each upload with its stem when one stem is replaced, another renamed and a stem added', async () => {
+      const user = userEvent.setup()
+      const KEYS = stem('sk', 'Keys', 'Kai', 2)
+      let n = 0
+      const confirms: Routes = {}
+      for (const id of ['rec1', 'rec2']) confirms[`POST /api/recordings/${id}/confirm`] = envelope(200, 'OK', { id, ownerId: 'u', status: 'ready', contentType: 'audio/flac', size: 10, createdAt: '2026-12-01T12:00:00.000Z' })
+      const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+        'GET /api/projects/p1/contributions': envelope(200, 'OK', [V1, { ...V2, stems: [...V2_STEMS, KEYS] }, V3]),
+        'POST /api/recordings': () => envelope(201, 'Upload URL created', { recordingId: `rec${++n}`, url: S3, fields: { key: `pending/${n}` } }),
+        ...confirms,
+        'PUT /api/projects/p1/contributions/2/stems': envelope(200, 'Stems saved', V2),
+      })
+      const open = await card()
+      await user.click(within(open).getByRole('button', { name: 'Edit stems' }))
+      const form = await editor()
+      const bass = await bassRow()
+      await user.click(within(bass).getByRole('radio', { name: 'Replace with separate stems' }))
+      await user.upload(within(bass).getByLabelText('Choose stem files'), flac('drums.flac'))
+      await within(bass).findByText(/^drums\.flac/)
+      await user.click(within(bass).getByRole('checkbox', { name: 'Drums' }))
+      const keys = within(form).getByRole('group', { name: 'Keys — Kai' })
+      await user.type(within(keys).getByLabelText(/^Name/), 'Organ')
+      const add = within(form).getByRole('group', { name: 'Add stems' })
+      await user.upload(within(add).getByLabelText('Choose stem files'), flac('shaker.flac'))
+      await user.click(await within(add).findByRole('checkbox', { name: 'Percussion' }))
+      await user.click(within(form).getByRole('button', { name: 'Save stems' }))
+
+      await waitFor(() => expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/stems')).toEqual({
+        stems: [
+          { recordingId: 'sb', action: 'replace', with: [{ recordingId: 'rec1', labels: ['Drums'] }] },
+          { recordingId: 'sk', action: 'keep', labels: ['Keys'], name: 'Organ' },
+        ],
+        newStems: [{ recordingId: 'rec2', labels: ['Percussion'] }],
+      }))
+    })
+
     it('keeps the form and says why when saving fails', async () => {
       const user = userEvent.setup()
       stemsPage('/projects/p1?v=2', KAI, { 'PUT /api/projects/p1/contributions/2/stems': envelope(409, 'This page is out of date. Reload it and send again.') })

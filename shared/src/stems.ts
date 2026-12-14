@@ -195,6 +195,12 @@ export function planStemEdit({ current, choices, newStems, author, version }: St
     chosen.set(choice.recordingId, choice)
   }
   if (chosen.size !== own.size) return { ok: false, error: 'base-stem-missing' }
+  // Every file an edit brings in is new to the version: reusing one it plays
+  // (replacing a stem with itself, swapping two) would let that file go while
+  // the version still plays it.
+  const playing = new Set(current.map((s) => s.recordingId))
+  const incoming = [...choices.flatMap((c) => (c.action === 'replace' ? c.with : [])), ...newStems]
+  if (incoming.some((added) => playing.has(added.recordingId))) return { ok: false, error: 'duplicate-stem' }
 
   const stems: StemEntry[] = []
   const replaced: string[] = []

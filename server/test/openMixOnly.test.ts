@@ -238,6 +238,24 @@ describe('Edit stems', () => {
     expect(res.body.data.stems.map((s: StemDto) => [s.name, s.volume])).toEqual([['Full mix', 1], ['Shaker', 1]])
   })
 
+  it('refuses to replace a stem with its own file, and keeps the file', async () => {
+    const ana = await signedIn('Ana')
+    const mix = await readyFile(ana.agent)
+    const { id, path } = await oldProject(ana.id, [{ contributor: ana.id, mix }])
+    const res = await ana.agent.put(`${path}/1/stems`).send({ stems: [{ recordingId: mix, action: 'replace', with: [{ recordingId: mix, labels: ['Bass'] }] }] }).expect(400)
+    expect(res.body.message).toBe(STEMS_OUT_OF_DATE)
+    expect(String(await projectOf(mix))).toBe(id)
+    expect(await released(mix)).toBe(false)
+  })
+
+  it('works on a closed project', async () => {
+    const ana = await signedIn('Ana')
+    const mix = await readyFile(ana.agent)
+    const { id, path } = await oldProject(ana.id, [{ contributor: ana.id, mix }])
+    await Project.updateOne({ _id: id }, { $set: { status: 'closed' } })
+    await ana.agent.put(`${path}/1/stems`).send({ stems: [{ recordingId: mix, action: 'keep', labels: ['Guitar'] }] }).expect(200)
+  })
+
   it('belongs to the version’s author, and leaves stems it kept alone', async () => {
     const { ana, kai, mix, bass, path, edit } = await builtOn()
     expect((await kai.agent.put(edit).send({ stems: [{ recordingId: mix, action: 'keep', labels: ['Guitar'] }] })).status).toBe(403)

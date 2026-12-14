@@ -56,6 +56,8 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
   const openButton = useRef<HTMLButtonElement>(null)
   const wasEditing = useRef(false)
   const mounted = useRef(true)
+  // Set before the first await of a save, so a second click before `busy` re-renders can't send the edit twice.
+  const saving = useRef(false)
   const busy = phase.step !== 'idle'
 
   useEffect(() => {
@@ -122,7 +124,16 @@ export default function StemsEditor({ version, stems, onSave }: Props) {
   const mismatched = lengthNotes([...playing, ...added.files.map((file) => ({ label: newStemLabel(file), durationMs: file.durationMs }))])
 
   async function save() {
-    if (!changed || missing || busy) return
+    if (!changed || missing || busy || saving.current) return
+    saving.current = true
+    try {
+      await saveOnce()
+    } finally {
+      saving.current = false
+    }
+  }
+
+  async function saveOnce() {
     setError(null)
     const ids = await uploadLists(
       [
