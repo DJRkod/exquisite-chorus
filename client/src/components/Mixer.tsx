@@ -10,6 +10,7 @@
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { holds, type PlayerDetails } from '../player/engine.ts'
+import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
@@ -80,16 +81,8 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   }
 
   /** Moves this mix to `seconds` when the bar holds it, else starts it from there. */
-  function seekTo(seconds: number) {
-    if (ours?.phase === 'playing' || ours?.phase === 'paused') engine.seek(seconds)
-    else if (ours?.phase !== 'loading') play(seconds)
-  }
-
-  function toggle() {
-    if (ours?.phase === 'playing') engine.pause()
-    else if (ours?.phase === 'paused') engine.resume()
-    else play()
-  }
+  const seekTo = (seconds: number) => seekOrStart(engine, ours?.phase ?? null, seconds, play)
+  const toggle = () => togglePlayback(engine, ours?.phase ?? null, () => play())
 
   useImperativeHandle(ref, () => ({ play }))
 

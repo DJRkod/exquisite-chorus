@@ -12,6 +12,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { gainOf, longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
+import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import EditProjectForm from './EditProjectForm.tsx'
 import { bytesFromUrl, DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
@@ -491,13 +492,13 @@ export default function ProjectPage({
   const heldPhase = held?.phase ?? null
   const cardPlayState = heldPhase === 'playing' || heldPhase === 'loading' ? heldPhase : 'idle'
 
-  function togglePlay(node: VersionNode) {
-    if (heldPhase === 'playing') engine.pause()
-    else if (heldPhase === 'paused') engine.resume()
-    else if (heldPhase === 'loading') return
-    else if (playsStems) mixerRef.current?.play()
-    else playOne(node)
+  /** Starts what the open version's Play plays, `at` seconds in when given. */
+  function startOpen(node: VersionNode, at?: number) {
+    if (playsStems) mixerRef.current?.play(at)
+    else playOne(node, at)
   }
+
+  const togglePlay = (node: VersionNode) => togglePlayback(engine, heldPhase, () => startOpen(node))
   const showMixer = openNode !== null && (openHasAudio || mine !== null)
 
   // Only the version's author saves its balance; anyone else's changes stay with them.
@@ -546,13 +547,7 @@ export default function ProjectPage({
         durationMs,
         name: `Position in ${project.title} v${node.version}`,
         held: cardHeld,
-        onSeek: (ms) => {
-          const at = ms / 1000
-          if (heldPhase === 'playing' || heldPhase === 'paused') engine.seek(at)
-          else if (heldPhase === 'loading') return
-          else if (playsStems) mixerRef.current?.play(at)
-          else playOne(node, at)
-        },
+        onSeek: (ms) => seekOrStart(engine, heldPhase, ms / 1000, (at) => startOpen(node, at)),
       }
     }
   }
