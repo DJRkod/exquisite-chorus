@@ -326,3 +326,15 @@ describe('deleting stems versions', () => {
     expect(await Recording.countDocuments()).toBe(0)
   })
 })
+
+describe('a finished mix from someone else’s upload', () => {
+  it('is refused and stays unclaimed, and the version keeps no finished mix', async () => {
+    const { jo, lee, path } = await jamWithLee()
+    const jos = await readyFile(jo.agent)
+    const res = await lee.agent.put(`${path}/2/finished-mix`).send({ recordingId: jos, tags: ['Mastering'] })
+    expect(res.status).toBe(404)
+    expect(res.body.message).toBe('Recording not found')
+    expect(await projectOf(jos)).toBeUndefined()
+    expect((await Contribution.findOne({ version: 2 }).lean())!.finishedMix).toBeUndefined()
+  })
+})
