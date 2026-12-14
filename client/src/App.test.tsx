@@ -11,6 +11,20 @@ it('renders the app name in the signed-in header', async () => {
   expect(await screen.findByText('Exquisite Chorus')).toBeInTheDocument()
 })
 
+it('links the logo to the feed', async () => {
+  const { router } = renderApp('/friends', {
+    'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),
+    'GET /api/friends': envelope(200, 'OK', []),
+    'GET /api/projects': envelope(200, 'OK', []),
+  })
+  const header = await screen.findByRole('banner')
+  const logo = within(header).getByRole('link', { name: 'Exquisite Chorus' })
+  expect(logo).toHaveAttribute('href', '/')
+  await userEvent.setup().click(logo)
+  expect(router.state.location.pathname).toBe('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Projects that need you' })).toBeInTheDocument()
+})
+
 it('renders the shell: a header landmark holding the main navigation', async () => {
   renderApp('/friends', {
     'GET /api/auth/me': envelope(200, 'OK', { id: 'u1', email: 'a@example.com', displayName: 'Ada' }),

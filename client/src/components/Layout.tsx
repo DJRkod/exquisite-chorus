@@ -1,7 +1,10 @@
 import { useState, type MouseEvent } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import { beatTarget } from '../motion/beatTargets.ts'
+import MusicMotion from '../motion/MusicMotion.tsx'
+import { useSpotlight } from '../motion/useSpotlight.ts'
 import PlayerBar from '../player/PlayerBar.tsx'
 import PlayerProvider from '../player/PlayerProvider.tsx'
 import { usePlayer } from '../player/usePlayer.ts'
@@ -31,6 +34,7 @@ function Shell() {
   const { user, signOut } = useAuth()
   const { engine } = usePlayer()
   const [error, setError] = useState<string | null>(null)
+  useSpotlight()
 
   async function handleSignOut() {
     // Before the request, so the bar goes at once.
@@ -45,15 +49,17 @@ function Shell() {
 
   return (
     <>
+      <MusicMotion />
       <a className="skip-link" href={`#${MAIN_ID}`} onClick={skipToContent}>
         Skip to content
       </a>
       <header className="app-header">
         <div className="app-header-inner">
-          <span className="app-name">
-            <span className="logo-dot" aria-hidden="true" />
+          {/* The dot pulses on the beat of whatever plays. */}
+          <Link to="/" className="app-name">
+            <span ref={beatTarget} className="logo-dot" aria-hidden="true" />
             Exquisite Chorus
-          </span>
+          </Link>
           <nav className="app-nav" aria-label="Main">
             <NavLink to="/" end>
               Feed

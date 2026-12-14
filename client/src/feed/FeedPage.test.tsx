@@ -399,3 +399,36 @@ describe('Feed tabs', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'No open projects right now.' })).toBeInTheDocument()
   })
 })
+
+describe('Opening a project from the feed', () => {
+  it('carries the title along, so the project page heads with it while the project loads', async () => {
+    const user = userEvent.setup()
+    feed({
+      'GET /api/projects/p1': () => new Promise<Reply>(() => {}),
+      'GET /api/projects/p1/contributions': () => new Promise<Reply>(() => {}),
+    })
+    await user.click(await screen.findByRole('link', { name: 'Porch Chords' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Porch Chords' })).toBeInTheDocument()
+    expect(screen.getByText('Loading project…')).toHaveAttribute('role', 'status')
+  })
+
+  it('opened straight from its address, it heads with no title until the project loads', async () => {
+    renderApp('/projects/p1', {
+      'GET /api/auth/me': envelope(200, 'OK', ADA),
+      'GET /api/projects/p1': () => new Promise<Reply>(() => {}),
+      'GET /api/projects/p1/contributions': () => new Promise<Reply>(() => {}),
+    })
+    expect(await screen.findByText('Loading project…')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+  })
+})
+
+it('shows placeholder cards while the projects load, then the projects', async () => {
+  let answer: (reply: Reply) => void = () => {}
+  const { container } = feed({ [MATCHED]: () => new Promise<Reply>((resolve) => (answer = resolve)) })
+  expect(await screen.findByText('Loading projects…')).toHaveAttribute('role', 'status')
+  expect(container.querySelectorAll('.skeleton-card').length).toBeGreaterThan(0)
+  act(() => answer(envelope(200, 'OK', [PORCH])))
+  expect(await screen.findByRole('article', { name: 'Porch Chords' })).toBeInTheDocument()
+  expect(container.querySelector('.skeleton-card')).toBeNull()
+})

@@ -252,3 +252,18 @@ describe('several descriptions under one Other entry', () => {
     expect(notes()).toEqual({ 'Other Guitar': ['7 string', 'lap steel'] })
   })
 })
+
+it('pops a tile when it is ticked, but not when unticked or already ticked on arrival', async () => {
+  const user = userEvent.setup()
+  function Picker() {
+    const [value, setValue] = useState<Skill[]>(['Bass'])
+    return <SkillPicker id="t" legend="Your skills" value={value} onChange={setValue} />
+  }
+  render(<Picker />)
+  const tile = (skill: Skill) => screen.getByRole('checkbox', { name: skillLabel(skill) }).closest('label')!
+  expect(tile('Bass')).not.toHaveClass('pop')
+  await user.click(screen.getByRole('checkbox', { name: 'Vocals' }))
+  expect(tile('Vocals')).toHaveClass('pop')
+  await user.click(screen.getByRole('checkbox', { name: 'Bass' }))
+  expect(tile('Bass')).not.toHaveClass('pop')
+})

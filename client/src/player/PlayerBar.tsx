@@ -1,13 +1,16 @@
 // The player bar, docked at the bottom of every signed-in page while
 // something is in the player: play/pause, what plays with a link back to
 // where it started, the waveform of what plays (or a seek line when it has
-// no outline), the time, and Close.
-import { useEffect, useMemo } from 'react'
+// no outline), the time, and Close. It slides up the first time something
+// plays in a visit, and its top edge brightens with the loudness of what
+// plays (--loud, see motion/beatTargets.ts).
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { focusMain } from '../components/focusMain.ts'
 import { Icon } from '../components/Icon.tsx'
 import Waveform from '../components/Waveform.tsx'
 import { mixOutline } from '../components/waveform.ts'
+import { beatTarget } from '../motion/beatTargets.ts'
 import { DEFAULT_LEVEL, gainOf } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
 import type { PlayerState } from './engine.ts'
@@ -38,6 +41,13 @@ export default function PlayerBar() {
   const outline = useMemo(() => heldOutline(state), [state])
 
   const showing = state !== null
+  // The bar slides up only the first time it appears in a visit (the bar
+  // lives as long as the signed-in layout), not after every Close.
+  const [arrival, setArrival] = useState({ showing: false, arriving: false, shownBefore: false })
+  if (arrival.showing !== showing) {
+    setArrival({ showing, arriving: showing && !arrival.shownBefore, shownBefore: arrival.shownBefore || showing })
+  }
+  const { arriving } = arrival
   useEffect(() => {
     if (!showing) return
     const root = document.documentElement
@@ -60,7 +70,7 @@ export default function PlayerBar() {
   }
 
   return (
-    <section className="player-bar" aria-label="Player">
+    <section ref={beatTarget} className={arriving ? 'player-bar pb-arrive' : 'player-bar'} aria-label="Player">
       {phase === 'error' ? (
         <button type="button" className="btn pb-retry" onClick={engine.retry} aria-label={`Retry ${details.name}`}>
           Retry
@@ -68,13 +78,14 @@ export default function PlayerBar() {
       ) : (
         <button
           type="button"
-          className="pb-play"
+          className={playing ? 'pb-play playing' : 'pb-play'}
           onClick={playing ? engine.pause : engine.resume}
           disabled={loading}
           aria-busy={loading || undefined}
           aria-label={`${playing ? 'Pause' : 'Play'} ${details.name}`}
         >
-          <Icon name={playing ? 'pause' : 'play'} />
+          <Icon name="play" className="pb-icon-play" />
+          <Icon name="pause" className="pb-icon-pause" />
         </button>
       )}
       <div className="pb-title">
@@ -99,6 +110,7 @@ export default function PlayerBar() {
             onSeek={(ms) => engine.seek(ms / 1000)}
             showQuietLabel={false}
             compact
+            pulse={!!details.bpm}
           />
         </div>
       ) : (

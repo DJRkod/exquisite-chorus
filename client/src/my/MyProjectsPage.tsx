@@ -22,9 +22,11 @@ import {
 import { errorMessage } from '../auth/errorMessage.ts'
 import AudioPicker from '../components/AudioPicker.tsx'
 import { SkillIcon } from '../components/Icon.tsx'
+import Skeleton from '../components/Skeleton.tsx'
+import { useTitleMorph } from '../motion/useTitleMorph.ts'
 import { formatDate, formatDuration, projectTags } from '../projects/format.ts'
 import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
-import type { DeletedProjectState } from '../projects/types.ts'
+import type { DeletedProjectState, ProjectTitleState } from '../projects/types.ts'
 import { holds } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import { AttachmentUploadError, NO_FILES_CONFIRMED, pickedName, uploadAttachments, type PickedAudio } from '../recordings/upload.ts'
@@ -81,6 +83,11 @@ function DeleteAfter({ iso, now }: { iso: string; now: number }) {
   )
 }
 
+/** A project's title, which glides into the project page's header as it opens. */
+function ProjectTitle({ href, title }: { href: string; title: string }) {
+  return <strong style={useTitleMorph(href)}>{title}</strong>
+}
+
 /** A copy of the set without the id. */
 function without(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set)
@@ -114,7 +121,7 @@ function SectionBody<T>({
   empty: ReactNode
   children: (items: T[]) => ReactNode
 }) {
-  if (list.status === 'loading') return <p role="status">{loading}</p>
+  if (list.status === 'loading') return <Skeleton label={loading} count={2} />
   if (list.status === 'error') {
     return (
       <div>
@@ -175,11 +182,12 @@ export default function MyProjectsPage() {
               {items.map((project) => {
                 const tags = projectTags(project)
                 const closed = project.status === 'closed'
+                const href = `/projects/${encodeURIComponent(project.id)}`
                 return (
                   <li key={project.id} className="card my-row my-project">
-                    <Link className="my-project-link" to={`/projects/${encodeURIComponent(project.id)}`}>
+                    <Link className="my-project-link" to={href} state={{ title: project.title } satisfies ProjectTitleState}>
                       <span className="my-row-head">
-                        <strong>{project.title}</strong>
+                        <ProjectTitle href={href} title={project.title} />
                         <span className={closed ? 'badge my-closed' : 'badge'}>{closed ? 'Closed' : 'Open'}</span>
                       </span>
                       {tags && <span className="data muted">{tags}</span>}

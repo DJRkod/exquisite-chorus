@@ -11,8 +11,11 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
+import Skeleton from '../components/Skeleton.tsx'
+import { useTitleMorph } from '../motion/useTitleMorph.ts'
 import { describedSkills, listText, projectTags, timeAgo } from '../projects/format.ts'
 import NeedChips from '../projects/NeedChips.tsx'
+import type { ProjectTitleState } from '../projects/types.ts'
 import './feedPage.css'
 
 type View = 'for' | 'all'
@@ -39,15 +42,21 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
   const played = project.needs.filter((need) => fits.includes(need))
   const needs = [...played, ...project.needs.filter((need) => !fits.includes(need))]
   const exquisite = project.exquisiteVersions?.at(-1)
+  const href = `/projects/${encodeURIComponent(project.id)}`
+  // Every link here opens the project, which heads with this title while it loads.
+  const titleState: ProjectTitleState = { title: project.title }
+  const titleMorph = useTitleMorph(href)
   return (
     <article className="card feed-card" aria-labelledby={titleId}>
       <div className="feed-card-top">
         <h2 id={titleId}>
-          <Link to={`/projects/${encodeURIComponent(project.id)}`}>{project.title}</Link>
+          <Link to={href} state={titleState} style={titleMorph}>
+            {project.title}
+          </Link>
         </h2>
         <span className="feed-card-side">
           {exquisite !== undefined && (
-            <Link className="feed-exquisite" to={`/projects/${encodeURIComponent(project.id)}?v=${exquisite}`}>
+            <Link className="feed-exquisite" to={`${href}?v=${exquisite}`} state={titleState}>
               <ExquisiteBadge />
               <span className="visually-hidden"> v{exquisite}</span>
             </Link>
@@ -71,7 +80,9 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
           {project.matchedVersions.map((v, i) => (
             <span key={v}>
               {i > 0 && ' · '}
-              <Link to={`/projects/${encodeURIComponent(project.id)}?v=${v}`}>v{v}</Link>
+              <Link to={`${href}?v=${v}`} state={titleState}>
+                v{v}
+              </Link>
             </span>
           ))}
         </p>
@@ -208,7 +219,7 @@ export default function FeedPage() {
       </div>
 
       <div className="feed-results" id="feed-results" role="tabpanel" aria-labelledby={`feed-tab-${view}`}>
-        {load.status === 'loading' && <p role="status">Loading projects…</p>}
+        {load.status === 'loading' && <Skeleton label="Loading projects…" />}
         {load.status === 'error' && (
           <div className="panel">
             <p role="alert">Couldn't load projects. {load.message}</p>

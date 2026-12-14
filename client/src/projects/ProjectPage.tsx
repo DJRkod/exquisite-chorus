@@ -6,10 +6,11 @@ import { MIX_ONLY_PROJECT } from '@exquisite-chorus/shared/messages'
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
+import { useMediaQuery } from '../components/useMediaQuery.ts'
 import Mixer, { type MixerHandle } from '../components/Mixer.tsx'
 import { longestMs, mixOutline } from '../components/waveform.ts'
 import { holds, type PlayerDetails } from '../player/engine.ts'
@@ -22,8 +23,9 @@ import { isAbort } from '../recordings/playback.ts'
 import { filledNotes, projectTagList, recordingLabel, versionTrack, who } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
+import { startReplay, type ReplayStep } from './replayHistory.ts'
 import { layoutTree } from './treeLayout.ts'
-import type { DeletedProjectState, ProjectData, ProjectSource, VersionNode } from './types.ts'
+import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
 import ShareProjectLink from './ShareProjectLink.tsx'
@@ -39,18 +41,7 @@ type Load =
 
 const WIDE = '(min-width: 900px)'
 
-function useWide(): boolean {
-  const query = () => globalThis.matchMedia?.(WIDE).matches ?? true
-  const [wide, setWide] = useState(query)
-  useEffect(() => {
-    const mq = globalThis.matchMedia?.(WIDE)
-    if (!mq) return
-    const onChange = () => setWide(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return wide
-}
+const useWide = () => useMediaQuery(WIDE, true)
 
 
 /** The viewer's own ready recordings, for the mixer. */
@@ -73,6 +64,7 @@ export default function ProjectPage({
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const passedTitle = (useLocation().state as Partial<ProjectTitleState> | null)?.title
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
@@ -101,6 +93,9 @@ export default function ProjectPage({
   const editButton = useRef<HTMLButtonElement>(null)
   // Set when the edit form closes, so focus goes back to Edit project.
   const refocusEdit = useRef(false)
+  const [replaying, setReplaying] = useState<number | null>(null)
+  const stopReplay = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopReplay.current?.(), [])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -170,7 +165,19 @@ export default function ProjectPage({
     setLevels({ version: null, byTrack: {} })
   }
 
-  if (load.status === 'loading') return <Shell source={source}><p role="status">Loading project…</p></Shell>
+  if (load.status === 'loading')
+    return (
+      <Shell source={source}>
+        {typeof passedTitle === 'string' && (
+          <header className="pp-head">
+            <div className="pp-title-row">
+              <h1>{passedTitle}</h1>
+            </div>
+          </header>
+        )}
+        <p role="status">Loading project…</p>
+      </Shell>
+    )
   if (load.status === 'notFound')
     return (
       <Shell source={source}>
@@ -232,6 +239,7 @@ export default function ProjectPage({
       name: `${project.title} v${node.version}`,
       detail: `v${node.version} · ${what} · ${who(node)}`,
       href: `/projects/${encodeURIComponent(project.id)}?v=${node.version}`,
+      bpm: project.bpm,
     }
   }
 
@@ -386,6 +394,49 @@ export default function ProjectPage({
       durationMs: node.finishedMix ? node.finishedMix.durationMs : node.recordingDurationMs,
       outline: node.finishedMix ? node.finishedMix.outline : node.recordingOutline,
       at,
+    })
+  }
+
+  /** What Replay history plays of a version: what its Play plays first, from the start; null without audio. */
+  function replayStep(node: VersionNode): ReplayStep | null {
+    const { version } = node
+    if (source.noAudio) return null
+    if (node.finishedMix || node.recordingId) return { version, key: versionKey(version, 'mix'), play: () => playOne(node) }
+    if (!node.stems?.length) return null
+    const stems = node.stems
+    const key = versionKey(version, 'stems')
+    return {
+      version,
+      key,
+      play: () =>
+        engine.playMix({
+          key,
+          details: playerDetails(node, 'stems'),
+          tracks: stemTracks(node, source.recordingUrl),
+          levels: stemBalance(stems),
+        }),
+    }
+  }
+
+  const replaySteps = tree.nodes
+    .map(replayStep)
+    .filter((step) => step !== null)
+    .sort((a, b) => a.version - b.version)
+
+  function toggleReplay() {
+    if (stopReplay.current) {
+      stopReplay.current()
+      engine.pause()
+      return
+    }
+    // Only the first snippet starts inside this click; later ones need the audio unlocked now.
+    engine.unlock()
+    let stop = () => {}
+    stopReplay.current = () => stop()
+    stop = startReplay(engine, replaySteps, (version) => {
+      setReplaying(version)
+      if (version === null) stopReplay.current = null
+      else setAnnounce(`Replaying v${version}.`)
     })
   }
 
@@ -638,6 +689,9 @@ export default function ProjectPage({
           ownerName={ownerName}
           onSelect={select}
           wide={wide}
+          growKey={project.id}
+          replaying={replaying}
+          onReplay={replaySteps.length > 0 ? toggleReplay : undefined}
           card={
             <VersionCard
               node={openNode}

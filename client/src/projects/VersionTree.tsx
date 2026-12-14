@@ -1,15 +1,27 @@
 // The "growing tree": every version is a dot above the one it was built on,
 // branches thicken with what is built on them, and the open version's card
 // floats beside the tree (wide screens) or sits under it (narrow ones).
+// The first time a project is opened in a visit, the tree grows in version
+// order. Replay history lights each version's dot as its snippet plays.
 // Keyboard: the tree is one tab stop; arrows move between dots.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { useReducedMotion } from '../motion/reducedMotion.ts'
 import { addedText, approvedLabel, timeAgo, versionLabel, who } from './format.ts'
-import type { TreeLayout } from './treeLayout.ts'
+import { leaderPath, type TreeLayout } from './treeLayout.ts'
 import type { VersionNode } from './types.ts'
 import type { VersionTree as Tree } from './versionTree.ts'
 
 const CARD_W = 300
 const CARD_GAP = 70
+
+/** Seconds between versions as the tree grows, shortened for big trees so growing stays brief. */
+const GROW_STEP = 0.32
+const GROW_TOTAL = 2.2
+/** A dot pops in once its branch has mostly grown. */
+const DOT_AFTER = 0.3
+
+/** Projects whose tree has grown in this visit; it grows only the first time. */
+const grown = new Set<string>()
 
 export interface VersionTreeProps {
   tree: Tree
@@ -22,13 +34,31 @@ export interface VersionTreeProps {
   card: ReactElement
   /** Float the card beside the tree (true) or put it under (false). */
   wide: boolean
+  /** Names the project, so its tree grows only the first time it is opened in a visit. */
+  growKey?: string
+  /** The version whose snippet Replay history is playing, if any. */
+  replaying?: number | null
+  /** Starts or stops Replay history; without it there is no Replay control. */
+  onReplay?: () => void
 }
 
 function dotSize(node: VersionNode, isRoot: boolean) {
   return isRoot ? 22 : node.approved ? 19 : 15
 }
 
-export default function VersionTree({ tree, layout, open, lineage, ownerName, onSelect, card, wide }: VersionTreeProps) {
+export default function VersionTree({
+  tree,
+  layout,
+  open,
+  lineage,
+  ownerName,
+  onSelect,
+  card,
+  wide,
+  growKey,
+  replaying = null,
+  onReplay,
+}: VersionTreeProps) {
   const [focusV, setFocusV] = useState(open)
   const [focusFor, setFocusFor] = useState(open)
   const [pop, setPop] = useState<number | null>(null)
@@ -41,6 +71,19 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
   const pane = useRef<HTMLDivElement>(null)
   const rootV = tree.root!.version
   const onLineage = useMemo(() => new Set(lineage), [lineage])
+  const reduceMotion = useReducedMotion()
+  const [grow, setGrow] = useState(() => growKey !== undefined && !reduceMotion && !grown.has(growKey))
+  // The tree grows once: coming back from List view draws it at once.
+  if (grow && listView) setGrow(false)
+  useEffect(() => {
+    if (growKey !== undefined) grown.add(growKey)
+  }, [growKey])
+  const growDelay = useMemo(() => {
+    const order = tree.nodes.map((n) => n.version).sort((a, b) => a - b)
+    const step = Math.min(GROW_STEP, GROW_TOTAL / Math.max(1, order.length))
+    return new Map(order.map((version, i) => [version, i * step]))
+  }, [tree])
+  const delay = (version: number, after = 0) => ({ ['--d' as string]: `${(growDelay.get(version) ?? 0) + after}s` })
   // Whether the tree goes on past the pane's left and right edges, which then
   // fade, with a line saying it scrolls (a narrow screen shows only part).
   const [more, setMore] = useState({ left: false, right: false })
@@ -102,7 +145,6 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
   const stageH = Math.max(layout.height, wide ? cardH + 40 : 0)
   const cardX = layout.width + CARD_GAP - 30
   const cardY = Math.max(20, Math.min(stageH - cardH - 20, openPos.y - cardH / 2))
-  const leaderY = Math.max(cardY + 24, Math.min(cardY + cardH - 24, openPos.y))
 
   function move(from: number, key: string): number | null {
     if (key === 'ArrowDown') return tree.parentOf(from)
@@ -143,6 +185,11 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
         <p className="vt-legend">
           <span className="key approved" /> approved <span className="key lin" /> path to the open version
         </p>
+        {onReplay && (
+          <button type="button" className="btn small" onClick={onReplay}>
+            {replaying !== null ? 'Stop replay' : 'Replay history'}
+          </button>
+        )}
         <button type="button" className="btn small" aria-pressed={listView} onClick={() => setListView((on) => !on)}>
           List view
         </button>
@@ -158,7 +205,7 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
         <div className={`vt-pane-wrap${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}>
           <div ref={pane} className="vt-pane" onScroll={measureMore}>
             <div className="vt-stage" style={{ width: stageW, height: stageH }}>
-              <svg className="vt-svg" width={stageW} height={stageH} aria-hidden="true">
+              <svg className={grow ? 'vt-svg vt-grow' : 'vt-svg'} width={stageW} height={stageH} aria-hidden="true">
                 <line x1={20} x2={layout.width - 20} y1={layout.ground} y2={layout.ground} className="vt-ground" />
                 <text x={layout.pos.get(rootV)!.x} y={layout.ground + 22} textAnchor="middle" className="vt-caption">
                   {tree.root!.contributorDisplayName ? `${who(tree.root!)}’s original` : 'The original'} ·{' '}
@@ -168,17 +215,29 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
                   d={`M${layout.pos.get(rootV)!.x} ${layout.ground} L${layout.pos.get(rootV)!.x} ${layout.pos.get(rootV)!.y}`}
                   className="vt-branch lin"
                   strokeWidth={layout.trunkWidth}
+                  pathLength={1}
+                  style={delay(rootV)}
                 />
                 {layout.edges.map((e) => {
                   const child = tree.get(e.to)!
                   const cls = child.approved ? 'approved' : onLineage.has(e.to) ? 'lin' : 'rest'
-                  return <path key={e.to} d={e.d} className={`vt-branch ${cls}`} strokeWidth={e.width} />
+                  return (
+                    <path
+                      key={e.to}
+                      d={e.d}
+                      className={`vt-branch ${cls}`}
+                      strokeWidth={e.width}
+                      pathLength={1}
+                      style={delay(e.to)}
+                    />
+                  )
                 })}
                 {wide && cardH > 0 && (
                   <path
-                    d={`M${openPos.x + 14} ${openPos.y} L${cardX} ${leaderY}`}
+                    d={leaderPath(layout, open, { x: cardX, y: cardY, height: cardH })}
                     className="vt-leader"
                     data-testid="leader"
+                    style={delay(open, DOT_AFTER)}
                   />
                 )}
               </svg>
@@ -192,6 +251,7 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
                   isRoot && 'orig',
                   node.version === open && 'sel',
                   onLineage.has(node.version) && 'lin',
+                  node.version === replaying && 'replay',
                 ]
                   .filter(Boolean)
                   .join(' ')
@@ -204,7 +264,7 @@ export default function VersionTree({ tree, layout, open, lineage, ownerName, on
                     }}
                     type="button"
                     className={cls}
-                    style={{ left: p.x, top: p.y, ['--s' as string]: `${dotSize(node, isRoot)}px` }}
+                    style={{ left: p.x, top: p.y, ['--s' as string]: `${dotSize(node, isRoot)}px`, ...delay(node.version, DOT_AFTER) }}
                     tabIndex={node.version === focusV ? 0 : -1}
                     aria-label={versionLabel(node, isRoot)}
                     aria-current={node.version === open || undefined}

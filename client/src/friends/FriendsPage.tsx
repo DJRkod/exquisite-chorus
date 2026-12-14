@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { addFriend, ApiError, listFriends, removeFriend, searchMusicians } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
+import Skeleton from '../components/Skeleton.tsx'
 import { describedSkills } from '../projects/format.ts'
 import './friendsPage.css'
 
@@ -166,7 +167,7 @@ export default function FriendsPage() {
       <p role="status">{notice}</p>
       <section aria-labelledby="saved-friends">
         <h2 id="saved-friends" ref={friendsHeading} tabIndex={-1}>Your friends</h2>
-        {loading && <p role="status">Loading friends…</p>}
+        {loading && <Skeleton label="Loading friends…" count={2} />}
         {loadError && <div><p className="form-error" role="alert">{loadError}</p>
           {!expired && <button type="button" className="btn" onClick={reload}>Try again</button>}</div>}
         {!loading && !loadError && friends.length === 0 && <p>No friends yet. Find a musician below to get started.</p>}

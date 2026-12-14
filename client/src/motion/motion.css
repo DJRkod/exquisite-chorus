@@ -1,0 +1,360 @@
+/* The app's motion: what moves, glows or pulses, and how. Every animation
+   and transition here sits behind prefers-reduced-motion: no-preference, so
+   with reduced motion on the app looks as it did before any of it. Script
+   that animates checks the same setting (reducedMotion.ts). */
+
+/* ---- music ---- */
+
+/* A faint glow rising from the bottom of the window that brightens with the
+   loudness of what plays (--loud, written by MusicMotion; 0 at rest). Only
+   its opacity changes, so the browser never repaints the gradient. With
+   reduced motion it is never drawn, even if the setting changes mid-song. */
+.music-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-wash {
+    background: radial-gradient(
+      1100px 520px at 50% 115%,
+      color-mix(in srgb, var(--wave-to) 17.6%, transparent),
+      transparent 70%
+    );
+    opacity: var(--loud, 0);
+    will-change: opacity;
+  }
+}
+
+/* ---- waveforms ---- */
+
+@keyframes wave-sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes wave-flare {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--wave-to) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A waveform draws itself in from the left when it first appears. */
+  .waveform-lane svg {
+    animation: wave-sweep 0.7s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  /* The played bars' beat glow: a blurred copy whose strength follows --beat. */
+  .waveform-pulse {
+    opacity: var(--beat, 0);
+  }
+
+  /* A lane flares once as its part comes in. */
+  .waveform-lane.waveform-flare {
+    animation: wave-flare 0.9s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waveform-pulse {
+    display: none;
+  }
+
+  /* The playhead keeps its plain look. */
+  .waveform-playhead {
+    filter: none;
+  }
+}
+
+/* ---- player bar and logo ---- */
+
+@keyframes pb-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The logo's dot grows on each beat of what plays (--logo-beat; 0 at rest). */
+  .logo-dot {
+    transform: scale(calc(1 + var(--logo-beat, 0)));
+  }
+
+  /* The bar slides up the first time something plays in a visit. */
+  .player-bar.pb-arrive {
+    animation: pb-rise 0.42s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .pb-play .icon {
+    transition:
+      opacity 0.22s,
+      transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* The bar's top edge brightens with the loudness of what plays (--loud). */
+  .player-bar::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--wave-from), var(--wave-to));
+    opacity: var(--loud, 0);
+    box-shadow: 0 0 18px var(--wave-to);
+    pointer-events: none;
+  }
+}
+
+/* ---- page transitions ---- */
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The old page fades out and up while the new one fades in, rising. */
+  ::view-transition-old(root) {
+    animation: vt-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: vt-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  /* A project's title glides from its card into the project page's header. */
+  .pp-head h1 {
+    view-transition-name: project-title;
+  }
+
+  ::view-transition-group(project-title) {
+    animation-duration: 308ms;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* The top bar and the player bar stay still while the page changes. */
+  .app-header {
+    view-transition-name: app-header;
+  }
+
+  .player-bar {
+    view-transition-name: player-bar;
+  }
+
+  ::view-transition-group(app-header),
+  ::view-transition-old(app-header),
+  ::view-transition-new(app-header),
+  ::view-transition-group(player-bar),
+  ::view-transition-old(player-bar),
+  ::view-transition-new(player-bar) {
+    animation: none;
+  }
+}
+
+/* Back and Forward can replay a transition the router made earlier; with
+   reduced motion it switches at once. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---- buttons, cards and tiles ---- */
+
+@keyframes tile-pop {
+  40% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .card {
+    transition:
+      transform 0.16s cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 0.16s,
+      border-color 0.16s,
+      filter 0.16s;
+  }
+
+  /* A button settles as it is pressed. */
+  .btn:not(.link, [disabled], [aria-disabled='true']):active {
+    transform: scale(0.97);
+    box-shadow: none;
+    transition-duration: 0.06s;
+  }
+
+  /* A skill tile pops as it is ticked (SkillPicker adds .pop). */
+  .skill-choice.pop {
+    animation: tile-pop 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+}
+
+/* Lifting and the spotlight follow a real pointer, so touch screens skip them. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .btn:not(.link, [disabled], [aria-disabled='true']):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px var(--shadow);
+  }
+
+  /* Cards that open something lift. */
+  .feed-card:hover,
+  .my-row:hover,
+  a.card:hover,
+  button.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -12px var(--shadow);
+  }
+
+  /* A soft accent glow under the pointer (--mx, --my from useSpotlight). */
+  .card:hover {
+    background:
+      radial-gradient(
+        260px circle at var(--mx, -999px) var(--my, -999px),
+        color-mix(in srgb, var(--accent) 9%, transparent),
+        transparent 60%
+      ),
+      var(--surface);
+  }
+}
+
+/* ---- loading and moments ---- */
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheen {
+  0%,
+  70% {
+    transform: translateX(-120%);
+  }
+  85%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes land {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Placeholder cards shimmer while a list loads. */
+  .skeleton-line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 1.3s infinite;
+  }
+
+  /* Now and then a light sheen crosses the Exquisite badge. */
+  .badge.exquisite {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .badge.exquisite::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: sheen 4.5s 1s infinite;
+    pointer-events: none;
+  }
+
+  /* A sent version's tick lands with a ripple. */
+  .contribute.sent .done-mark {
+    position: relative;
+    animation: land 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+
+  .contribute.sent .done-mark::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    opacity: 0;
+    animation: ripple 0.7s 0.1s ease-out;
+  }
+}
+
+/* ---- version tree ---- */
+
+@keyframes vt-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vt-dot-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The first time a project opens in a visit, its tree grows in version
+     order: each branch draws from its parent (paths carry pathLength 1),
+     then its dot pops in. --d is each one's delay. */
+  .vt-grow .vt-branch {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1;
+    animation: vt-draw 0.5s var(--d, 0s) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .vt-grow ~ .vt-dot i {
+    animation: vt-dot-in 0.32s var(--d, 0s) cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  }
+
+  .vt-grow .vt-leader {
+    animation: vt-fade-in 0.3s var(--d, 0s) backwards;
+  }
+}

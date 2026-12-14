@@ -102,6 +102,27 @@ describe('PlayerBar', () => {
     expect(screen.getByRole('button', { name: 'Pause Dm87 v2' })).toBeInTheDocument()
   })
 
+  it('slides up the first time something plays in a visit, and not again after Close', async () => {
+    const user = userEvent.setup()
+    renderWithPlayer(<Page />)
+    await start(user)
+    expect(bar()).toHaveClass('pb-arrive')
+    await user.click(screen.getByRole('button', { name: 'Close player' }))
+    await start(user)
+    expect(bar()).not.toHaveClass('pb-arrive')
+  })
+
+  it('draws both the play and pause icons, so one can turn into the other, and names the button for what it does', async () => {
+    const user = userEvent.setup()
+    renderWithPlayer(<Page />)
+    await start(user)
+    const button = within(bar()).getByRole('button', { name: 'Pause Dm87 v2' })
+    expect(button).toHaveClass('playing')
+    expect(button.querySelectorAll('.icon')).toHaveLength(2)
+    await user.click(button)
+    expect(within(bar()).getByRole('button', { name: 'Play Dm87 v2' })).not.toHaveClass('playing')
+  })
+
   it('Close stops playback, hides the bar and moves focus to the page', async () => {
     const user = userEvent.setup()
     renderWithPlayer(<Page />)

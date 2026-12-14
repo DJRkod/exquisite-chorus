@@ -59,6 +59,47 @@ function organic(a: Point, b: Point): string {
   return `M${a.x} ${a.y} C${a.x} ${a.y - dy * 0.62} ${b.x} ${a.y - dy * 0.38} ${b.x} ${b.y}`
 }
 
+/** Where the open version's card floats: its left edge, top and height. */
+export interface CardBox {
+  x: number
+  y: number
+  height: number
+}
+
+/** The connector starts this far above the open dot's centre, clear of the dot. */
+const LEADER_START = 14
+/** How far across the connector's rise curves before it runs straight. */
+const LEADER_TURN = 56
+/** The width of the S-curve that carries the connector into the card. */
+const LEADER_S = 60
+/** How far into the card's height the connector may land, from its top or bottom. */
+const LEADER_INSET = 24
+/** The highest the connector runs, for a dot in the top row. */
+const LEADER_TOP = 10
+
+const r = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * The dashed connector from the open version's dot to its card. It leaves the
+ * dot upward in one wide curve that settles into the middle of the gap above
+ * the dot's generation, runs across in that gap, where no dot sits, and
+ * swings into the card's left edge in an S.
+ * Running between generations keeps it clear of every other dot.
+ */
+export function leaderPath(layout: TreeLayout, version: number, card: CardBox): string {
+  const dot = layout.pos.get(version)!
+  const start = dot.y - LEADER_START
+  const gap = Math.max(LEADER_TOP, dot.y - STEP / 2)
+  const land = Math.max(card.y + LEADER_INSET, Math.min(card.y + card.height - LEADER_INSET, gap))
+  const across = card.x - LEADER_S
+  return [
+    `M${r(dot.x)} ${r(start)}`,
+    `C${r(dot.x)} ${r(gap + (start - gap) * 0.25)} ${r(dot.x + LEADER_TURN * 0.3)} ${r(gap)} ${r(dot.x + LEADER_TURN)} ${r(gap)}`,
+    `L${r(across)} ${r(gap)}`,
+    `C${r(card.x - LEADER_S * 0.4)} ${r(gap)} ${r(card.x - LEADER_S * 0.6)} ${r(land)} ${r(card.x)} ${r(land)}`,
+  ].join(' ')
+}
+
 export function layoutTree(tree: VersionTree): TreeLayout {
   const empty: TreeLayout = { pos: new Map(), width: 0, height: 0, ground: 0, edges: [], trunkWidth: 0, rows: [] }
   if (!tree.root) return empty

@@ -1,8 +1,10 @@
+import { isOutline } from '@exquisite-chorus/shared/outline'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { envelope } from '../test/fakeApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
+import { DM87_DURATION_MS, DM87_OUTLINE } from './dm87Outline.ts'
 
 const ADA = { id: 'u1', email: 'ada@example.com', displayName: 'Ada Lovelace', skills: ['Bass'] }
 const HEADLINE = 'Finish your unfinished tracks with musicians who play what they need.'
@@ -67,5 +69,22 @@ describe('Welcome and the home page', () => {
 
     await screen.findByRole('navigation', { name: 'Main' })
     expect(address()).toHaveTextContent(/^\/projects\/abc$/)
+  })
+})
+
+describe('The welcome hero', () => {
+  it('draws Dm87’s waveform as decoration, with no slider and no extra tab stop', async () => {
+    const { container } = renderApp('/')
+    await screen.findByRole('heading', { level: 1, name: HEADLINE })
+    const hero = container.querySelector('.welcome-hero')!
+    expect(hero).toHaveAttribute('aria-hidden', 'true')
+    expect(hero.querySelectorAll('.waveform-unplayed rect, .waveform-played rect').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(hero.querySelector('[tabindex]')).toBeNull()
+  })
+
+  it('carries a valid outline of the whole recording', () => {
+    expect(isOutline(DM87_OUTLINE)).toBe(true)
+    expect(DM87_DURATION_MS).toBeGreaterThan(100_000)
   })
 })

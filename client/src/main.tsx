@@ -8,11 +8,14 @@ import '@fontsource/dm-mono/400.css'
 import '@fontsource/dm-mono/500.css'
 // The shared look loads before any page stylesheet, so pages can build on it.
 import './index.css'
+import './motion/motion.css'
 import App from './App.tsx'
 import { preloadIcons } from './components/preloadIcons.ts'
+import { withViewTransitions } from './motion/viewTransitions.ts'
 
-// A data router, so a page can ask before the user leaves it (useBlocker).
-const router = createBrowserRouter([{ path: '*', element: <App /> }])
+// A data router, so a page can ask before the user leaves it (useBlocker),
+// and pages transition into each other.
+const router = withViewTransitions(createBrowserRouter([{ path: '*', element: <App /> }]))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

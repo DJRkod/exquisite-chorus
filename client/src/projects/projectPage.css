@@ -356,6 +356,15 @@
     0 0 0 7px var(--ink);
 }
 
+/* The version whose snippet Replay history is playing. */
+.vt-dot.replay i {
+  background: var(--accent);
+  border-color: var(--accent-text);
+  box-shadow:
+    0 0 0 4px var(--surface),
+    0 0 0 7px var(--accent);
+}
+
 .vt-pop {
   position: absolute;
   z-index: 2;

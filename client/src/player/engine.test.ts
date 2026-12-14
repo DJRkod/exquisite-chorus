@@ -75,6 +75,28 @@ describe('player engine', () => {
     expect(seen).toHaveBeenCalled()
   })
 
+  it('unlocks both ways of playing, so later plays need no click: opens the audio context and blesses the element', async () => {
+    engine.unlock()
+    expect(FakeAudioContext.instances).toHaveLength(1)
+    expect(audio.play).toHaveBeenCalledTimes(1)
+    // A mix started later, outside any click, uses that context.
+    playMix()
+    await settle()
+    expect(FakeAudioContext.instances).toHaveLength(1)
+    expect(state()?.phase).toBe('playing')
+  })
+
+  it('leaves what plays alone when unlocking', async () => {
+    playFile()
+    await settle()
+    audio.play.mockClear()
+    audio.pause.mockClear()
+    engine.unlock()
+    expect(audio.play).not.toHaveBeenCalled()
+    expect(audio.pause).not.toHaveBeenCalled()
+    expect(state()?.phase).toBe('playing')
+  })
+
   describe('a mix', () => {
     it('loads, then starts every source at the same time, and takes the longest track as its length', async () => {
       playMix()

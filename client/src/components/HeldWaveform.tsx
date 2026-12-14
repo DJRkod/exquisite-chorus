@@ -3,6 +3,7 @@
 // holds it. It is its own component, so only the waveform redraws as the
 // playhead moves, not the mixer or card around it.
 import type { CSSProperties } from 'react'
+import { usePlayer } from '../player/usePlayer.ts'
 import { usePlayerPosition } from '../player/usePlayerPosition.ts'
 import Waveform from './Waveform.tsx'
 
@@ -27,6 +28,7 @@ interface Props extends HeldWaveformProps {
 
 export default function HeldWaveform({ outline, durationMs, name, held, onSeek, className, style, compact = false }: Props) {
   const position = usePlayerPosition(held)
+  const { state } = usePlayer()
   return (
     <div className={className} style={style}>
       <Waveform
@@ -37,6 +39,8 @@ export default function HeldWaveform({ outline, durationMs, name, held, onSeek, 
         onSeek={onSeek}
         showQuietLabel={!compact}
         compact={compact}
+        playing={held && state?.phase === 'playing'}
+        pulse={held && !!state?.details.bpm}
       />
     </div>
   )

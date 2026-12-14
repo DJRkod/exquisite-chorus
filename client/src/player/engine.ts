@@ -20,7 +20,7 @@ import {
   type PlayingMix,
   type TrackLevel,
 } from '../recordings/mixer.ts'
-import { isAbort, isUnlockClip, playTrack } from '../recordings/playback.ts'
+import { isAbort, isUnlockClip, playTrack, unlockForGesture } from '../recordings/playback.ts'
 
 /** How the bar shows what plays, and where it links back to. */
 export interface PlayerDetails {
@@ -32,6 +32,8 @@ export interface PlayerDetails {
   detail: string
   /** Where the title links back to. */
   href: string
+  /** The project's tempo, which the page pulses to while it plays; none for a recording. */
+  bpm?: number | null
 }
 
 export type PlayerPhase = 'loading' | 'playing' | 'paused' | 'error'
@@ -103,6 +105,13 @@ export interface PlayerEngine {
   setLevel(trackId: string, level: TrackLevel): void
   /** Plays the last request again, with a fresh URL, from where a file stopped. */
   retry(): void
+  /**
+   * Lets later plays start without a click, for a series of plays (Replay
+   * history) where only the first comes from one: opens the shared audio
+   * context and unlocks the shared element. Call it inside the click; it
+   * leaves whatever plays alone.
+   */
+  unlock(): void
   /** Stops playback, empties the player and frees the decoded audio. */
   close(): void
   /** Closes the player and its AudioContext; the next play makes a new one. */
@@ -293,19 +302,25 @@ export function createPlayerEngine(): PlayerEngine {
     }
   }
 
+  /** Opens the shared audio context, or resumes it, watching a new one for interruptions. */
+  function adoptContext(): AudioContext {
+    const context = openAudioContext(ctx ?? undefined)
+    if (context !== ctx) watch(context)
+    ctx = context
+    return context
+  }
+
   function startMix(next: MixRequest) {
     let context: AudioContext
     try {
       // Inside the click, before any await, so Safari allows the audio.
-      context = openAudioContext(ctx ?? undefined)
+      context = adoptContext()
     } catch (err) {
       halt()
       begin({ kind: 'mix', ...next })
       patch({ phase: 'error', error: (err as Error).message })
       return
     }
-    if (context !== ctx) watch(context)
-    ctx = context
     halt()
     begin({ kind: 'mix', ...next })
     // Where it will start, so a playhead reads it while the tracks load.
@@ -468,6 +483,15 @@ export function createPlayerEngine(): PlayerEngine {
       if (request.kind === 'file') startFile(request, fileAt)
       // With the levels set since, which the mixer shows.
       else startMix({ ...request, levels: state?.levels ?? request.levels })
+    },
+
+    unlock() {
+      if (audio) unlockForGesture(audio)
+      try {
+        adoptContext()
+      } catch {
+        // A browser that cannot mix still plays single files.
+      }
     },
 
     close() {
