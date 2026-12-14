@@ -30,7 +30,7 @@ import { Project } from '../models/project.model.js'
 import { isChangedObject, isMissingObject, type ObjectInfo, type Storage } from '../storage/s3.js'
 import { AUDIO_KIND, Recording, toRecordingDto, type RecordingDocument, type RecordingFields } from './recording.model.js'
 import { removeRecording } from './removal.js'
-import { assertRoom, noRoomMessage, savedBytes } from './space.js'
+import { assertRoom, noRoomFor, savedBytes } from './space.js'
 import { sweepIn, sweepRecordings, SWEEP_UNCONFIRMED_MS, SWEEP_UNUSED_MS } from './sweep.js'
 
 export const STORAGE_NOT_CONFIGURED = 'Audio storage is not configured'
@@ -277,8 +277,8 @@ export function recordingsRouter(storage: Storage | null): Router {
     // A save checks the limit again with the stored size, since other saves
     // may have filled it since presign; before promote, so a refusal copies nothing.
     if (rec.saved) {
-      const used = await savedBytes(owner)
-      if (used + info.size > SAVED_RECORDINGS_LIMIT_BYTES) return reject(noRoomMessage(used))
+      const refusal = await noRoomFor(owner, info.size)
+      if (refusal) return reject(refusal)
     }
 
     // The upload form stays usable for a short while, so the object could be
@@ -337,7 +337,7 @@ export function recordingsRouter(storage: Storage | null): Router {
       Recording.find({ ...ready, ...savedFree }).lean(),
       Recording.find({ ...ready, $nor: [savedFree] }).sort({ createdAt: -1, _id: -1 }).limit(LIST_LIMIT).lean(),
     ])
-    const recs = [...counted, ...others].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || String(b._id).localeCompare(String(a._id)))
+    const recs = [...counted, ...others].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (String(b._id) < String(a._id) ? -1 : 1))
     const uses = await usesOf(recs)
     const { displayName } = req.user!
     const data = recs.map((rec) => {

@@ -17,8 +17,7 @@ describe('saved recordings space', () => {
     expect(formatSpace(10_000)).toBe('1 MB')
   })
 
-  it('limits saved recordings to 1000 MB, so 980 MB plus 40 MB does not fit', () => {
+  it('limits saved recordings to 1000 MB, the app\'s own units, shown as 1 GB', () => {
     expect(SAVED_RECORDINGS_LIMIT_BYTES).toBe(1000 * MB)
-    expect(980 * MB + 40 * MB).toBeGreaterThan(SAVED_RECORDINGS_LIMIT_BYTES)
   })
 })

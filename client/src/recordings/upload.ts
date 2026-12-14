@@ -82,30 +82,32 @@ export interface PickedAttachment {
  * can be pointed out before anything is sent, and its loudness outline when
  * the browser could decode it.
  */
-export interface PickedUpload {
-  file: File
-  saved?: undefined
+interface PickedAudioBase {
   kind: 'audio'
   contentType: string
   durationMs?: number
   outline?: string
 }
 
+export interface PickedUpload extends PickedAudioBase {
+  file: File
+  saved?: undefined
+}
+
 /** One of the musician's saved recordings, picked in place of a file: nothing to upload. */
-export interface PickedSaved {
+export interface PickedSaved extends PickedAudioBase {
   saved: { id: string; name: string }
   file?: undefined
-  kind: 'audio'
-  contentType: string
-  durationMs?: number
-  outline?: string
 }
 
 /** Audio picked as a stem, an edit or a finished mix: a file to upload, or a saved recording. */
 export type PickedAudio = PickedUpload | PickedSaved
 
+/** Anything named by a picked file or a saved recording. */
+export type PickedNamed = { saved?: { name: string }; file?: { name: string } }
+
 /** The picked audio's file name: the file's, or the saved recording's. */
-export function pickedName(picked: { saved?: { name: string }; file?: { name: string } }): string {
+export function pickedName(picked: PickedNamed): string {
   return picked.saved?.name ?? picked.file?.name ?? ''
 }
 

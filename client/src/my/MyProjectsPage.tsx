@@ -27,7 +27,7 @@ import ProjectStatusButton from '../projects/ProjectStatusButton.tsx'
 import type { DeletedProjectState } from '../projects/types.ts'
 import { holds } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
-import { AttachmentUploadError, NO_FILES_CONFIRMED, uploadAttachments, type PickedAudio } from '../recordings/upload.ts'
+import { AttachmentUploadError, NO_FILES_CONFIRMED, pickedName, uploadAttachments, type PickedAudio } from '../recordings/upload.ts'
 import './myProjectsPage.css'
 
 type ListState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; items: T[] }
@@ -254,19 +254,19 @@ function RecordingsSection({
   const { state: player, engine } = usePlayer()
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(() => new Set())
   const [keeping, setKeeping] = useState<ReadonlySet<string>>(() => new Set())
-  const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [rowError, setRowError] = useState<string | null>(null)
   const [space, setSpace] = useState<RecordingSpaceDto | null>(null)
   // The file being saved and its progress, while a save runs.
   const [saving, setSaving] = useState<{ name: string; percent: number } | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const mounted = useRef(true)
-  // Where focus goes once the list re-renders after a delete: a row's Play
+  // Where focus goes once the list re-renders after a delete or Keep: a row's Play
   // button, or the section heading when no rows are left.
   const heading = useRef<HTMLHeadingElement>(null)
   const playButtons = useRef(new Map<string, HTMLButtonElement>())
-  const focusAfterDelete = useRef<{ id: string } | 'heading' | null>(null)
+  const focusAfterChange = useRef<{ id: string } | 'heading' | null>(null)
 
   const loadSpace = useCallback(() => {
     getRecordingSpace().then(
@@ -285,9 +285,9 @@ function RecordingsSection({
   }, [loadSpace])
 
   useEffect(() => {
-    const target = focusAfterDelete.current
+    const target = focusAfterChange.current
     if (!target) return
-    focusAfterDelete.current = null
+    focusAfterChange.current = null
     if (target === 'heading') heading.current?.focus()
     else playButtons.current.get(target.id)?.focus()
   }, [list])
@@ -323,8 +323,8 @@ function RecordingsSection({
    */
   async function handleSave(picked: PickedAudio[]) {
     setSaveError(null)
-    setDeleteNotice(null)
-    const names = picked.map((p) => p.file?.name ?? '')
+    setNotice(null)
+    const names = picked.map(pickedName)
     setSaving({ name: names[0], percent: 0 })
     let saved = picked.length
     try {
@@ -340,7 +340,7 @@ function RecordingsSection({
     if (!mounted.current) return
     setSaving(null)
     if (saved > 0) {
-      setDeleteNotice(saved === 1 ? `Saved ${names[0]}.` : `Saved ${saved} recordings.`)
+      setNotice(saved === 1 ? `Saved ${names[0]}.` : `Saved ${saved} recordings.`)
       reload()
     }
     loadSpace()
@@ -349,8 +349,8 @@ function RecordingsSection({
   async function handleKeep(rec: RecordingDto) {
     if (keeping.has(rec.id)) return
     const about = aboutRecording(rec)
-    setDeleteNotice(null)
-    setDeleteError(null)
+    setNotice(null)
+    setRowError(null)
     setKeeping((current) => new Set(current).add(rec.id))
     try {
       const kept = await keepRecording(rec.id)
@@ -358,13 +358,13 @@ function RecordingsSection({
       setList((current) => {
         if (current.status !== 'ready') return current
         // Its Keep button is about to disappear; focus moves to the row's Play.
-        focusAfterDelete.current = { id: rec.id }
+        focusAfterChange.current = { id: rec.id }
         return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...kept, ownerDisplayName: item.ownerDisplayName } : item)) }
       })
-      setDeleteNotice(`Kept ${about}.`)
+      setNotice(`Kept ${about}.`)
       loadSpace()
     } catch (err) {
-      if (mounted.current) setDeleteError(`Couldn't keep ${about}. ${errorMessage(err)}`)
+      if (mounted.current) setRowError(`Couldn't keep ${about}. ${errorMessage(err)}`)
     } finally {
       if (mounted.current) setKeeping((current) => without(current, rec.id))
     }
@@ -376,8 +376,8 @@ function RecordingsSection({
     if (deleting.has(rec.id)) return
     const about = aboutRecording(rec)
     if (!window.confirm(`Delete ${about}? This can't be undone.`)) return
-    setDeleteNotice(null)
-    setDeleteError(null)
+    setNotice(null)
+    setRowError(null)
     setDeleting((current) => new Set(current).add(rec.id))
     const done = () => setDeleting((current) => without(current, rec.id))
 
@@ -392,12 +392,12 @@ function RecordingsSection({
           setList((current) => {
             if (current.status !== 'ready') return current
             // Its Delete button is about to disappear; keep focus in the row.
-            focusAfterDelete.current = { id: rec.id }
+            focusAfterChange.current = { id: rec.id }
             return { status: 'ready', items: current.items.map((item) => (item.id === rec.id ? { ...item, inProject: true } : item)) }
           })
-          setDeleteError(`${about[0].toUpperCase()}${about.slice(1)} is used in a project, so it can't be deleted.`)
+          setRowError(`${about[0].toUpperCase()}${about.slice(1)} is used in a project, so it can't be deleted.`)
         } else {
-          setDeleteError(`Couldn't delete ${about}. Try again.`)
+          setRowError(`Couldn't delete ${about}. Try again.`)
         }
         return
       }
@@ -410,11 +410,11 @@ function RecordingsSection({
       if (current.status !== 'ready') return current
       const index = current.items.findIndex((item) => item.id === rec.id)
       const neighbor = current.items[index + 1] ?? current.items[index - 1]
-      focusAfterDelete.current = neighbor ? { id: neighbor.id } : 'heading'
+      focusAfterChange.current = neighbor ? { id: neighbor.id } : 'heading'
       return { status: 'ready', items: current.items.filter((item) => item.id !== rec.id) }
     })
     done()
-    setDeleteNotice(`Deleted ${about}.`)
+    setNotice(`Deleted ${about}.`)
     loadSpace()
   }
 
@@ -448,13 +448,13 @@ function RecordingsSection({
           {saveError}
         </p>
       )}
-      {deleteError && (
+      {rowError && (
         <p className="form-error" role="alert">
-          {deleteError}
+          {rowError}
         </p>
       )}
       <p role="status" className="hint">
-        {deleteNotice}
+        {notice}
       </p>
       <SectionBody list={list} reload={reload} loading="Loading your recordings…" empty="You have no recordings yet.">
         {(items) => (

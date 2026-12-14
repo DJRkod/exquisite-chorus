@@ -17,12 +17,18 @@ export async function savedBytes(owner: Types.ObjectId): Promise<number> {
 }
 
 /** Why a save was refused, giving the space used and the limit. */
-export function noRoomMessage(usedBytes: number): string {
+function noRoomMessage(usedBytes: number): string {
   return `Not enough room to save this: ${formatSpaceUsed(usedBytes)}. Delete a saved recording to make room.`
 }
 
-/** Throws `status` with the space message when `adding` more bytes would pass the limit. */
-export async function assertRoom(owner: Types.ObjectId, adding: number, status: 409 | 422 = 409): Promise<void> {
+/** The refusal message when `adding` more bytes would pass the owner's limit, else null. */
+export async function noRoomFor(owner: Types.ObjectId, adding: number): Promise<string | null> {
   const used = await savedBytes(owner)
-  if (used + adding > SAVED_RECORDINGS_LIMIT_BYTES) throw new HttpError(status, noRoomMessage(used))
+  return used + adding > SAVED_RECORDINGS_LIMIT_BYTES ? noRoomMessage(used) : null
+}
+
+/** Refuses with 409 and the space message when `adding` more bytes would pass the limit. */
+export async function assertRoom(owner: Types.ObjectId, adding: number): Promise<void> {
+  const refusal = await noRoomFor(owner, adding)
+  if (refusal) throw new HttpError(409, refusal)
 }
