@@ -33,6 +33,19 @@ export function visibleText(text: string): string {
   return hasVisibleText(trimmed) ? trimmed : ''
 }
 
+/**
+ * The texts trimmed, with blank ones dropped and a repeat (ignoring case) kept
+ * once in its first spelling: [' Viola ', '', 'viola'] gives ['Viola'].
+ */
+export function distinctTexts(texts: readonly string[]): string[] {
+  const kept: string[] = []
+  for (const raw of texts) {
+    const text = visibleText(raw)
+    if (text && !kept.some((k) => k.toLowerCase() === text.toLowerCase())) kept.push(text)
+  }
+  return kept
+}
+
 /** How many characters a person counts: an emoji is one. */
 export function charCount(text: string): number {
   return characters(text).length

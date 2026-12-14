@@ -14,7 +14,6 @@ import {
   POST_PROCESSING_LEVELS,
   SKILL_CATEGORIES,
   SKILL_NOTE_MAX,
-  SKILL_NOTES_PER_ENTRY,
   SKILL_FAMILIES,
   SKILLS,
   matchingSkills,
@@ -280,10 +279,6 @@ describe('skillLabel', () => {
 
 describe('remainingDescribedNeeds', () => {
   const strings = { needs: ['Other Strings'] as Skill[], needNotes: { 'Other Strings': ['viola', 'contrabass'] } }
-
-  it('allows up to five descriptions per Other entry', () => {
-    expect(SKILL_NOTES_PER_ENTRY).toBe(5)
-  })
 
   it('fills one described need per added part, the earlier ones first', () => {
     expect(remainingDescribedNeeds(strings, ['Other Strings'])).toEqual({

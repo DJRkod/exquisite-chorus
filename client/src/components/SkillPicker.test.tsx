@@ -194,6 +194,32 @@ describe('several descriptions under one Other entry', () => {
     expect(boxes()).toHaveLength(1)
   })
 
+  it('still adds no box on a button press after another entry’s boxes are gone', async () => {
+    function TwoEntries({ onSubmit }: { onSubmit: () => void }) {
+      const [value, setValue] = useState<Skill[]>(['Other Strings', 'Other Brass'])
+      const [described, setDescribed] = useState<SkillNotes>({})
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            onSubmit()
+          }}
+        >
+          <SkillPicker id="t" legend="Your skills" value={value} onChange={setValue} notes={described} onNotesChange={setDescribed} />
+          <button type="submit">Save</button>
+        </form>
+      )
+    }
+    const onSubmit = vi.fn()
+    render(<TwoEntries onSubmit={onSubmit} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('checkbox', { name: 'Other brass' }))
+    await user.type(screen.getByRole('textbox', { name: 'Describe Other strings' }), 'viola')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(boxes()).toHaveLength(1)
+  })
+
   it('removes one description and keeps the rest in order', async () => {
     render(<NotesHarness initial={['Other Guitar']} initialNotes={{ 'Other Guitar': ['7 string', '8 string', 'lap steel'] }} />)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Remove 8 string' }))

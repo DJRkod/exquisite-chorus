@@ -21,7 +21,7 @@ import { confirmationEmail } from '../mail/confirmationEmail.js'
 import type { Mailer } from '../mail/mailer.js'
 import { mailQuotaSpent, takeMailSlot } from '../mail/quota.js'
 import { keptNotes, parseSkillNotes } from '../notes.js'
-import { NOT_SIGNED_IN, requireAuth, sessionUser } from './guards.js'
+import { NOT_SIGNED_IN, PRIVATE_FIELDS_HIDDEN, requireAuth, sessionUser } from './guards.js'
 import { sessionCookieOptions, SESSION_COOKIE } from './session.js'
 import { DISPLAY_NAME_MAX, toPublicUser, User, type EmailConfirmation } from './user.model.js'
 
@@ -361,7 +361,7 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
       { _id: user._id },
       Object.keys(notes).length ? { $set: { skills, skillNotes: notes } } : { $set: { skills }, $unset: { skillNotes: 1 } },
       { returnDocument: 'after', runValidators: true },
-    ).select('-passwordHash -emailConfirmation')
+    ).select(PRIVATE_FIELDS_HIDDEN)
     if (!updated) throw new HttpError(401, NOT_SIGNED_IN)
     respond<PublicUser>(res, 200, 'Skills updated', toPublicUser(updated))
   })

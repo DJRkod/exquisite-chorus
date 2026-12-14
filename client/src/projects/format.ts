@@ -1,5 +1,5 @@
 import type { AttachmentDto, ProjectDto, RecordingDto, Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { visibleText } from '@exquisite-chorus/shared/text'
+import { distinctTexts, visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { bytesFromUrl, type MixTrack } from '../recordings/mixer.ts'
 import type { VersionNode } from './types.ts'
@@ -67,11 +67,7 @@ export function describedSkills(skills: readonly Skill[], notes: SkillNotes | un
 export function filledNotes(notes: SkillNotes): SkillNotes {
   return Object.fromEntries(
     Object.entries(notes).flatMap(([entry, list]) => {
-      const kept: string[] = []
-      for (const text of list ?? []) {
-        const shown = visibleText(text)
-        if (shown && !kept.some((k) => k.toLowerCase() === shown.toLowerCase())) kept.push(shown)
-      }
+      const kept = distinctTexts(list ?? [])
       return kept.length ? [[entry, kept]] : []
     }),
   ) as SkillNotes

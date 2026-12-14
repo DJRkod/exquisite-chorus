@@ -10,7 +10,7 @@
 // the Map's wildcard path as changed, so the save would lose it. Every write
 // stores lists, so ordinary saves convert old documents with no script to run.
 import type { Skill, SkillNotes } from '@exquisite-chorus/shared'
-import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
+import { distinctTexts, fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { OTHER, OTHER_SKILLS, SKILL_NOTE_MAX, SKILL_NOTES_PER_ENTRY } from '@exquisite-chorus/shared/vocabulary'
 import { HttpError, isRecord } from './http.js'
 import { textLimit } from './text.js'
@@ -56,11 +56,7 @@ export function parseSkillNotes(raw: unknown, chosen: readonly Skill[], label: s
       throw new HttpError(400, `${label} can only describe Other entries you chose`)
     }
     if (!Array.isArray(value)) throw new HttpError(400, `${label} must list each entry's descriptions`)
-    const list: string[] = []
-    for (const item of value) {
-      const text = noteText(item, label)
-      if (text && !list.some((kept) => kept.toLowerCase() === text.toLowerCase())) list.push(text)
-    }
+    const list = distinctTexts(value.map((item) => noteText(item, label)))
     if (list.length > SKILL_NOTES_PER_ENTRY) {
       throw new HttpError(400, `${label} can hold at most ${SKILL_NOTES_PER_ENTRY} descriptions per entry`)
     }

@@ -1,8 +1,7 @@
 // Each version of a project has its own needs, set by its author. Versions
 // saved before that hold none, so their needs are derived on read: version 1
 // takes what the project asked for, and a later version takes its parent's
-// needs minus the ones its added parts fill (each description of an Other
-// need is its own slot). Reads never write. Before any
+// needs minus the ones its added parts fill. Reads never write. Before any
 // write that changes a project's version needs, materializeVersionNeeds stores
 // the derived values, so that later changes to the project's summary cannot
 // change what version 1 derives.

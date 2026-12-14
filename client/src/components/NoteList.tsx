@@ -28,6 +28,17 @@ function notePress(event: PointerEvent) {
   })
 }
 
+// Every list shares one listener, kept while any list is on the page: the
+// same function added twice is one registration, so the first list to go
+// would otherwise remove it for the rest.
+let lists = 0
+function watchPresses() {
+  if (lists++ === 0) document.addEventListener('pointerdown', notePress, true)
+  return () => {
+    if (--lists === 0) document.removeEventListener('pointerdown', notePress, true)
+  }
+}
+
 export default function NoteList({ id, entry, value, onChange }: Props) {
   // Whether the last description is still being typed into the empty box.
   const [typing, setTyping] = useState(false)
@@ -37,10 +48,7 @@ export default function NoteList({ id, entry, value, onChange }: Props) {
   const showEmpty = value.length < SKILL_NOTES_PER_ENTRY && !typing
   const count = value.length + (showEmpty ? 1 : 0)
 
-  useEffect(() => {
-    document.addEventListener('pointerdown', notePress, true)
-    return () => document.removeEventListener('pointerdown', notePress, true)
-  }, [])
+  useEffect(watchPresses, [])
 
   useEffect(() => {
     const index = focusNext.current
@@ -82,7 +90,6 @@ export default function NoteList({ id, entry, value, onChange }: Props) {
     // Confirms the description instead of sending the form.
     event.preventDefault()
     if (typing) {
-      // The next empty box appears with the re-render.
       focusNext.current = index + 1
       setTyping(false)
     } else {
