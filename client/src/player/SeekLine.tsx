@@ -13,7 +13,8 @@ export interface SeekLineProps {
 
 /**
  * The player's seek line: a slider over the whole length that reads
- * "0:44 of 1:51". The waveform takes its place later, with the same props.
+ * "0:44 of 1:51". The bar shows it in place of the waveform when what plays
+ * has no outline.
  */
 export default function SeekLine({ position, length, label, disabled, onSeek }: SeekLineProps) {
   const at = Math.floor(position)

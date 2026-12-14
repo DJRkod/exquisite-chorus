@@ -1,7 +1,8 @@
 /* The player bar: fixed to the bottom of the window, one row on wide screens
-   (play, title, seek line, time, close) and two on phones (the seek line
-   takes its own row). While it shows, <html> gets .has-player and leaves room
-   for it, so the end of every page scrolls clear of the bar. */
+   (play, title, waveform or seek line, time, close) and two on phones (the
+   waveform or seek line takes its own row). While it shows, <html> gets
+   .has-player and leaves room for it, so the end of every page scrolls
+   clear of the bar. */
 html.has-player {
   --player-room: 4.25rem;
   padding-bottom: calc(var(--player-room) + env(safe-area-inset-bottom, 0px));
@@ -100,6 +101,13 @@ html.has-player {
   background: var(--sunken);
 }
 
+/* The waveform brings its own lane, so the slot drops its padding and background. */
+.pb-wave {
+  display: block;
+  padding: 0;
+  background: none;
+}
+
 .seek-line {
   width: 100%;
   margin: 0;
@@ -134,7 +142,7 @@ html.has-player {
 
 @media (max-width: 560px) {
   html.has-player {
-    --player-room: 6.5rem;
+    --player-room: 6.75rem;
   }
 
   .player-bar {
