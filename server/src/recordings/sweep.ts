@@ -3,7 +3,8 @@
 //   - pending or rejected (never confirmed): its pending object and document;
 //   - ready, or stuck `deleting`: its pending key (a form posted again after
 //     confirm lands there), then the recording itself unless a version uses
-//     it, in which case only `sweepAt` is cleared.
+//     it or its owner saved it, in which case only `sweepAt` is cleared. A
+//     saved recording stuck `deleting` (its owner's delete failed) is finished.
 // Recordings without `sweepAt` (made before the sweep existed) are never
 // touched. Render's web service has no scheduler, so the sweep runs after
 // each upload request, when leftovers accumulate.
@@ -21,7 +22,7 @@ const HOUR_MS = 60 * 60 * 1000
 export const SWEEP_UNCONFIRMED_MS = HOUR_MS
 
 /**
- * A confirmed recording no version uses is removed this long after confirm,
+ * A confirmed recording no version uses, and not saved, is removed this long after confirm,
  * or after a failed publish lets it go. Longer than the daily publish
  * window, so a recording kept after an over-limit publish survives the wait.
  */
@@ -39,8 +40,10 @@ async function sweepOne(storage: Storage, rec: RecordingDocument): Promise<void>
     await Recording.deleteOne({ _id: rec._id, status: rec.status })
   } else if (rec.project) {
     await Recording.updateOne({ _id: rec._id, project: rec.project }, { $unset: { sweepAt: 1 } })
+  } else if (rec.saved && rec.status === 'ready') {
+    await Recording.updateOne({ _id: rec._id, saved: true, status: 'ready' }, { $unset: { sweepAt: 1 } })
   } else {
-    await removeRecording(storage, rec)
+    await removeRecording(storage, rec, { unsavedOnly: true })
   }
 }
 

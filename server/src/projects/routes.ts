@@ -513,12 +513,21 @@ function distinctIds(ids: Types.ObjectId[]): Types.ObjectId[] {
 }
 
 /**
- * Lets go of a deleted version's files, due for the leftover sweep at once, so
- * a version gone before its files are removed never leaves them claimed.
+ * Lets go of the files a deleted version (or replaced finished mix) held in
+ * `project`. A file its owner had saved goes back to their saved recordings,
+ * ready, even past the saved-recordings limit; every other file is marked
+ * `deleting`, due for the leftover sweep at once, so a version gone before its
+ * files are removed never leaves them claimed. Both steps require the file to
+ * still be held by `project`, so a delete retried after a partial failure
+ * never pulls a returned file back out of a project that has claimed it since.
  */
-export async function releaseForRemoval(files: Types.ObjectId[]): Promise<void> {
+export async function releaseForRemoval(files: Types.ObjectId[], project: Types.ObjectId): Promise<void> {
   await Recording.updateMany(
-    { _id: { $in: files }, status: { $in: ['ready', 'deleting'] } },
+    { _id: { $in: files }, project, saved: true, status: 'ready' },
+    { $unset: { project: 1, sweepAt: 1 } },
+  )
+  await Recording.updateMany(
+    { _id: { $in: files }, project, status: { $in: ['ready', 'deleting'] } },
     { $set: { status: 'deleting', sweepAt: new Date() }, $unset: { project: 1 } },
   )
 }
@@ -837,7 +846,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
   })
 
   // The owner can delete the project, which is its original version, with
-  // every version anyone added and all their files. Closing it first makes a
+  // every version anyone added and all their files (each contributor's saved
+  // files go back to their saved recordings). Closing it first makes a
   // send still in flight roll itself back, and marking its versions before
   // reading their files makes a finished mix attached after the read refuse
   // itself, as for a version delete. A failure part way leaves it closed and
@@ -862,7 +872,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
       FILE_FIELDS,
     ).lean()
     const files = distinctIds(versions.flatMap(versionFiles))
-    await releaseForRemoval(files)
+    await releaseForRemoval(files, id)
     await Contribution.deleteMany({ project: id })
     await Project.deleteOne({ _id: id })
     await removeReleased(storage, files)
@@ -1045,10 +1055,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
     return { ...toContributionDto(version, displayName), ...stemsOf(version), losslessAudio: lossless(version) }
   }
 
-  /** Deletes the finished mix a version had before a change (if any), like a deleted version's files. */
-  async function releaseOldFinishedMix(before: Pick<ContributionFields, 'finishedMix'>): Promise<void> {
+  /**
+   * Lets go of the finished mix a version had before a change (if any), like a
+   * deleted version's files: deleted, or returned to its owner if they had saved it.
+   */
+  async function releaseOldFinishedMix(before: Pick<ContributionFields, 'finishedMix'>, project: Types.ObjectId): Promise<void> {
     const old = before.finishedMix ? [before.finishedMix.recording] : []
-    await releaseForRemoval(old)
+    await releaseForRemoval(old, project)
     await removeReleased(storage, old)
   }
 
@@ -1073,8 +1086,8 @@ export function projectsRouter(storage: Storage | null = null): Router {
   // Only a version's author attaches, replaces or removes its finished mix.
   // The new file is claimed first, then set on the version only if the
   // version is still there and no delete of it has begun; otherwise the
-  // claim is let go. A replaced or removed mix is deleted like a deleted
-  // version's files.
+  // claim is let go. A replaced or removed mix goes like a deleted version's
+  // files: deleted, or back to its owner's saved recordings if they saved it.
   router.put('/projects/:id/contributions/:version/finished-mix', async (req, res) => {
     const id = projectId(req.params.id)
     const version = versionNumber(req.params.version)
@@ -1098,7 +1111,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
       await releaseClaimed(claimed, id)
       throw err
     }
-    await releaseOldFinishedMix(before)
+    await releaseOldFinishedMix(before, id)
     const updated = { ...before.toObject(), skillsAdded, finishedMix: { recording: claimed[0], tags: finishedMix.tags } }
     respond<ContributionDto>(res, 200, 'Finished mix saved', await withStems(updated, req.user!.displayName))
   })
@@ -1116,13 +1129,13 @@ export function projectsRouter(storage: Storage | null = null): Router {
       { returnDocument: 'before', runValidators: true },
     )
     if (!before) throw new HttpError(404, 'Version not found')
-    await releaseOldFinishedMix(before)
+    await releaseOldFinishedMix(before, id)
     const updated = { ...before.toObject(), skillsAdded, finishedMix: undefined }
     respond<ContributionDto>(res, 200, 'Finished mix removed', await withStems(updated, req.user!.displayName))
   })
 
   // A version's author can take it back, with its files, while nothing is
-  // built on it. The version is marked before the check for later versions,
+  // built on it; files its author had saved go back to their saved recordings. The version is marked before the check for later versions,
   // and a send re-checks its base after saving, so whichever runs second
   // sees the other. Works on closed projects and approved versions too.
   router.delete('/projects/:id/contributions/:version', async (req, res) => {
@@ -1163,7 +1176,7 @@ export function projectsRouter(storage: Storage | null = null): Router {
 
     // Files first; from here a failure leaves the mark, and deleting again finishes the job.
     const files = versionFiles(marked)
-    await releaseForRemoval(files)
+    await releaseForRemoval(files, id)
     await Contribution.deleteOne({ _id: target._id })
     await refreshNeedsSummary(id)
     await removeReleased(storage, files)
