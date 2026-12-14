@@ -364,6 +364,65 @@ describe('player engine', () => {
     expect(FakeAudioContext.instances).toHaveLength(2)
   })
 
+  describe('starting part way in, as a click on a waveform asks', () => {
+    it('starts a file at the time asked for once it plays', async () => {
+      engine.playFile({ key: 'version:p1:2:mix', details: FILE_DETAILS, url: async () => 'https://s3/v2.flac', at: 30 })
+      await settle()
+      expect(state()?.phase).toBe('playing')
+      expect(audio.currentTime).toBe(30)
+    })
+
+    it('starts every track of a mix at the time asked for', async () => {
+      engine.playMix({ key: 'version:p1:4:stems', details: MIX_DETAILS, tracks: [BASS, KEYS], levels: {}, at: 12 })
+      decodeAs()
+      await settle()
+      expect(ctx().sources.map((s) => s.start.mock.calls[0][1])).toEqual([12, 12])
+      ctx().currentTime = 5 + START_DELAY_S
+      expect(engine.position()).toBeCloseTo(12)
+    })
+
+    it('lands a mix paused while loading at the time asked for, and resumes from it', async () => {
+      engine.playMix({ key: 'version:p1:4:stems', details: MIX_DETAILS, tracks: [BASS, KEYS], levels: {}, at: 12 })
+      decodeAs()
+      engine.pause()
+      await settle()
+      expect(state()?.phase).toBe('paused')
+      expect(engine.position()).toBe(12)
+      engine.resume()
+      expect(ctx().sources.map((s) => s.start.mock.calls[0][1])).toEqual([12, 12])
+    })
+  })
+
+  describe('outline parts, for the waveform', () => {
+    it('keeps a mix’s outline and length per track, in track order, null where a track has none', () => {
+      const bass = { ...BASS, outline: 'A'.repeat(344), durationMs: 60_000 }
+      engine.playMix({ key: 'version:p1:4:stems', details: MIX_DETAILS, tracks: [bass, KEYS], levels: {} })
+      decodeAs()
+      expect(state()?.parts).toEqual([
+        { outline: 'A'.repeat(344), durationMs: 60_000 },
+        { outline: null, durationMs: null },
+      ])
+    })
+
+    it('keeps a file’s outline and stored length', () => {
+      engine.playFile({ key: 'recording:r1', details: FILE_DETAILS, url: async () => 'u', outline: 'B'.repeat(344), durationMs: 111_000 })
+      expect(state()?.parts).toEqual([{ outline: 'B'.repeat(344), durationMs: 111_000 }])
+    })
+  })
+
+  it('tells subscribers about a seek while paused, so every view reads the new position', async () => {
+    playMix()
+    await settle()
+    engine.pause()
+    const before = state()
+    const seen = vi.fn()
+    engine.subscribe(seen)
+    engine.seek(30)
+    expect(seen).toHaveBeenCalled()
+    expect(state()).not.toBe(before)
+    expect(engine.position()).toBe(30)
+  })
+
   it('formats a position by whole seconds', () => {
     expect(formatClock(0)).toBe('0:00')
     expect(formatClock(44.9)).toBe('0:44')

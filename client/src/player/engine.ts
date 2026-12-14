@@ -36,6 +36,12 @@ export interface PlayerDetails {
 
 export type PlayerPhase = 'loading' | 'playing' | 'paused' | 'error'
 
+/** What a waveform needs of one file that plays: its outline and stored length. */
+export interface OutlinePart {
+  outline: string | null
+  durationMs: number | null
+}
+
 /** What the player holds. Its position is read on demand (PlayerEngine.position). */
 export interface PlayerState {
   /** Names what plays, e.g. "version:<projectId>:4:stems" or "recording:<id>". */
@@ -44,6 +50,8 @@ export interface PlayerState {
   kind: 'file' | 'mix'
   /** A mix's track ids, in order; empty for a file. */
   trackIds: readonly string[]
+  /** Each track's outline and length, in track order; a file's one. */
+  parts: readonly OutlinePart[]
   phase: PlayerPhase
   /** Seconds, or null while unknown. */
   length: number | null
@@ -62,6 +70,10 @@ export interface FileRequest {
   url: () => Promise<string>
   /** The recording's stored length, for media that reports none. */
   durationMs?: number | null
+  /** The recording's loudness outline, for the bar's waveform. */
+  outline?: string | null
+  /** Seconds in to start from, e.g. where a waveform was clicked. */
+  at?: number
 }
 
 export interface MixRequest {
@@ -70,6 +82,8 @@ export interface MixRequest {
   tracks: readonly MixTrack[]
   /** Every track's starting level by id; a track left out plays at full volume. */
   levels: Readonly<Record<string, TrackLevel>>
+  /** Seconds in to start from, e.g. where a waveform was clicked. */
+  at?: number
 }
 
 export interface PlayerEngine {
@@ -110,6 +124,11 @@ function applyLevel(mix: PlayingMix, index: number, level: TrackLevel) {
   if (level.muted) mix.mute(index)
   else mix.unmute(index)
 }
+
+const outlinePart = (item: { outline?: string | null; durationMs?: number | null }): OutlinePart => ({
+  outline: item.outline ?? null,
+  durationMs: item.durationMs ?? null,
+})
 
 const turnDown = (gain: number) => (gain < 1 ? -20 * Math.log10(gain) : null)
 
@@ -171,8 +190,9 @@ export function createPlayerEngine(): PlayerEngine {
 
   function begin(next: Request) {
     request = next
+    const parts = next.kind === 'mix' ? next.tracks.map(outlinePart) : [outlinePart(next)]
     const empty = { levels: {}, trackIds: [] }
-    set({ ...empty, key: next.key, details: next.details, kind: next.kind, phase: 'loading', length: null, error: null, turnedDown: null })
+    set({ ...empty, parts, key: next.key, details: next.details, kind: next.kind, phase: 'loading', length: null, error: null, turnedDown: null })
   }
 
   function fileLength(): number | null {
@@ -279,7 +299,8 @@ export function createPlayerEngine(): PlayerEngine {
         masterGain = headroom(decoded)
         const hold = holdPaused
         holdPaused = false
-        if (!hold) startMixAt(0)
+        offset = next.at ?? 0
+        if (!hold) startMixAt(offset)
         patch({ phase: hold ? 'paused' : 'playing', length: mixLength(decoded), turnedDown: turnDown(masterGain) })
       },
       (err: unknown) => {
@@ -335,7 +356,7 @@ export function createPlayerEngine(): PlayerEngine {
       }
     },
 
-    playFile: (next) => startFile(next, 0),
+    playFile: (next) => startFile(next, next.at ?? 0),
 
     playMix: startMix,
 
@@ -380,6 +401,8 @@ export function createPlayerEngine(): PlayerEngine {
         if (audio) audio.currentTime = at
       } else if (state.phase === 'playing') startMixAt(at)
       else offset = at
+      // A new snapshot, so every view reads the new position at once.
+      patch({})
     },
 
     setLevel(trackId, level) {

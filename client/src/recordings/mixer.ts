@@ -13,6 +13,10 @@ export interface MixTrack {
   label: string
   /** Returns the track's encoded audio bytes. Called again once if it fails. */
   load: () => Promise<ArrayBuffer>
+  /** The file's loudness outline, for its waveform; absent or null when it has none. */
+  outline?: string | null
+  /** The file's stored length in ms, which lines its waveform up with the others. */
+  durationMs?: number | null
 }
 
 /** A loader that asks for a playback URL and fetches the audio bytes from it. */
