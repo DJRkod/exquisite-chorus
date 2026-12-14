@@ -133,8 +133,8 @@ describe('leaderPath', () => {
     for (const other of [1, 2, 4]) expect(nearest(points, layout.pos.get(other)!)).toBeGreaterThanOrEqual(HIT / 2)
     // It leaves the dot upward and ends on the card's left edge, within the card.
     const firstMove = points.find((p) => p.x !== points[0].x || p.y !== points[0].y)!
-    expect(firstMove.x).toBe(points[0].x)
     expect(firstMove.y).toBeLessThan(points[0].y)
+    expect(Math.abs(firstMove.x - points[0].x)).toBeLessThan(points[0].y - firstMove.y)
     const end = points.at(-1)!
     expect(end.x).toBe(card.x)
     expect(end.y).toBeGreaterThanOrEqual(card.y)

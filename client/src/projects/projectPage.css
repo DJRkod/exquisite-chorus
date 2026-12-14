@@ -360,7 +360,9 @@
 .vt-dot.replay i {
   background: var(--accent);
   border-color: var(--accent-text);
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow:
+    0 0 0 4px var(--surface),
+    0 0 0 7px var(--accent);
 }
 
 .vt-pop {

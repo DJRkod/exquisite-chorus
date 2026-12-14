@@ -68,8 +68,8 @@ export interface CardBox {
 
 /** The connector starts this far above the open dot's centre, clear of the dot. */
 const LEADER_START = 14
-/** The connector's turn from rising to running across. */
-const LEADER_TURN = 24
+/** How far across the connector's rise curves before it runs straight. */
+const LEADER_TURN = 56
 /** The width of the S-curve that carries the connector into the card. */
 const LEADER_S = 60
 /** How far into the card's height the connector may land, from its top or bottom. */
@@ -80,22 +80,21 @@ const LEADER_TOP = 10
 const r = (n: number) => Math.round(n * 10) / 10
 
 /**
- * The dashed connector from the open version's dot to its card. It rises to
- * the middle of the gap above the dot's generation, curves to run across in
- * that gap, where no dot sits, and swings into the card's left edge in an S.
+ * The dashed connector from the open version's dot to its card. It leaves the
+ * dot upward in one wide curve that settles into the middle of the gap above
+ * the dot's generation, runs across in that gap, where no dot sits, and
+ * swings into the card's left edge in an S.
  * Running between generations keeps it clear of every other dot.
  */
 export function leaderPath(layout: TreeLayout, version: number, card: CardBox): string {
   const dot = layout.pos.get(version)!
   const start = dot.y - LEADER_START
   const gap = Math.max(LEADER_TOP, dot.y - STEP / 2)
-  const turn = Math.max(0, Math.min(LEADER_TURN, start - gap))
   const land = Math.max(card.y + LEADER_INSET, Math.min(card.y + card.height - LEADER_INSET, gap))
   const across = card.x - LEADER_S
   return [
     `M${r(dot.x)} ${r(start)}`,
-    `L${r(dot.x)} ${r(gap + turn)}`,
-    `C${r(dot.x)} ${r(gap + turn * 0.45)} ${r(dot.x + turn * 0.45)} ${r(gap)} ${r(dot.x + turn)} ${r(gap)}`,
+    `C${r(dot.x)} ${r(gap + (start - gap) * 0.25)} ${r(dot.x + LEADER_TURN * 0.3)} ${r(gap)} ${r(dot.x + LEADER_TURN)} ${r(gap)}`,
     `L${r(across)} ${r(gap)}`,
     `C${r(card.x - LEADER_S * 0.4)} ${r(gap)} ${r(card.x - LEADER_S * 0.6)} ${r(land)} ${r(card.x)} ${r(land)}`,
   ].join(' ')
