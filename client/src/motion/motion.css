@@ -7,19 +7,25 @@
 
 /* A faint glow rising from the bottom of the window that brightens with the
    loudness of what plays (--loud, written by MusicMotion; 0 at rest). Only
-   its opacity changes, so the browser never repaints the gradient. */
+   its opacity changes, so the browser never repaints the gradient. With
+   reduced motion it is never drawn, even if the setting changes mid-song. */
 .music-wash {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(
-    1100px 520px at 50% 115%,
-    color-mix(in srgb, var(--wave-to) 17.6%, transparent),
-    transparent 70%
-  );
-  opacity: var(--loud, 0);
-  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-wash {
+    background: radial-gradient(
+      1100px 520px at 50% 115%,
+      color-mix(in srgb, var(--wave-to) 17.6%, transparent),
+      transparent 70%
+    );
+    opacity: var(--loud, 0);
+    will-change: opacity;
+  }
 }
 
 /* ---- waveforms ---- */

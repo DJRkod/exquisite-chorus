@@ -11,5 +11,11 @@ export function replayAnimation(el: HTMLElement, className: string): void {
   // Reading layout makes the browser drop the old animation before the class returns.
   void el.offsetWidth
   el.classList.add(className)
-  el.addEventListener('animationend', () => el.classList.remove(className), { once: true })
+  // Only this element's own animation ends it, not one bubbling up from a child.
+  const onEnd = (event: AnimationEvent) => {
+    if (event.target !== el) return
+    el.classList.remove(className)
+    el.removeEventListener('animationend', onEnd)
+  }
+  el.addEventListener('animationend', onEnd)
 }

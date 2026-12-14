@@ -101,11 +101,14 @@ export default function Waveform({
 }: Props) {
   const { lane: laneH, maxBar: maxBarH } = SIZES[compact ? 'compact' : 'regular']
   const lane = useRef<HTMLDivElement>(null)
-  // The lane follows the music too, for the beat glow.
-  const laneRef = useCallback((el: HTMLDivElement | null) => {
-    lane.current = el
-    return beatTarget(el)
-  }, [])
+  // A lane that can pulse follows the music, for the beat glow.
+  const laneRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      lane.current = el
+      return pulse ? beatTarget(el) : undefined
+    },
+    [pulse],
+  )
   const width = useWidth(lane)
   const glow = GLOW[usePrefersDark() ? 'dark' : 'light']
   const uid = useId().replace(/[^A-Za-z0-9]/g, '')
