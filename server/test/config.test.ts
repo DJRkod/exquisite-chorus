@@ -59,3 +59,35 @@ describe('loadConfig mail settings', () => {
     expect(() => loadConfig({ RESEND_API_KEY: 're_test_key' })).toThrow(/MAIL_FROM/)
   })
 })
+
+describe('loadConfig canonical origin', () => {
+  const twoOrigins = { ...productionEnv, APP_ORIGIN: 'https://chorus.example, https://old.example' }
+
+  it('leaves the redirect off when CANONICAL_ORIGIN is unset or blank', () => {
+    expect(loadConfig(productionEnv).canonicalOrigin).toBeUndefined()
+    expect(loadConfig({ ...productionEnv, CANONICAL_ORIGIN: '  ' }).canonicalOrigin).toBeUndefined()
+    expect(loadConfig({}).canonicalOrigin).toBeUndefined()
+  })
+
+  it('stores an origin listed in APP_ORIGIN, without a trailing slash', () => {
+    expect(loadConfig({ ...twoOrigins, CANONICAL_ORIGIN: 'https://chorus.example' }).canonicalOrigin).toBe(
+      'https://chorus.example',
+    )
+    expect(loadConfig({ ...twoOrigins, CANONICAL_ORIGIN: 'https://chorus.example/' }).canonicalOrigin).toBe(
+      'https://chorus.example',
+    )
+  })
+
+  it.each(['https://chorus.example/app', 'https://chorus.example/?a=1', 'https://chorus.example/#x', 'ftp://chorus.example', 'chorus.example', 'not a url'])(
+    'rejects a CANONICAL_ORIGIN of %s',
+    (origin) => {
+      expect(() => loadConfig({ ...twoOrigins, CANONICAL_ORIGIN: origin })).toThrow(/CANONICAL_ORIGIN/)
+    },
+  )
+
+  it('rejects an origin missing from APP_ORIGIN, naming both settings', () => {
+    expect(() => loadConfig({ ...productionEnv, CANONICAL_ORIGIN: 'https://new.example' })).toThrow(
+      /CANONICAL_ORIGIN.*APP_ORIGIN/,
+    )
+  })
+})

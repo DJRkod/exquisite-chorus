@@ -9,6 +9,7 @@ import express, { Router, type Express } from 'express'
 import type { Store } from 'express-session'
 import helmet from 'helmet'
 import { originCheck, requireJsonBody } from './auth/guards.js'
+import { canonicalHost } from './canonicalHost.js'
 import { authRouter } from './auth/routes.js'
 import { createSessionStore, sessionMiddleware } from './auth/session.js'
 import type { Config } from './config.js'
@@ -51,6 +52,8 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   const app = express()
 
   app.set('trust proxy', config.trustProxy)
+  // First, so a request for an old host name does no other work.
+  app.use(canonicalHost(config.canonicalOrigin))
 
   const s3 = config.s3Origin ? [config.s3Origin] : []
   app.use(

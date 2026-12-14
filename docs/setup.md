@@ -50,7 +50,7 @@ For each bucket, in **S3 → Create bucket**:
 
 Then open the bucket → **Permissions → Cross-origin resource sharing (CORS) → Edit** and paste.
 
-Production bucket (Render origin only):
+Production bucket (Render origin only; with a custom domain, see section 6a step 5):
 
 ```json
 [
@@ -189,6 +189,7 @@ The app is one Web Service: Express serves the built client and the API from the
    | `RESEND_API_KEY` | Resend sending-only API key (confirmation emails) |
    | `MAIL_FROM` | `Exquisite Chorus <no-reply@mail.exquisitechorus.com>` |
    | `APP_URL` | site address the emailed links open, e.g. `https://<service>.onrender.com` |
+   | `CANONICAL_ORIGIN` | leave unset at first; with a custom domain, its address (section 6a, step 7) |
 
    The server refuses to start in production if `MONGODB_URI`, `SESSION_SECRET`, `APP_ORIGIN`,
    `S3_BUCKET`, `AWS_REGION`, `RESEND_API_KEY`, `MAIL_FROM` or `APP_URL` is missing, if `APP_URL`
@@ -221,7 +222,280 @@ The app is one Web Service: Express serves the built client and the API from the
 6. If the service URL differs from what you put in `APP_ORIGIN` or the production CORS rule,
    fix both and redeploy.
 7. The free instance sleeps after 15 minutes idle; the first request takes about a minute and
-   the app shows a wake-up banner meanwhile. Open the URL a minute before demos and grading.
+   the app shows a wake-up banner meanwhile. The keep-awake workflow prevents this (section 6a,
+   "Keeping the site awake"); if it is off, open the URL a minute before demos.
+
+## 6a. Custom domain (exquisitechorus.com)
+
+The app stays on Render's free plan and is served at `https://exquisitechorus.com`. The domain
+was bought through Squarespace, but Squarespace cannot run the app: it only holds the domain's
+DNS records, which tell browsers where the app lives. `www.exquisitechorus.com` and the old
+`https://exquisite-chorus.onrender.com` address both redirect to the new one, so old share links
+keep working. `mail.exquisitechorus.com` already sends the confirmation emails through Resend.
+Leave its records alone.
+
+Do the steps in order. The site keeps working at the onrender.com address the whole time.
+Visitors there notice nothing until step 7, which moves them, and step 7 waits until the new
+address is checked. Expect about an
+hour of work spread over a day, because DNS changes can take hours to reach everyone.
+
+Sources: Render's [custom domains](https://render.com/docs/custom-domains),
+[other DNS providers](https://render.com/docs/configure-other-dns),
+[free plan](https://render.com/docs/free) and [health checks](https://render.com/docs/health-checks)
+pages, and Squarespace's
+[Adding DNS records to your domain](https://support.squarespace.com/hc/en-us/articles/360002101888)
+(checked Dec 13, 2026). Screens change; if a button has moved, look for the same words nearby.
+
+### Step 0. Before you start
+
+1. The pull request that added `CANONICAL_ORIGIN` (the redirect) and the keep-awake workflow is
+   merged, and Render shows that deploy as **Live** (Render dashboard → `exquisite-chorus` →
+   **Events**).
+2. You can sign in to Render (with GitHub), Squarespace (the account that bought the domain) and
+   the AWS console (the account that owns the `exquisite-chorus-audio` bucket).
+3. Have an email inbox you can read for test sign-ups.
+
+### Step 1. Tell Render about the domain
+
+1. Open https://dashboard.render.com and click the **exquisite-chorus** web service.
+2. Click **Settings** in the left menu and scroll down to **Custom Domains**.
+3. Click **+ Add Custom Domain**, type `exquisitechorus.com` (no `https://`, no `www`), and click
+   **Save**.
+4. Render adds `www.exquisitechorus.com` for you and sets it to redirect to `exquisitechorus.com`.
+   Both now show in the list as unverified, with the DNS records Render wants. Keep this tab open.
+   You need those values in step 2.
+5. The free plan allows custom domains. Leave **Render Subdomain** on (**Enabled**). Turning it
+   off makes every old onrender.com link a 404 instead of a redirect, and it stops the
+   keep-awake ping.
+
+### Step 2. Point the domain at Render in Squarespace
+
+1. Open https://account.squarespace.com/domains and click `exquisitechorus.com`.
+2. Click **DNS** in the side panel (on some screens, then **DNS Settings**). If Squarespace asks
+   for your password or two-factor code, enter it and click **Continue**.
+3. **Write down what is there before changing anything.** Take a screenshot of the whole page.
+   It lets you put back anything removed by mistake.
+4. **Delete Squarespace's website records.** Find the group of records Squarespace added for a
+   Squarespace website, labeled **Squarespace Defaults**. It holds `A` records for `@` and a
+   `CNAME` for `www`. Click the red **trash can** beside that group (or beside each of those
+   records), then **Confirm**. These records point the domain at a Squarespace site. While they
+   are there, Squarespace refuses the new records, or the domain points at two places at once.
+   If you ever need them back, Squarespace can add the preset again.
+5. **Delete any `AAAA` record whose name is `@` or `www`.** Render works over IPv4 only, and
+   those records cause odd failures. If there are none, skip this.
+6. **Do not touch these:** any record whose name contains `mail` (for example `send.mail` or
+   `resend._domainkey.mail`), `_domainkey` or `_dmarc`, and any `MX` or `TXT` record. Those carry
+   the confirmation emails through Resend.
+7. Under **Custom Records**, click **Add record** and enter:
+
+   | Field | Value |
+   | --- | --- |
+   | Name (some screens say Host) | `@` |
+   | Type | `A` |
+   | Priority | leave empty |
+   | TTL | leave the default |
+   | Data | `216.24.57.1` |
+
+   Click **Save**. `@` means the domain itself, `exquisitechorus.com`. The address is Render's,
+   from its DNS page; if Render's own Custom Domains list in step 1 shows a different value, use
+   Render's.
+8. Click **Add record** again and enter:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `www` |
+   | Type | `CNAME` |
+   | Priority | leave empty |
+   | TTL | leave the default |
+   | Data | `exquisite-chorus.onrender.com` |
+
+   Click **Save**.
+9. Compare the page with your screenshot. The only differences should be the removed defaults
+   (and any `AAAA` for `@`/`www`) and the two new records. Every `mail` record is still there.
+
+### Step 3. Wait, then verify in Render
+
+1. Squarespace says DNS changes can take up to 24-48 hours; it is often minutes. You can check
+   from a terminal with `nslookup exquisitechorus.com`: when the answer shows `216.24.57.1`, it
+   has reached you.
+2. Back in Render (**Settings → Custom Domains**), click **Verify** next to `exquisitechorus.com`,
+   then next to `www.exquisitechorus.com`. If it fails, wait 10 minutes and try again.
+3. After both are verified, Render issues the HTTPS certificate by itself. A
+   **502 Bad Gateway** for a few minutes is normal while it finishes.
+4. Open https://exquisitechorus.com. The app loads with a padlock. Open
+   https://www.exquisitechorus.com: it ends up at `https://exquisitechorus.com`.
+
+### Step 4. Update the Render environment
+
+1. Render → **exquisite-chorus** → **Environment**.
+2. Change these two (click the value, edit, keep the key):
+
+   | Key | New value |
+   | --- | --- |
+   | `APP_ORIGIN` | `https://exquisitechorus.com,https://exquisite-chorus.onrender.com` |
+   | `APP_URL` | `https://exquisitechorus.com` |
+
+   Edit them here rather than re-running `scripts/deploy_render.py`: that script rewrites the
+   whole variable list and does not know the mail settings or `CANONICAL_ORIGIN`.
+
+   `APP_ORIGIN` lists every address the app's pages may send changes from, separated by commas.
+   It keeps the old one for now, so anyone still using the onrender.com address can save their
+   work until step 7. `APP_URL` is the address in confirmation-email links.
+3. Click **Save, rebuild, and deploy** (or **Save Changes**, then **Manual Deploy → Deploy latest
+   commit**). Wait until the deploy shows **Live**.
+
+### Step 5. Allow the new address in the S3 bucket
+
+Uploads and playback go straight from the browser to S3, so the bucket must list the new
+address too.
+
+1. AWS console → **S3** → `exquisite-chorus-audio` → **Permissions** → **Cross-origin resource
+   sharing (CORS)** → **Edit**.
+2. Replace the rule with this (both addresses, no trailing slashes) and click **Save changes**:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://exquisitechorus.com", "https://exquisite-chorus.onrender.com"],
+       "AllowedMethods": ["GET", "HEAD", "POST"],
+       "AllowedHeaders": ["*"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3000
+     }
+   ]
+   ```
+
+### Step 6. Check everything on the new address
+
+Use https://exquisitechorus.com for all of these. Everyone signs in once more on the new address;
+sessions from the old one don't carry over.
+
+- [ ] Sign up with an inbox you control. The confirmation email arrives, and its link starts with
+      `https://exquisitechorus.com`. Opening it asks for the password and signs you in.
+- [ ] Reload: still signed in. Sign out and back in.
+- [ ] Start a project by uploading a recording; it plays on its project page.
+- [ ] Play something, open another page: it keeps playing in the bar at the bottom.
+- [ ] Run the `TRUST_PROXY` check in "Re-checking TRUST_PROXY" below.
+
+If uploads or playback fail with a CORS error, recheck step 5. If sign-in doesn't stick, recheck
+`APP_ORIGIN` in step 4.
+
+### Step 7. Turn on the redirect from the old address
+
+Only after every box in step 6 is ticked.
+
+1. Render → **Environment** → **Add Environment Variable**: key `CANONICAL_ORIGIN`, value
+   `https://exquisitechorus.com`. Save and deploy as in step 4, and wait for **Live**.
+2. Right away, open https://exquisitechorus.com in a private window. It must load normally. If the
+   browser says the page redirected too many times, delete `CANONICAL_ORIGIN` at once and deploy
+   (see Undo below): Render is not passing the address through as expected, and the redirect
+   must stay off until that is understood.
+3. Open an old link, such as
+   `https://exquisite-chorus.onrender.com/` or a project link someone shared. It lands on the
+   same page at `https://exquisitechorus.com`.
+4. Open https://exquisite-chorus.onrender.com/api/health. It still answers `OK` with no
+   redirect, on purpose (Render's health check and the keep-awake ping use it).
+
+What the redirect does: any request for a host name other than `exquisitechorus.com` gets a
+permanent redirect to the same path and query there. Page loads get a 301. Other requests get a
+308, which keeps the method; a page left open on the old address can't save, because sessions are
+per address, and reloading it moves it to the new one. If `CANONICAL_ORIGIN` is not one of the
+`APP_ORIGIN` values, or has a path, the server refuses to start and Render keeps the previous
+deploy running; fix the value and deploy again.
+
+**Undo:** delete `CANONICAL_ORIGIN` and deploy. Browsers remember 301s, so people who already
+followed one keep going to `exquisitechorus.com` for a while. That is why this step comes last.
+
+### Step 8. Later tidy-ups (optional)
+
+- After a week or two, remove `https://exquisite-chorus.onrender.com` from `APP_ORIGIN` and from
+  the bucket's CORS rule. The redirect makes the old address load nothing, so nothing uses them.
+- Change the live-app link in `README.md` to https://exquisitechorus.com.
+
+### Keeping the site awake
+
+The free instance spins down after 15 minutes without traffic, and the next visitor waits about a
+minute. `.github/workflows/keep-awake.yml` prevents that. It runs every 5 minutes on GitHub
+Actions, at minutes 2, 7, 12 and so on, and requests
+`https://exquisite-chorus.onrender.com/api/health`. It needs no secrets, no new account and no
+money: the repository is public, so GitHub's runners are free. It runs only from `main`, so it
+starts once the pull request that added it is merged.
+
+- **Try it once:** GitHub → the repo → **Actions** → **Keep the site awake** → **Run workflow**.
+  The run shows `HTTP 200`.
+- **Free hours:** Render gives each workspace 750 free instance hours a month. One service that
+  never sleeps uses about 744 (31 days × 24). That fits only while nothing else in the Render
+  workspace uses free hours. If the hours run out, Render suspends the service until the next
+  month.
+- **Delays:** GitHub runs schedules on a best-effort basis and can delay or skip runs when busy.
+  One skipped run still leaves the site awake; a longer outage can still let it sleep, so an
+  occasional slow first load is possible.
+- **Failure emails:** if the site doesn't answer within two minutes, the run fails and GitHub
+  emails whoever last changed the workflow's schedule. Several in a row mean the site is down;
+  check the Render logs.
+- **60-day rule:** in a public repository, GitHub turns scheduled workflows off after 60 days with
+  no repository activity (commits and similar). To turn it back on:
+  **Actions** → **Keep the site awake** → **Enable workflow**.
+- **Turning it off:** **Actions** → **Keep the site awake** → **⋯** → **Disable workflow**.
+
+### Re-checking TRUST_PROXY
+
+`TRUST_PROXY` says how many proxies stand between a visitor and the app (3 on onrender.com,
+measured Dec 6, 2026). Login and sign-up rate limits count attempts by the visitor's address,
+which the app finds that many proxies back. Set too low, the limits count a rotating proxy
+address and never build up. Set too high, anyone can reset them with a made-up
+`X-Forwarded-For` header. A custom domain may route through a different number of proxies, so
+check it once on the new address (step 6).
+
+**Check (no code, nothing to deploy).** From a terminal, after the domain is live. Use a made-up
+email that has no account, so no real account gets locked:
+
+```sh
+URL=https://exquisitechorus.com/api/auth/login
+BODY='{"email":"proxy-check@example.com","password":"wrong-password"}'
+for i in 1 2 3; do
+  curl -s -o /dev/null -D - -H 'Content-Type: application/json' -d "$BODY" "$URL" | grep -i '^ratelimit:'
+done
+curl -s -o /dev/null -D - -H 'Content-Type: application/json' -H 'X-Forwarded-For: 203.0.113.9' \
+  -d "$BODY" "$URL" | grep -i '^ratelimit:'
+```
+
+Each line looks like `RateLimit: "..."; r=9; t=900`, where `r` is the attempts left.
+
+Then, within the next few minutes, send the same request once more (the first `curl` line, without
+the made-up header) **from a different network**, such as a laptop on a phone hotspot. A
+different network is a different visitor, so it should get its own count.
+
+- **Right:** `r` counts down 9, 8, 7, 6 across the first four requests, and the request from the
+  other network shows `r=9`. Nothing to change. Note the date and the result under "Results" in
+  section 8.
+- **Too low:** `r` jumps around or stays at 9 on the first three, or the other network continues
+  the same count (`r=5`). Either way the app is counting a proxy, not the visitor. Use the
+  diagnostic below.
+- **Too high:** the fourth request (with the made-up header) shows `r=9` again. A visitor can
+  reset the limit. Use the diagnostic below.
+
+Wait 15 minutes (the limit window) before running the check again.
+
+**Diagnostic (only if the check fails).** This is how 3 was measured in #50/#63. A temporary
+signed-in-only endpoint, `GET /api/debug/proxy`, reports a salted hash of the address the app
+would treat as the visitor for each possible setting. It never returns a raw address.
+
+1. On a new branch from `main`, restore it with
+   `git checkout 8e69b83 -- server/src/debug server/test/debug.test.ts`, and re-add its import
+   and mount in `server/src/app.ts` (see `git show abf41d4 -- server/src/app.ts`). Open a pull
+   request, merge it, and wait for the deploy.
+2. Sign in on https://exquisitechorus.com. In the browser, open
+   `https://exquisitechorus.com/api/debug/proxy` a few times. Then send the same request from
+   the browser console with a made-up header:
+   `fetch('/api/debug/proxy', { headers: { 'X-Forwarded-For': '203.0.113.9' } }).then(r => r.json()).then(console.log)`.
+3. Pick the largest `trustProxy` value whose hash is the same on every request **and** does not
+   change with the made-up header. (`hops` counts addresses, one more than the proxies, so don't
+   copy it.)
+4. Set `TRUST_PROXY` to that number in Render → **Environment**, deploy, and repeat the check
+   above until it counts down 9, 8, 7, 6.
+5. Remove the endpoint in a second pull request, as #63 did, and update the `3` in
+   `server/src/config.ts`, `scripts/deploy_render.py` and this file if the number changed.
 
 ## 7. Local development
 
@@ -322,10 +596,14 @@ terminal, never inside an LLM session.
 
 ## 8. Post-deploy smoke checklist
 
-Run on the Render URL after each deploy that changes infrastructure; record results in the PR.
+Run on the live address (https://exquisitechorus.com once section 6a is done) after each deploy
+that changes infrastructure; record results in the PR.
 
 - [ ] `https://<service>.onrender.com` loads over HTTPS (padlock, no mixed-content warnings).
-- [ ] After 15+ minutes idle, the first load shows the wake-up banner, then the app.
+- [ ] With the keep-awake workflow off and 15+ minutes idle, the first load shows the wake-up
+      banner, then the app. With it on, an hour after the last visit the page loads at once.
+- [ ] With `CANONICAL_ORIGIN` set, an old `https://<service>.onrender.com/...` link lands on the
+      same page at the custom domain.
 - [ ] `https://<service>.onrender.com/api/health` returns 200 with the database connected.
 - [ ] Sign up with an inbox you control: "Check your email" appears, an email from `MAIL_FROM`
       arrives, its link asks for the password and signs you in. Reload (still signed in), sign
@@ -369,3 +647,6 @@ and the contribute-page mixer plays v2 with a part).
 | Sign-up says "Check your email" but no email arrives | Check the spam folder; Resend must show the sending domain as Verified; the Render logs show "Could not send a confirmation email" with Resend's reason (a wrong key, a `MAIL_FROM` outside the verified domain, or the daily sending quota). |
 | Start fails with MongoDB timeout | Atlas Network Access lacks `0.0.0.0/0`, wrong password (URL-encode it), or user lacks `readWrite` on the database named in the URI. |
 | Health check keeps failing | Health Check Path must be `/api/health`; see the Render logs. |
+| Deploy fails at start naming `CANONICAL_ORIGIN` | It must be an http(s) origin with no path (`https://exquisitechorus.com`) and also appear in `APP_ORIGIN`. |
+| Custom domain won't verify in Render, or shows a Squarespace page | Squarespace's default records are still there, or DNS hasn't spread yet; see section 6a steps 2-3. |
+| Redirect loop or old address doesn't redirect | `CANONICAL_ORIGIN` must match the custom domain exactly (`https://`, no `www`, no trailing path). |
