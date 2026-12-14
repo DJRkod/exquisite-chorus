@@ -18,3 +18,51 @@
     transparent 70%
   );
 }
+
+/* ---- waveforms ---- */
+
+@keyframes wave-sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes wave-flare {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--wave-to) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A waveform draws itself in from the left when it first appears. */
+  .waveform-lane svg {
+    animation: wave-sweep 0.7s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  /* The played bars' beat glow: a blurred copy whose strength follows --beat. */
+  .waveform-pulse {
+    opacity: calc(var(--beat, 0) * 0.6);
+  }
+
+  /* A lane flares once as its part comes in. */
+  .waveform-lane.waveform-flare {
+    animation: wave-flare 0.9s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waveform-pulse {
+    display: none;
+  }
+
+  /* The playhead keeps its plain look. */
+  .waveform-playhead {
+    filter: none;
+  }
+}

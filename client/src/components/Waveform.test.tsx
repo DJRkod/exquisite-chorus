@@ -104,7 +104,7 @@ describe('Waveform drawing', () => {
     expect(tallest).toBe(28)
   })
 
-  it('gives each waveform on a page its own gradient and glow ids', () => {
+  it('gives each waveform on a page its own gradient, glow and beat-glow ids', () => {
     const { container } = render(
       <>
         <Waveform outline={outline()} durationMs={LENGTH} positionMs={0} name="Drums" onSeek={() => {}} />
@@ -112,8 +112,8 @@ describe('Waveform drawing', () => {
       </>,
     )
     const ids = [...container.querySelectorAll('linearGradient, filter')].map((el) => el.id)
-    expect(ids).toHaveLength(4)
-    expect(new Set(ids).size).toBe(4)
+    expect(ids).toHaveLength(6)
+    expect(new Set(ids).size).toBe(6)
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9]+$/)
   })
 
@@ -223,5 +223,51 @@ describe('Waveform seeking', () => {
     await user.keyboard('{End}')
     expect(audio).not.toHaveBeenCalled()
     expect(play).not.toHaveBeenCalled()
+  })
+})
+
+describe('Waveform motion', () => {
+  // 25 silent points of 256 over 111 s: "quiet until" about 10.8 s.
+  const late = outline(25)
+  const QUIET_MS = (25 / 256) * LENGTH
+  const lane = (root: ParentNode) => root.querySelector('.waveform-lane')!
+
+  function playFrom(beforeMs: number, afterMs: number, props: Partial<Parameters<typeof Waveform>[0]> = {}) {
+    const view = renderWave({ outline: late, positionMs: beforeMs, playing: true, ...props })
+    view.rerender(
+      <Waveform outline={late} durationMs={LENGTH} positionMs={afterMs} name="Guitar solo" onSeek={view.onSeek} playing {...props} />,
+    )
+    return view
+  }
+
+  it('flares the lane when playback reaches the moment its part comes in', () => {
+    const { container } = playFrom(QUIET_MS - 200, QUIET_MS + 100)
+    expect(lane(container)).toHaveClass('waveform-flare')
+  })
+
+  it('does not flare on a seek over that moment, or while not playing', () => {
+    const seek = playFrom(QUIET_MS - 5_000, QUIET_MS + 10_000)
+    expect(lane(seek.container)).not.toHaveClass('waveform-flare')
+    seek.unmount()
+    const paused = playFrom(QUIET_MS - 200, QUIET_MS + 100, { playing: false })
+    expect(lane(paused.container)).not.toHaveClass('waveform-flare')
+  })
+
+  it('does not flare a lane without the "quiet until" label', () => {
+    const { container } = playFrom(QUIET_MS - 200, QUIET_MS + 100, { showQuietLabel: false })
+    expect(lane(container)).not.toHaveClass('waveform-flare')
+  })
+
+  it('layers a softer copy of the played bars under them for the beat glow', () => {
+    const { container } = renderWave()
+    const playedGroup = container.querySelector('.waveform-played')!
+    const pulse = container.querySelector('use.waveform-pulse')!
+    expect(pulse.getAttribute('href')).toBe(`#${playedGroup.id}`)
+    expect(playedGroup.id).not.toBe('')
+  })
+
+  it('has no beat glow before anything has played', () => {
+    const { container } = renderWave({ positionMs: 0 })
+    expect(container.querySelector('.waveform-pulse')).toBeNull()
   })
 })

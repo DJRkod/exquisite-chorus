@@ -3,8 +3,12 @@
 // dotted centre line where it is silent. It is a slider: a click, a tap or
 // the keyboard asks the parent to move playback, and the parent's next
 // position moves the playhead. It never plays audio itself.
+// While the player holds it, the played bars also glow on the beat (a softer
+// copy under them follows --beat, see beatTargets.ts), and a lane whose part
+// comes in late flares as playback reaches that moment.
 import { decodeOutline } from '@exquisite-chorus/shared/outline'
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -16,6 +20,9 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react'
+import { beatTarget } from '../motion/beatTargets.ts'
+import { prefersReducedMotion } from '../motion/reducedMotion.ts'
+import { replayAnimation } from '../motion/replayAnimation.ts'
 import { formatDuration } from '../projects/format.ts'
 import { barHeights, clamp, playheadX, quietUntilMs, seekTime } from './waveform.ts'
 import './waveform.css'
@@ -33,6 +40,8 @@ interface Props {
   showQuietLabel?: boolean
   /** A shorter lane, for the player bar and version cards. */
   compact?: boolean
+  /** Whether what this draws is playing now, so the lane can flare when its part comes in. */
+  playing?: boolean
 }
 
 /** The lane's height and its tallest bar, in px, regular and compact. */
@@ -45,6 +54,12 @@ const KEY_STEP_MS = 5_000
 
 /** The glow's blur and opacity: SVG filter attributes cannot read CSS variables. */
 const GLOW = { dark: { blur: 3, alpha: 0.75 }, light: { blur: 2.5, alpha: 0.5 } }
+
+/** The beat glow's blur, wider than the steady glow so the pulse reads as light, not a flash. */
+const PULSE_BLUR = 6
+
+/** A step forward longer than this is a seek, not playback reaching a moment. */
+const FLARE_MAX_STEP_MS = 1_500
 
 const DARK = '(prefers-color-scheme: dark)'
 
@@ -79,14 +94,30 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
-export default function Waveform({ outline, durationMs, positionMs, name, onSeek, showQuietLabel = true, compact = false }: Props) {
+export default function Waveform({
+  outline,
+  durationMs,
+  positionMs,
+  name,
+  onSeek,
+  showQuietLabel = true,
+  compact = false,
+  playing = false,
+}: Props) {
   const { lane: laneH, maxBar: maxBarH } = SIZES[compact ? 'compact' : 'regular']
   const lane = useRef<HTMLDivElement>(null)
+  // The lane follows the music too, for the beat glow.
+  const laneRef = useCallback((el: HTMLDivElement | null) => {
+    lane.current = el
+    return beatTarget(el)
+  }, [])
   const width = useWidth(lane)
   const glow = GLOW[usePrefersDark() ? 'dark' : 'light']
   const uid = useId().replace(/[^A-Za-z0-9]/g, '')
   const gradientId = `wavegrad${uid}`
   const filterId = `waveglow${uid}`
+  const pulseId = `wavepulse${uid}`
+  const playedId = `waveplayed${uid}`
 
   const duration = durationMs && durationMs > 0 ? durationMs : null
   const position = duration ? clamp(positionMs, 0, duration) : 0
@@ -97,6 +128,16 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
   const bars = useMemo(() => (levels ? barHeights(levels, width, maxBarH) : []), [levels, width, maxBarH])
   const pitch = width / Math.max(1, bars.length)
   const mid = laneH / 2
+
+  // Playback reaching the moment the part comes in, not a seek past it.
+  const lastPosition = useRef(position)
+  useEffect(() => {
+    const before = lastPosition.current
+    lastPosition.current = position
+    const el = lane.current
+    if (!playing || quietUntil === null || !el || prefersReducedMotion()) return
+    if (before < quietUntil && position >= quietUntil && position - before < FLARE_MAX_STEP_MS) replayAnimation(el, 'waveform-flare')
+  }, [position, playing, quietUntil])
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     if (!duration) return
@@ -136,7 +177,7 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
         </div>
       )}
       <div
-        ref={lane}
+        ref={laneRef}
         className="waveform-lane"
         role="slider"
         tabIndex={0}
@@ -165,12 +206,16 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+            <filter id={pulseId} x="-5%" y="-60%" width="110%" height="220%">
+              <feGaussianBlur stdDeviation={PULSE_BLUR} />
+            </filter>
           </defs>
           <line className="waveform-silence" x1={0} y1={mid} x2={width} y2={mid} strokeDasharray="2 3" />
           {levels ? (
             <>
               <g className="waveform-unplayed">{unplayed}</g>
-              <g className="waveform-played" fill={`url(#${gradientId})`} filter={`url(#${filterId})`}>
+              {played.length > 0 && <use className="waveform-pulse" href={`#${playedId}`} filter={`url(#${pulseId})`} />}
+              <g id={playedId} className="waveform-played" fill={`url(#${gradientId})`} filter={`url(#${filterId})`}>
                 {played}
               </g>
             </>
@@ -188,7 +233,16 @@ export default function Waveform({ outline, durationMs, positionMs, name, onSeek
               />
             )
           )}
-          <line className="waveform-playhead" x1={x} y1={2} x2={x} y2={laneH - 2} strokeWidth={2} strokeLinecap="round" />
+          <line
+            className="waveform-playhead"
+            x1={x}
+            y1={2}
+            x2={x}
+            y2={laneH - 2}
+            strokeWidth={2}
+            strokeLinecap="round"
+            filter={`url(#${filterId})`}
+          />
         </svg>
       </div>
     </div>
