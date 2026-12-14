@@ -8,6 +8,7 @@ import {
   CONFIRM_LINK_USED,
   CONFIRMATION_RESENT,
   EMAIL_NOT_CONFIRMED,
+  MAIL_QUOTA_REACHED,
 } from '@exquisite-chorus/shared/messages'
 import { fitsChars, visibleText } from '@exquisite-chorus/shared/text'
 import { SKILLS } from '@exquisite-chorus/shared/vocabulary'
@@ -18,6 +19,7 @@ import type { Config } from '../config.js'
 import { field, HttpError, isRecord, respond } from '../http.js'
 import { confirmationEmail } from '../mail/confirmationEmail.js'
 import type { Mailer } from '../mail/mailer.js'
+import { mailQuotaSpent, takeMailSlot } from '../mail/quota.js'
 import { keptNotes, parseSkillNotes } from '../notes.js'
 import { NOT_SIGNED_IN, requireAuth, sessionUser } from './guards.js'
 import { sessionCookieOptions, SESSION_COOKIE } from './session.js'
@@ -207,6 +209,10 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
       console.warn('Confirmation email not sent: this network reached its email limit')
       return
     }
+    if (!(await takeMailSlot())) {
+      console.warn('Confirmation email not sent: the daily or monthly email allowance is used up')
+      return
+    }
     try {
       await mailer.send(confirmationEmail(to, `${config.mail.appUrl}/confirm-email?token=${token}`))
     } catch (err) {
@@ -232,6 +238,10 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
   // around the one-email-a-minute cooldown.
   router.post('/auth/signup', signupLimiter, async (req, res) => {
     const input = parseSignUp(req.body)
+    // Checked before anything changes, so a refused sign-up leaves no account
+    // behind and can simply be tried again tomorrow. It says nothing about
+    // any account, so it reveals nothing.
+    if (await mailQuotaSpent()) throw new HttpError(503, MAIL_QUOTA_REACHED)
     const passwordHash = await bcrypt.hash(input.password, rounds)
     const replaced = await User.findOneAndDelete({ email: input.email, emailConfirmed: false }, { projection: { emailConfirmation: 1 } })
     const lastSent = replaced?.emailConfirmation?.sentAt
@@ -291,6 +301,7 @@ export function authRouter(config: Config, options: AuthRouterOptions): Router {
     const token = bodyToken(req.body)
     const email = normalizeEmail(field(req.body, 'email'))
     if (!token && !email) throw new HttpError(400, 'Enter your email address')
+    if (await mailQuotaSpent()) throw new HttpError(503, MAIL_QUOTA_REACHED)
     const { token: fresh, confirmation } = newConfirmation()
     const user = await User.findOneAndUpdate(
       {
