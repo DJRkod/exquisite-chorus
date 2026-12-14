@@ -32,7 +32,8 @@ function ProjectCard({ project, skills }: { project: ProjectDto; skills: readonl
   const titleId = `feed-${project.id}`
   const tags = projectTags(project)
   const owner = project.ownerDisplayName ?? 'Someone'
-  // Every skill that fits one of yours, so a Woodwinds need counts for a saxophonist.
+  // Every need one of your skills fits: a Saxophone need counts for a Woodwinds
+  // player, and a Woodwinds need for an Other woodwinds player, not a saxophonist.
   const fits = matchingSkills(skills)
   // The parts you play come first; each group keeps the project's own order.
   const played = project.needs.filter((need) => fits.includes(need))

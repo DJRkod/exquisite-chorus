@@ -96,7 +96,7 @@ describe('ProjectPage', () => {
     expect(needs.map((t) => t.textContent)).toEqual(['Other woodwinds · oboe', 'Bass'])
   })
 
-  it('highlights the needs you play, a family need included, and leaves the others plain', async () => {
+  it('highlights the needs you play and leaves the others plain, a family need for an instrument you play included', async () => {
     page(
       '/projects/p1',
       { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Bass', 'Drums', 'Woodwinds'] }) },
@@ -104,8 +104,19 @@ describe('ProjectPage', () => {
     )
     await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
     const needs = within(screen.getAllByRole('list', { name: 'Needs' })[0]).getAllByRole('listitem')
-    expect(needs.map((t) => t.textContent)).toEqual(['✓Bass (you play this)', 'Drums', '✓Woodwinds (you play this)'])
-    expect(needs.map((t) => t.classList.contains('hit'))).toEqual([true, false, true])
+    expect(needs.map((t) => t.textContent)).toEqual(['✓Bass (you play this)', 'Drums', 'Woodwinds'])
+    expect(needs.map((t) => t.classList.contains('hit'))).toEqual([true, false, false])
+  })
+
+  it('highlights an instrument need for someone who plays its family', async () => {
+    page(
+      '/projects/p1',
+      { 'GET /api/projects/p1': envelope(200, 'OK', { ...PROJECT, needs: ['Bass', 'Xylophone'] }) },
+      { ...RILEY, skills: ['Percussion'] },
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Porch Song' })
+    const needs = within(screen.getAllByRole('list', { name: 'Needs' })[0]).getAllByRole('listitem')
+    expect(needs.map((t) => t.textContent)).toEqual(['Bass', '✓Xylophone (you play this)'])
   })
 
   it('opens the newest approved version by default', async () => {
