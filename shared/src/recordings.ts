@@ -25,11 +25,40 @@ export const MAX_UPLOAD_MB = 100
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 /**
- * An uploaded recording no version uses is deleted this many hours after it
- * was uploaded (or after a failed publish let it go). The server's sweep uses
+ * An uploaded recording no version uses, and that its owner hasn't saved, is
+ * deleted this many hours after it was uploaded (or after a failed publish let
+ * it go). Saved recordings are never deleted this way. The server's sweep uses
  * it, and "Your recordings" tells people about it.
  */
 export const UNUSED_RECORDING_HOURS = 48
+
+const MIB = 1024 * 1024
+
+/**
+ * How much audio one person may keep saved outside every version, in bytes.
+ * "MB" means MiB here, as in MAX_UPLOAD_MB, so the limit is 1000 MB of the
+ * app's own units, shown as "1 GB".
+ */
+export const SAVED_RECORDINGS_LIMIT_BYTES = 1000 * MIB
+
+/** The saved-recordings limit as people read it. */
+export const SAVED_RECORDINGS_LIMIT_LABEL = '1 GB'
+
+/**
+ * A byte count as people read it: whole MB under 1000 MB, then GB to at most
+ * two decimals ("980 MB", "1 GB", "1.02 GB"). Anything above nothing shows as
+ * at least 1 MB.
+ */
+export function formatSpace(bytes: number): string {
+  const mb = Math.round(bytes / MIB)
+  if (mb < 1000) return `${bytes > 0 ? Math.max(1, mb) : 0} MB`
+  return `${Number((bytes / MIB / 1000).toFixed(2))} GB`
+}
+
+/** The space a person's saved recordings use, out of the limit: "980 MB of 1 GB used". */
+export function formatSpaceUsed(usedBytes: number): string {
+  return `${formatSpace(usedBytes)} of ${SAVED_RECORDINGS_LIMIT_LABEL} used`
+}
 
 /** The largest file of each kind, in bytes and as people read it. */
 export const UPLOAD_LIMITS: Readonly<Record<RecordingKind, { bytes: number; label: string }>> = {
@@ -73,13 +102,37 @@ export interface RecordingDto {
   /** True while a project version uses it; such a recording can't be deleted. */
   inProject: boolean
   /**
-   * ISO 8601. When the sweep may delete it because no version uses it; present
-   * only on the caller's own recordings that no version uses. Recordings
+   * True when its owner saved it to keep: the sweep never deletes it, and it
+   * returns to them when the version using it is deleted. Present only on the
+   * caller's own saved recordings; absent means not saved.
+   */
+  saved?: true
+  /**
+   * The version that uploaded it, while one does; present only in the
+   * caller's own list (GET /api/recordings).
+   */
+  usedIn?: RecordingUse
+  /**
+   * ISO 8601. When the sweep may delete it because no version uses it and it
+   * isn't saved; present only on the caller's own such recordings. Recordings
    * uploaded before the sweep existed have none and are kept.
    */
   deleteAfter?: string
   /** ISO 8601. */
   createdAt: string
+}
+
+/** Where a recording is used: a project and the version number that uploaded it. */
+export interface RecordingUse {
+  projectId: string
+  projectTitle: string
+  version: number
+}
+
+/** GET /api/recordings/space response: the bytes of saved recordings no version uses, and the limit. */
+export interface RecordingSpaceDto {
+  usedBytes: number
+  limitBytes: number
 }
 
 /** POST /api/recordings body. */
@@ -92,6 +145,11 @@ export interface CreateUploadRequest {
   size: number
   /** Usually the picked file's name. Trimmed; blank is dropped, overlong is cut. */
   name?: string
+  /**
+   * Save it to keep, outside any project, within the saved-recordings limit.
+   * Audio only.
+   */
+  save?: boolean
 }
 
 /** POST /api/recordings response: a presigned POST valid for 2 minutes. */

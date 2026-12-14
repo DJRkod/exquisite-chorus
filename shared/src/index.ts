@@ -27,7 +27,9 @@ export type {
   PlaybackUrlResponse,
   RecordingDto,
   RecordingKind,
+  RecordingSpaceDto,
   RecordingStatus,
+  RecordingUse,
 } from './recordings.js'
 export type {
   AttachmentDto,

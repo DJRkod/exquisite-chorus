@@ -28,6 +28,12 @@ export interface RecordingFields {
   name?: string
   /** The project whose version uses this recording; set by the projects API's claim. */
   project?: Types.ObjectId
+  /**
+   * Its owner saved it to keep. Nothing clears it but deleting the recording:
+   * a claim sets only `project`, so a saved recording outlives a version that
+   * used it and returns to its owner, and the sweep never removes it.
+   */
+  saved?: boolean
   /** The container its first bytes showed on confirm, e.g. `wav` or `webm`. Never sent to clients. */
   format?: FileFormat
   /** When the leftover sweep next looks at it (see sweep.ts); absent on recordings it never touches. */
@@ -49,6 +55,7 @@ const recordingSchema = new Schema<RecordingFields>(
     outline: { type: String },
     name: { type: String },
     project: { type: Schema.Types.ObjectId },
+    saved: { type: Boolean },
     format: { type: String },
     sweepAt: { type: Date },
   },
@@ -63,6 +70,8 @@ const recordingSchema = new Schema<RecordingFields>(
 
 recordingSchema.index({ status: 1, createdAt: -1 })
 recordingSchema.index({ sweepAt: 1 }, { sparse: true })
+// Summing a person's saved recordings that no version uses, for the limit.
+recordingSchema.index({ owner: 1, saved: 1, project: 1 })
 
 export const Recording = model<RecordingFields>('Recording', recordingSchema)
 
@@ -81,7 +90,7 @@ export const ATTACHMENT_KIND = { $in: RECORDING_KINDS.filter((kind) => kind !== 
 export function toRecordingDto(
   rec: Pick<
     RecordingFields,
-    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'outline' | 'name' | 'project' | 'createdAt'
+    'owner' | 'kind' | 'status' | 'contentType' | 'size' | 'durationMs' | 'outline' | 'name' | 'project' | 'saved' | 'createdAt'
   > & {
     sweepAt?: Date
     _id: unknown
@@ -90,8 +99,9 @@ export function toRecordingDto(
 ): RecordingDto {
   const isOwner = viewerId !== undefined && viewerId === String(rec.owner)
   const showName = rec.name !== undefined && isOwner
-  // Only the owner learns when an unused recording goes.
-  const deleteAfter = isOwner && rec.project == null && rec.sweepAt != null ? new Date(rec.sweepAt).toISOString() : undefined
+  const saved = rec.saved === true
+  // Only the owner learns when an unused recording goes; a saved one never does.
+  const deleteAfter = isOwner && !saved && rec.project == null && rec.sweepAt != null ? new Date(rec.sweepAt).toISOString() : undefined
   return {
     id: String(rec._id),
     ownerId: String(rec.owner),
@@ -104,6 +114,7 @@ export function toRecordingDto(
     durationMs: rec.durationMs ?? null,
     outline: rec.outline ?? null,
     inProject: rec.project != null,
+    ...(isOwner && saved ? { saved } : {}),
     ...(deleteAfter === undefined ? {} : { deleteAfter }),
     createdAt: new Date(rec.createdAt).toISOString(),
   }

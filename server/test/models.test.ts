@@ -5,7 +5,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Types } from 'mongoose'
+import { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Skill } from '@exquisite-chorus/shared'
@@ -23,7 +23,7 @@ import { loadConfig } from '../src/config.js'
 import { Contribution, ORIGINAL_TRACK_NOTE, toContributionDto } from '../src/models/contribution.model.js'
 import { Project, toProjectDto } from '../src/models/project.model.js'
 import { DEMO_PASSWORD, loadSeedEnvFile, seedDatabase } from '../src/models/seed.js'
-import { Recording } from '../src/recordings/recording.model.js'
+import { Recording, toRecordingDto } from '../src/recordings/recording.model.js'
 
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:5173' })
 
@@ -251,6 +251,36 @@ describe('Contribution model', () => {
         note: 'x'.repeat(501),
       }),
     ).rejects.toThrow()
+  })
+})
+
+describe('Recording model', () => {
+  const owner = new Types.ObjectId()
+  const base = {
+    _id: new Types.ObjectId(),
+    owner,
+    status: 'ready' as const,
+    contentType: 'audio/flac',
+    size: 1000,
+    name: 'riff.flac',
+    createdAt: new Date(),
+    sweepAt: new Date(Date.now() + 1000),
+  }
+
+  it("tells only the owner a recording is saved, and gives a saved one no removal time", () => {
+    const saved = { ...base, saved: true }
+    const mine = toRecordingDto(saved, { viewerId: String(owner) })
+    expect(mine.saved).toBe(true)
+    expect(mine).not.toHaveProperty('deleteAfter')
+    const theirs = toRecordingDto(saved, { viewerId: String(new Types.ObjectId()) })
+    expect(theirs).not.toHaveProperty('saved')
+    expect(theirs).not.toHaveProperty('name')
+  })
+
+  it('still gives a leftover its removal time, as unsaved', () => {
+    const leftover = toRecordingDto(base, { viewerId: String(owner) })
+    expect(leftover).not.toHaveProperty('saved')
+    expect(leftover.deleteAfter).toBe(base.sweepAt.toISOString())
   })
 })
 
