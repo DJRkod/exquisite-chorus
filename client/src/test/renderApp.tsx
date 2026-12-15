@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation, type InitialEntry } from 'react-router-dom'
 import App from '../App.tsx'
 import { fakeApi, type Routes } from './fakeApi.ts'
 
@@ -11,9 +11,10 @@ function Address() {
 /**
  * The whole app at a route, backed by a fake API (see fakeApi). It runs under
  * a data router, like main.tsx, and returns it so a test can go Back and
- * Forward (`router.navigate(-1)`).
+ * Forward (`router.navigate(-1)`). The route may carry navigation state, as a
+ * link or a navigate() that hands a page state would.
  */
-export function renderApp(route: string, routes: Routes = {}) {
+export function renderApp(route: InitialEntry, routes: Routes = {}) {
   const api = fakeApi(routes)
   const router = createMemoryRouter(
     [

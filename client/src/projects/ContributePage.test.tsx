@@ -98,18 +98,24 @@ function presignInTurn() {
 const confirmedAs = (id: string) =>
   envelope(200, 'OK', { id, ownerId: 'u-jo', status: 'ready', contentType: 'audio/wav', size: 10, createdAt: '2026-12-01T12:00:00.000Z' })
 
-const CREATED = envelope(201, 'Contribution created', { ...ver(5, 3, []), contributorId: 'u-jo', contributorDisplayName: 'Jo' })
+const CREATED_VERSION = { ...ver(5, 3, []), contributorId: 'u-jo', contributorDisplayName: 'Jo' }
+const CREATED = envelope(201, 'Contribution created', CREATED_VERSION)
 
 function page(routes: Routes = {}, at = '/projects/p1/contribute?base=3') {
   const confirms: Routes = {}
   for (let n = 1; n <= 6; n++) confirms[`POST /api/recordings/rec${n}/confirm`] = confirmedAs(`rec${n}`)
+  // Once the version is created, the project page that follows lists it too.
+  let created = false
   return renderApp(at, {
     'GET /api/auth/me': envelope(200, 'OK', JO),
     'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
-    'GET /api/projects/p1/contributions': envelope(200, 'OK', VERSIONS),
+    'GET /api/projects/p1/contributions': () => envelope(200, 'OK', created ? [...VERSIONS, CREATED_VERSION] : VERSIONS),
     'POST /api/recordings': presignInTurn(),
     ...confirms,
-    'POST /api/projects/p1/contributions': CREATED,
+    'POST /api/projects/p1/contributions': () => {
+      created = true
+      return CREATED
+    },
     'GET /api/limits/publish': envelope(200, 'OK', { limit: 20, remaining: 20, message: null }),
     ...routes,
   })
@@ -137,7 +143,8 @@ async function addStem(user: User, file: File, parts: string[]) {
 }
 
 const send = () => screen.getByRole('button', { name: 'Send to Ana' })
-const sentHeading = () => screen.findByRole('heading', { level: 1, name: 'Your version is on its way to Ana' })
+/** Sending lands on the project with the new version open, under a notice of what happened. */
+const sentHeading = () => screen.findByText(/^Sent v5 to Ana\./, { selector: '.pp-sent' })
 
 const calls = (fetch: ReturnType<typeof renderApp>['fetch'], key: string) =>
   fetch.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${String(input)}` === key)
@@ -200,8 +207,12 @@ describe('Contribute with stems', () => {
     expect(within(await screen.findByRole('group', { name: 'Your version will need' })).getAllByRole('checkbox', { checked: true }).map((b) => b.closest('label')!.textContent)).toEqual(['Keys'])
     await user.click(send())
 
-    const heading = await sentHeading()
-    expect(heading).toHaveFocus()
+    const notice = await sentHeading()
+    expect(notice).toHaveTextContent('Sent v5 to Ana. You’ll find it under My projects, along with what Ana decides.')
+    expect(within(notice).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
+    expect(screen.getByTestId('address')).toHaveTextContent('/projects/p1?v=5')
+    // Focus lands on the new version's card once the project has loaded.
+    expect(await screen.findByRole('heading', { level: 3, name: 'Jo' })).toHaveFocus()
     // The edits upload first, in the base version's order, then the new stem.
     expect(bodies(fetch, 'POST /api/recordings').map((b) => b.name)).toEqual(['bass-mixed.flac', 'drums-mixed.flac', 'shaker.flac'])
     expect(FakeXHR.instances).toHaveLength(3)
@@ -468,7 +479,8 @@ describe('Contribute with stems', () => {
     expect(await screen.findByText(/It becomes a new version built on v3\./)).toBeInTheDocument()
     await addStem(user, flac('shaker.flac'), ['Percussion'])
     await user.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your version is now v5' })).toBeInTheDocument()
+    expect(await screen.findByText('Your version is now v5.', { selector: '.pp-sent' })).toBeInTheDocument()
+    expect(screen.getByTestId('address')).toHaveTextContent('/projects/p1?v=5')
   })
 })
 
