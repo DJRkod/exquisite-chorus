@@ -632,7 +632,7 @@ export default function ProjectPage({
         </div>
       </header>
 
-      <div className="pp-body">
+      <div className={showMixer ? 'pp-body pp-body-mixer' : 'pp-body'}>
         {openNode && open !== null ? (
           <VersionTree
             tree={tree}

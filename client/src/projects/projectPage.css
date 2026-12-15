@@ -708,7 +708,9 @@
 
 /* The mixer panel sits under the tree and the open version's card, or on
    wide desktops in a column beside them, kept in view while the page scrolls
-   (below the sticky header). Edit stems stays under the tree. */
+   (below the sticky header, above the player bar; a tall mixer scrolls on its
+   own). Edit stems stays under the tree. Pages with no mixer keep the tree at
+   full width. */
 .pp-body {
   display: grid;
   min-width: 0;
@@ -720,13 +722,13 @@
 }
 
 @media (min-width: 1440px) {
-  .pp-body {
+  .pp-body-mixer {
     grid-template-columns: minmax(0, 1fr) 380px;
     column-gap: 24px;
     align-items: start;
   }
 
-  .pp-body > :not(.pp-mixer) {
+  .pp-body-mixer > :not(.pp-mixer) {
     grid-column: 1;
   }
 
@@ -735,6 +737,8 @@
     grid-row: 1 / span 2;
     position: sticky;
     top: 72px;
+    max-height: calc(100vh - 88px - var(--player-room, 0px));
+    overflow-y: auto;
     max-width: none;
     margin-top: 0;
   }
