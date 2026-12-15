@@ -1,7 +1,8 @@
 // The player bar, docked at the bottom of every signed-in page while
 // something is in the player: play/pause, what plays with a link back to
 // where it started, the waveform of what plays (or a seek line when it has
-// no outline), the time, and Close. It slides up the first time something
+// no outline), the time, the listener's volume (the same level as a mixer's
+// Master, so the two move together), and Close. It slides up the first time something
 // plays in a visit, and its top edge brightens with the loudness of what
 // plays (--loud, see motion/beatTargets.ts).
 import { useEffect, useMemo, useState } from 'react'
@@ -15,7 +16,7 @@ import { DEFAULT_LEVEL, gainOf } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
 import type { PlayerState } from './engine.ts'
 import SeekLine from './SeekLine.tsx'
-import { usePlayer } from './usePlayer.ts'
+import { useMasterLevel, usePlayer } from './usePlayer.ts'
 import { usePlayerPosition } from './usePlayerPosition.ts'
 import './playerBar.css'
 
@@ -35,6 +36,7 @@ const ROOM_CLASS = 'has-player'
 export default function PlayerBar() {
   const { state, engine } = usePlayer()
   const position = usePlayerPosition()
+  const volumePercent = Math.round(useMasterLevel() * 100)
   const phase = state?.phase
   const length = state?.length ?? null
   // The state changes with what plays, its levels and phase, not as the position moves.
@@ -125,6 +127,17 @@ export default function PlayerBar() {
         </div>
       )}
       <span className="pb-time data">{time}</span>
+      <label className="pb-volume">
+        <span>Volume</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={volumePercent}
+          aria-valuetext={`${volumePercent}%`}
+          onChange={(e) => engine.setMasterLevel(Number(e.target.value) / 100)}
+        />
+      </label>
       <button type="button" className="pb-close" onClick={close} aria-label="Close player">
         <span aria-hidden="true">✕</span>
       </button>
