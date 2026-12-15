@@ -1,6 +1,7 @@
 /* The player bar: fixed to the bottom of the window, one row on wide screens
-   (play, title, waveform or seek line, time, close) and two on phones (the
-   waveform or seek line takes its own row). While it shows, <html> gets
+   (play, title, waveform or seek line, time, volume, close) and two on
+   phones (the waveform or seek line takes its own row, and the volume is
+   left to the phone's own buttons). While it shows, <html> gets
    .has-player and leaves room for it, so the end of every page scrolls
    clear of the bar. */
 html.has-player {
@@ -17,8 +18,8 @@ html.has-player {
   /* Over the sticky header's layer, under the skip link. */
   z-index: 6;
   display: grid;
-  grid-template-columns: auto fit-content(20rem) minmax(6rem, 1fr) auto auto;
-  grid-template-areas: 'play title seek time close';
+  grid-template-columns: auto fit-content(20rem) minmax(6rem, 1fr) auto auto auto;
+  grid-template-areas: 'play title seek time volume close';
   align-items: center;
   gap: 12px;
   padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px))
@@ -138,6 +139,21 @@ html.has-player {
   white-space: nowrap;
 }
 
+.pb-volume {
+  grid-area: volume;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.pb-volume input {
+  width: 6rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .pb-close {
   grid-area: close;
   display: grid;
@@ -168,5 +184,9 @@ html.has-player {
       'play title time close'
       'seek seek seek seek';
     gap: 6px 10px;
+  }
+
+  .pb-volume {
+    display: none;
   }
 }

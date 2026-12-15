@@ -175,7 +175,7 @@ describe('PlayerBar', () => {
     expect(within(bar()).getByText('0:00')).toBeInTheDocument()
   })
 
-  it('reaches play, the link back, the seek line and Close by Tab', async () => {
+  it('reaches play, the link back, the seek line, the volume and Close by Tab', async () => {
     const user = userEvent.setup()
     renderWithPlayer(<Page />)
     await start(user)
@@ -185,6 +185,8 @@ describe('PlayerBar', () => {
     expect(screen.getByRole('link', { name: 'Dm87' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('slider', { name: 'Position in Dm87 v2' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('slider', { name: 'Volume' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Close player' })).toHaveFocus()
   })
@@ -196,7 +198,7 @@ describe('PlayerBar', () => {
       const user = userEvent.setup()
       renderWithPlayer(<Page request={{ ...REQUEST, outline: outline() }} />)
       await start(user)
-      expect(bar().querySelector('input[type="range"]')).toBeNull()
+      expect(bar().querySelector('.seek-line')).toBeNull()
       expect(bar().querySelector('.waveform-compact')).toBeInTheDocument()
       playerAudio().currentTime = 44
       const slider = within(bar()).getByRole('slider', { name: 'Position in Dm87 v2' })
@@ -255,7 +257,52 @@ describe('PlayerBar', () => {
       const user = userEvent.setup()
       renderWithPlayer(<Page mix={mix} />)
       await start(user)
-      expect(bar().querySelector('input[type="range"]')).toBeInTheDocument()
+      expect(bar().querySelector('.seek-line')).toBeInTheDocument()
+    })
+  })
+
+  describe('the volume slider', () => {
+    /** Sets the listener's volume from outside the bar, as the mixer's Master does. */
+    function ElsewhereMaster() {
+      const { engine } = usePlayer()
+      return (
+        <button type="button" onClick={() => engine.setMasterLevel(0.3)}>
+          Master to 30
+        </button>
+      )
+    }
+
+    const volume = () => within(bar()).getByRole('slider', { name: 'Volume' })
+
+    it('shows the listener volume at full to start', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<Page />)
+      await start(user)
+      expect(volume()).toHaveValue('100')
+      expect(volume()).toHaveAttribute('aria-valuetext', '100%')
+    })
+
+    it('turns what plays up or down', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<Page />)
+      await start(user)
+      fireEvent.change(volume(), { target: { value: '40' } })
+      expect(volume()).toHaveValue('40')
+      expect(volume()).toHaveAttribute('aria-valuetext', '40%')
+      expect(playerAudio().volume).toBeCloseTo(0.4)
+    })
+
+    it('follows the volume when it is changed elsewhere, such as the mixer’s Master', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(
+        <>
+          <Page />
+          <ElsewhereMaster />
+        </>,
+      )
+      await start(user)
+      await user.click(screen.getByRole('button', { name: 'Master to 30' }))
+      expect(volume()).toHaveValue('30')
     })
   })
 })
