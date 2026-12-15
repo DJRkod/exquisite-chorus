@@ -115,7 +115,7 @@ export default function ProjectPage({
           focusSent.current = false
           focusOpenCard.current = true
           const own = source.viewerId !== null && source.viewerId === data.project.ownerId
-          setAnnounce(sentNotice(sentVersion, own, data.project.ownerDisplayName ?? null))
+          setAnnounce(sentNotice(sentVersion, own, data.project.ownerDisplayName ?? null).text)
         }
         // The default is chosen once, so later approvals never move the reader.
         setLoad({ status: 'ready', data, defaultV: defaultVersion(buildTree(data.versions)) })
@@ -606,6 +606,7 @@ export default function ProjectPage({
   const openIsRoot = open !== null && open === tree.root?.version
   const canDeleteProject = openIsRoot && isOwner && !!source.deleteProject
   const canDeleteVersion = !openIsRoot && !!source.deleteVersion && openNode !== null && source.viewerId === openNode.contributorId
+  const sent = sentVersion !== null ? sentNotice(sentVersion, isOwner, ownerName) : null
   let onDelete: (() => void) | undefined
   if (openNode && canDeleteProject) onDelete = () => void deleteProject(openNode.version)
   else if (openNode && canDeleteVersion) onDelete = () => void deleteVersion(openNode)
@@ -651,15 +652,14 @@ export default function ProjectPage({
         </div>
       </header>
 
-      {sentVersion !== null && (
+      {sent && (
         // Read out through the page's live region when the project loads; shown here for everyone.
         <p className="pp-sent">
-          {isOwner ? (
-            sentNotice(sentVersion, true, ownerName)
-          ) : (
+          {sent.lead}
+          {sent.myProjectsThen !== null && (
             <>
-              Sent v{sentVersion} to {ownerName ?? 'the owner'}. You’ll find it under <Link to="/my">My projects</Link>,
-              along with what {ownerName ?? 'the owner'} decides.
+              <Link to="/my">My projects</Link>
+              {sent.myProjectsThen}
             </>
           )}
         </p>
@@ -789,11 +789,23 @@ export default function ProjectPage({
   )
 }
 
-/** What the project page says after the contribute page sends a version here. */
-function sentNotice(version: number, ownProject: boolean, ownerName: string | null): string {
-  if (ownProject) return `Your version is now v${version}.`
+/**
+ * What the project page says after the contribute page sends a version here:
+ * the whole sentence, and its parts around "My projects", which the page links.
+ */
+function sentNotice(
+  version: number,
+  ownProject: boolean,
+  ownerName: string | null,
+): { text: string; lead: string; myProjectsThen: string | null } {
+  if (ownProject) {
+    const text = `Your version is now v${version}.`
+    return { text, lead: text, myProjectsThen: null }
+  }
   const owner = ownerName ?? 'the owner'
-  return `Sent v${version} to ${owner}. You’ll find it under My projects, along with what ${owner} decides.`
+  const lead = `Sent v${version} to ${owner}. You’ll find it under `
+  const myProjectsThen = `, along with what ${owner} decides.`
+  return { text: `${lead}My projects${myProjectsThen}`, lead, myProjectsThen }
 }
 
 function Shell({ source, children }: { source: ProjectSource; children: React.ReactNode }) {
