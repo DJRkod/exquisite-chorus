@@ -97,12 +97,12 @@ export default function FinishedMixEditor({ version, finishedMix, recordingUrl, 
   return (
     <div className="vc-finished">
       {finishedMix && (
-        <p className="vc-finished-line">
-          Finished mix: {finishedMix.tags.map(skillLabel).join(', ')}
+        <p className="vc-finished-line vc-file-row">
+          <span className="vc-file-row-text">Finished mix: {finishedMix.tags.map(skillLabel).join(', ')}</span>
           {recordingUrl && (
             <>
               {' '}
-              <FileDownload quiet recordingId={finishedMix.recordingId} fileName={finishedMixFileName(finishedMix)} recordingUrl={recordingUrl} />
+              <FileDownload recordingId={finishedMix.recordingId} fileName={finishedMixFileName(finishedMix)} recordingUrl={recordingUrl} />
             </>
           )}
         </p>

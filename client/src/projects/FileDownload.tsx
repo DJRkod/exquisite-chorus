@@ -11,11 +11,9 @@ interface Props {
   fileName: string
   /** A URL to fetch the recording from. */
   recordingUrl: (recordingId: string) => Promise<string>
-  /** A quiet text link (after a stem's credit) instead of a full button. */
-  quiet?: boolean
 }
 
-export default function FileDownload({ recordingId, fileName, recordingUrl, quiet = false }: Props) {
+export default function FileDownload({ recordingId, fileName, recordingUrl }: Props) {
   const [failed, setFailed] = useState(false)
 
   async function download() {
@@ -32,7 +30,7 @@ export default function FileDownload({ recordingId, fileName, recordingUrl, quie
 
   return (
     <>
-      <button type="button" className={`btn${quiet ? ' link vc-file-download' : ''}`} aria-label={`Download ${fileName}`} onClick={() => void download()}>
+      <button type="button" className="btn small" aria-label={`Download ${fileName}`} onClick={() => void download()}>
         Download
       </button>
       {failed && <span className="vc-message">Couldn’t download {fileName}.</span>}
