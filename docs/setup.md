@@ -417,7 +417,7 @@ followed one keep going to `exquisitechorus.com` for a while. That is why this s
 
 The free instance spins down after 15 minutes without traffic, and the next visitor waits about a
 minute. `.github/workflows/keep-awake.yml` prevents that. It runs every 5 minutes on GitHub
-Actions, at minutes 2, 7, 12 and so on, and requests
+Actions and requests
 `https://exquisite-chorus.onrender.com/api/health`. It needs no secrets, no new account and no
 money: the repository is public, so GitHub's runners are free. It runs only from `main`, so it
 starts once the pull request that added it is merged.

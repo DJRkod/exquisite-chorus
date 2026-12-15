@@ -13,8 +13,9 @@ name: Keep the site awake
 
 on:
   schedule:
-    # Every 5 minutes, off the busy top of the hour.
-    - cron: '2-59/5 * * * *'
+    # Every 5 minutes. A range with a step ('2-59/5') never fired on GitHub in
+    # 18 hours (Dec 14, 2026), so this uses the plain step form.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions: {}
