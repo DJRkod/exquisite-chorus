@@ -537,6 +537,25 @@
   padding: 0;
   font-size: 0.85rem;
   text-decoration: underline;
+  white-space: nowrap;
+}
+
+/* Each stem row: its credit wraps on the left, its Download stays in one
+   column on the right. The bullet is drawn here because a flex row has none. */
+.vc-stems li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.vc-stems li::before {
+  content: '•';
+  margin-left: -12px;
+}
+
+.vc-stem-credit {
+  flex: 1;
+  min-width: 0;
 }
 
 .vc-finished-line {

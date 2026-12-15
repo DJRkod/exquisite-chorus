@@ -157,7 +157,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           <ul aria-labelledby={`vc-stems-${node.version}`}>
             {stems.map((stem, i) => (
               <li key={stem.recordingId}>
-                {stemCredit(stem)}
+                <span className="vc-stem-credit">{stemCredit(stem)}</span>
                 {!props.noAudio && (
                   <>
                     {' '}
