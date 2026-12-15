@@ -5,9 +5,10 @@ import ExquisiteBadge from '../components/ExquisiteBadge.tsx'
 import HeldWaveform, { type HeldWaveformProps } from '../components/HeldWaveform.tsx'
 import { Icon, SkillIcon } from '../components/Icon.tsx'
 import { LEVEL_LABELS, levelText } from '../components/levels.ts'
+import FileDownload from './FileDownload.tsx'
 import FinishedMixEditor from './FinishedMixEditor.tsx'
 import { approvedLabel, noAudioNote, timeAgo, who } from './format.ts'
-import { stemCredit } from './stems.ts'
+import { stemCredit, stemFileName } from './stems.ts'
 import type { VersionNode } from './types.ts'
 import VersionAttachments from './VersionAttachments.tsx'
 import VersionNeedsEditor from './VersionNeedsEditor.tsx'
@@ -154,8 +155,18 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
             Stems
           </p>
           <ul aria-labelledby={`vc-stems-${node.version}`}>
-            {stems.map((stem) => (
-              <li key={stem.recordingId}>{stemCredit(stem)}</li>
+            {stems.map((stem, i) => (
+              <li key={stem.recordingId}>
+                <span className="vc-file-row">
+                  <span className="vc-file-row-text">{stemCredit(stem)}</span>
+                  {!props.noAudio && (
+                    <>
+                      {' '}
+                      <FileDownload recordingId={stem.recordingId} fileName={stemFileName(stem, i)} recordingUrl={props.recordingUrl} />
+                    </>
+                  )}
+                </span>
+              </li>
             ))}
           </ul>
         </div>
@@ -180,6 +191,7 @@ const VersionCard = forwardRef<HTMLElement, VersionCardProps>(function VersionCa
           key={`finished-${node.version}`}
           version={node.version}
           finishedMix={finishedMix}
+          recordingUrl={props.noAudio ? undefined : props.recordingUrl}
           onSave={props.onSaveFinishedMix}
           onRemove={props.onRemoveFinishedMix}
         />

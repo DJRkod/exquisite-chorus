@@ -1,6 +1,6 @@
 import type { StemDto } from '@exquisite-chorus/shared'
 import { describe, expect, it, vi } from 'vitest'
-import { downloadFiles, fileLine, newStemLabel, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
+import { downloadFiles, fileLine, finishedMixFileName, stemFileName, newStemLabel, stemBalance, stemCredit, stemTitle, stemTrackId, stemTracks } from './stems.ts'
 
 function stem(over: Partial<StemDto> = {}): StemDto {
   return {
@@ -88,6 +88,19 @@ describe('fileLine', () => {
     const file = new File(['x'], 'bass.flac', { type: 'audio/flac' })
     expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac', durationMs: 111_000 })).toBe('bass.flac · 1:51')
     expect(fileLine({ file, kind: 'audio', contentType: 'audio/flac' })).toBe('bass.flac')
+  })
+})
+
+describe('single-file names', () => {
+  it('names one stem or the finished mix exactly as Download all names it in the zip', () => {
+    const stems = [
+      stem({ recordingId: 'sd', labels: ['Drums'], playerDisplayName: 'Sam', contentType: 'audio/wav' }),
+      stem({ recordingId: 'ss', labels: ['Percussion'], name: 'Shaker', playerDisplayName: 'Jo', contentType: 'audio/flac' }),
+    ]
+    const finishedMix = { recordingId: 'fm', tags: ['Mastering' as const], contentType: 'audio/mpeg' }
+    const zipped = downloadFiles({ stems, finishedMix }, async (id) => id).map((f) => f.name)
+    expect([stemFileName(stems[0]!, 0), stemFileName(stems[1]!, 1), finishedMixFileName(finishedMix)]).toEqual(zipped)
+    expect(stemFileName(stems[1]!, 1)).toBe('02 Shaker (Percussion) - Jo.flac')
   })
 })
 

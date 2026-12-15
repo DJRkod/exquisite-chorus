@@ -6,8 +6,8 @@ import type { AttachmentDto } from '@exquisite-chorus/shared'
 import { useEffect, useState } from 'react'
 import PianoRoll from '../midi/PianoRoll.tsx'
 import { parseMidi, type ParsedMidi } from '../midi/parseMidi.ts'
-import { saveFromUrl } from '../recordings/download.ts'
 import { bytesFromUrl } from '../recordings/mixer.ts'
+import FileDownload from './FileDownload.tsx'
 
 /** Longer lyrics start collapsed to this many lines. */
 export const COLLAPSED_LINES = 12
@@ -39,7 +39,6 @@ function Attachment({ attachment, recordingUrl }: { attachment: AttachmentDto; r
   const { id, kind } = attachment
   const name = attachment.name ?? (kind === 'midi' ? 'MIDI file' : 'Lyrics')
   const [content, setContent] = useState<Content>({ status: 'loading' })
-  const [downloadFailed, setDownloadFailed] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -56,26 +55,12 @@ function Attachment({ attachment, recordingUrl }: { attachment: AttachmentDto; r
     }
   }, [id, kind, recordingUrl])
 
-  async function download() {
-    setDownloadFailed(false)
-    let url: string
-    try {
-      url = await recordingUrl(id)
-    } catch {
-      setDownloadFailed(true)
-      return
-    }
-    await saveFromUrl(url, name)
-  }
-
   return (
     <li className="vc-file">
       <div className="vc-file-head">
         <span className="vc-file-kind">{kind === 'midi' ? 'MIDI' : 'Lyrics'}</span>
         <span className="vc-file-name">{name}</span>
-        <button type="button" className="btn" aria-label={`Download ${name}`} onClick={() => void download()}>
-          Download
-        </button>
+        <FileDownload recordingId={id} fileName={name} recordingUrl={recordingUrl} />
       </div>
       {content.status === 'loading' && <p className="hint">Loading {name}…</p>}
       {content.status === 'failed' && <p className="vc-hint">Couldn’t load {name}. Download it instead.</p>}
@@ -86,7 +71,6 @@ function Attachment({ attachment, recordingUrl }: { attachment: AttachmentDto; r
           <p className="vc-hint">This MIDI file can’t be drawn here. Download it instead.</p>
         ))}
       {content.status === 'text' && <Lyrics text={content.text} />}
-      {downloadFailed && <p className="vc-message">Couldn’t download {name}.</p>}
     </li>
   )
 }

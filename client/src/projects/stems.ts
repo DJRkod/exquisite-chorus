@@ -111,6 +111,16 @@ export function newStemRequest(picked: Pick<PickedStem, 'labels' | 'name'>, reco
   return { recordingId, labels: picked.labels, ...(name ? { name } : {}) }
 }
 
+/** A stem's file name, in Download all's zip or downloaded on its own: "02 Bass - Kai.flac" for the stem at `index`. */
+export function stemFileName(stem: StemDto, index: number): string {
+  return `${String(index + 1).padStart(2, '0')} ${stemTitle(stem)} - ${stem.playerDisplayName ?? 'Someone'}${audioExtension(stem.contentType)}`
+}
+
+/** The finished mix's file name, in the zip or on its own. */
+export function finishedMixFileName(mix: Pick<FinishedMixDto, 'contentType'>): string {
+  return `Finished mix${audioExtension(mix.contentType)}`
+}
+
 /**
  * Everything "Download all" saves for a version, named for a DAW: each stem
  * it plays by order, part and player ("02 Bass - Kai.flac"), then the
@@ -123,12 +133,12 @@ export function downloadFiles(
   recordingUrl: (recordingId: string) => Promise<string>,
 ): SaveAllFile[] {
   const stems = (node.stems ?? []).map((stem, i) => ({
-    name: `${String(i + 1).padStart(2, '0')} ${stemTitle(stem)} - ${stem.playerDisplayName ?? 'Someone'}${audioExtension(stem.contentType)}`,
+    name: stemFileName(stem, i),
     getUrl: () => recordingUrl(stem.recordingId),
   }))
   const { finishedMix } = node
   const mix = finishedMix
-    ? [{ name: `Finished mix${audioExtension(finishedMix.contentType)}`, getUrl: () => recordingUrl(finishedMix.recordingId) }]
+    ? [{ name: finishedMixFileName(finishedMix), getUrl: () => recordingUrl(finishedMix.recordingId) }]
     : []
   const files = (node.attachments ?? []).map((file) => ({
     name: attachmentName(file),

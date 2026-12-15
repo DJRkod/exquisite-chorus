@@ -12,10 +12,14 @@ import SavedRecordingsProvider from '../recordings/SavedRecordingsProvider.tsx'
 import { savedIds } from '../recordings/savedRecordings.ts'
 import type { PickedAudio } from '../recordings/upload.ts'
 import { useAttachmentUploads } from '../recordings/useAttachmentUploads.ts'
+import FileDownload from './FileDownload.tsx'
+import { finishedMixFileName } from './stems.ts'
 
 interface Props {
   version: number
   finishedMix: FinishedMixDto | null
+  /** Fetches a recording's URL; when present, the finished mix gets its own Download. */
+  recordingUrl?: (recordingId: string) => Promise<string>
   /** Present only for the version's author; attaches the uploaded file and resolves once stored. */
   onSave?: (input: FinishedMixRequest) => Promise<void>
   /** Present only for the version's author; resolves once removed. */
@@ -24,7 +28,7 @@ interface Props {
 
 type Phase = { step: 'idle' } | { step: 'uploading'; percent: number } | { step: 'saving' } | { step: 'removing' }
 
-export default function FinishedMixEditor({ version, finishedMix, onSave, onRemove }: Props) {
+export default function FinishedMixEditor({ version, finishedMix, recordingUrl, onSave, onRemove }: Props) {
   const v = `v${version}`
   const upload = useAttachmentUploads<PickedAudio>()
   const [editing, setEditing] = useState(false)
@@ -92,7 +96,17 @@ export default function FinishedMixEditor({ version, finishedMix, onSave, onRemo
 
   return (
     <div className="vc-finished">
-      {finishedMix && <p className="vc-finished-line">Finished mix: {finishedMix.tags.map(skillLabel).join(', ')}</p>}
+      {finishedMix && (
+        <p className="vc-finished-line vc-file-row">
+          <span className="vc-file-row-text">Finished mix: {finishedMix.tags.map(skillLabel).join(', ')}</span>
+          {recordingUrl && (
+            <>
+              {' '}
+              <FileDownload recordingId={finishedMix.recordingId} fileName={finishedMixFileName(finishedMix)} recordingUrl={recordingUrl} />
+            </>
+          )}
+        </p>
+      )}
       {onSave && !editing && (
         <div className="vc-row">
           <button ref={openButton} type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>
