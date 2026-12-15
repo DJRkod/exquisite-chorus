@@ -279,7 +279,7 @@ describe('VersionCard', () => {
   })
 })
 
-describe('VersionTree growing and replaying', () => {
+describe('VersionTree growing', () => {
   it('grows the first time a project is shown in a visit, in version order, and not the next time', () => {
     const first = renderWith({ growKey: 'grow-once' })
     const svg = first.container.querySelector('.vt-svg')!
@@ -314,22 +314,5 @@ describe('VersionTree growing and replaying', () => {
     } finally {
       vi.unstubAllGlobals()
     }
-  })
-
-  it('offers Replay history, and while replaying lights the playing version and offers to stop', async () => {
-    const onReplay = vi.fn()
-    const view = renderWith({ onReplay })
-    await userEvent.click(screen.getByRole('button', { name: 'Replay history' }))
-    expect(onReplay).toHaveBeenCalledTimes(1)
-    view.unmount()
-    renderWith({ onReplay, replaying: 3 })
-    expect(screen.getByRole('button', { name: 'Stop replay' })).toBeInTheDocument()
-    expect(dot(/^v3 by /)).toHaveClass('replay')
-    expect(dot(/^v2 by /)).not.toHaveClass('replay')
-  })
-
-  it('has no Replay control without audio to replay', () => {
-    renderTree()
-    expect(screen.queryByRole('button', { name: 'Replay history' })).not.toBeInTheDocument()
   })
 })

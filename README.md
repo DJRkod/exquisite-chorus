@@ -46,9 +46,8 @@ address redirects there).
 - A **mixer** plays a version's stems together, with a volume and mute per stem and a
   waveform lane showing where each part comes in ("quiet until 0:45").
 - A **player bar** keeps playing across pages, with a waveform you can click to seek.
-- Waveforms glow, pulse on the project's beat, and the tree can **replay its history**
-  (a few seconds of each version in order). All motion respects the system's
-  "reduce motion" setting.
+- Waveforms glow and pulse on the project's beat, and the version tree grows in as a
+  project opens. All motion respects the system's "reduce motion" setting.
 
 **People and matching**
 
