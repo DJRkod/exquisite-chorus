@@ -532,6 +532,13 @@
   font-size: 0.92rem;
 }
 
+/* A stem's or the finished mix's own Download, a quiet link after its credit. */
+.vc-file-download.btn.link {
+  padding: 0;
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+
 .vc-finished-line {
   margin: 0;
   font-size: 0.92rem;

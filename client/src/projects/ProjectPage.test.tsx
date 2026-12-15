@@ -1682,8 +1682,12 @@ describe('ProjectPage stems', () => {
     stemsPage('/projects/p1?v=3')
     const open = await card()
     const stems = within(open).getByRole('list', { name: 'Stems' })
-    expect(within(stems).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Guitar — Maya', 'Bass — Kai, mixed by Jo'])
-    expect(within(open).getByText('Finished mix: Mastering')).toBeInTheDocument()
+    // Each row is the stem's credit, then its own Download.
+    expect(within(stems).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Guitar — Maya Download',
+      'Bass — Kai, mixed by Jo Download',
+    ])
+    expect(within(open).getByText(/^Finished mix: Mastering/)).toBeInTheDocument()
   })
 
   it('lists in its mix only the parts of the stems a version plays, and the original lists its own', async () => {
@@ -1901,6 +1905,34 @@ describe('ProjectPage stems', () => {
     stemsPage('/projects/p1?v=3', MAYA)
     const open = await card()
     expect(within(open).queryByRole('button', { name: /finished mix$/ })).not.toBeInTheDocument()
+  })
+
+  it('downloads one stem, or the finished mix, on its own under its zip name', async () => {
+    const user = userEvent.setup()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { fetch } = stemsPage('/projects/p1?v=3')
+    const open = await card()
+    const stems = within(open).getByRole('list', { name: 'Stems' })
+    await user.click(within(stems).getByRole('button', { name: /^Download 02 Bass - Kai/ }))
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toMatch(/^02 Bass - Kai\./)
+    expect(fetch.mock.calls.map(([url]) => String(url))).toContain('https://s3/sbm')
+
+    await user.click(within(open).getByRole('button', { name: /^Download Finished mix/ }))
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2))
+    expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe('Finished mix.flac')
+    expect(fetch.mock.calls.map(([url]) => String(url))).toContain('https://s3/fm3')
+  })
+
+  it('says a single stem could not be downloaded when its link fails, and saves nothing', async () => {
+    const user = userEvent.setup()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    stemsPage('/projects/p1?v=3', RILEY, { 'GET /api/recordings/sbm/playback-url': envelope(500, 'Server error', null) })
+    const open = await card()
+    const stems = within(open).getByRole('list', { name: 'Stems' })
+    await user.click(within(stems).getByRole('button', { name: /^Download 02 Bass - Kai/ }))
+    expect(await within(stems).findByText(/^Couldn’t download 02 Bass - Kai/)).toBeInTheDocument()
+    expect(click).not.toHaveBeenCalled()
   })
 
   it('downloads every stem it plays, the finished mix and the MIDI file as one zip', async () => {
