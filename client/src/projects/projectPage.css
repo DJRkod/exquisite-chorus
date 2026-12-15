@@ -767,14 +767,13 @@
     margin-top: 0;
   }
 
-  /* The column is too narrow for name, slider and Mute in one line, so each
-     name gets its own line above its slider, as on phones. */
+  /* The column is too narrow for a whole track on one line, so each track's
+     Play and name sit above its slider, Mute and Solo, as on phones. */
   .pp-mixer .mx-track {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .pp-mixer .mx-label {
-    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'play label label label'
+      'slider slider mute solo';
   }
 }
 

@@ -12,7 +12,7 @@ import { Icon } from '../components/Icon.tsx'
 import Waveform from '../components/Waveform.tsx'
 import { mixOutline } from '../components/waveform.ts'
 import { beatTarget } from '../motion/beatTargets.ts'
-import { DEFAULT_LEVEL, gainOf } from '../recordings/mixer.ts'
+import { DEFAULT_LEVEL, gainOf, heardLevel } from '../recordings/mixer.ts'
 import { formatClock } from './clock.ts'
 import type { PlayerState } from './engine.ts'
 import SeekLine from './SeekLine.tsx'
@@ -24,7 +24,8 @@ import './playerBar.css'
 function heldOutline(state: PlayerState | null): string | null {
   if (!state) return null
   const parts = state.parts.map((part, i) => {
-    const level = state.kind === 'mix' ? (state.levels[state.trackIds[i]] ?? DEFAULT_LEVEL) : DEFAULT_LEVEL
+    const id = state.trackIds[i]
+    const level = state.kind === 'mix' && id ? heardLevel(state.levels[id] ?? DEFAULT_LEVEL, id, state.soloed) : DEFAULT_LEVEL
     return { ...part, gain: gainOf(level) }
   })
   return mixOutline(parts, state.length !== null ? state.length * 1000 : null)

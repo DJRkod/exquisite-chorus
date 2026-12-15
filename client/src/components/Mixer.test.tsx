@@ -102,22 +102,25 @@ describe('Mixer', () => {
     }
   })
 
-  it('reaches Play, then each slider and mute button by Tab, and Space toggles mute', async () => {
+  it('reaches Play, then each track’s Play, slider, Mute and Solo by Tab, and Space toggles mute', async () => {
     const user = userEvent.setup()
     renderWithPlayer(<TestMixer />)
     await user.tab()
     expect(play()).toHaveFocus()
     await user.tab()
     expect(master()).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('slider', { name: `Volume for ${V1.label}` })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: `Mute ${V1.label}` })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('slider', { name: `Volume for ${BASS.label}` })).toHaveFocus()
-    await user.tab()
+    for (const label of [V1.label, BASS.label]) {
+      await user.tab()
+      expect(screen.getByRole('button', { name: `Play ${label}` })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('slider', { name: `Volume for ${label}` })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: `Mute ${label}` })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: `Solo ${label}` })).toHaveFocus()
+    }
     const muteBass = screen.getByRole('button', { name: `Mute ${BASS.label}` })
-    expect(muteBass).toHaveFocus()
+    muteBass.focus()
 
     await user.keyboard(' ')
     expect(muteBass).toHaveAttribute('aria-pressed', 'true')
@@ -500,6 +503,133 @@ describe('Mixer', () => {
       await act(async () => release(new ArrayBuffer(8)))
       await screen.findByRole('button', { name: 'Pause mix' })
       expect(offsets()).toEqual([0, 0])
+    })
+  })
+
+  describe('Solo', () => {
+    const solo = (label: string) => screen.getByRole('button', { name: `Solo ${label}` })
+    /** The gain of each of the last `n` track gains made, i.e. the mix now playing. */
+    const lastGains = (n: number) => gains().slice(-n)
+
+    it('gives every track a Solo button, off to start', () => {
+      renderWithPlayer(<TestMixer />)
+      for (const label of [V1.label, BASS.label]) expect(solo(label)).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('plays only the soloed track, live and without restarting', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      await startPlaying(user)
+      await user.click(solo(BASS.label))
+      expect(solo(BASS.label)).toHaveAttribute('aria-pressed', 'true')
+      expect(gains()).toEqual([0, 1])
+      expect(ctx().sources).toHaveLength(2)
+      await user.click(solo(BASS.label))
+      expect(gains()).toEqual([1, 1])
+    })
+
+    it('plays every soloed track when several are soloed', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer tracks={[V1, BASS, KEYS]} />)
+      await startPlaying(user)
+      await user.click(solo(V1.label))
+      await user.click(solo(KEYS.label))
+      expect(gains()).toEqual([1, 0, 1])
+    })
+
+    it('keeps a soloed track that is also muted silent', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      await startPlaying(user)
+      await user.click(screen.getByRole('button', { name: `Mute ${BASS.label}` }))
+      await user.click(solo(BASS.label))
+      expect(gains()).toEqual([0, 0])
+    })
+
+    it('applies a solo set before Play when the mix starts', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      await user.click(solo(V1.label))
+      await startPlaying(user)
+      expect(lastGains(2)).toEqual([1, 0])
+    })
+
+    it('stops counting a solo once its track is taken out of the mixer', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderWithPlayer(<TestMixer tracks={[V1, BASS, KEYS]} />)
+      await user.click(solo(KEYS.label))
+      rerender(<TestMixer tracks={[V1, BASS]} />)
+      await startPlaying(user)
+      expect(lastGains(2)).toEqual([1, 1])
+      expect(screen.getByText(V1.label).closest('li')).not.toHaveClass('mx-silent')
+    })
+
+    it('is the listener’s own: it never reaches a saved balance', async () => {
+      const user = userEvent.setup()
+      const onLevelChange = vi.fn()
+      renderWithPlayer(<TestMixer onLevelChange={onLevelChange} />)
+      await user.click(solo(V1.label))
+      expect(onLevelChange).not.toHaveBeenCalled()
+    })
+
+    it('is still on after leaving the page and coming back while the mix plays', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderWithPlayer(<TestMixer />)
+      await startPlaying(user)
+      await user.click(solo(BASS.label))
+      rerender(<TestMixer show={false} />)
+      rerender(<TestMixer />)
+      expect(solo(BASS.label)).toHaveAttribute('aria-pressed', 'true')
+      expect(gains()).toEqual([0, 1])
+    })
+  })
+
+  describe('playing one stem', () => {
+    const playStem = (label: string) => screen.getByRole('button', { name: `Play ${label}` })
+
+    it('gives every track its own Play button', () => {
+      renderWithPlayer(<TestMixer />)
+      for (const label of [V1.label, BASS.label]) expect(playStem(label)).toBeInTheDocument()
+    })
+
+    it('plays just that stem, at its volume, in the bar', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '30' } })
+      await user.click(playStem(BASS.label))
+      await screen.findByRole('button', { name: `Pause ${BASS.label}` })
+      expect(ctx().sources).toHaveLength(1)
+      expect(gains()).toEqual([0.3])
+      expect(within(bar()!).getByText(BASS.label, { exact: false })).toBeInTheDocument()
+      // The whole mix isn't what plays.
+      expect(play()).toBeInTheDocument()
+    })
+
+    it('pauses and plays on from its own button', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      await user.click(playStem(BASS.label))
+      await user.click(await screen.findByRole('button', { name: `Pause ${BASS.label}` }))
+      expect(ctx().sources[0]!.stop).toHaveBeenCalled()
+      expect(playStem(BASS.label)).toBeInTheDocument()
+    })
+
+    it('interrupts the mix, and another stem interrupts it in turn', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(<TestMixer />)
+      await startPlaying(user)
+      const mixSources = [...ctx().sources]
+
+      await user.click(playStem(V1.label))
+      await screen.findByRole('button', { name: `Pause ${V1.label}` })
+      for (const source of mixSources) expect(source.stop).toHaveBeenCalled()
+      expect(play()).toBeInTheDocument()
+
+      const v1Source = ctx().sources.at(-1)!
+      await user.click(playStem(BASS.label))
+      await screen.findByRole('button', { name: `Pause ${BASS.label}` })
+      expect(v1Source.stop).toHaveBeenCalled()
+      expect(playStem(V1.label)).toBeInTheDocument()
     })
   })
 })

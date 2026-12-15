@@ -10,6 +10,7 @@ import { errorMessage } from '../auth/errorMessage.ts'
 import {
   DEFAULT_LEVEL,
   headroomGain,
+  heardLevel,
   loadTracks,
   mixLength,
   mixPeak,
@@ -61,6 +62,8 @@ export interface PlayerState {
   error: string | null
   /** A mix's levels by track id, as last set. */
   levels: Readonly<Record<string, TrackLevel>>
+  /** A mix's soloed track ids: while any is soloed, only those play. Never part of a balance. */
+  soloed: readonly string[]
   /** How far a mix is turned down so it doesn't clip, in dB, or null. */
   turnedDown: number | null
 }
@@ -84,6 +87,8 @@ export interface MixRequest {
   tracks: readonly MixTrack[]
   /** Every track's starting level by id; a track left out plays at full volume. */
   levels: Readonly<Record<string, TrackLevel>>
+  /** The track ids soloed from the start; none when left out. */
+  soloed?: readonly string[]
   /** Seconds in to start from, e.g. where a waveform was clicked. */
   at?: number
 }
@@ -103,6 +108,8 @@ export interface PlayerEngine {
   seek(seconds: number): void
   /** Changes one track of the mix live and keeps it for later restarts. */
   setLevel(trackId: string, level: TrackLevel): void
+  /** Solos one track of the mix on or off, live, and keeps it for later restarts. */
+  setSolo(trackId: string, soloed: boolean): void
   /** The listener's own volume, 0 to 1, for everything that plays; never part of a saved balance. */
   masterLevel(): number
   /** Changes the listener's volume live, for a mix and a file alike, and keeps it for the visit. */
@@ -206,7 +213,7 @@ export function createPlayerEngine(): PlayerEngine {
   function begin(next: Request) {
     request = next
     const parts = next.kind === 'mix' ? next.tracks.map(outlinePart) : [outlinePart(next)]
-    const empty = { levels: {}, trackIds: [] }
+    const empty = { levels: {}, soloed: [], trackIds: [] }
     set({ ...empty, parts, key: next.key, details: next.details, kind: next.kind, phase: 'loading', length: null, error: null, turnedDown: null })
   }
 
@@ -243,14 +250,20 @@ export function createPlayerEngine(): PlayerEngine {
     )
   }
 
+  /** A track's level as set, without its solo. */
   function levelOf(id: string): TrackLevel {
     return state?.levels[id] ?? DEFAULT_LEVEL
+  }
+
+  /** A track's level as it plays, with the solos applied. */
+  function heard(id: string): TrackLevel {
+    return heardLevel(levelOf(id), id, state?.soloed ?? [])
   }
 
   /** One gain for every track that keeps the mix at its current levels from clipping. */
   function headroom(decoded: AudioBuffer[]): number {
     const levels = tracks.map((track) => {
-      const level = levelOf(track.id)
+      const level = heard(track.id)
       return level.muted ? 0 : level.volume
     })
     return headroomGain(mixPeak(decoded, levels))
@@ -274,7 +287,20 @@ export function createPlayerEngine(): PlayerEngine {
       { masterGain: masterGain * listenerLevel, offset: at },
     )
     mix = started
-    tracks.forEach((track, index) => applyLevel(started, index, levelOf(track.id)))
+    tracks.forEach((track, index) => applyLevel(started, index, heard(track.id)))
+  }
+
+  /** Works the headroom out again once the levels have stopped changing for a moment. */
+  function settle() {
+    if (!buffers) return
+    if (settleTimer) clearTimeout(settleTimer)
+    settleTimer = setTimeout(() => {
+      settleTimer = null
+      if (!buffers) return
+      masterGain = headroom(buffers)
+      mix?.setMasterGain(masterGain * listenerLevel)
+      patch({ turnedDown: turnDown(masterGain) })
+    }, SETTLE_MS)
   }
 
   /** Stops waiting for a resume: its result, and its timer, then change nothing. */
@@ -326,7 +352,7 @@ export function createPlayerEngine(): PlayerEngine {
     // Where it will start, so a playhead reads it while the tracks load.
     offset = next.at ?? 0
     tracks = next.tracks
-    patch({ trackIds: tracks.map((track) => track.id), levels: { ...next.levels } })
+    patch({ trackIds: tracks.map((track) => track.id), levels: { ...next.levels }, soloed: [...(next.soloed ?? [])] })
     const ctl = new AbortController()
     loading = ctl
     loadTracks(context, [...tracks], ctl.signal).then(
@@ -467,16 +493,18 @@ export function createPlayerEngine(): PlayerEngine {
       if (state?.kind !== 'mix') return
       patch({ levels: { ...state.levels, [trackId]: level } })
       const index = tracks.findIndex((track) => track.id === trackId)
-      if (mix && index >= 0) applyLevel(mix, index, level)
-      if (!buffers) return
-      if (settleTimer) clearTimeout(settleTimer)
-      settleTimer = setTimeout(() => {
-        settleTimer = null
-        if (!buffers) return
-        masterGain = headroom(buffers)
-        mix?.setMasterGain(masterGain * listenerLevel)
-        patch({ turnedDown: turnDown(masterGain) })
-      }, SETTLE_MS)
+      if (mix && index >= 0) applyLevel(mix, index, heard(trackId))
+      settle()
+    },
+
+    setSolo(trackId, on) {
+      if (state?.kind !== 'mix') return
+      const others = state.soloed.filter((id) => id !== trackId)
+      patch({ soloed: on ? [...others, trackId] : others })
+      // A solo changes what every other track plays at.
+      const playing = mix
+      if (playing) tracks.forEach((track, index) => applyLevel(playing, index, heard(track.id)))
+      settle()
     },
 
     masterLevel: () => listenerLevel,
@@ -496,7 +524,7 @@ export function createPlayerEngine(): PlayerEngine {
       if (!request) return
       if (request.kind === 'file') startFile(request, fileAt)
       // With the levels set since, which the mixer shows.
-      else startMix({ ...request, levels: state?.levels ?? request.levels })
+      else startMix({ ...request, levels: state?.levels ?? request.levels, soloed: state?.soloed ?? request.soloed })
     },
 
     close() {
