@@ -1,6 +1,7 @@
 ---
 title: Letting an agent set up AWS and Render without secrets reaching the public LLM log
 date: 2026-12-04
+last_updated: 2026-12-14
 category: developer-experience
 module: cloud setup by a coding agent (aws CLI, scripts/deploy_render.py, LLM log export)
 problem_type: developer_experience
@@ -11,7 +12,8 @@ applies_when:
   - "A coding agent is asked to create or change AWS, Render or Atlas resources for this repo"
   - "A human offers to give the agent credentials so it can do cloud setup itself"
   - "An agent runs a command or browser step whose output can include keys, account ids or signed URLs"
-tags: [secrets, llm-log, aws-cli, iam, render, deploy, redaction]
+  - "An agent drives Render, Squarespace or the AWS console in a browser the human signed into"
+tags: [secrets, llm-log, aws-cli, iam, render, deploy, redaction, playwright, dashboard]
 ---
 
 # Letting an agent set up AWS and Render without secrets reaching the public LLM log
@@ -57,6 +59,14 @@ When the production stack was set up on 2026-12-04, the user asked whether they 
 2. Delete the IAM setup user in the console. That disables its key.
 3. Remove the `[ec-setup]` block from `~/.aws/credentials` and the `[profile ec-setup]` block from `~/.aws/config`. Each block is the header line plus the lines under it, up to the next `[` header.
 4. Revoke the Render API key and delete `.render_api_key`. The running service doesn't need it.
+
+**When the agent drives the human's signed-in dashboards in a browser** (the custom-domain move on 2026-12-14, with Render, Squarespace and the AWS console open in a Playwright window the human signed into):
+
+- **The human signs in; the agent never looks while they type,** and a re-authentication prompt (Squarespace asks for the password again before deleting DNS records) goes back to the human the same way.
+- **Render's Environment page masks every value as dots,** in the page and in Playwright's accessibility snapshot, until a field is clicked. Clicking one reveals only that field. So change one variable by clicking just that field, selecting its text and typing the new value, and read back only the keys you touched. Unrevealed variables are not in the DOM as editable fields, and saving keeps them. Do not script anything that clicks "Show secret" or reads every value field.
+- **Every Playwright action writes a page capture to disk.** Navigating, clicking or typing saves a `.yml` snapshot into the gitignored `.playwright-mcp/`, and `browser_snapshot` with a `filename` can land in the repo root instead (one did, as `render-settings.yml`). Delete the captures from secret-bearing pages right after the step, without reading them.
+- **Read big pages with `browser_evaluate` and filter, not by printing a snapshot.** Dashboard pages also show personal details: Render's settings page lists the Git credential's email, and Squarespace's domain overview shows the registrant's name and postal address. Navigate straight to the page you need (the DNS settings, the bucket's CORS editor) and extract only the rows you need, scrubbing email addresses in the script.
+- **Edit code editors through their API, not keystrokes.** The S3 CORS editor is Ace: `ace.edit(document.querySelector('.ace_editor')).setValue(json, 1)` replaced the rule reliably and let the script return the before and after text for checking.
 
 **Give a Render key only the permissions it needs.** Render API keys can be limited to one workspace and to specific permissions. `docs/setup.md` §6 step 5 lists the five that `deploy_render.py` needs (added in PR #24 with this doc). A first research pass summarized Render's docs wrongly and produced invented permission names. Ask the research agent to reproduce the docs' permission list verbatim rather than summarize it.
 
