@@ -9,7 +9,8 @@
 // The files upload in turn (presign → S3 → confirm, resumable): edits, new
 // stems, the finished mix, then MIDI and text files; then the version is
 // created with them. A failed send retries without re-uploading anything
-// confirmed. On success the page turns into the "sent" confirmation.
+// confirmed. On success it goes to the project page with the new version
+// open, which says what happens to it next.
 import type { BaseStemChoice, ContributionLevels, ProjectDto, Skill, SkillNotes, StemDto, StemLevel } from '@exquisite-chorus/shared'
 import {
   EDIT_NEEDS_TAG,
@@ -22,13 +23,12 @@ import { addedParts, countedParts, planStems, uploadsAFile } from '@exquisite-ch
 import { limitText, visibleText } from '@exquisite-chorus/shared/text'
 import { remainingDescribedNeeds, skillLabel } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, createContribution, getPlaybackUrl, getProject, isMissingProject, listVersions } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import { ReauthForm } from '../auth/ReauthForm.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import AttachmentPicker from '../components/AttachmentPicker.tsx'
-import { Icon } from '../components/Icon.tsx'
 import LengthWarning from '../components/LengthWarning.tsx'
 import LevelSliders from '../components/LevelSliders.tsx'
 import Mixer from '../components/Mixer.tsx'
@@ -52,7 +52,7 @@ import {
   stemTracks,
   uploadingText,
 } from './stems.ts'
-import type { VersionNode } from './types.ts'
+import type { SentVersionState, VersionNode } from './types.ts'
 import './contributePage.css'
 
 /** Mirrors the server's contribution note limit; the server still decides. */
@@ -126,8 +126,8 @@ export default function ContributePage() {
   const [note, setNote] = useState('')
   // How the version was made; only the levels that were set.
   const [madeWith, setMadeWith] = useState<ContributionLevels>({})
+  const navigate = useNavigate()
   const [send, setSend] = useState<Send>({ phase: 'idle' })
-  const [sentVersion, setSentVersion] = useState<number | null>(null)
 
   // Counts the picked files, to give each its own mixer track id.
   const picks = useRef(0)
@@ -136,7 +136,6 @@ export default function ContributePage() {
   // Set before the first await of a send, so a second click in the same
   // frame (before `busy` re-renders) can't start a second upload and version.
   const sending = useRef(false)
-  const sentHeading = useRef<HTMLHeadingElement>(null)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -164,11 +163,6 @@ export default function ContributePage() {
       live = false
     }
   }, [id, base, attempt])
-
-  // Screen readers announce the confirmation through its focused heading.
-  useEffect(() => {
-    if (sentVersion !== null) sentHeading.current?.focus()
-  }, [sentVersion])
 
   if (load.status === 'loading') return <main className="contribute"><p role="status">Loading project…</p></main>
   if (load.status === 'projectNotFound' || load.status === 'versionNotFound') {
@@ -226,35 +220,6 @@ export default function ContributePage() {
         <Link className="btn" to={projectUrl(base)}>
           Back to {project.title}
         </Link>
-      </main>
-    )
-  }
-
-  if (sentVersion !== null) {
-    return (
-      <main className="contribute sent">
-        <span className="done-mark">
-          <Icon name="check" />
-        </span>
-        <h1 ref={sentHeading} tabIndex={-1}>
-          {ownProject ? `Your version is now v${sentVersion}` : `Your version is on its way to ${owner}`}
-        </h1>
-        {ownProject ? (
-          <p className="muted">It’s on {project.title}, built on v{base}.</p>
-        ) : (
-          <p className="muted">
-            {Owner} can now play it next to v{base} of {project.title}. You’ll find it under{' '}
-            <Link to="/my">My projects</Link>, along with what {owner} decides.
-          </p>
-        )}
-        <div className="ct-actions">
-          <Link className="btn primary" to="/">
-            Find another project
-          </Link>
-          <Link className="btn" to={projectUrl(sentVersion)}>
-            Back to {project.title}
-          </Link>
-        </div>
       </main>
     )
   }
@@ -473,7 +438,12 @@ export default function ContributePage() {
       })
       if (!mounted.current) return
       setSend({ phase: 'idle' })
-      setSentVersion(created.version)
+      // Straight to the project with the new version open; replacing this page,
+      // so Back goes where the contributor was before, not to a sent form.
+      navigate(projectUrl(created.version), {
+        replace: true,
+        state: { sentVersion: created.version } satisfies SentVersionState,
+      })
     } catch (err) {
       if (!mounted.current) return
       const expired = err instanceof ApiError && err.status === 401

@@ -5,7 +5,7 @@ import { isExquisite } from '@exquisite-chorus/shared/exquisite'
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { matchingSkills } from '@exquisite-chorus/shared/vocabulary'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, isMissingProject } from '../api/client.ts'
 import { errorMessage } from '../auth/errorMessage.ts'
 import type { HeldWaveformProps } from '../components/HeldWaveform.tsx'
@@ -23,7 +23,7 @@ import { filledNotes, projectTagList, recordingLabel, who } from './format.ts'
 import NeedChips from './NeedChips.tsx'
 import ProjectStatusButton from './ProjectStatusButton.tsx'
 import { layoutTree } from './treeLayout.ts'
-import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, VersionNode } from './types.ts'
+import type { DeletedProjectState, ProjectData, ProjectSource, ProjectTitleState, SentVersionState, VersionNode } from './types.ts'
 import StemsEditor from './StemsEditor.tsx'
 import VersionCard from './VersionCard.tsx'
 import VersionTree from './VersionTree.tsx'
@@ -63,7 +63,16 @@ export default function ProjectPage({
   const [attempt, setAttempt] = useState(0)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const passedTitle = (useLocation().state as Partial<ProjectTitleState> | null)?.title
+  const location = useLocation()
+  const passedTitle = (location.state as Partial<ProjectTitleState> | null)?.title
+  // Set when the contribute page sends you here with the version just sent.
+  // Kept here and cleared from history, so reload and Back don't repeat it.
+  const [sentVersion] = useState(() => {
+    const v = (location.state as Partial<SentVersionState> | null)?.sentVersion
+    return typeof v === 'number' ? v : null
+  })
+  // Focus moves to the sent version's card once the project has loaded.
+  const focusSent = useRef(sentVersion !== null)
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [message, setMessage] = useState<{ version: number; text: string } | null>(null)
   const [announce, setAnnounce] = useState('')
@@ -102,6 +111,12 @@ export default function ProjectPage({
     source.load(ctl.signal).then(
       (data) => {
         if (ctl.signal.aborted) return
+        if (focusSent.current && sentVersion !== null) {
+          focusSent.current = false
+          focusOpenCard.current = true
+          const own = source.viewerId !== null && source.viewerId === data.project.ownerId
+          setAnnounce(sentNotice(sentVersion, own, data.project.ownerDisplayName ?? null).text)
+        }
         // The default is chosen once, so later approvals never move the reader.
         setLoad({ status: 'ready', data, defaultV: defaultVersion(buildTree(data.versions)) })
       },
@@ -112,7 +127,11 @@ export default function ProjectPage({
       },
     )
     return () => ctl.abort()
-  }, [source, attempt])
+  }, [source, attempt, sentVersion])
+
+  useEffect(() => {
+    if (sentVersion !== null && location.state) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [sentVersion, location, navigate])
 
   useEffect(() => {
     if (!canMixMine) return
@@ -587,6 +606,7 @@ export default function ProjectPage({
   const openIsRoot = open !== null && open === tree.root?.version
   const canDeleteProject = openIsRoot && isOwner && !!source.deleteProject
   const canDeleteVersion = !openIsRoot && !!source.deleteVersion && openNode !== null && source.viewerId === openNode.contributorId
+  const sent = sentVersion !== null ? sentNotice(sentVersion, isOwner, ownerName) : null
   let onDelete: (() => void) | undefined
   if (openNode && canDeleteProject) onDelete = () => void deleteProject(openNode.version)
   else if (openNode && canDeleteVersion) onDelete = () => void deleteVersion(openNode)
@@ -631,6 +651,19 @@ export default function ProjectPage({
           )}
         </div>
       </header>
+
+      {sent && (
+        // Read out through the page's live region when the project loads; shown here for everyone.
+        <p className="pp-sent">
+          {sent.lead}
+          {sent.myProjectsThen !== null && (
+            <>
+              <Link to="/my">My projects</Link>
+              {sent.myProjectsThen}
+            </>
+          )}
+        </p>
+      )}
 
       <div className={showMixer ? 'pp-body pp-body-mixer' : 'pp-body'}>
         {openNode && open !== null ? (
@@ -754,6 +787,25 @@ export default function ProjectPage({
       </p>
     </Shell>
   )
+}
+
+/**
+ * What the project page says after the contribute page sends a version here:
+ * the whole sentence, and its parts around "My projects", which the page links.
+ */
+function sentNotice(
+  version: number,
+  ownProject: boolean,
+  ownerName: string | null,
+): { text: string; lead: string; myProjectsThen: string | null } {
+  if (ownProject) {
+    const text = `Your version is now v${version}.`
+    return { text, lead: text, myProjectsThen: null }
+  }
+  const owner = ownerName ?? 'the owner'
+  const lead = `Sent v${version} to ${owner}. You’ll find it under `
+  const myProjectsThen = `, along with what ${owner} decides.`
+  return { text: `${lead}My projects${myProjectsThen}`, lead, myProjectsThen }
 }
 
 function Shell({ source, children }: { source: ProjectSource; children: React.ReactNode }) {

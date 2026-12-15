@@ -125,6 +125,15 @@
   padding: 0 0.5em;
 }
 
+/* After sending a version: what happens to it next, above the tree. */
+.pp-sent {
+  margin: 16px 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--match-bg);
+  color: var(--ink);
+}
+
 .pp-needs {
   display: flex;
   flex-wrap: wrap;

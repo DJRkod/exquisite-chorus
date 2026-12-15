@@ -93,28 +93,3 @@
   display: none;
 }
 
-.ct-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.contribute.sent {
-  justify-items: start;
-  padding-top: 24px;
-}
-
-.done-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--match-bg);
-  color: var(--match);
-}
-
-.done-mark .icon {
-  width: 28px;
-  height: 28px;
-}

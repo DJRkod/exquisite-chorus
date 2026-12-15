@@ -69,7 +69,7 @@ const VERSIONS = [
   ver(9, 5, { approved: true }),
 ]
 
-function page(route = '/projects/p1', routes: Routes = {}, user: unknown = MAYA) {
+function page(route: Parameters<typeof renderApp>[0] = '/projects/p1', routes: Routes = {}, user: unknown = MAYA) {
   return renderApp(route, {
     'GET /api/auth/me': envelope(200, 'OK', user),
     'GET /api/projects/p1': envelope(200, 'OK', PROJECT),
@@ -2157,5 +2157,46 @@ describe('ProjectPage stems', () => {
       expect(screen.queryByRole('group', { name: 'Edit the stems of v2' })).not.toBeInTheDocument()
       expect(within(open).queryByText('Editing the stems of v2 below.')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('ProjectPage after sending a version', () => {
+  /** The project page as the contribute page leaves it after a send: v9 open, with what was sent. */
+  const arrival = { pathname: '/projects/p1', search: '?v=9', state: { sentVersion: 9 } }
+  /** The visible notice; the page's live region reads the same words out. */
+  const notice = () => screen.findByText(/^(Sent v9 to|Your version is now v9)/, { selector: '.pp-sent' })
+  const announced = () => document.querySelector('[aria-live="polite"]')?.textContent
+
+  it('tells someone else what happens next, links My projects, and focuses their version', async () => {
+    page(arrival, {}, RILEY)
+    const shown = await notice()
+    expect(shown).toHaveTextContent('Sent v9 to Maya Okafor. You’ll find it under My projects, along with what Maya Okafor decides.')
+    expect(within(shown).getByRole('link', { name: 'My projects' })).toHaveAttribute('href', '/my')
+    expect(announced()).toBe('Sent v9 to Maya Okafor. You’ll find it under My projects, along with what Maya Okafor decides.')
+    // Focus waits for the project to load, then lands on the open version's card.
+    await waitFor(() => expect(within(screen.getByRole('article', { name: /^Open version/ })).getByRole('heading', { level: 3 })).toHaveFocus())
+    expect(address()).toBe('/projects/p1?v=9')
+  })
+
+  it('tells the owner their version is in', async () => {
+    page(arrival)
+    const shown = await notice()
+    expect(shown).toHaveTextContent('Your version is now v9.')
+    expect(announced()).toBe('Your version is now v9.')
+    expect(within(shown).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows the notice once: the history entry no longer carries it', async () => {
+    const { router } = page(arrival, {}, RILEY)
+    await notice()
+    await waitFor(() => expect(router.state.location.state).toBeNull())
+    expect(address()).toBe('/projects/p1?v=9')
+    expect(screen.getByText(/^Sent v9 to/, { selector: '.pp-sent' })).toBeInTheDocument()
+  })
+
+  it('shows no notice when the project is opened any other way', async () => {
+    page('/projects/p1?v=9', {}, RILEY)
+    await card()
+    expect(screen.queryByText(/^(Sent v9 to|Your version is now)/)).not.toBeInTheDocument()
   })
 })

@@ -68,5 +68,8 @@ export interface ProjectSource {
 /** Navigation state a project card hands the project page, so it can head with the title while the project loads. */
 export type ProjectTitleState = { title: string }
 
+/** Navigation state the project page receives after the contribute page sends a version. */
+export type SentVersionState = { sentVersion: number }
+
 /** Navigation state My projects receives after the project page deletes a project. */
 export type DeletedProjectState = { deletedProject: string }
