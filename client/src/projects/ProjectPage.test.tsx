@@ -647,7 +647,11 @@ describe('ProjectPage mixer', () => {
   }
 
   const mixer = () => screen.findByRole('region', { name: 'Mixer' })
-  const sliders = () => within(screen.getByRole('region', { name: 'Mixer' })).queryAllByRole('slider')
+  /** Each track's volume slider, leaving out the listener's Master. */
+  const sliders = () =>
+    within(screen.getByRole('region', { name: 'Mixer' }))
+      .queryAllByRole('slider')
+      .filter((slider) => slider.getAttribute('aria-label') !== 'Master volume')
   const ctx = () => FakeAudioContext.instances[0]
 
   it('leaves out recordings already used in a version, by this project or another', async () => {
@@ -1737,6 +1741,29 @@ describe('ProjectPage stems', () => {
       ],
     })
     expect(within(panel).getByRole('button', { name: 'Save balance' })).toBeDisabled()
+  })
+
+  it('leaves the Master volume out of the balance: it enables no save and is not sent', async () => {
+    const user = userEvent.setup()
+    const { fetch } = stemsPage('/projects/p1?v=2', KAI, {
+      'PUT /api/projects/p1/contributions/2/balance': envelope(200, 'Balance saved', V2),
+    })
+    const panel = await mixer()
+    const save = within(panel).getByRole('button', { name: 'Save balance' })
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Master volume' }), { target: { value: '30' } })
+    expect(save).toBeDisabled()
+
+    fireEvent.change(within(panel).getByRole('slider', { name: 'Volume for Bass — Kai' }), { target: { value: '40' } })
+    await user.click(save)
+    expect(await screen.findByText('Saved the balance of v2.')).toBeInTheDocument()
+    expect(sentBody(fetch, 'PUT /api/projects/p1/contributions/2/balance')).toEqual({
+      balance: [
+        { recordingId: 'sg', volume: 1, muted: false },
+        { recordingId: 'sv', volume: 0.5, muted: false },
+        { recordingId: 'sb', volume: 0.4, muted: false },
+      ],
+    })
+    expect(within(panel).getByRole('slider', { name: 'Master volume' })).toHaveValue('30')
   })
 
   it('says when the balance cannot be saved and keeps the levels', async () => {

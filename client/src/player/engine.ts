@@ -103,6 +103,10 @@ export interface PlayerEngine {
   seek(seconds: number): void
   /** Changes one track of the mix live and keeps it for later restarts. */
   setLevel(trackId: string, level: TrackLevel): void
+  /** The listener's own volume, 0 to 1, for everything that plays; never part of a saved balance. */
+  masterLevel(): number
+  /** Changes the listener's volume live, for a mix and a file alike, and keeps it for the visit. */
+  setMasterLevel(level: number): void
   /** Plays the last request again, with a fresh URL, from where a file stopped. */
   retry(): void
   /** Stops playback, empties the player and frees the decoded audio. */
@@ -159,7 +163,10 @@ export function createPlayerEngine(): PlayerEngine {
   let buffers: AudioBuffer[] | null = null
   let mix: PlayingMix | null = null
   let offset = 0
+  // The headroom: how far the mix is turned down so it doesn't clip.
   let masterGain = 1
+  // The listener's own volume, on top of the headroom and of a file alike.
+  let listenerLevel = 1
   let settleTimer: ReturnType<typeof setTimeout> | null = null
 
   function set(next: PlayerState | null) {
@@ -264,7 +271,7 @@ export function createPlayerEngine(): PlayerEngine {
         offset = 0
         patch({ phase: 'paused' })
       },
-      { masterGain, offset: at },
+      { masterGain: masterGain * listenerLevel, offset: at },
     )
     mix = started
     tracks.forEach((track, index) => applyLevel(started, index, levelOf(track.id)))
@@ -361,6 +368,7 @@ export function createPlayerEngine(): PlayerEngine {
 
     attachAudio(el) {
       audio = el
+      el.volume = listenerLevel
       const onEnded = () => {
         // The Safari unlock's silent clip ends too; that is not the recording.
         if (isUnlockClip(el) || state?.kind !== 'file' || state.phase !== 'playing') return
@@ -466,9 +474,22 @@ export function createPlayerEngine(): PlayerEngine {
         settleTimer = null
         if (!buffers) return
         masterGain = headroom(buffers)
-        mix?.setMasterGain(masterGain)
+        mix?.setMasterGain(masterGain * listenerLevel)
         patch({ turnedDown: turnDown(masterGain) })
       }, SETTLE_MS)
+    },
+
+    masterLevel: () => listenerLevel,
+
+    setMasterLevel(level) {
+      if (Number.isNaN(level)) return
+      const next = Math.min(1, Math.max(0, level))
+      if (next === listenerLevel) return
+      listenerLevel = next
+      // iOS Safari ignores an element's volume, so there it reaches mixes only.
+      if (audio) audio.volume = next
+      mix?.setMasterGain(masterGain * next)
+      for (const listener of listeners) listener()
     },
 
     retry() {
