@@ -44,6 +44,7 @@ function playing(phase: PlayerState['phase'] = 'playing', bpm: number | null = 1
     length: 111,
     error: null,
     levels: {},
+    soloed: [],
     turnedDown: null,
   }
 }

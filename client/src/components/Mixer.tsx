@@ -1,5 +1,8 @@
 // The mixer: plays a version together with other tracks, in sync, with a
-// volume slider, a mute button and a waveform lane per track. It saves nothing itself: a page
+// Play button, a volume slider, Mute and Solo buttons and a waveform lane per
+// track. A track's Play plays that track alone, in place of whatever plays;
+// while any track is soloed, only the soloed tracks play in the mix. Solo is
+// the listener's own and never part of a balance. It saves nothing itself: a page
 // can start it from a saved balance and hear about each change, so a version's
 // author can save their levels while everyone else adjusts only for themselves.
 // Both the project page and the contribute page use this one component and
@@ -54,6 +57,11 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
   // Volume and mute by track id as the listener changed them, kept for the
   // visit; on coming back while the mix plays, the levels it plays at.
   const [settings, setSettings] = useState<Record<string, TrackLevel>>(() => (ours ? { ...ours.levels } : {}))
+  // The soloed track ids, likewise kept for the visit and read back from a playing mix.
+  const [soloedIds, setSoloed] = useState<readonly string[]>(() => (ours ? ours.soloed : []))
+  // Only solos on tracks still here count, e.g. after a recording is taken out.
+  const soloed = soloedIds.filter((id) => trackIds.includes(id))
+  const anySolo = soloed.length > 0
 
   // A new track list stops this mixer's mix, as it no longer matches what
   // the listener sees. Compared with the previous render, so mounting (and
@@ -76,10 +84,29 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
     if (ours) engine.setLevel(id, next)
   }
 
+  function toggleSolo(id: string) {
+    const on = !soloed.includes(id)
+    setSoloed((all) => (on ? [...all, id] : all.filter((other) => other !== id)))
+    if (ours) engine.setSolo(id, on)
+  }
+
   function play(at?: number) {
     if (tracks.length === 0) return
     const levels = Object.fromEntries(tracks.map((track) => [track.id, levelIn(track.id)]))
-    engine.playMix({ key: playKey, details, tracks, levels, at })
+    engine.playMix({ key: playKey, details, tracks, levels, soloed, at })
+  }
+
+  /** What the player calls one track played alone. */
+  const stemKey = (id: string) => `${playKey}:track:${id}`
+
+  /** Plays one track by itself, at its volume, in place of whatever plays. */
+  function playStem(track: MixTrack) {
+    engine.playMix({
+      key: stemKey(track.id),
+      details: { ...details, name: `${details.name} · ${track.label}`, detail: track.label },
+      tracks: [track],
+      levels: { [track.id]: { volume: levelIn(track.id).volume, muted: false } },
+    })
   }
 
   /** Moves this mix to `seconds` when the bar holds it, else starts it from there. */
@@ -114,6 +141,8 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
       {tracks.length > 0 && (
         // The listener's own volume, above the tracks it turns up or down.
         <div className="mx-track mx-master">
+          {/* The spacers hold the track buttons' room, so this slider lines up with the tracks'. */}
+          <span className="mx-play mx-spacer" aria-hidden="true" />
           <span className="mx-label">Master</span>
           <input
             type="range"
@@ -124,9 +153,11 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
             aria-valuetext={`${masterPercent}%`}
             onChange={(e) => engine.setMasterLevel(Number(e.target.value) / 100)}
           />
-          {/* Holds a Mute button's room, so this slider lines up with the tracks'. */}
           <span className="btn mx-mute mx-spacer" aria-hidden="true">
             Mute
+          </span>
+          <span className="btn mx-solo mx-spacer" aria-hidden="true">
+            Solo
           </span>
         </div>
       )}
@@ -136,8 +167,23 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
           {tracks.map((track) => {
             const s = levelIn(track.id)
             const percent = Math.round(s.volume * 100)
+            const isSoloed = soloed.includes(track.id)
+            // Silent in the mix: muted, or left out by another track's solo.
+            const silent = s.muted || (anySolo && !isSoloed)
+            const alone = holds(state, stemKey(track.id)) ? state : null
+            const alonePlaying = alone?.phase === 'playing'
             return (
-              <li key={track.id} className="mx-track">
+              <li key={track.id} className={silent ? 'mx-track mx-silent' : 'mx-track'}>
+                <button
+                  type="button"
+                  className={alonePlaying ? 'mx-play playing' : 'mx-play'}
+                  onClick={() => togglePlayback(engine, alone?.phase ?? null, () => playStem(track))}
+                  disabled={alone?.phase === 'loading'}
+                  aria-busy={alone?.phase === 'loading' || undefined}
+                  aria-label={`${alonePlaying ? 'Pause' : 'Play'} ${track.label}`}
+                >
+                  <Icon name={alonePlaying ? 'pause' : 'play'} />
+                </button>
                 <span className="mx-label">{track.label}</span>
                 <input
                   type="range"
@@ -156,6 +202,15 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
                   onClick={() => update(track.id, { ...s, muted: !s.muted })}
                 >
                   Mute
+                </button>
+                <button
+                  type="button"
+                  className="btn mx-solo"
+                  aria-pressed={isSoloed}
+                  aria-label={`Solo ${track.label}`}
+                  onClick={() => toggleSolo(track.id)}
+                >
+                  Solo
                 </button>
                 {isOutline(track.outline) && track.durationMs && longest > 0 ? (
                   <HeldWaveform

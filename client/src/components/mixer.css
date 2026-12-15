@@ -1,6 +1,7 @@
 /* The mixer panel: Play/Stop beside the heading, the listener's Master
-   volume, then one row per track with its name, a volume slider and a mute
-   button, and under them the track's waveform lane. Rows stack on phones. */
+   volume, then one row per track with its own Play, its name, a volume
+   slider and Mute and Solo buttons, and under them the track's waveform lane.
+   Rows stack on phones. */
 .mixer {
   display: grid;
   gap: 12px;
@@ -41,7 +42,8 @@
 
 .mx-track {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px) auto;
+  grid-template-columns: auto minmax(0, 1fr) minmax(120px, 200px) auto auto;
+  grid-template-areas: 'play label slider mute solo';
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -57,28 +59,84 @@
 }
 
 .mx-label {
+  grid-area: label;
   overflow-wrap: anywhere;
   font-weight: 600;
 }
 
 .mx-track input[type='range'] {
+  grid-area: slider;
   width: 100%;
   accent-color: var(--accent);
 }
 
+/* A track's own Play: a small round button, filled while that track plays alone. */
+.mx-play {
+  grid-area: play;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mx-play:hover {
+  border-color: var(--accent);
+}
+
+.mx-play.playing {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mx-play[disabled] {
+  opacity: 0.45;
+  cursor: progress;
+}
+
 .mx-mute {
+  grid-area: mute;
   padding: 6px 14px;
 }
 
-/* The Master row has no mute; this keeps its slider in line with the tracks'. */
+.mx-solo {
+  grid-area: solo;
+  padding: 6px 14px;
+}
+
+/* The Master row has no Play, Mute or Solo; these keep its columns the
+   tracks' widths, so its slider starts where theirs do. */
 .mx-spacer {
   visibility: hidden;
+}
+
+/* ...and runs on across the Mute and Solo room, ending level with the Solo buttons. */
+.mx-master input[type='range'] {
+  grid-column: slider-start / solo-end;
 }
 
 .mx-mute[aria-pressed='true'] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--surface);
+}
+
+.mx-solo[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A track the mix leaves silent (muted, or another track is soloed) fades back. */
+.mx-silent .mx-label,
+.mx-silent .mx-lane {
+  opacity: 0.5;
 }
 
 .mx-status:empty {
@@ -110,10 +168,9 @@
 
 @media (max-width: 560px) {
   .mx-track {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .mx-label {
-    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'play label label label'
+      'slider slider mute solo';
   }
 }

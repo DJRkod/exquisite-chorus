@@ -252,3 +252,11 @@ export const DEFAULT_LEVEL = { volume: 1, muted: false } as const
 
 /** How loud a track plays at a level: 0 when muted, else its volume. */
 export const gainOf = (level: TrackLevel): number => (level.muted ? 0 : level.volume)
+
+/**
+ * A track's level as heard: while any track is soloed, every track that
+ * isn't plays muted. A soloed track that is muted stays silent.
+ */
+export function heardLevel(level: TrackLevel, id: string, soloed: readonly string[]): TrackLevel {
+  return soloed.length > 0 && !soloed.includes(id) ? { ...level, muted: true } : level
+}
