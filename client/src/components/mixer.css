@@ -1,6 +1,6 @@
-/* The mixer panel: Play/Stop beside the heading, then one row per track with
-   its name, a volume slider and a mute button, and under them the track's
-   waveform lane. Rows stack on phones. */
+/* The mixer panel: Play/Stop beside the heading, the listener's Master
+   volume, then one row per track with its name, a volume slider and a mute
+   button, and under them the track's waveform lane. Rows stack on phones. */
 .mixer {
   display: grid;
   gap: 12px;
@@ -68,6 +68,11 @@
 
 .mx-mute {
   padding: 6px 14px;
+}
+
+/* The Master row has no mute; this keeps its slider in line with the tracks'. */
+.mx-spacer {
+  visibility: hidden;
 }
 
 .mx-mute[aria-pressed='true'] {

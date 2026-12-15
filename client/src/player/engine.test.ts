@@ -10,6 +10,7 @@ class FakeAudio extends EventTarget {
   src = ''
   currentTime = 0
   duration = Number.NaN
+  volume = 1
   play = vi.fn(async () => {})
   pause = vi.fn()
   load = vi.fn()
@@ -552,6 +553,76 @@ describe('player engine', () => {
     expect(seen).toHaveBeenCalled()
     expect(state()).not.toBe(before)
     expect(engine.position()).toBe(30)
+  })
+
+  describe('the listener’s master level', () => {
+    it('starts at full and is kept, clamped to 0–1, across plays and closes, telling subscribers', async () => {
+      expect(engine.masterLevel()).toBe(1)
+      const seen = vi.fn()
+      engine.subscribe(seen)
+      engine.setMasterLevel(0.5)
+      expect(engine.masterLevel()).toBe(0.5)
+      expect(seen).toHaveBeenCalled()
+      engine.setMasterLevel(1.7)
+      expect(engine.masterLevel()).toBe(1)
+      engine.setMasterLevel(-1)
+      expect(engine.masterLevel()).toBe(0)
+      engine.setMasterLevel(0.4)
+      playMix()
+      await settle()
+      engine.close()
+      engine.release()
+      expect(engine.masterLevel()).toBe(0.4)
+    })
+
+    it('scales a mix on top of the headroom, live, without restarting or changing what is turned down', async () => {
+      FakeAudioContext.sample = 0.8
+      engine.setMasterLevel(0.5)
+      playMix([BASS, KEYS], 'version:p1:4:stems', { keys: { volume: 0.5, muted: false } })
+      await settle()
+      // Peak 0.8 + 0.4 = 1.2: turned down to 0.95 / 1.2, then halved for the listener.
+      const headroom = 0.95 / 1.2
+      expect(ctx().gains[0].gain.value).toBeCloseTo(headroom * 0.5)
+      expect(ctx().gains[1].gain.value).toBeCloseTo(headroom * 0.5 * 0.5)
+      expect(state()?.turnedDown).toBeCloseTo(-20 * Math.log10(headroom), 5)
+
+      engine.setMasterLevel(0.25)
+      expect(ctx().sources).toHaveLength(2)
+      expect(ctx().gains[0].gain.value).toBeCloseTo(headroom * 0.25)
+      expect(ctx().gains[1].gain.value).toBeCloseTo(headroom * 0.25 * 0.5)
+      expect(state()?.turnedDown).toBeCloseTo(-20 * Math.log10(headroom), 5)
+      expect(state()?.levels).toEqual({ keys: { volume: 0.5, muted: false } })
+
+      // A level change that settles keeps the listener's level on top of the new headroom.
+      vi.useFakeTimers()
+      engine.setLevel('keys', { volume: 0.5, muted: true })
+      vi.advanceTimersByTime(300)
+      vi.useRealTimers()
+      expect(ctx().gains[0].gain.value).toBeCloseTo(0.25)
+      expect(state()?.turnedDown).toBeNull()
+
+      engine.pause()
+      engine.resume()
+      expect(ctx().gains.slice(2).map((g) => g.gain.value)).toEqual([0.25, 0])
+    })
+
+    it('sets the shared element’s volume, live and for the next file', async () => {
+      engine.setMasterLevel(0.6)
+      expect(audio.volume).toBeCloseTo(0.6)
+      playFile()
+      await settle()
+      expect(audio.volume).toBeCloseTo(0.6)
+      engine.setMasterLevel(0.3)
+      expect(audio.volume).toBeCloseTo(0.3)
+      expect(state()?.phase).toBe('playing')
+    })
+
+    it('applies to an element attached after it was set', () => {
+      engine.setMasterLevel(0.2)
+      const later = new FakeAudio()
+      engine.attachAudio(later as unknown as HTMLAudioElement)
+      expect(later.volume).toBeCloseTo(0.2)
+    })
   })
 
   it('formats a position by whole seconds', () => {

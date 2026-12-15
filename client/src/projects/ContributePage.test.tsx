@@ -148,6 +148,8 @@ const mixerSliders = () =>
   within(screen.getByRole('region', { name: 'Mixer' }))
     .queryAllByRole('slider')
     .map((s) => s.getAttribute('aria-label'))
+    // The listener's Master is not a track.
+    .filter((label) => label !== 'Master volume')
 
 describe('Contribute with stems', () => {
   let media: ReturnType<typeof installMedia>

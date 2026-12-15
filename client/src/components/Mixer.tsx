@@ -6,12 +6,14 @@
 // feed it their own tracks. The mix plays in the player bar, so it carries on
 // after the page is left; while the bar plays this mixer's mix, level changes
 // reach it live. Lanes share one time axis, so a stem that comes in late
-// shows where; clicking one moves the whole mix there.
+// shows where; clicking one moves the whole mix there. Above the tracks, a
+// Master slider sets the listener's own volume for whatever the player plays;
+// it lives with the player, so it is never part of a balance.
 import { isOutline } from '@exquisite-chorus/shared/outline'
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { holds, type PlayerDetails } from '../player/engine.ts'
 import { seekOrStart, togglePlayback } from '../player/heldControls.ts'
-import { usePlayer } from '../player/usePlayer.ts'
+import { useMasterLevel, usePlayer } from '../player/usePlayer.ts'
 import { DEFAULT_LEVEL, type MixTrack, type TrackLevel } from '../recordings/mixer.ts'
 import HeldWaveform from './HeldWaveform.tsx'
 import { Icon, SkillIcon } from './Icon.tsx'
@@ -45,6 +47,7 @@ export interface MixerProps {
 export default function Mixer({ tracks, playKey, details, balance, onLevelChange, children, ref }: MixerProps) {
   const headingId = useId()
   const { state, engine } = usePlayer()
+  const masterPercent = Math.round(useMasterLevel() * 100)
   const trackIds = tracks.map((t) => t.id)
   // The player holds this mixer's mix, with these very tracks.
   const ours = holds(state, playKey, trackIds) ? state : null
@@ -107,6 +110,26 @@ export default function Mixer({ tracks, playKey, details, balance, onLevelChange
           {playing ? 'Pause mix' : 'Play mix'}
         </button>
       </div>
+
+      {tracks.length > 0 && (
+        // The listener's own volume, above the tracks it turns up or down.
+        <div className="mx-track mx-master">
+          <span className="mx-label">Master</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={masterPercent}
+            aria-label="Master volume"
+            aria-valuetext={`${masterPercent}%`}
+            onChange={(e) => engine.setMasterLevel(Number(e.target.value) / 100)}
+          />
+          {/* Holds a Mute button's room, so this slider lines up with the tracks'. */}
+          <span className="btn mx-mute mx-spacer" aria-hidden="true">
+            Mute
+          </span>
+        </div>
+      )}
 
       {tracks.length > 0 && (
         <ul className="mx-tracks">

@@ -7,7 +7,7 @@ import type { PlayerDetails } from '../player/engine.ts'
 import { usePlayer } from '../player/usePlayer.ts'
 import type { MixTrack } from '../recordings/mixer.ts'
 import { FakeAudioContext, installMedia } from '../test/fakeMedia.ts'
-import { renderWithPlayer } from '../test/renderWithPlayer.tsx'
+import { playerAudio, renderWithPlayer } from '../test/renderWithPlayer.tsx'
 import Mixer, { type MixerHandle, type MixerProps } from './Mixer.tsx'
 
 const bytes = async () => new ArrayBuffer(8)
@@ -22,6 +22,7 @@ const ctx = () => FakeAudioContext.instances[0]
 const gains = () => ctx().gains.map((g) => g.gain.value)
 const play = () => screen.getByRole('button', { name: 'Play mix' })
 const bar = () => screen.queryByRole('region', { name: 'Player' })
+const master = () => screen.getByRole('slider', { name: 'Master volume' })
 
 /** A Mixer with this test's key and details; `show` false unmounts it, as leaving the page does. */
 function TestMixer({ show = true, ...props }: Partial<MixerProps> & { show?: boolean }) {
@@ -106,6 +107,8 @@ describe('Mixer', () => {
     renderWithPlayer(<TestMixer />)
     await user.tab()
     expect(play()).toHaveFocus()
+    await user.tab()
+    expect(master()).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('slider', { name: `Volume for ${V1.label}` })).toHaveFocus()
     await user.tab()
@@ -288,6 +291,69 @@ describe('Mixer', () => {
 
     fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '50' } })
     expect(gains()[1]).toBeCloseTo((0.95 / 1.6) * 0.5)
+  })
+
+  describe('the Master volume', () => {
+    it('sits above the tracks at 100%, read as a percentage', () => {
+      renderWithPlayer(<TestMixer />)
+      const sliders = screen.getAllByRole('slider')
+      expect(sliders[0]).toBe(master())
+      expect(master()).toHaveValue('100')
+      expect(master()).toHaveAttribute('aria-valuetext', '100%')
+      fireEvent.change(master(), { target: { value: '70' } })
+      expect(master()).toHaveAttribute('aria-valuetext', '70%')
+    })
+
+    it('scales the whole playing mix live, without restarting, and reports no track change', async () => {
+      const user = userEvent.setup()
+      const onLevelChange = vi.fn()
+      renderWithPlayer(<TestMixer onLevelChange={onLevelChange} />)
+      await startPlaying(user)
+      fireEvent.change(screen.getByRole('slider', { name: `Volume for ${BASS.label}` }), { target: { value: '50' } })
+      onLevelChange.mockClear()
+
+      fireEvent.change(master(), { target: { value: '40' } })
+
+      expect(gains()[0]).toBeCloseTo(0.4)
+      expect(gains()[1]).toBeCloseTo(0.2)
+      expect(ctx().sources).toHaveLength(2)
+      expect(onLevelChange).not.toHaveBeenCalled()
+      expect(screen.getByRole('slider', { name: `Volume for ${BASS.label}` })).toHaveValue('50')
+    })
+
+    it('keeps the turned-down note to the headroom alone', async () => {
+      const user = userEvent.setup()
+      FakeAudioContext.sample = 0.8
+      renderWithPlayer(<TestMixer />)
+      await startPlaying(user)
+      fireEvent.change(master(), { target: { value: '50' } })
+      expect(screen.getByText('Turned down 4.5 dB so the parts don’t clip.')).toBeInTheDocument()
+      expect(gains()[0]).toBeCloseTo((0.95 / 1.6) * 0.5)
+    })
+
+    it('is the listener’s for the visit: a mixer mounted later shows it, and the next mix plays at it', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderWithPlayer(<TestMixer />)
+      fireEvent.change(master(), { target: { value: '30' } })
+      rerender(<TestMixer show={false} />)
+      rerender(<TestMixer tracks={[KEYS]} />)
+      expect(master()).toHaveValue('30')
+      await startPlaying(user)
+      expect(gains()).toEqual([0.3])
+    })
+
+    it('sets the volume of a file playing in the bar', async () => {
+      const user = userEvent.setup()
+      renderWithPlayer(
+        <>
+          <TestMixer />
+          <OtherPlayer />
+        </>,
+      )
+      await user.click(screen.getByRole('button', { name: 'Play a recording' }))
+      fireEvent.change(master(), { target: { value: '25' } })
+      expect(playerAudio().volume).toBeCloseTo(0.25)
+    })
   })
 
   describe('with a saved balance', () => {
