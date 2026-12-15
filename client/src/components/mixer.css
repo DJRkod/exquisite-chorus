@@ -110,9 +110,15 @@
   padding: 6px 14px;
 }
 
-/* The Master row has no Play, Mute or Solo; these keep its slider in line with the tracks'. */
+/* The Master row has no Play, Mute or Solo; these keep its columns the
+   tracks' widths, so its slider starts where theirs do. */
 .mx-spacer {
   visibility: hidden;
+}
+
+/* ...and runs on across the Mute and Solo room, ending level with the Solo buttons. */
+.mx-master input[type='range'] {
+  grid-column: slider-start / solo-end;
 }
 
 .mx-mute[aria-pressed='true'] {
