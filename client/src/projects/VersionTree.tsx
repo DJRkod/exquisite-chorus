@@ -2,7 +2,7 @@
 // branches thicken with what is built on them, and the open version's card
 // floats beside the tree (wide screens) or sits under it (narrow ones).
 // The first time a project is opened in a visit, the tree grows in version
-// order. Replay history lights each version's dot as its snippet plays.
+// order.
 // Keyboard: the tree is one tab stop; arrows move between dots.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { useReducedMotion } from '../motion/reducedMotion.ts'
@@ -36,10 +36,6 @@ export interface VersionTreeProps {
   wide: boolean
   /** Names the project, so its tree grows only the first time it is opened in a visit. */
   growKey?: string
-  /** The version whose snippet Replay history is playing, if any. */
-  replaying?: number | null
-  /** Starts or stops Replay history; without it there is no Replay control. */
-  onReplay?: () => void
 }
 
 function dotSize(node: VersionNode, isRoot: boolean) {
@@ -56,8 +52,6 @@ export default function VersionTree({
   card,
   wide,
   growKey,
-  replaying = null,
-  onReplay,
 }: VersionTreeProps) {
   const [focusV, setFocusV] = useState(open)
   const [focusFor, setFocusFor] = useState(open)
@@ -185,11 +179,6 @@ export default function VersionTree({
         <p className="vt-legend">
           <span className="key approved" /> approved <span className="key lin" /> path to the open version
         </p>
-        {onReplay && (
-          <button type="button" className="btn small" onClick={onReplay}>
-            {replaying !== null ? 'Stop replay' : 'Replay history'}
-          </button>
-        )}
         <button type="button" className="btn small" aria-pressed={listView} onClick={() => setListView((on) => !on)}>
           List view
         </button>
@@ -251,7 +240,6 @@ export default function VersionTree({
                   isRoot && 'orig',
                   node.version === open && 'sel',
                   onLineage.has(node.version) && 'lin',
-                  node.version === replaying && 'replay',
                 ]
                   .filter(Boolean)
                   .join(' ')
