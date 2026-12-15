@@ -181,6 +181,15 @@
   gap: 10px;
 }
 
+/* The tree's top (heading, scroll hint) and body (pane or list, card below).
+   Two groups so a wide page can line the mixer up with the body. */
+.vt-top,
+.vt-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
 .vt-head {
   display: flex;
   flex-wrap: wrap;
@@ -724,25 +733,38 @@
 @media (min-width: 1440px) {
   .pp-body-mixer {
     grid-template-columns: minmax(0, 1fr) 380px;
-    column-gap: 24px;
+    /* The row gap matches the tree's own, so the subgridded tree keeps its
+       spacing exactly (a differing subgrid gap is split into item margins). */
+    gap: 10px 24px;
     align-items: start;
+  }
+
+  /* The grid's row gap already separates Edit stems from the tree. */
+  .pp-body-mixer > .pp-stems-editor {
+    margin-top: 0;
   }
 
   .pp-body-mixer > :not(.pp-mixer) {
     grid-column: 1;
   }
 
+  /* The tree shares the page grid's rows (subgrid): its top fills row 1 and
+     its body row 2, so the mixer, starting on row 2, meets the top of the
+     pane whatever the heading row's height. */
+  .pp-body-mixer > .version-tree {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+
   .pp-mixer {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2 / span 2;
     position: sticky;
     top: 72px;
     max-height: calc(100vh - 88px - var(--player-room, 0px));
     overflow-y: auto;
     max-width: none;
-    /* Line its top up with the tree pane, not the Versions heading above it:
-       the heading row (31px, a small button's height) plus the tree's 10px gap. */
-    margin-top: 41px;
+    margin-top: 0;
   }
 
   /* The column is too narrow for name, slider and Mute in one line, so each

@@ -174,145 +174,149 @@ export default function VersionTree({
 
   return (
     <section className="version-tree" aria-label="Versions">
-      <div className="vt-head">
-        <h2>Versions</h2>
-        <p className="vt-legend">
-          <span className="key approved" /> approved <span className="key lin" /> path to the open version
-        </p>
-        <button type="button" className="btn small" aria-pressed={listView} onClick={() => setListView((on) => !on)}>
-          List view
-        </button>
+      <div className="vt-top">
+        <div className="vt-head">
+          <h2>Versions</h2>
+          <p className="vt-legend">
+            <span className="key approved" /> approved <span className="key lin" /> path to the open version
+          </p>
+          <button type="button" className="btn small" aria-pressed={listView} onClick={() => setListView((on) => !on)}>
+            List view
+          </button>
+        </div>
+
+        {!listView && (more.left || more.right) && (
+          <p className="hint vt-scroll-hint">Scroll sideways to see the whole tree, or use List view.</p>
+        )}
       </div>
 
-      {!listView && (more.left || more.right) && (
-        <p className="hint vt-scroll-hint">Scroll sideways to see the whole tree, or use List view.</p>
-      )}
-
-      {listView ? (
-        <VersionList tree={tree} version={rootV} open={open} onSelect={onSelect} />
-      ) : (
-        <div className={`vt-pane-wrap${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}>
-          <div ref={pane} className="vt-pane" onScroll={measureMore}>
-            <div className="vt-stage" style={{ width: stageW, height: stageH }}>
-              <svg className={grow ? 'vt-svg vt-grow' : 'vt-svg'} width={stageW} height={stageH} aria-hidden="true">
-                <line x1={20} x2={layout.width - 20} y1={layout.ground} y2={layout.ground} className="vt-ground" />
-                <text x={layout.pos.get(rootV)!.x} y={layout.ground + 22} textAnchor="middle" className="vt-caption">
-                  {tree.root!.contributorDisplayName ? `${who(tree.root!)}’s original` : 'The original'} ·{' '}
-                  {timeAgo(tree.root!.createdAt)}
-                </text>
-                <path
-                  d={`M${layout.pos.get(rootV)!.x} ${layout.ground} L${layout.pos.get(rootV)!.x} ${layout.pos.get(rootV)!.y}`}
-                  className="vt-branch lin"
-                  strokeWidth={layout.trunkWidth}
-                  pathLength={1}
-                  style={delay(rootV)}
-                />
-                {layout.edges.map((e) => {
-                  const child = tree.get(e.to)!
-                  const cls = child.approved ? 'approved' : onLineage.has(e.to) ? 'lin' : 'rest'
-                  return (
+      <div className="vt-body">
+        {listView ? (
+          <VersionList tree={tree} version={rootV} open={open} onSelect={onSelect} />
+        ) : (
+          <div className={`vt-pane-wrap${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}>
+            <div ref={pane} className="vt-pane" onScroll={measureMore}>
+              <div className="vt-stage" style={{ width: stageW, height: stageH }}>
+                <svg className={grow ? 'vt-svg vt-grow' : 'vt-svg'} width={stageW} height={stageH} aria-hidden="true">
+                  <line x1={20} x2={layout.width - 20} y1={layout.ground} y2={layout.ground} className="vt-ground" />
+                  <text x={layout.pos.get(rootV)!.x} y={layout.ground + 22} textAnchor="middle" className="vt-caption">
+                    {tree.root!.contributorDisplayName ? `${who(tree.root!)}’s original` : 'The original'} ·{' '}
+                    {timeAgo(tree.root!.createdAt)}
+                  </text>
+                  <path
+                    d={`M${layout.pos.get(rootV)!.x} ${layout.ground} L${layout.pos.get(rootV)!.x} ${layout.pos.get(rootV)!.y}`}
+                    className="vt-branch lin"
+                    strokeWidth={layout.trunkWidth}
+                    pathLength={1}
+                    style={delay(rootV)}
+                  />
+                  {layout.edges.map((e) => {
+                    const child = tree.get(e.to)!
+                    const cls = child.approved ? 'approved' : onLineage.has(e.to) ? 'lin' : 'rest'
+                    return (
+                      <path
+                        key={e.to}
+                        d={e.d}
+                        className={`vt-branch ${cls}`}
+                        strokeWidth={e.width}
+                        pathLength={1}
+                        style={delay(e.to)}
+                      />
+                    )
+                  })}
+                  {wide && cardH > 0 && (
                     <path
-                      key={e.to}
-                      d={e.d}
-                      className={`vt-branch ${cls}`}
-                      strokeWidth={e.width}
-                      pathLength={1}
-                      style={delay(e.to)}
+                      d={leaderPath(layout, open, { x: cardX, y: cardY, height: cardH })}
+                      className="vt-leader"
+                      data-testid="leader"
+                      style={delay(open, DOT_AFTER)}
                     />
+                  )}
+                </svg>
+
+                {tree.nodes.map((node) => {
+                  const p = layout.pos.get(node.version)!
+                  const isRoot = node.version === rootV
+                  const cls = [
+                    'vt-dot',
+                    node.approved && 'approved',
+                    isRoot && 'orig',
+                    node.version === open && 'sel',
+                    onLineage.has(node.version) && 'lin',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                  return (
+                    <button
+                      key={node.version}
+                      ref={(el) => {
+                        if (el) dots.current.set(node.version, el)
+                        else dots.current.delete(node.version)
+                      }}
+                      type="button"
+                      className={cls}
+                      style={{ left: p.x, top: p.y, ['--s' as string]: `${dotSize(node, isRoot)}px`, ...delay(node.version, DOT_AFTER) }}
+                      tabIndex={node.version === focusV ? 0 : -1}
+                      aria-label={versionLabel(node, isRoot)}
+                      aria-current={node.version === open || undefined}
+                      aria-describedby={pop === node.version ? 'vt-popout' : undefined}
+                      onPointerDown={(e) => (lastPointer.current = e.pointerType)}
+                      onPointerEnter={(e) => e.pointerType === 'mouse' && setPop(node.version)}
+                      onPointerLeave={(e) => e.pointerType === 'mouse' && setPop((cur) => (cur === node.version ? null : cur))}
+                      onFocus={() => {
+                        setFocusV(node.version)
+                        if (lastPointer.current !== 'touch') setPop(node.version)
+                      }}
+                      onBlur={() => setPop((cur) => (cur === node.version ? null : cur))}
+                      onKeyDown={(e) => {
+                        lastPointer.current = 'keyboard'
+                        onKeyDown(e, node.version)
+                      }}
+                      onClick={() => {
+                        if (lastPointer.current === 'touch') setPop(null)
+                        onSelect(node.version)
+                      }}
+                    >
+                      <i />
+                    </button>
                   )
                 })}
-                {wide && cardH > 0 && (
-                  <path
-                    d={leaderPath(layout, open, { x: cardX, y: cardY, height: cardH })}
-                    className="vt-leader"
-                    data-testid="leader"
-                    style={delay(open, DOT_AFTER)}
-                  />
-                )}
-              </svg>
 
-              {tree.nodes.map((node) => {
-                const p = layout.pos.get(node.version)!
-                const isRoot = node.version === rootV
-                const cls = [
-                  'vt-dot',
-                  node.approved && 'approved',
-                  isRoot && 'orig',
-                  node.version === open && 'sel',
-                  onLineage.has(node.version) && 'lin',
-                ]
-                  .filter(Boolean)
-                  .join(' ')
-                return (
-                  <button
-                    key={node.version}
-                    ref={(el) => {
-                      if (el) dots.current.set(node.version, el)
-                      else dots.current.delete(node.version)
-                    }}
-                    type="button"
-                    className={cls}
-                    style={{ left: p.x, top: p.y, ['--s' as string]: `${dotSize(node, isRoot)}px`, ...delay(node.version, DOT_AFTER) }}
-                    tabIndex={node.version === focusV ? 0 : -1}
-                    aria-label={versionLabel(node, isRoot)}
-                    aria-current={node.version === open || undefined}
-                    aria-describedby={pop === node.version ? 'vt-popout' : undefined}
-                    onPointerDown={(e) => (lastPointer.current = e.pointerType)}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && setPop(node.version)}
-                    onPointerLeave={(e) => e.pointerType === 'mouse' && setPop((cur) => (cur === node.version ? null : cur))}
-                    onFocus={() => {
-                      setFocusV(node.version)
-                      if (lastPointer.current !== 'touch') setPop(node.version)
-                    }}
-                    onBlur={() => setPop((cur) => (cur === node.version ? null : cur))}
-                    onKeyDown={(e) => {
-                      lastPointer.current = 'keyboard'
-                      onKeyDown(e, node.version)
-                    }}
-                    onClick={() => {
-                      if (lastPointer.current === 'touch') setPop(null)
-                      onSelect(node.version)
-                    }}
+                {popNode && popPos && (
+                  <div
+                    id="vt-popout"
+                    role="tooltip"
+                    className={`vt-pop${popLeft ? ' left' : ''}`}
+                    style={{ left: popLeft ? popPos.x - 22 : popPos.x + 22, top: popPos.y }}
                   >
-                    <i />
-                  </button>
-                )
-              })}
+                    <strong>
+                      v{popNode.version} · {who(popNode)}
+                    </strong>
+                    <span className="vt-pop-meta">{timeAgo(popNode.createdAt)}</span>
+                    {popNode.skillsAdded?.length ? <span>{addedText(popNode.skillsAdded)}</span> : null}
+                    {popNode.note && <span className="vt-pop-note">{popNode.note}</span>}
+                    {popNode.approved && (
+                      <span className="badge">{approvedLabel(ownerName)}</span>
+                    )}
+                  </div>
+                )}
 
-              {popNode && popPos && (
-                <div
-                  id="vt-popout"
-                  role="tooltip"
-                  className={`vt-pop${popLeft ? ' left' : ''}`}
-                  style={{ left: popLeft ? popPos.x - 22 : popPos.x + 22, top: popPos.y }}
-                >
-                  <strong>
-                    v{popNode.version} · {who(popNode)}
-                  </strong>
-                  <span className="vt-pop-meta">{timeAgo(popNode.createdAt)}</span>
-                  {popNode.skillsAdded?.length ? <span>{addedText(popNode.skillsAdded)}</span> : null}
-                  {popNode.note && <span className="vt-pop-note">{popNode.note}</span>}
-                  {popNode.approved && (
-                    <span className="badge">{approvedLabel(ownerName)}</span>
-                  )}
-                </div>
-              )}
-
-              {wide && (
-                <div ref={cardBox} className="vt-float" style={{ left: cardX, top: cardY, width: CARD_W }}>
-                  {card}
-                </div>
-              )}
+                {wide && (
+                  <div ref={cardBox} className="vt-float" style={{ left: cardX, top: cardY, width: CARD_W }}>
+                    {card}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {(!wide || listView) && (
-        <div ref={below} className="vt-below">
-          {card}
-        </div>
-      )}
+        {(!wide || listView) && (
+          <div ref={below} className="vt-below">
+            {card}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
