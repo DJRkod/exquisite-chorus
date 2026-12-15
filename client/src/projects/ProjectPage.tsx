@@ -632,120 +632,122 @@ export default function ProjectPage({
         </div>
       </header>
 
-      {openNode && open !== null ? (
-        <VersionTree
-          tree={tree}
-          layout={layout}
-          open={openNode.version}
-          lineage={openPath}
-          ownerName={ownerName}
-          onSelect={select}
-          wide={wide}
-          growKey={project.id}
-          card={
-            <VersionCard
-              node={openNode}
-              isRoot={open === tree.root!.version}
-              exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
-              parentVersion={tree.parentOf(open)}
-              childCount={tree.children(open).length}
-              ownerName={ownerName}
-              isOwner={isOwner}
-              approvePending={pending.has(open)}
-              playState={cardPlayState}
-              downloading={downloading}
-              downloadProgress={downloadProgress}
-              listening={playsStems ? 'stems' : 'finishedMix'}
-              onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
-              onEditStems={isAuthor && source.saveStems ? () => setEditingStems(open) : undefined}
-              editingStems={editingStems === open}
-              editStemsRef={editStemsButton}
-              onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
-              onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
-              message={message?.version === open ? message.text : null}
-              onTogglePlay={() => togglePlay(openNode)}
-              onDownload={() => void downloadAll(openNode)}
-              onCancelDownload={() => downloadAbort.current?.abort()}
-              recordingUrl={source.recordingUrl}
-              waveform={cardWaveform}
-              noAudio={source.noAudio}
-              onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
-              onToggleApprove={() => void toggleApprove(openNode)}
-              elements={versionElements(tree, open)}
-              onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
-              onDelete={onDelete}
-              deletePending={deleting === open}
-              headingRef={openHeading}
-            />
-          }
-        />
-      ) : (
-        <p className="pp-empty">No versions yet.</p>
-      )}
-
-      {openNode && editingStems === open && isAuthor && source.saveStems && (
-        <StemsEditor
-          key={openNode.version}
-          version={openNode.version}
-          stems={openNode.stems ?? []}
-          onSave={(input) => saveStems(openNode.version, input)}
-          onClose={closeStemsEditor}
-        />
-      )}
-
-      {showMixer && (
-        <div className="pp-mixer">
-          <Mixer
-            key={openNode.version}
-            ref={mixerRef}
-            tracks={mixTracks}
-            playKey={stemsKey}
-            details={playerDetails(openNode, openStems.length > 0 ? 'stems' : 'mixer')}
-            balance={stemBalance(openStems)}
-            onLevelChange={(id, level) =>
-              setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
+      <div className="pp-body">
+        {openNode && open !== null ? (
+          <VersionTree
+            tree={tree}
+            layout={layout}
+            open={openNode.version}
+            lineage={openPath}
+            ownerName={ownerName}
+            onSelect={select}
+            wide={wide}
+            growKey={project.id}
+            card={
+              <VersionCard
+                node={openNode}
+                isRoot={open === tree.root!.version}
+                exquisite={isExquisite({ ...openNode, losslessAudio: openNode.losslessAudio ?? false }, project)}
+                parentVersion={tree.parentOf(open)}
+                childCount={tree.children(open).length}
+                ownerName={ownerName}
+                isOwner={isOwner}
+                approvePending={pending.has(open)}
+                playState={cardPlayState}
+                downloading={downloading}
+                downloadProgress={downloadProgress}
+                listening={playsStems ? 'stems' : 'finishedMix'}
+                onSwitchListening={openNode.finishedMix && openStems.length > 0 ? () => switchListening(openNode) : undefined}
+                onEditStems={isAuthor && source.saveStems ? () => setEditingStems(open) : undefined}
+                editingStems={editingStems === open}
+                editStemsRef={editStemsButton}
+                onSaveFinishedMix={canEditFinishedMix ? (input) => saveFinishedMix(open, input) : undefined}
+                onRemoveFinishedMix={canEditFinishedMix && openNode.finishedMix ? () => removeFinishedMix(open) : undefined}
+                message={message?.version === open ? message.text : null}
+                onTogglePlay={() => togglePlay(openNode)}
+                onDownload={() => void downloadAll(openNode)}
+                onCancelDownload={() => downloadAbort.current?.abort()}
+                recordingUrl={source.recordingUrl}
+                waveform={cardWaveform}
+                noAudio={source.noAudio}
+                onAddPart={contributeUrl && (() => navigate(contributeUrl(openNode.version)))}
+                onToggleApprove={() => void toggleApprove(openNode)}
+                elements={versionElements(tree, open)}
+                onSaveNeeds={canEditNeeds ? (needs, notes) => saveNeeds(open, needs, notes) : undefined}
+                onDelete={onDelete}
+                deletePending={deleting === open}
+                headingRef={openHeading}
+              />
             }
-          >
-            {!openHasAudio && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
-            {canSaveBalance && (
-              <div className="pp-balance">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={!balanceChanged || savingBalance}
-                  aria-busy={savingBalance || undefined}
-                  onClick={() => void saveBalance(openNode.version, openStems.map((stem) => ({ recordingId: stem.recordingId, ...levelOf(stem) })))}
-                >
-                  {savingBalance ? 'Saving…' : 'Save balance'}
-                </button>
-                <p className="hint">Saved levels are what everyone hears when they play v{openNode.version}’s stems.</p>
-                {balanceError && (
-                  <p className="form-error" role="alert">
-                    {balanceError}
-                  </p>
-                )}
-              </div>
-            )}
-            {openStems.length > 0 && !canSaveBalance && <p className="hint">Levels you change here are just for you.</p>}
-            {mine && (
-              <fieldset className="mx-sources">
-                <legend>Add your recordings</legend>
-                {mine.status === 'loading' && <p className="hint">Loading your recordings…</p>}
-                {mine.status === 'error' && <p className="hint">Couldn’t load your recordings.</p>}
-                {mine.status === 'ready' && offered.length === 0 && (
-                  <p className="hint">You have no recordings to add. Ones already in a version aren’t listed.</p>
-                )}
-                {offered.map((rec) => (
-                  <label key={rec.id}>
-                    <input type="checkbox" checked={ticked.has(rec.id)} onChange={() => tick(rec.id)} />
-                    {recordingLabel(rec)}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-          </Mixer>
-        </div>
-      )}
+          />
+        ) : (
+          <p className="pp-empty">No versions yet.</p>
+        )}
+
+        {openNode && editingStems === open && isAuthor && source.saveStems && (
+          <StemsEditor
+            key={openNode.version}
+            version={openNode.version}
+            stems={openNode.stems ?? []}
+            onSave={(input) => saveStems(openNode.version, input)}
+            onClose={closeStemsEditor}
+          />
+        )}
+
+        {showMixer && (
+          <div className="pp-mixer">
+            <Mixer
+              key={openNode.version}
+              ref={mixerRef}
+              tracks={mixTracks}
+              playKey={stemsKey}
+              details={playerDetails(openNode, openStems.length > 0 ? 'stems' : 'mixer')}
+              balance={stemBalance(openStems)}
+              onLevelChange={(id, level) =>
+                setLevels((cur) => ({ version: open, byTrack: { ...(cur.version === open ? cur.byTrack : {}), [id]: level } }))
+              }
+            >
+              {!openHasAudio && <p className="hint">v{openNode.version} has no audio, so only your recordings play here.</p>}
+              {canSaveBalance && (
+                <div className="pp-balance">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!balanceChanged || savingBalance}
+                    aria-busy={savingBalance || undefined}
+                    onClick={() => void saveBalance(openNode.version, openStems.map((stem) => ({ recordingId: stem.recordingId, ...levelOf(stem) })))}
+                  >
+                    {savingBalance ? 'Saving…' : 'Save balance'}
+                  </button>
+                  <p className="hint">Saved levels are what everyone hears when they play v{openNode.version}’s stems.</p>
+                  {balanceError && (
+                    <p className="form-error" role="alert">
+                      {balanceError}
+                    </p>
+                  )}
+                </div>
+              )}
+              {openStems.length > 0 && !canSaveBalance && <p className="hint">Levels you change here are just for you.</p>}
+              {mine && (
+                <fieldset className="mx-sources">
+                  <legend>Add your recordings</legend>
+                  {mine.status === 'loading' && <p className="hint">Loading your recordings…</p>}
+                  {mine.status === 'error' && <p className="hint">Couldn’t load your recordings.</p>}
+                  {mine.status === 'ready' && offered.length === 0 && (
+                    <p className="hint">You have no recordings to add. Ones already in a version aren’t listed.</p>
+                  )}
+                  {offered.map((rec) => (
+                    <label key={rec.id}>
+                      <input type="checkbox" checked={ticked.has(rec.id)} onChange={() => tick(rec.id)} />
+                      {recordingLabel(rec)}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </Mixer>
+          </div>
+        )}
+      </div>
 
       <p className="visually-hidden" aria-live="polite">
         {announce}

@@ -1,7 +1,7 @@
 /* The project page and its "growing tree", built on the app-wide tokens and
    shared classes in index.css, so it follows the light and dark themes. */
 .project-page {
-  max-width: 1280px;
+  max-width: var(--shell);
   margin: 0 auto;
   padding: 16px 0 48px;
 }
@@ -706,10 +706,48 @@
   }
 }
 
-/* The mixer panel sits under the tree and the open version's card. */
+/* The mixer panel sits under the tree and the open version's card, or on
+   wide desktops in a column beside them, kept in view while the page scrolls
+   (below the sticky header). Edit stems stays under the tree. */
+.pp-body {
+  display: grid;
+  min-width: 0;
+}
+
 .pp-mixer {
   max-width: 640px;
   margin-top: 16px;
+}
+
+@media (min-width: 1440px) {
+  .pp-body {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .pp-body > :not(.pp-mixer) {
+    grid-column: 1;
+  }
+
+  .pp-mixer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 72px;
+    max-width: none;
+    margin-top: 0;
+  }
+
+  /* The column is too narrow for name, slider and Mute in one line, so each
+     name gets its own line above its slider, as on phones. */
+  .pp-mixer .mx-track {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pp-mixer .mx-label {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Edit stems opens below the tree at the contribute form's width, so each
