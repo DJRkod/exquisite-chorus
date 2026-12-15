@@ -740,7 +740,9 @@
     max-height: calc(100vh - 88px - var(--player-room, 0px));
     overflow-y: auto;
     max-width: none;
-    margin-top: 0;
+    /* Line its top up with the tree pane, not the Versions heading above it:
+       the heading row (31px, a small button's height) plus the tree's 10px gap. */
+    margin-top: 41px;
   }
 
   /* The column is too narrow for name, slider and Mute in one line, so each
