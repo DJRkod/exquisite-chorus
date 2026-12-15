@@ -49,6 +49,14 @@
   color-scheme: light;
 }
 
+/* Wide desktops get a wider shell, so the project page has room for the
+   mixer beside the versions. */
+@media (min-width: 1440px) {
+  :root {
+    --shell: 1600px;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0b1527;
